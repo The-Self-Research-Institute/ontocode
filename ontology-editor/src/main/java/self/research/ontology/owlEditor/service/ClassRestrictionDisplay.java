@@ -1,9 +1,8 @@
 package self.research.ontology.owlEditor.service;
 
+import org.eclipse.rdf4j.model.BNode;
 import org.eclipse.rdf4j.model.Literal;
-import org.eclipse.rdf4j.model.datatypes.XMLDatatypeUtil;
 import org.eclipse.rdf4j.query.BindingSet;
-import org.eclipse.rdf4j.rio.helpers.NTriplesUtil;
 import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.vocab.OWLFacet;
 
@@ -18,6 +17,9 @@ final class ClassRestrictionDisplay {
         String property = first.hasBinding("propLabel") ? value(first, "propLabel") : formatIri.apply(value(first, "prop"));
         String type = first.hasBinding("restrictionType") ? value(first, "restrictionType") : "some";
         String filler = first.hasBinding("fillerLabel") ? value(first, "fillerLabel") : formatIri.apply(value(first, "filler"));
+        if (first.getValue("filler") instanceof BNode node) {
+            filler = BlankFillerText.of(rows).render(node, formatIri);
+        }
         String datatype = value(first, "datatype");
         if (!datatype.isEmpty()) {
             List<String> facets = rows.stream().map(ClassRestrictionDisplay::formatFacet)
@@ -35,9 +37,7 @@ final class ClassRestrictionDisplay {
         if (predicate.isEmpty() || !(row.getValue("bound") instanceof Literal bound)) return "";
         OWLFacet facet = OWLFacet.getFacet(IRI.create(predicate));
         if (facet == null) return "";
-        String lexical = XMLDatatypeUtil.isNumericDatatype(bound.getDatatype())
-                ? bound.getLabel() : NTriplesUtil.toNTriplesString(bound);
-        return facet.getSymbolicForm() + " " + lexical;
+        return facet.getSymbolicForm() + " " + BlankFillerText.literalText(bound);
     }
 
     private static String value(BindingSet row, String name) {

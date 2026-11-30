@@ -121,6 +121,7 @@ import { readerUserId, resolveMutationActor } from "../utils/mutationActor";
 import { affectedLists, announceMutationApplied, subscribeCommittedChange, type EntityList } from "../utils/committedChange";
 import { isDraftScopeActive, withDraftScope, withDraftAndUser, draftBodyFields, draftControlsVisible } from "../utils/draftScope";
 import { isBuiltInPrefix } from "../utils/builtInPrefixes";
+import { invertedPropertyEdit, namedDatatypeIri } from "../utils/propertyDescriptionEdits";
 import {
   searchEntities,
   buildSearchKey,
@@ -12080,6 +12081,8 @@ const updateItemInState = useCallback(
     selection: codeViewSelection,
     setSelection: setCodeViewSelection,
   } = useAskAiCodeViewSync({
+    projectId: projectId || undefined,
+    draft: isDraftScopeActive(),
     codeViewContent,
     codeViewFormat,
     codeViewPage,
@@ -16462,34 +16465,35 @@ const updateItemInState = useCallback(
     if (!selectedItem || !projectId) return;
 
     try {
-      const getDisplayLabel = (iri: string): string => {
-        if (iri.includes("XMLSchema#")) {
-          return "xsd:" + iri.split("#").pop();
-        } else if (iri.includes("rdf-syntax-ns#")) {
-          return "rdf:" + iri.split("#").pop();
-        } else if (iri.includes("rdf-schema#") || iri.includes("2000/01/rdf-schema#")) {
-          return "rdfs:" + iri.split("#").pop();
-        } else if (iri.includes("owl#")) {
-          return "owl:" + iri.split("#").pop();
-        }
-        return iri.split("#").pop() || iri;
-      };
-
-      const displayLabel = getDisplayLabel(datatypeIri);
-
-      await ontologyMutationService.addPropertyRange(
-        projectId,
-        selectedItem.id,
-        datatypeIri,
-        user?.email || "anonymous",
-        user?.username || "Anonymous",
-      );
-      updateItemInState({ ...selectedItem, ranges: [...((selectedItem as Property).ranges || []), displayLabel] });
-    } catch (error) {
-      console.error("Failed to add data property range", error);
-    } finally {
+      const editing = selectorEditingItem;
+      const namedRange = namedDatatypeIri(datatypeIri);
+      const range = namedRange ?? datatypeIri;
+      const oldRange = editing && namedDatatypeIri(editing);
+      const ranges = (selectedItem as Property).ranges || [];
+      if (editing && !oldRange) {
+        showNotification("This range is an expression. Open Code View to replace it.", "warning");
+        return;
+      }
+      if (oldRange && !namedRange) {
+        await ontologyMutationService.applyMutations(projectId, [
+          { type: "deletePropertyRange", iri: selectedItem.id, target: oldRange },
+          { type: "addPropertyRange", iri: selectedItem.id, target: range },
+        ], undefined, user?.email, user?.username);
+      } else if (oldRange) {
+        await ontologyMutationService.editRelation(projectId, {
+          operation: "edit", relationshipType: "range", entityIri: selectedItem.id,
+          oldTargetIri: oldRange, targetIri: range, userId: user?.userId, username: user?.username,
+        });
+      } else {
+        await ontologyMutationService.addPropertyRange(projectId, selectedItem.id, range, user?.email, user?.username);
+      }
+      const updated = editing ? ranges.map(value => value === editing ? range : value) : [...ranges, range];
+      updateItemInState({ ...selectedItem, ranges: [...new Set(updated)] });
       setIsDataPropertyRangeDialogOpen(false);
       setSelectorTarget(null);
+      setSelectorEditingItem(null);
+    } catch {
+      showNotification("Could not save the data property range.", "error");
     }
   };
 
@@ -16626,6 +16630,19 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
     try {
       const finalExpression = isInverse ? `inverse(${expression})` : expression;
 
+      if (isInverse && (target === "inverse" || target === "equivalent")) {
+        const prop = selectedItem as Property;
+        const inverse = prop.inverseProperties || [];
+        const equivalent = (prop.equivalentProperties || []) as string[];
+        const toEquivalent = target === "inverse";
+        const ops = invertedPropertyEdit(prop.id, target, expression, editing);
+        await ontologyMutationService.applyMutations(projectId, ops, undefined, user?.email, user?.username);
+        updateItemInState({ ...selectedItem,
+          inverseProperties: toEquivalent ? inverse.filter(v => v !== editing) : [...new Set([...inverse, expression])],
+          equivalentProperties: toEquivalent ? [...new Set([...equivalent, expression])] : equivalent.filter(v => v !== editing),
+        });
+        return;
+      }
       if (editing) {
         await ontologyMutationService.editRelation(projectId, {
           operation: 'edit',

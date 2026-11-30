@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject, type R
 import type { AppliedRange } from "../../../services/codeAssistantSession";
 import type { CodeHighlighterHandle } from "../../CodeHighlighter";
 import type { EditorSelectionContext } from "../../codeSelection";
+import { useCommittedChangeRefresh } from "../../../hooks/useCommittedChangeRefresh";
 import {
   computeAskAiHighlight,
   toCodeViewFormat,
@@ -19,6 +20,8 @@ interface CodeViewPageWindow {
 }
 
 interface AskAiCodeViewSyncOptions {
+  projectId?: string;
+  draft?: boolean;
   codeViewContent: string;
   codeViewFormat: CodeViewFormat;
   codeViewPage: CodeViewPageWindow | null;
@@ -120,6 +123,11 @@ export function useAskAiCodeViewSync(options: AskAiCodeViewSyncOptions) {
   const optionsRef = useRef(options);
   optionsRef.current = options;
   const [selection, setSelection] = useState<EditorSelectionContext | null>(null);
+
+  useCommittedChangeRefresh(options.projectId, (change) => {
+    if (change.draft !== !!options.draft || options.hasUnsavedEditsRef.current) return;
+    void options.fetchCodeViewContent(codeViewFormat, false, true, true);
+  });
 
   const showLines = useCallback((lines: Map<number, LineHighlight>, firstLine: number) => {
     const { highlighterRef, highlightClearTimeoutRef, setHighlightedLineNumbers } = optionsRef.current;

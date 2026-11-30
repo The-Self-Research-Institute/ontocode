@@ -3211,7 +3211,7 @@ public class SparqlDatasetService {
             log.warn("Stripping {} bytes of garbage before {} content", contentStart, format);
             byte[] trimmed = new byte[head.length - contentStart];
             System.arraycopy(head, contentStart, trimmed, 0, trimmed.length);
-            return new SequenceInputStream(new ByteArrayInputStream(trimmed), buffered);
+            return new BufferedInputStream(new SequenceInputStream(new ByteArrayInputStream(trimmed), buffered), 64 * 1024);
         } catch (Exception e) {
             log.warn("Failed to strip leading bytes from {} stream: {}", format, e.getMessage());
             return inputStream;

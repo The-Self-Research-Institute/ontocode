@@ -157,8 +157,10 @@ const ColorizedAxiomDefinition: React.FC<{
       if (keywordIndex > 0) {
         const propertyParts = parts.slice(0, keywordIndex);
         const keyword = parts[keywordIndex];
-        const fillerParts = parts.slice(keywordIndex + 1);
-        const fillerText = fillerParts.join(' ');
+        const afterKeyword = parts.slice(keywordIndex + 1);
+        const count = ['min', 'max', 'exactly'].includes(keyword.toLowerCase()) && /^\d+$/.test(afterKeyword[0] ?? '')
+          ? afterKeyword[0] : null;
+        const fillerText = (count ? afterKeyword.slice(1) : afterKeyword).join(' ');
         
         // Find filler entity info
         const fillerEntity = findEntityIri(fillerText);
@@ -180,8 +182,8 @@ const ColorizedAxiomDefinition: React.FC<{
             {/* Keyword in magenta/pink - bold */}
             <span className="text-fuchsia-600 font-bold">{keyword}</span>
             {' '}
-            {/* Filler class/datatype - clickable if we have the IRI */}
-            {fillerEntity && onNavigate ? (
+            {count && <span className="text-gray-900">{count}{fillerText ? ' ' : ''}</span>}
+            {!fillerText ? null : fillerEntity && onNavigate ? (
               <span 
                 className="text-blue-600 underline cursor-pointer hover:text-blue-800"
                 onClick={(e) => { e.stopPropagation(); onNavigate(fillerEntity.iri, fillerEntity.type); }}

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
 import apiClient from '../../services/apiClient';
+import { COMMITTED_CHANGE_EVENT, type CommittedChange } from '../../utils/committedChange';
 import { withDraftScope } from '../../utils/draftScope';
 
 interface UsageItem {
@@ -12,6 +13,24 @@ interface UsageItem {
   context?: string;
 }
 
+const desktopGroups: Record<string, string> = {
+  superClasses: 'superclass', subClasses: 'subclass', equivalentClasses: 'equivalent',
+  disjointClasses: 'disjoint', restrictions: 'restriction', domainOf: 'domain',
+  rangeOf: 'range', instances: 'instance', annotations: 'annotation',
+};
+
+function usageRows(data: unknown): UsageItem[] {
+  if (Array.isArray(data)) return data;
+  if (!data || typeof data !== 'object' || !Object.keys(data).some(key => key in desktopGroups)) {
+    throw new Error('Unexpected Class Usage response');
+  }
+  return Object.entries(data).flatMap(([group, rows]) => {
+    const type = desktopGroups[group];
+    if (!type || !Array.isArray(rows)) return [];
+    return rows.map(row => ({ type, subject: row.iri, subjectLabel: row.label, context: row.context ?? row.property }));
+  });
+}
+
 const ClassUsageTab: React.FC<{
   classIri: string;
   projectId: string;
@@ -20,7 +39,7 @@ const ClassUsageTab: React.FC<{
 }> = ({ classIri, projectId, label, active }) => {
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const [timedOut, setTimedOut] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
   const [usages, setUsages] = useState<UsageItem[]>([]);
   const [filter, setFilter] = useState('');
   const [showTypes, setShowTypes] = useState({
@@ -45,13 +64,14 @@ const ClassUsageTab: React.FC<{
   const loadUsages = async () => {
     usageAbortRef.current?.abort();
     setLoading(true);
-    setTimedOut(false);
+    setErrorMessage('');
     const controller = new AbortController();
     usageAbortRef.current = controller;
     const watchdog = setTimeout(() => {
+      if (usageAbortRef.current !== controller) return;
       controller.abort();
       setLoading(false);
-      setTimedOut(true);
+      setErrorMessage('The Usage request timed out.');
     }, 30_000);
     try {
       const response = await apiClient.get<any>(
@@ -60,17 +80,14 @@ const ClassUsageTab: React.FC<{
         { signal: controller.signal },
       );
       if (controller.signal.aborted) return;
-      const usageData = response?.data?.data || response?.data || response || [];
-      console.log('[UsageTab] Loaded usages:', usageData);
-      setUsages(Array.isArray(usageData) ? usageData : []);
+      setUsages(usageRows(response?.data?.data ?? response?.data ?? response));
       setLoaded(true);
     } catch (error: any) {
       if (error?.name === 'AbortError' || controller.signal.aborted) {
         return;
       }
       console.error('Failed to load usage data:', error);
-      setUsages([]);
-      setLoaded(true);
+      setErrorMessage('Could not load usage for this class.');
     } finally {
       clearTimeout(watchdog);
       if (usageAbortRef.current === controller) setLoading(false);
@@ -78,11 +95,24 @@ const ClassUsageTab: React.FC<{
   };
 
   useEffect(() => {
-    if (active && !loaded && !loading && !timedOut) {
+    const invalidate = (event: Event) => {
+      if ((event as CustomEvent<CommittedChange>).detail?.projectId !== projectId) return;
+      usageAbortRef.current?.abort();
+      usageAbortRef.current = null;
+      setLoading(false);
+      setLoaded(false);
+      setErrorMessage('');
+    };
+    window.addEventListener(COMMITTED_CHANGE_EVENT, invalidate);
+    return () => window.removeEventListener(COMMITTED_CHANGE_EVENT, invalidate);
+  }, [projectId]);
+
+  useEffect(() => {
+    if (active && !loaded && !loading && !errorMessage) {
       void loadUsages();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, classIri, projectId, loaded, loading, timedOut]);
+  }, [active, classIri, projectId, loaded, loading, errorMessage]);
 
   const filteredUsages = usages.filter(u =>
     (u.subjectLabel || u.subject || '').toLowerCase().includes(filter.toLowerCase()) &&
@@ -106,10 +136,10 @@ const ClassUsageTab: React.FC<{
   if (!loaded && !loading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[200px] py-12 p-6 text-center">
-        {timedOut ? (
+        {errorMessage ? (
           <>
             <div className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 mb-4 max-w-sm">
-              Usage query timed out — the server is under load. Wait a moment, then try again.
+              {errorMessage}
             </div>
             <button
               onClick={loadUsages}

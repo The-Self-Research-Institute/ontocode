@@ -1049,7 +1049,7 @@ export const ontologyMutationService = {
     axiomType: 'SubClassOf' | 'EquivalentTo' | 'DisjointWith',
     old: {
       iri?: string;
-      restriction?: { property: string; restrictionType: string; filler: string; cardinality?: number; isData?: boolean };
+      restriction?: { property: string; restrictionType: string; filler: string; cardinality?: number; isData?: boolean; definition?: string };
     },
     newVal: {
       iri?: string;
@@ -1081,6 +1081,7 @@ export const ontologyMutationService = {
         restrictionType: old.restriction.restrictionType,
         target: old.restriction.filler,
         cardinality: old.restriction.cardinality,
+        ...(old.restriction.definition ? { value: old.restriction.definition } : {}),
       });
     } else if (old.iri) {
       ops.push({
@@ -1196,15 +1197,14 @@ export const ontologyMutationService = {
    * Delete an axiom by its ID (blank node ID for anonymous axioms)
    * Used for deleting General Class Axioms, restrictions, etc.
    */
-  async deleteAxiom(projectId: string, axiomId: string, ancestorIri?: string, definition?: string): Promise<void> {
+  async deleteAxiom(projectId: string, axiomId: string, ancestorIri?: string, definition?: string,
+                    axiomType?: 'GeneralClassAxiom' | 'SubClassOf'): Promise<void> {
     await this.applyMutations(projectId, [{
       type: 'deleteAxiom',
       iri: axiomId,
       ...(ancestorIri ? { ancestorIri } : {}),
-      // GCI's axiomId is a real Fuseki blank-node id on the SPARQL path, but desktop's OWLAPI
-      // model has no such id (separately parsed) — definition lets the backend match by the
-      // same text the UI showed for this row instead.
-      ...(definition ? { value: definition } : {})
+      ...(definition ? { value: definition } : {}),
+      ...(axiomType ? { axiomType } : {})
     }], undefined);
   },
 
@@ -1270,7 +1270,7 @@ export const ontologyMutationService = {
     propertyIri: string,
     restrictionType: 'some' | 'only' | 'min' | 'max' | 'exactly' | 'value',
     fillerClassIri: string,
-    cardinality?: number,
+    cardinality?: number, definition?: string,
   ): Promise<void> {
     await this.applyMutations(projectId, [{
       type: 'deleteObjectRestriction',
@@ -1278,7 +1278,7 @@ export const ontologyMutationService = {
       property: propertyIri,
       restrictionType,
       target: fillerClassIri,
-      cardinality,
+      cardinality, ...(definition ? { value: definition } : {}),
       axiomType
     }], undefined);
   },
@@ -1293,7 +1293,7 @@ export const ontologyMutationService = {
     propertyIri: string,
     restrictionType: 'some' | 'only' | 'min' | 'max' | 'exactly',
     datatypeIri: string,
-    cardinality?: number,
+    cardinality?: number, definition?: string,
   ): Promise<void> {
     await this.applyMutations(projectId, [{
       type: 'deleteDataRestriction',
@@ -1301,7 +1301,7 @@ export const ontologyMutationService = {
       property: propertyIri,
       restrictionType,
       target: datatypeIri,
-      cardinality,
+      cardinality, ...(definition ? { value: definition } : {}),
       axiomType
     }], undefined);
   },

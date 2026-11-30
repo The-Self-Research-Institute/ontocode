@@ -227,10 +227,15 @@ public class OntologyMutationService {
 
         log.info("[MUTATION] Applying {} mutations for project={}", ops.size(), projectId);
         long mutationStart = System.currentTimeMillis();
-                String sparql = PREFIXES + "\n" + ops.stream()
-                .map(op -> toUpdate(projectId, op))
-                .filter(s -> s != null && !s.isBlank())
-                .collect(Collectors.joining("\n;\n"));
+        UPDATE_SCOPE.set(new UpdateScope(draft ? datasetService.getDraftGraphUri(projectId, userId) : null,
+                !draft && desktopOwlApiMutationService != null && desktopOwlApiMutationService.isAuthoritative(projectId)));
+        String sparql;
+        try {
+            sparql = PREFIXES + "\n" + ops.stream().map(op -> toUpdate(projectId, op))
+                    .filter(s -> s != null && !s.isBlank()).collect(Collectors.joining("\n;\n"));
+        } finally {
+            UPDATE_SCOPE.remove();
+        }
 
         if (sparql.trim().equals(PREFIXES.trim())) {
             String opTypes = ops.stream().map(MutationOp::type).collect(Collectors.joining(", "));
@@ -503,10 +508,11 @@ public class OntologyMutationService {
         } else if (type.equals("updateClassLabel")) {
             return "DELETE { <" + op.iri() + "> rdfs:label ?o }\n"
                 + "INSERT { <" + op.iri() + "> rdfs:label " + literal(op.label()) + " }\n"
-                + "WHERE  { OPTIONAL { <" + op.iri() + "> rdfs:label ?o } }";
+                + "WHERE  { OPTIONAL { <" + op.iri() + "> rdfs:label ?o FILTER(lang(?o) = \"\" || langMatches(lang(?o), \"en\")) } }";
         } else if (type.equals("deleteClass")) {
 
-            return ListAxiomCleanupSparql.deleteReferencing(op.iri()) + ";\n"
+            return AnonymousAxiomDelete.ownExpressionsDelete(op.iri()) + ";\n"
+                + ListAxiomCleanupSparql.deleteReferencing(op.iri()) + ";\n"
                 + buildDeleteDanglingExpressionsSparql(op.iri(), CLASS_EXPR_FILLER_PREDICATES, CLASS_EXPR_ANCHOR_PREDICATES) + ";\n"
                 + "DELETE { <" + op.iri() + "> ?p ?o } WHERE { <" + op.iri() + "> ?p ?o };\n"
                 + "DELETE { ?s ?p <" + op.iri() + "> } WHERE { ?s ?p <" + op.iri() + "> }";
@@ -516,7 +522,8 @@ public class OntologyMutationService {
                 + "}";
         } else if (type.equals("updateAnnotation")) {
             String whereClause = op.oldValue() != null && !op.oldValue().isBlank()
-                ? "{ <" + op.iri() + "> <" + op.property() + "> ?oldValue . FILTER(STR(?oldValue) = " + literal(op.oldValue()) + ") }"
+                ? "{ <" + op.iri() + "> <" + op.property() + "> ?oldValue . FILTER(STR(?oldValue) = " + literal(op.oldValue())
+                    + " && LCASE(lang(?oldValue)) = \"" + (op.language() == null ? "" : op.language().trim().toLowerCase()) + "\") }"
                 : "{ <" + op.iri() + "> <" + op.property() + "> ?oldValue }";
             return "DELETE { <" + op.iri() + "> <" + op.property() + "> ?oldValue }\n"
                 + "INSERT { <" + op.iri() + "> <" + op.property() + "> " + annotationLiteral(op.value(), op.language(), op.datatype()) + " }\n"
@@ -538,10 +545,10 @@ public class OntologyMutationService {
         } else if (type.equals("deleteSubClassOf")) {
 
             if (isBlankNodeRef(op.target())) {
-
-                return "DELETE { <" + op.iri() + "> rdfs:subClassOf ?target }\n"
+                return anonymousOrLegacy(projectId, op, AnonymousAxiomDelete.Kind.SUB_CLASS_OF, op.iri(), () ->
+                    "DELETE { <" + op.iri() + "> rdfs:subClassOf ?target }\n"
                     + "WHERE { <" + op.iri() + "> rdfs:subClassOf ?target .\n"
-                    + "  FILTER(isBlank(?target) && str(?target) = \"" + op.target() + "\") }";
+                    + "  FILTER(isBlank(?target) && str(?target) = \"" + op.target() + "\") }");
             } else {
 
                 return "DELETE { <" + op.iri() + "> rdfs:subClassOf <" + op.target() + "> }\n"
@@ -559,10 +566,10 @@ public class OntologyMutationService {
         } else if (type.equals("deleteEquivalentClass")) {
 
             if (isBlankNodeRef(op.target())) {
-
-                return "DELETE { <" + op.iri() + "> owl:equivalentClass ?target }\n"
+                return anonymousOrLegacy(projectId, op, AnonymousAxiomDelete.Kind.EQUIVALENT_TO, op.iri(), () ->
+                    "DELETE { <" + op.iri() + "> owl:equivalentClass ?target }\n"
                     + "WHERE { <" + op.iri() + "> owl:equivalentClass ?target .\n"
-                    + "  FILTER(isBlank(?target) && str(?target) = \"" + op.target() + "\") }";
+                    + "  FILTER(isBlank(?target) && str(?target) = \"" + op.target() + "\") }");
             } else {
 
                 return "DELETE { <" + op.iri() + "> owl:equivalentClass <" + op.target() + "> }\n"
@@ -580,10 +587,10 @@ public class OntologyMutationService {
        } else if (type.equals("deleteDisjointWith")) {
 
             if (isBlankNodeRef(op.target())) {
-
-                return "DELETE { <" + op.iri() + "> owl:disjointWith ?target }\n"
+                return anonymousOrLegacy(projectId, op, AnonymousAxiomDelete.Kind.DISJOINT_WITH, op.iri(), () ->
+                    "DELETE { <" + op.iri() + "> owl:disjointWith ?target }\n"
                     + "WHERE { <" + op.iri() + "> owl:disjointWith ?target .\n"
-                    + "  FILTER(isBlank(?target) && str(?target) = \"" + op.target() + "\") }";
+                    + "  FILTER(isBlank(?target) && str(?target) = \"" + op.target() + "\") }");
             } else {
 
                 return "DELETE { <" + op.iri() + "> owl:disjointWith <" + op.target() + "> .\n"
@@ -607,9 +614,9 @@ public class OntologyMutationService {
                 + "<" + op.iri() + "> a <" + op.classIri() + "> .\n"
                 + "}";
         } else if (type.equals("deleteIndividual")) {
-            return ListAxiomCleanupSparql.deleteReferencing(op.iri()) + ";\n"
-                + "DELETE { <" + op.iri() + "> ?p ?o } WHERE { <" + op.iri() + "> ?p ?o };\n"
-                + "DELETE { ?s ?p <" + op.iri() + "> } WHERE { ?s ?p <" + op.iri() + "> }";
+            boolean alsoAClass = datasetService.execAsk(projectId, "ASK WHERE { <" + op.iri() + "> a <http://www.w3.org/2002/07/owl#Class> }");
+            return IndividualDeleteSparql.build(op.iri(), alsoAClass,
+                    buildDeleteDanglingExpressionsSparql(op.iri(), "owl:hasValue", CLASS_EXPR_ANCHOR_PREDICATES));
         } else if (type.equals("createObjectProperty")) {
             return createPropertySparql(op.iri(), op.label(), op.parent(), "owl:ObjectProperty");
         } else if (type.equals("createDataProperty")) {
@@ -876,12 +883,11 @@ public class OntologyMutationService {
             return buildDeleteComplexExpressionSparql(op.iri(), op.target(), op.axiomType());
         } else if (type.equals("addObjectRestriction")) {
             return buildRestrictionSparql(op, false);
-        } else if (type.equals("deleteObjectRestriction")) {
-            return buildDeleteRestrictionSparql(op, false);
+        } else if (type.equals("deleteObjectRestriction") || type.equals("deleteDataRestriction")) {
+            return anonymousOrLegacy(projectId, op, AnonymousAxiomDelete.Kind.forAxiomType(op.axiomType()), op.iri(),
+                    () -> buildDeleteRestrictionSparql(op, type.equals("deleteDataRestriction")));
         } else if (type.equals("addDataRestriction")) {
             return buildRestrictionSparql(op, true);
-        } else if (type.equals("deleteDataRestriction")) {
-            return buildDeleteRestrictionSparql(op, true);
         } else if (type.equals("createDatatype")) {
             return "INSERT DATA {\n"
                 + "<" + op.iri() + "> a rdfs:Datatype .\n"
@@ -906,9 +912,8 @@ public class OntologyMutationService {
                 + annotationLiteral(op.value(), op.language(), op.datatype()) + " .\n"
                 + "}";
         } else if (type.equals("deleteDataPropertyAssertion")) {
-            return "DELETE DATA {\n"
-                + "<" + op.iri() + "> <" + op.property() + "> " + literal(op.value()) + " .\n"
-                + "}";
+            return "DELETE { <" + op.iri() + "> <" + op.property() + "> ?v } WHERE { <" + op.iri() + "> <" + op.property()
+                + "> ?v . FILTER(isLiteral(?v) && STR(?v) = " + literal(op.value()) + ") }";
         } else if (type.equals("addNegativeObjectPropertyAssertion")) {
             String npaIri = negativePropertyAssertionIri(op, true);
             return "INSERT DATA {\n"
@@ -918,8 +923,7 @@ public class OntologyMutationService {
                 + "  owl:targetIndividual <" + op.target() + "> .\n"
                 + "}";
         } else if (type.equals("deleteNegativeObjectPropertyAssertion")) {
-            String npaIri = negativePropertyAssertionIri(op, true);
-            return "DELETE WHERE { <" + npaIri + "> ?p ?o }";
+            return IndividualDeleteSparql.deleteNegativeObject(op.iri(), op.property(), op.target());
         } else if (type.equals("addNegativeDataPropertyAssertion")) {
             String npaIri = negativePropertyAssertionIri(op, false);
             return "INSERT DATA {\n"
@@ -929,8 +933,7 @@ public class OntologyMutationService {
                 + "  owl:targetValue " + literal(op.value()) + " .\n"
                 + "}";
         } else if (type.equals("deleteNegativeDataPropertyAssertion")) {
-            String npaIri = negativePropertyAssertionIri(op, false);
-            return "DELETE WHERE { <" + npaIri + "> ?p ?o }";
+            return IndividualDeleteSparql.deleteNegativeData(op.iri(), op.property(), literal(op.value()));
         } else if (type.equals("addSameIndividual")) {
             return "INSERT DATA {\n"
                 + "<" + op.iri() + "> owl:sameAs <" + op.target() + "> .\n"
@@ -980,14 +983,16 @@ public class OntologyMutationService {
                 + "<" + op.iri() + "> a " + classExpr + " .\n"
                 + "}";
         } else if (type.equals("deleteAxiom")) {
-            return buildDeleteBlankNodeAxiomSparql(op.iri(), op.ancestorIri());
+            return deleteAnonymousAxiom(projectId, op);
         } else {
             throw new IllegalArgumentException("Unsupported op " + op.type());
         }
     }
 
+    private static final java.util.regex.Pattern IRI_SCHEME = java.util.regex.Pattern.compile("^[A-Za-z][A-Za-z0-9+.-]*:(?!_)");
+
     private boolean isBlankNodeRef(String target) {
-        return target == null || !(target.startsWith("http://") || target.startsWith("https://"));
+        return target == null || target.startsWith("_:") || !IRI_SCHEME.matcher(target).find();
     }
 
     public static boolean isRealParentClass(String parent) {
@@ -1317,6 +1322,9 @@ public class OntologyMutationService {
         if (subjectIri == null || propertyIri == null || restrictionType == null || fillerIri == null) {
             return "";
         }
+        if (isDataRestriction && "http://www.w3.org/2002/07/owl#Thing".equals(fillerIri)) {
+            fillerIri = "http://www.w3.org/2000/01/rdf-schema#Literal";
+        }
         String bn = "_:ontocodeR" + java.util.UUID.randomUUID().toString().replace("-", "");
         StringBuilder triples = new StringBuilder();
         triples.append("<").append(subjectIri).append("> ").append(axiomPredicate).append(" ").append(bn).append(" .\n");
@@ -1395,13 +1403,11 @@ public class OntologyMutationService {
 
         String verifyQuery = PREFIXES + """
             ASK WHERE {
-              GRAPH <%s> {
                 <%s> %s ?r .
                 ?r owl:onProperty <%s> .
                 %s
-              }
             }
-            """.formatted(graphUri, classIri, axiomPredicate, propertyIri, restrictionPattern);
+            """.formatted(classIri, axiomPredicate, propertyIri, restrictionPattern);
         log.info("[MUTATION] Verifying restriction insertion in graph {}: {}", graphUri, verifyQuery);
         boolean found = datasetService.execAskInGraph(projectId, graphUri, verifyQuery);
         if (!found) {
@@ -1881,43 +1887,51 @@ public class OntologyMutationService {
     private static final String PROPERTY_EXPR_ANCHOR_PREDICATES = "rdfs:subClassOf, owl:equivalentClass, owl:disjointWith, owl:propertyChainAxiom";
     private static final String DATATYPE_EXPR_ANCHOR_PREDICATES = "rdfs:subClassOf, owl:equivalentClass, rdfs:range";
 
-    private String buildDeleteBlankNodeAxiomSparql(String blankNodeId, String ancestorIri) {
+    private String buildDeleteBlankNodeAxiomSparql(String blankNodeId) {
         if (blankNodeId == null || blankNodeId.isBlank()) {
             log.warn("[MUTATION] deleteAxiom requires a blank node ID");
             return "";
         }
-        boolean hasAncestor = ancestorIri != null && !ancestorIri.isBlank();
-        String anchorTriple = hasAncestor ? "  <" + ancestorIri + "> rdfs:subClassOf ?axiom .\n" : "";
-
-        String matchFilter;
-        if (hasAncestor) {
-
-            matchFilter = "  FILTER(isBlank(?axiom))\n";
-        } else {
-
-            String rawId = blankNodeId.startsWith("_:") ? blankNodeId.substring(2) : blankNodeId;
-            String escapedRawId = rawId.replace("\\", "\\\\").replace("\"", "\\\"");
-            matchFilter = "  FILTER(isBlank(?axiom) && STR(?axiom) = \"" + escapedRawId + "\")\n";
-        }
-
-        String sparql = """
+        String rawId = blankNodeId.startsWith("_:") ? blankNodeId.substring(2) : blankNodeId;
+        String escapedRawId = rawId.replace("\\", "\\\\").replace("\"", "\\\"");
+        return """
             DELETE {
-            %s  ?axiom ?p ?o .
+              ?axiom ?p ?o .
               ?listNode rdf:first ?first .
               ?listNode rdf:rest ?rest .
             }
             WHERE {
-            %s%s  ?axiom ?p ?o .
+              ?axiom ?p ?o .
+              FILTER(isBlank(?axiom) && STR(?axiom) = "%s")
               OPTIONAL {
                 ?axiom (owl:intersectionOf|owl:unionOf|owl:oneOf|rdf:first|rdf:rest)* ?listNode .
                 ?listNode rdf:first ?first .
                 ?listNode rdf:rest ?rest .
               }
             }
-            """.formatted(anchorTriple, anchorTriple, matchFilter);
-        log.info("[MUTATION] deleteAxiom SPARQL for blank node {} (ancestorIri={}): {}", blankNodeId, ancestorIri, sparql);
-        return sparql;
+            """.formatted(escapedRawId);
     }
+
+    private String anonymousOrLegacy(String projectId, MutationOp op, AnonymousAxiomDelete.Kind kind, String classIri,
+                                     java.util.function.Supplier<String> legacy) {
+        UpdateScope scope = UPDATE_SCOPE.get();
+        if (scope != null && scope.patcherFirst() || op.value() == null || op.value().isBlank() || classIri == null || classIri.isBlank()) {
+            return legacy.get();
+        }
+        return new AnonymousAxiomDelete(datasetService).deleteSparql(projectId, classIri, kind, op.value(),
+                scope == null ? null : scope.graphUri());
+    }
+
+    private String deleteAnonymousAxiom(String projectId, MutationOp op) {
+        boolean gca = "GeneralClassAxiom".equals(op.axiomType())
+                || op.axiomType() == null && op.value() != null && op.value().contains(" SubClassOf ");
+        return anonymousOrLegacy(projectId, op, gca ? AnonymousAxiomDelete.Kind.GENERAL_CLASS_AXIOM
+                : AnonymousAxiomDelete.Kind.SUB_CLASS_OF, op.ancestorIri(), () -> buildDeleteBlankNodeAxiomSparql(op.iri()));
+    }
+
+    record UpdateScope(String graphUri, boolean patcherFirst) {}
+
+    private static final ThreadLocal<UpdateScope> UPDATE_SCOPE = new ThreadLocal<>();
 
     private String buildDeleteComplexExpressionSparql(String classIri, String bnodeId, String axiomType) {
         log.info("[MUTATION] buildDeleteComplexExpressionSparql called:");
@@ -1936,6 +1950,7 @@ public class OntologyMutationService {
             }
             WHERE {
               <%s> %s ?expr .
+              FILTER(isBlank(?expr))
               ?expr ?exprProp ?exprValue .
               OPTIONAL {
                 ?expr ?listProp ?list .

@@ -153,7 +153,7 @@ public class OntologySessionService {
             }
         }
 
-        OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+        OWLOntologyManager manager = tolerantManager();
         OWLOntology ontology = loadOntology(projectId, userId, manager);
         log.info("Loaded ontology for {} ({} axioms, userId={}, reasoner={})",
                 projectId, ontology.getAxiomCount(), userId, effectiveType);
@@ -204,7 +204,7 @@ public class OntologySessionService {
                     ontologyCache.endUse(cached.get());
                 }
             }
-            OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+            OWLOntologyManager manager = tolerantManager();
             OWLOntology ontology = loadOntology(projectId, null, manager);
             ontologyCache.putAndBeginUse(projectId, revision, tripleCount, manager, ontology);
             try {
@@ -287,7 +287,7 @@ public class OntologySessionService {
 
     static OWLOntology propertyHierarchyInput(OWLOntology source) {
         try {
-            OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+            OWLOntologyManager manager = tolerantManager();
             OWLOntology target = manager.createOntology();
             manager.addAxioms(target, source.getAxioms().stream()
                     .filter(axiom -> axiom.isOfType(AxiomType.DECLARATION, AxiomType.OBJECT_PROPERTY_DOMAIN,
@@ -351,7 +351,7 @@ public class OntologySessionService {
     }
 
     public OWLOntology loadForParse(String projectId, String userId) {
-        OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+        OWLOntologyManager manager = tolerantManager();
         return editorClient.loadOntologyStream(projectId, userId, in -> {
             try {
                 StreamDocumentSource source = new StreamDocumentSource(
@@ -451,4 +451,12 @@ public class OntologySessionService {
             }
         }
     }
+    private static OWLOntologyManager tolerantManager() {
+        OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+        manager.setOntologyLoaderConfiguration(manager.getOntologyLoaderConfiguration()
+                .setMissingImportHandlingStrategy(org.semanticweb.owlapi.model.MissingImportHandlingStrategy.SILENT)
+                .setConnectionTimeout(5000));
+        return manager;
+    }
+
 }

@@ -536,7 +536,8 @@ public class AuthController {
             ));
         }
 
-        String verificationToken = UUID.randomUUID().toString();
+        String verificationToken = user.getVerificationToken() != null && !user.isVerificationTokenExpired()
+                ? user.getVerificationToken() : UUID.randomUUID().toString();
         user.setVerificationToken(verificationToken);
         user.setVerificationTokenExpiry(LocalDateTime.now().plusHours(24));
         userRepository.save(user);

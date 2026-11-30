@@ -22,7 +22,8 @@ interface PropertyAssertionDialogProps {
   
   // Callbacks
   onConfirm: (data: { 
-    propertyLabel: string; 
+    propertyLabel: string;
+    propertyIri?: string;
     targetLabel: string; 
     isObjectProperty: boolean;
     language?: string;
@@ -104,6 +105,7 @@ const PropertyAssertionDialog: React.FC<PropertyAssertionDialogProps> = ({
 
   // Handle manual input changes for legacy support
   const handlePropertyChange = (val: string) => {
+    setSelectedNode(null);
     setPropertyLabel(val);
     if (onChange) onChange({ propertyLabel: val, targetLabel, isObjectProperty });
   };
@@ -115,6 +117,7 @@ const PropertyAssertionDialog: React.FC<PropertyAssertionDialogProps> = ({
 
   const handleConfirm = () => {
     onConfirm({
+      propertyIri: selectedNode?.id,
       propertyLabel,
       targetLabel,
       isObjectProperty,
@@ -207,7 +210,7 @@ const PropertyAssertionDialog: React.FC<PropertyAssertionDialogProps> = ({
               />
               {propertySuggestions.length > 0 && (
                 <datalist id="prop-suggestions">
-                  {propertySuggestions.map(s => <option key={s.value} value={s.label} />)}
+                  {propertySuggestions.map(s => <option key={s.value} value={s.value} label={s.label} />)}
                 </datalist>
               )}
             </div>
@@ -233,7 +236,7 @@ const PropertyAssertionDialog: React.FC<PropertyAssertionDialogProps> = ({
                     placeholder="Enter individual name"
                   />
                   <datalist id="target-suggestions">
-                    {targetSuggestions.map(s => <option key={s.value} value={s.label} />)}
+                    {targetSuggestions.map(s => <option key={s.value} value={s.value} label={s.label} />)}
                   </datalist>
                 </div>
               ) : (

@@ -813,6 +813,7 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
                   filler: editorInitialRestrictionData.fillerIri!,
                   cardinality: editorInitialRestrictionData.cardinality,
                   isData: editorInitialRestrictionData.type === 'dataRestriction',
+                  definition: editorExistingValue,
                 },
               }
             : { iri: editorExistingId };
@@ -1157,7 +1158,7 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
             axiom.propertyIri,
             axiom.restrictionType as "some" | "only" | "min" | "max" | "exactly",
             axiom.fillerIri,
-            restrictionCardinality,
+            restrictionCardinality, axiom.definition,
           );
         } else {
           await ontologyMutationService.deleteObjectRestriction(
@@ -1167,7 +1168,7 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
             axiom.propertyIri,
             axiom.restrictionType as "some" | "only" | "min" | "max" | "exactly" | "value",
             axiom.fillerIri,
-            restrictionCardinality,
+            restrictionCardinality, axiom.definition,
           );
         }
         await new Promise((resolve) => setTimeout(resolve, 300));
@@ -1732,7 +1733,8 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
         ? classDetails?.anonymousAncestorAxioms
         : classDetails?.generalClassAxioms;
       const definition = (axiomList || []).find((a: Axiom) => a.id === axiomId)?.definition;
-      await ontologyMutationService.deleteAxiom(projectId, axiomId, ancestorIri || item.id, definition);
+      await ontologyMutationService.deleteAxiom(projectId, axiomId, ancestorIri || item.id, definition,
+        ancestorIri ? "SubClassOf" : "GeneralClassAxiom");
       await new Promise((resolve) => setTimeout(resolve, 500));
       await loadClassDetails(undefined, true);
     } catch (error) {
@@ -1752,7 +1754,7 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
     try {
       if (editingGCAId) {
         const existingDefinition = classDetails?.generalClassAxioms?.find((a: Axiom) => a.id === editingGCAId)?.definition;
-        await ontologyMutationService.deleteAxiom(projectId, editingGCAId, item.id, existingDefinition);
+        await ontologyMutationService.deleteAxiom(projectId, editingGCAId, item.id, existingDefinition, "GeneralClassAxiom");
         await new Promise((resolve) => setTimeout(resolve, 300));
       }
       const superIri = findClassIriByLabelOrIri(superExpr, classHierarchy) || superExpr;

@@ -49,6 +49,10 @@ const SignupForm = ({ onToggleForm, prefillEmail, onBackToInvitation, deployment
         setSuccessMessage('');
         
         // Validate password
+        if (username.includes('@')) {
+            setError("Username cannot contain '@'. Use a short name; your email goes in the email field.");
+            return;
+        }
         const passwordError = validatePassword(password);
         if (passwordError) {
             setError(passwordError);

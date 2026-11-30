@@ -343,6 +343,7 @@ const IndividualEditor: React.FC<{
   };
 
   const handleAddAssertion = async (data?: {
+    propertyIri?: string;
     propertyLabel: string; 
     targetLabel: string; 
     isObjectProperty: boolean;
@@ -359,11 +360,11 @@ const IndividualEditor: React.FC<{
     
     // Build proper IRIs from the input
     const baseIri = item.id.substring(0, item.id.lastIndexOf('#') + 1) || 'http://example.com/onto#';
-    const propertyIri = propLabel.startsWith('http') 
+    const propertyIri = data?.propertyIri ?? (/^[a-z][a-z0-9+.-]*:/i.test(propLabel)
       ? propLabel 
-      : `${baseIri}${propLabel.replace(/\s+/g, '_')}`;
+      : `${baseIri}${propLabel.replace(/\s+/g, '_')}`);
     const targetIri = isObjProp 
-      ? (targetLabel.startsWith('http') 
+      ? (/^[a-z][a-z0-9+.-]*:/i.test(targetLabel)
         ? targetLabel 
         : `${baseIri}${targetLabel.replace(/\s+/g, '_')}`)
       : targetLabel;

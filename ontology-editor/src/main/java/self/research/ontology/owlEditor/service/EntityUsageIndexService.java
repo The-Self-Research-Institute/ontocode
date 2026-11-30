@@ -35,6 +35,7 @@ public class EntityUsageIndexService {
 
     public Optional<List<Map<String, String>>> getUsage(String projectId, String entityIri) {
         return repo.findByProjectIdAndEntityIri(projectId, entityIri)
+                .filter(document -> document.getRevision() == revisionService.getRevision(projectId))
                 .map(EntityUsageDocument::getUsages);
     }
 
@@ -74,6 +75,9 @@ public class EntityUsageIndexService {
             buildInstanceUsages(projectId, byEntity);
             buildAnnotationRefUsages(projectId, byEntity);
 
+            buildMembershipUsages(projectId, byEntity);
+            buildClassAnnotationUsages(projectId, byEntity);
+            if (revisionService.getRevision(projectId) != revision) return;
             List<EntityUsageDocument> docs = new ArrayList<>();
             for (Map.Entry<String, List<Map<String, String>>> entry : byEntity.entrySet()) {
                 docs.add(new EntityUsageDocument(projectId, entry.getKey(), revision, entry.getValue()));
@@ -103,13 +107,11 @@ public class EntityUsageIndexService {
                 if (parent == null || child == null) continue;
 
                 out.computeIfAbsent(parent, k -> new ArrayList<>())
-                   .add(entry("subclass", child, label(sol, "childLabel", child), "SubClassOf this"));
+                   .add(entry("subclass", child, label(sol, "childLabel", child), "SubClassOf " + parent));
 
                 out.computeIfAbsent(child, k -> new ArrayList<>())
                    .add(entry("superclass", parent, localName(parent), "SuperClassOf"));
             }
-        } catch (Exception e) {
-            log.warn("[UsageIndex] subclass batch failed: {}", e.getMessage());
         }
     }
 
@@ -128,7 +130,7 @@ public class EntityUsageIndexService {
                 BIND("qualified" AS ?rtype)
               } UNION {
                 ?r owl:hasValue ?entity ; owl:onProperty ?onProp .
-                BIND("value" AS ?rtype)
+                BIND("hasValue" AS ?rtype)
               }
               FILTER(isIRI(?entity))
               {
@@ -147,10 +149,12 @@ public class EntityUsageIndexService {
               OPTIONAL { ?onProp rdfs:label ?propLabel }
               OPTIONAL { ?ownerClass rdfs:label ?ownerLabel }
             }
-            LIMIT 200000
+            LIMIT 200001
             """;
         try (TupleQueryResult rs = datasetService.execSelect(projectId, q)) {
+            int count = 0;
             while (rs.hasNext()) {
+                if (++count > 200000) throw new IllegalStateException("Usage index limit exceeded; live lookup required");
                 BindingSet sol = rs.next();
                 String entity = iri(sol, "entity");
                 String owner = iri(sol, "ownerClass");
@@ -163,8 +167,6 @@ public class EntityUsageIndexService {
                 out.computeIfAbsent(entity, k -> new ArrayList<>())
                    .add(entry("restriction", owner, ownerLabel, context));
             }
-        } catch (Exception e) {
-            log.warn("[UsageIndex] restriction batch failed: {}", e.getMessage());
         }
     }
 
@@ -187,8 +189,6 @@ public class EntityUsageIndexService {
                 out.computeIfAbsent(b, k -> new ArrayList<>())
                    .add(entry("equivalent", a, localName(a), "EquivalentClass"));
             }
-        } catch (Exception e) {
-            log.warn("[UsageIndex] equivalent batch failed: {}", e.getMessage());
         }
     }
 
@@ -211,8 +211,6 @@ public class EntityUsageIndexService {
                 out.computeIfAbsent(b, k -> new ArrayList<>())
                    .add(entry("disjoint", a, localName(a), "DisjointWith"));
             }
-        } catch (Exception e) {
-            log.warn("[UsageIndex] disjoint batch failed: {}", e.getMessage());
         }
     }
 
@@ -237,8 +235,6 @@ public class EntityUsageIndexService {
                 out.computeIfAbsent(cls, k -> new ArrayList<>())
                    .add(entry(role, prop, propLabel, role.equals("domain") ? "Domain of property" : "Range of property"));
             }
-        } catch (Exception e) {
-            log.warn("[UsageIndex] domain/range batch failed: {}", e.getMessage());
         }
     }
 
@@ -250,10 +246,12 @@ public class EntityUsageIndexService {
               FILTER(?cls != owl:NamedIndividual && ?cls != owl:Class)
               OPTIONAL { ?ind rdfs:label ?indLabel }
             }
-            LIMIT 100000
+            LIMIT 100001
             """;
         try (TupleQueryResult rs = datasetService.execSelect(projectId, q)) {
+            int count = 0;
             while (rs.hasNext()) {
+                if (++count > 100000) throw new IllegalStateException("Usage index limit exceeded; live lookup required");
                 BindingSet sol = rs.next();
                 String cls = iri(sol, "cls");
                 String ind = iri(sol, "ind");
@@ -261,8 +259,6 @@ public class EntityUsageIndexService {
                 out.computeIfAbsent(cls, k -> new ArrayList<>())
                    .add(entry("instance", ind, label(sol, "indLabel", ind), "Individual of this class"));
             }
-        } catch (Exception e) {
-            log.warn("[UsageIndex] instance batch failed: {}", e.getMessage());
         }
     }
 
@@ -273,14 +269,16 @@ public class EntityUsageIndexService {
               ?subject ?prop ?entity .
               FILTER(isIRI(?entity) && isIRI(?subject))
               { ?prop a owl:AnnotationProperty . }
-              UNION { VALUES ?prop { rdfs:seeAlso rdfs:isDefinedBy } }
+              UNION { VALUES ?prop { rdfs:label rdfs:comment rdfs:seeAlso rdfs:isDefinedBy } }
               OPTIONAL { ?subject rdfs:label ?subjectLabel }
               OPTIONAL { ?prop rdfs:label ?propLabel }
             }
-            LIMIT 100000
+            LIMIT 100001
             """;
         try (TupleQueryResult rs = datasetService.execSelect(projectId, q)) {
+            int count = 0;
             while (rs.hasNext()) {
+                if (++count > 100000) throw new IllegalStateException("Usage index limit exceeded; live lookup required");
                 BindingSet sol = rs.next();
                 String entity = iri(sol, "entity");
                 String subject = iri(sol, "subject");
@@ -290,8 +288,57 @@ public class EntityUsageIndexService {
                 out.computeIfAbsent(entity, k -> new ArrayList<>())
                    .add(entry("annotation", subject, label(sol, "subjectLabel", subject), "Annotation: " + propLabel));
             }
-        } catch (Exception e) {
-            log.warn("[UsageIndex] annotation ref batch failed: {}", e.getMessage());
+        }
+    }
+
+    private void buildMembershipUsages(String projectId, Map<String, List<Map<String, String>>> out) {
+        String query = PREFIXES + """
+                SELECT DISTINCT ?entity ?owner ?ownerLabel ?type WHERE {
+                  VALUES (?relation ?type) { (owl:unionOf "union") (owl:intersectionOf "intersection") }
+                  ?owner ?relation ?list .
+                  ?list rdf:rest*/rdf:first ?entity .
+                  FILTER(isIRI(?owner) && isIRI(?entity))
+                  OPTIONAL { ?owner rdfs:label ?ownerLabel }
+                }
+                LIMIT 100001
+                """;
+        try (TupleQueryResult rows = datasetService.execSelect(projectId, query)) {
+            int count = 0;
+            while (rows.hasNext()) {
+                if (++count > 100000) throw new IllegalStateException("Usage index limit exceeded; live lookup required");
+                BindingSet row = rows.next();
+                String owner = iri(row, "owner");
+                String type = row.getValue("type").stringValue();
+                out.computeIfAbsent(iri(row, "entity"), key -> new ArrayList<>())
+                        .add(entry(type, owner, label(row, "ownerLabel", owner), "Member of " + type));
+            }
+        }
+    }
+
+    private void buildClassAnnotationUsages(String projectId, Map<String, List<Map<String, String>>> out) {
+        String query = PREFIXES + """
+                SELECT DISTINCT ?entity ?prop ?value ?propLabel WHERE {
+                  ?entity ?prop ?value .
+                  FILTER(isIRI(?entity) && (isIRI(?value) || isLiteral(?value)) && ?prop != rdf:type)
+                  { ?prop a owl:AnnotationProperty }
+                  UNION { VALUES ?prop { rdfs:label rdfs:comment rdfs:seeAlso rdfs:isDefinedBy } }
+                  OPTIONAL { ?prop rdfs:label ?propLabel }
+                }
+                LIMIT 100001
+                """;
+        try (TupleQueryResult rows = datasetService.execSelect(projectId, query)) {
+            int count = 0;
+            while (rows.hasNext()) {
+                if (++count > 100000) throw new IllegalStateException("Usage index limit exceeded; live lookup required");
+                BindingSet row = rows.next();
+                String entity = iri(row, "entity");
+                String prop = iri(row, "prop");
+                String value = row.getValue("value").stringValue();
+                String preview = value.length() > 100 ? value.substring(0, 97) + "..." : value;
+                var annotation = entry("annotation_on_class", entity, label(row, "propLabel", prop), preview);
+                annotation.put("annotationProperty", prop);
+                out.computeIfAbsent(entity, key -> new ArrayList<>()).add(annotation);
+            }
         }
     }
 
