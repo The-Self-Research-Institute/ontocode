@@ -331,6 +331,10 @@ const buildDegreeMap = (edges: OntologyEdge[]): Map<string, number> => {
   return map;
 };
 
+const MAX_LAYOUT_COORD = 1e6;
+const isSaneLayoutPoint = (p?: { x?: number | null; y?: number | null } | null): p is { x: number; y: number } =>
+  !!p && Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x as number) < MAX_LAYOUT_COORD && Math.abs(p.y as number) < MAX_LAYOUT_COORD;
+
 const GRAPH_DEBUG = typeof window !== 'undefined' && window.localStorage?.getItem('ontocode.graphView.debug') === 'true';
 const graphLog = (...args: unknown[]) => {
   if (GRAPH_DEBUG) console.log(...args);
@@ -2064,14 +2068,14 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       }
       const sizedNode = { ...node, size: baseSize };
       const saved = savedPositions.get(node.id);
-      if (saved) {
+      if (isSaneLayoutPoint(saved)) {
         return { ...sizedNode, x: saved.x, y: saved.y };
       }
 
       if (hasSavedPositions) {
         const parentEdge = allEdges.find(e => e.from === node.id && (e.type === 'subClassOf' || e.type === 'subPropertyOf' || e.type === 'instanceOf'));
         const parentPos = parentEdge ? savedPositions.get(parentEdge.to) : undefined;
-        if (parentPos) {
+        if (isSaneLayoutPoint(parentPos)) {
           const angle = Math.random() * Math.PI * 2;
           const dist = 80 + Math.random() * 60;
           return { ...sizedNode, x: parentPos.x + Math.cos(angle) * dist, y: parentPos.y + Math.sin(angle) * dist };
@@ -2251,7 +2255,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       } else {
         d3Nodes.forEach(node => {
           const saved = nodePositionsRef.current.get(node.id);
-          if (!saved) return;
+          if (!isSaneLayoutPoint(saved)) return;
           node.x = saved.x;
           node.y = saved.y;
         });
@@ -2816,7 +2820,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             const dn = dx * dx + dy * dy;
             if ((dw * dw) / theta2 < dn) {
               if (dn && dn < chargeDist2) {
-                const k = quad.charge / dn;
+                const k = quad.charge / Math.max(dn, 1);
                 st.px -= dx * k;
                 st.py -= dy * k;
               }
@@ -2826,7 +2830,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
               let leaf: any = quad;
               do {
                 if (leaf.data !== node) {
-                  const k = (chargeFor(leaf.data) * alpha) / dn;
+                  const k = (chargeFor(leaf.data) * alpha) / Math.max(dn, 1);
                   st.px -= dx * k;
                   st.py -= dy * k;
                 }
@@ -4504,7 +4508,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
           }
 
           simNodes.forEach(n => {
-            if (n.x != null && n.y != null) {
+            if (isSaneLayoutPoint(n)) {
               nodePositionsRef.current.set(n.id, { x: n.x, y: n.y });
             }
           });
@@ -5204,9 +5208,18 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     return () => clearTimeout(timer);
   }, [focusedNodeId, focusedNodeIds, webglActive, glideToNodeIds, requestViewportFitAfterBulkExpand]);
 
+  const zoomFromTreeRef = useRef(false);
   useEffect(() => {
-    if (visualizationType !== 'vowl' || selectedNodes.size === 0 || !gRef.current) return;
-    if (focusedNodeId || vowlOptions.isolateOnSelect) return;
+    if (selectedNodes.size === 0 || !gRef.current) return;
+    const fromTree = zoomFromTreeRef.current;
+    zoomFromTreeRef.current = false;
+    if (visualizationType === 'ontograph') {
+      if (!fromTree) return;
+      const treeIds = new Set<string>(selectedNodes);
+      const treeTimer = setTimeout(() => glideToNodeIds(treeIds, 1.2), 120);
+      return () => clearTimeout(treeTimer);
+    }
+    if (visualizationType !== 'vowl' || focusedNodeId) return;
     const ids = new Set<string>(selectedNodes);
     d3.select(gRef.current).selectAll('.edge-path').each((d: any) => {
       if (!d) return;
@@ -5365,13 +5378,13 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       };
     });
     
-    if (showHierarchyDialog && parentIds.length > 0) {
+    if (parentIds.length > 0) {
       const topmostParent = allNodes.find(n => n.id === parentIds[0]);
       if (topmostParent) {
         setHierarchyRootNode(topmostParent);
       }
     }
-  }, [allNodes, allEdges, showHierarchyDialog, updateHierarchyState]);
+  }, [allNodes, allEdges, updateHierarchyState]);
 
   const handleSearch = useCallback((query: string, depth: number = searchFilterDepth, mode: 'dim' | 'hide' = searchFilterMode) => {
     if (!query.trim()) {
@@ -7764,6 +7777,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             selectedNode={selectedNodeInfo}
             onNodeSelect={(node) => {
               if (node) {
+                zoomFromTreeRef.current = true;
                 setSelectedNodes(new Set([node.id]));
                 setSelectedNodeInfo(node);
 
