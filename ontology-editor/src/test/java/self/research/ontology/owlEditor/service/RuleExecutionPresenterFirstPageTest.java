@@ -74,6 +74,23 @@ class RuleExecutionPresenterFirstPageTest {
     }
 
     @Test
+    void onlyFactsAboutWhatARuleConcludesCountAsRuleFacts() throws Exception {
+        OWLClass person = factory.getOWLClass(IRI.create("urn:t#Person"));
+        OWLClass adult = factory.getOWLClass(IRI.create("urn:t#Adult"));
+        var x = factory.getSWRLVariable(IRI.create("urn:t#x"));
+        var ontology = OWLManager.createOWLOntologyManager().createOntology();
+        ontology.getOWLOntologyManager().addAxiom(ontology, factory.getSWRLRule(
+                Set.of(factory.getSWRLClassAtom(person, x)), Set.of(factory.getSWRLClassAtom(adult, x))));
+        OWLAxiom ruleFact = factory.getOWLClassAssertionAxiom(adult, factory.getOWLNamedIndividual(IRI.create("urn:t#a")));
+        OWLAxiom otherFact = conclusions(1).get(0);
+        List<DerivedFact> derived = List.of(new DerivedFact(ruleFact, Origin.RULE_ENGINE, 1),
+                new DerivedFact(otherFact, Origin.RULE_ENGINE, 1));
+        var full = RuleExecutionPresenter.partition(List.of(ruleFact, otherFact), Set.of());
+
+        assertEquals(Set.of(ruleFact), RuleExecutionPresenter.ruleConclusions(full, derived, ontology));
+    }
+
+    @Test
     void structureFillsTheRoomLeftByFewConclusions() {
         RuleExecutionPresenter.Full full = new RuleExecutionPresenter.Full(conclusions(10), structure(100), 0);
 

@@ -79,6 +79,26 @@ class RuleExecutionTest {
     }
 
     @Test
+    void nativeRuleCanMatchAnInferredTransitiveFact() throws Exception {
+        OWLOntology ontology = inline("""
+                Declaration(Class(:Reached))
+                Declaration(ObjectProperty(:partOf))
+                Declaration(NamedIndividual(:a))
+                Declaration(NamedIndividual(:b))
+                Declaration(NamedIndividual(:c))
+                TransitiveObjectProperty(:partOf)
+                ObjectPropertyAssertion(:partOf :a :b)
+                ObjectPropertyAssertion(:partOf :b :c)
+                DLSafeRule(Body(ObjectPropertyAtom(:partOf :a Variable(:y))) Head(ClassAtom(:Reached Variable(:y))))
+                """);
+
+        RuleExecutionResult result = run(ontology, null);
+
+        assertEquals(Status.COMPLETED, result.status());
+        assertTrue(derives(result, "ClassAssertion(<http://example.org/rc#Reached> <http://example.org/rc#c>)"));
+    }
+
+    @Test
     void nativeRuleCanUseASuperPropertyOfAChainResult() throws Exception {
         var ontology = chainAliasFixture("""
                 SubObjectPropertyOf(:grandparent :middle)

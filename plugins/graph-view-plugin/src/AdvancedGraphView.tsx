@@ -1604,7 +1604,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         n.type === 'class' && !isExternalNode(n) && n.label !== 'Thing'
       );
       
-      const isDark = false;
+      const isDark = isDarkTheme;
       
       if (hasThing) legend.push({ name: 'Thing', type: 'node', nodeType: 'class', color: isDark ? '#374151' : '#ffffff' });
       if (externalClasses.length > 0) legend.push({ name: `External Class (${externalClasses.length})`, type: 'node', nodeType: 'class', color: isDark ? '#60a5fa' : '#36c' });
@@ -1827,7 +1827,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     const renderNodes = vowlGraph ? vowlGraph.nodes : filteredNodes;
     const renderEdges = vowlGraph ? vowlGraph.edges : filteredEdges;
 
-    const effectiveDark = visualizationType === 'vowl' ? false : isDarkTheme;
+    const effectiveDark = isDarkTheme;
 
     const isLargeGraph = renderNodes.length > LARGE_GRAPH_THRESHOLD;
 
@@ -1871,7 +1871,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         setSelectedNodeInfo(null);
         g.selectAll('.node').classed('highlighted', false);
       });
-    svg.style('background', (visualizationType === 'vowl' ? '#ecf0f1' : '') as string);
+    svg.style('background', (visualizationType === 'vowl' ? (isDarkTheme ? '#111827' : '#ecf0f1') : '') as string);
     const g = d3.select(gRef.current);
 
     const width = svgRef.current.clientWidth;
@@ -1922,7 +1922,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         .attr('fill', vowlArrowFill);
     });
 
-    const canvasBg = visualizationType === 'vowl' ? '#ecf0f1' : (isDark ? '#111827' : '#ffffff');
+    const canvasBg = visualizationType === 'vowl' && !isDark ? '#ecf0f1' : (isDark ? '#111827' : '#ffffff');
     const appendArrowMarker = (
       id: string,
       color: string,
@@ -4025,7 +4025,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             const t = d.type;
             if (t === 'class' || t === 'setOperator') {
               const isThingNode = d.label === 'Thing' || isThingIri(d.id);
-              return isThingNode ? '#111111' : '#ffffff';
+              return isThingNode ? (effectiveDark ? '#f2f4f7' : '#111111') : '#ffffff';
             }
             if (t === 'individual') return '#111111';
             if (t === 'datatype') return '#111111';
@@ -4038,7 +4038,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         if (visualizationType === 'spatial3d') {
           return '#ffffff';
         }
-        return '#333';
+        return effectiveDark ? '#e7e9f0' : '#333';
       })
       .attr('stroke', d => {
         if (visualizationType === 'spatial3d') return 'rgba(0,0,0,0.75)';
@@ -4212,7 +4212,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         .attr('dy', d => (d.size || settings.nodeSize) * 2 + 12)
         .attr('text-anchor', 'middle')
         .attr('font-size', 9)
-        .attr('fill', '#374151')
+        .attr('fill', effectiveDark ? '#cbd5e1' : '#374151')
         .attr('font-weight', '500')
         .text(d => {
           const kind = (d as any).metadata?.setOperator;

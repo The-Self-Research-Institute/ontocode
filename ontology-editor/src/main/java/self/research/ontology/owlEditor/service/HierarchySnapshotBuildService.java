@@ -34,6 +34,9 @@ public class HierarchySnapshotBuildService {
     @Value("${ontocode.hierarchy.snapshot.enabled:true}")
     private boolean snapshotEnabled;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.beans.factory.ObjectProvider<SparqlDatasetService> datasetServiceProvider;
+
     public HierarchySnapshotBuildService(StorageManager storageManager,
                                          HierarchySnapshotBuilder snapshotBuilder,
                                          OntologyMetricsComputer metricsComputer,
@@ -89,6 +92,9 @@ public class HierarchySnapshotBuildService {
 
             OWLFormatConverter.blockRemoteImports(manager);
             ontology = manager.loadOntologyFromOntologyDocument(SharedFileDocumentSource.of(path));
+            if (datasetServiceProvider != null) {
+                ImportGraphAxioms.mergeInto(ontology, datasetServiceProvider.getIfAvailable(), projectId);
+            }
             reasoner = new StructuralReasonerFactory().createNonBufferingReasoner(ontology);
             reasoner.precomputeInferences();
 

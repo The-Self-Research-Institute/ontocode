@@ -271,7 +271,7 @@ public class ReasonerController {
             log.info("Attempting to load ontology from Fuseki for project: {}", projectId);
             tempFile = Files.createTempFile("reasoner-" + projectId + "-", ".nt");
             try (OutputStream out = Files.newOutputStream(tempFile)) {
-                datasetService.exportDatasetToStream(projectId, RDFFormat.NTRIPLES, out);
+                datasetService.exportDatasetWithImportsToStream(projectId, null, RDFFormat.NTRIPLES, out);
             }
             long tempBytes = Files.size(tempFile);
             log.info("Streamed ontology to temp file: {} bytes", tempBytes);
@@ -1875,7 +1875,9 @@ public class ReasonerController {
     ) {
         long started = System.currentTimeMillis();
         try {
-            String resolvedUserId = resolveUserId(projectId, userId, request);
+            String resolvedUserId = draft
+                    ? self.research.ontology.owlEditor.service.RequestActor.forScope(request, userId, true)
+                    : resolveUserId(projectId, userId, request);
             boolean isDraft = draft && resolvedUserId != null && !resolvedUserId.isBlank();
             String draftUserId = isDraft ? resolvedUserId : null;
             OWLOntology ontology = isDraft ? loadDraftOntology(projectId, draftUserId) : loadOntology(projectId);
@@ -1894,7 +1896,7 @@ public class ReasonerController {
             boolean attributionComplete = result.derived().stream().noneMatch(
                     fact -> fact.origin() == RuleExecutionResult.Origin.UNDETERMINED);
             Set<OWLAxiom> ruleConclusions = attributionComplete
-                    ? RuleExecutionPresenter.ruleConclusions(full, result.derived()) : null;
+                    ? RuleExecutionPresenter.ruleConclusions(full, result.derived(), ontology) : null;
             if (ruleConclusions != null && !ruleConclusions.isEmpty()) {
                 full = new RuleExecutionPresenter.Full(
                         full.conclusions().stream().sorted(java.util.Comparator.comparing(axiom ->

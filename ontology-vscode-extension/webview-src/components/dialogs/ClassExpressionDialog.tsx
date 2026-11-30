@@ -1333,9 +1333,15 @@ const localName = (iri: string): string => {
                     <div
                       key={dt}
                       onClick={() => setDatatype(dt)}
-                      className={`flex items-center gap-2 px-3 py-1.5 cursor-pointer transition-colors text-sm border-b border-gray-100 ${
-                        datatype === dt ? 'bg-red-50 font-semibold' : 'hover:bg-gray-50'
+                      className={`flex items-center gap-2 px-3 py-1.5 cursor-pointer transition-colors text-sm border-b ${
+                        datatype === dt ? 'font-semibold' : 'hover:bg-[var(--hover-overlay)]'
                       }`}
+                      style={{
+                        borderColor: 'var(--divider)',
+                        color: 'var(--text-primary)',
+                        background: datatype === dt ? 'var(--selected-bg)' : undefined,
+                        boxShadow: datatype === dt ? 'inset 3px 0 0 var(--accent)' : undefined,
+                      }}
                     >
                       <span className={`w-3.5 h-3.5 rounded-sm border flex-shrink-0 ${
                         datatype === dt ? 'bg-red-600 border-red-700' : 'bg-red-400 border-red-600'

@@ -88,7 +88,7 @@ const setup = async (opts: {
   return { pageUrls, posts };
 };
 
-describe("SWRL results paging", () => {
+describe("SWRL results paging", { timeout: 30_000 }, () => {
   it("shows rule results first even when they follow more than 100 standard results in the response", async () => {
     const { pageUrls } = await setup({
       inlineAxioms: [

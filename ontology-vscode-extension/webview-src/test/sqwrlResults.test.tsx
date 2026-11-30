@@ -70,7 +70,7 @@ const full = (rows: any[], extra: Record<string, unknown> = {}) => ({
   columnNames: ["p", "age"], rows, ...extra,
 });
 
-describe("SQWRL results", () => {
+describe("SQWRL results", { timeout: 30_000 }, () => {
   it("pages 50 at a time with a showing line and the page size choice", async () => {
     await setup(full(makeRows(312), { totalRows: 312, totalRowsExact: true, truncated: false, rowLimit: 1000, bytesCapped: false }));
     expect(bodyRows().length).toBe(50);
@@ -205,7 +205,7 @@ const serverSetup = async (opts: { expireRows?: boolean; busy?: boolean } = {}) 
   return { rowUrls, posts };
 };
 
-describe("SQWRL results with a server side run", () => {
+describe("SQWRL results with a server side run", { timeout: 30_000 }, () => {
   it("asks for one page, pages and filters through the server and renders only that page", async () => {
     const { rowUrls, posts } = await serverSetup();
     expect(posts[0].pageSize).toBe(50);

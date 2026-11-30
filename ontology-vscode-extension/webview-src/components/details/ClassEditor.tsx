@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import ClassUsageTab from './ClassUsageTab';
 import { Plus, Trash2, ExternalLink, AlertCircle, Edit3, User } from 'lucide-react';
 import { Panel, AnnotationsDisplay, AxiomSubsection, CollaboratorPresenceBar } from './common';
+import { annotationLiteralsOf } from '../../utils/annotationLiterals';
 import { ClassExpressionDialog, MultiClassSelectorDialog, MultiPropertySelectorDialog, IRIEditorDialog, IndividualSelectorDialog, RestrictionData } from '../dialogs';
 import GCIEditorDialog from '../dialogs/GCIEditorDialog';
 import expressionService from '../../services/expressionService';
@@ -1919,6 +1920,7 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
             <div className="bg-white border border-t-0 border-gray-200 rounded-b-sm">
               <AnnotationsDisplay
                 annotations={displayAnnotations}
+                literals={annotationLiteralsOf(item)}
                 onDelete={onDeleteAnnotation}
                 onEdit={onEditAnnotation}
                 isViewOnly={isViewOnly}

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Plus, Tag, Edit3, Search } from 'lucide-react';
 import { AnnotationsDisplay, MultiSelectSection, CollaboratorPresenceBar } from './common';
+import { annotationLiteralsOf } from '../../utils/annotationLiterals';
 import { IRIEditorDialog } from '../dialogs';
 import ontologyMutationService from '../../services/ontologyMutationService';
 import { notificationService } from '../../services/notificationService';
@@ -385,6 +386,7 @@ const AnnotationPropertyEditor: React.FC<AnnotationPropertyEditorProps> = ({
             <div className="bg-white border border-t-0 border-gray-200 rounded-b-sm">
               <AnnotationsDisplay
                 annotations={item.annotations}
+                literals={annotationLiteralsOf(item)}
                 onDelete={onDeleteAnnotation}
                 onEdit={onEditAnnotation}
                 isViewOnly={isViewOnly}

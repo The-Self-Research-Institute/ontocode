@@ -98,7 +98,12 @@ public class OwlApiMutationPatcher {
                     }
                 }
                 if (!toRemove.isEmpty()) {
-                    manager.removeAxioms(ontology, toRemove);
+                    Set<OWLAxiom> stored = new HashSet<>();
+                    toRemove.forEach(axiom -> ontology.axiomsIgnoreAnnotations(axiom).forEach(stored::add));
+                    if (stored.isEmpty() && toAdd.isEmpty()) {
+                        return false;
+                    }
+                    manager.removeAxioms(ontology, stored);
                 }
                 if (!toAdd.isEmpty()) {
                     manager.addAxioms(ontology, toAdd);

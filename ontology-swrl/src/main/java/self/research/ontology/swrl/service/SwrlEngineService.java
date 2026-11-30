@@ -776,6 +776,7 @@ public class SwrlEngineService {
                                              long startTime, Timer.Sample sample) throws Exception {
         OWLOntology ontology = fetch(projectId, draftUserId);
         ensureNamespacePrefixes(projectId, ontology);
+        PropertyChainFacts.Outcome chainFacts = PropertyChainFacts.materialize(ontology);
         Set<String> requested = new LinkedHashSet<>(ruleIds);
         List<OntologyRules.Entry> entries = OntologyRules.prepare(ontology,
                 entry -> entry.enabled() && (requested.contains(entry.id()) || requested.contains(entry.name())), true);
@@ -854,16 +855,8 @@ public class SwrlEngineService {
         applyPresentation(result, presented);
         result.setCompletion(skipped.isEmpty() ? "completed" : "completed_with_warnings");
         result.setExecutionMode("selected");
-        warnAboutPropertyChains(ontology, result);
+        chainFacts.describe(result);
         return result;
-    }
-
-    private static void warnAboutPropertyChains(OWLOntology ontology, ExecutionResult result) {
-        if (!ontology.getAxioms(org.semanticweb.owlapi.model.AxiomType.SUB_PROPERTY_CHAIN_OF,
-                org.semanticweb.owlapi.model.parameters.Imports.INCLUDED).isEmpty()) {
-            result.setLimitations(List.of("This run does not infer OWL property-chain facts. Use Execute All for rules that depend on those facts."));
-            result.setCompletion("completed_with_warnings");
-        }
     }
 
     public record RulesExport(String text, List<SkippedRule> skipped, String fingerprint) {
@@ -1399,6 +1392,7 @@ public class SwrlEngineService {
 
         OWLOntology ontology = fetch(projectId, draftUserId);
         ensureNamespacePrefixes(projectId, ontology);
+        PropertyChainFacts.Outcome chainFacts = PropertyChainFacts.materialize(ontology);
         OntologyRules.removeAll(ontology);
         SWRLRuleEngine engine = BuiltInLibraries.createRuleEngine(ontology);
 
@@ -1430,7 +1424,7 @@ public class SwrlEngineService {
         result.setOmittedTrivialCount(0);
         result.setTruncated(truncated);
         result.setExecutionMode("test");
-        warnAboutPropertyChains(ontology, result);
+        chainFacts.describe(result);
         return result;
     }
 

@@ -1143,13 +1143,16 @@ public class OntologyQueryService {
                 """.formatted(propertyIri);
             TupleQueryResult annRs = datasetService.execSelect(projectId, annQuery);
             Map<String, List<String>> annotations = AnnotationValueCollector.newMap();
+            List<Map<String, String>> annotationLiterals = new ArrayList<>();
             while (annRs.hasNext()) {
                 BindingSet annSol = annRs.next();
                 String annProp = resource(annSol, "prop");
                 String annValue = literal(annSol, "value");
                 AnnotationValueCollector.add(annotations, annProp, annValue);
+                AnnotationValueCollector.addLiteral(annotationLiterals, annProp, annSol.getValue("value"));
             }
             dto.setAnnotations(annotations);
+            dto.setAnnotationLiterals(annotationLiterals);
 
             // Fetch property chains (owl:propertyChainAxiom) - up to 5 properties per chain
             String chainQuery = PREFIXES + """
@@ -2769,6 +2772,7 @@ public class OntologyQueryService {
             """.formatted(classIri);
 
         Map<String, List<String>> annotations = AnnotationValueCollector.newMap();
+        List<Map<String, String>> annotationLiterals = new ArrayList<>();
         String label = null;
         try {
             TupleQueryResult annRs = datasetService.execSelect(projectId, annQuery);
@@ -2779,6 +2783,7 @@ public class OntologyQueryService {
                     Value valueNode = sol.getValue("value");
                     String value = valueNode.isLiteral() ? valueNode.stringValue() : valueNode.toString();
                     AnnotationValueCollector.add(annotations, propIri, value);
+                    AnnotationValueCollector.addLiteral(annotationLiterals, propIri, valueNode);
                     if (label == null && propIri.endsWith("#label")) {
                         label = value;
                     }
@@ -2792,6 +2797,7 @@ public class OntologyQueryService {
         }
         result.put("label", label != null ? label : localName(classIri));
         result.put("annotations", annotations);
+        result.put("annotationLiterals", annotationLiterals);
         return result;
     }
 
@@ -3208,6 +3214,7 @@ WHERE {
         // --- Process annotations ---
         TupleQueryResult annRs = annFuture.join();
         Map<String, List<String>> annotations = AnnotationValueCollector.newMap();
+        List<Map<String, String>> annotationLiterals = new ArrayList<>();
         String label = null;
         while (annRs.hasNext()) {
             BindingSet sol = annRs.next();
@@ -3216,6 +3223,7 @@ WHERE {
                 Value valueNode = sol.getValue("value");
                 String value = valueNode.isLiteral() ? valueNode.stringValue() : valueNode.toString();
                 AnnotationValueCollector.add(annotations, propIri, value);
+                AnnotationValueCollector.addLiteral(annotationLiterals, propIri, valueNode);
                 if (label == null && propIri.endsWith("#label")) {
                     label = value;
                 }
@@ -3223,6 +3231,7 @@ WHERE {
         }
         details.put("label", label != null ? label : localName(classIri));
         details.put("annotations", annotations);
+        details.put("annotationLiterals", annotationLiterals);
         
         // --- Process named targets (sub / equiv / disjoint from the merged query) ---
         // Sub and disjoint lists were previously ORDER BY ?label in SPARQL; sort in
@@ -3847,6 +3856,7 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
 
         TupleQueryResult annRs = annFuture.join();
         Map<String, List<String>> annotations = AnnotationValueCollector.newMap();
+        List<Map<String, String>> annotationLiterals = new ArrayList<>();
         String label = null;
         while (annRs.hasNext()) {
             BindingSet sol = annRs.next();
@@ -3855,6 +3865,7 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
                 Value valueNode = sol.getValue("value");
                 String value = valueNode.isLiteral() ? valueNode.stringValue() : valueNode.toString();
                 AnnotationValueCollector.add(annotations, propIri, value);
+                AnnotationValueCollector.addLiteral(annotationLiterals, propIri, valueNode);
                 if (label == null && propIri.endsWith("#label")) {
                     label = value;
                 }
@@ -3862,6 +3873,7 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
         }
         details.put("label", label != null ? label : localName(classIri));
         details.put("annotations", annotations);
+        details.put("annotationLiterals", annotationLiterals);
 
         TupleQueryResult disjointRs = disjointFuture.join();
         List<Map<String, String>> disjointAxioms = new ArrayList<>();
@@ -4259,15 +4271,18 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
             """.formatted(individualIri);
         TupleQueryResult annRs = datasetService.execSelect(projectId, annQuery);
         Map<String, List<String>> annotations = AnnotationValueCollector.newMap();
+        List<Map<String, String>> annotationLiterals = new ArrayList<>();
         while (annRs.hasNext()) {
             BindingSet sol = annRs.next();
             String propIri = resource(sol, "prop");
             if (propIri != null && sol.hasBinding("value")) {
                 String value = sol.getValue("value").stringValue();
                 AnnotationValueCollector.add(annotations, propIri, value);
+                AnnotationValueCollector.addLiteral(annotationLiterals, propIri, sol.getValue("value"));
             }
         }
         details.put("annotations", annotations);
+        details.put("annotationLiterals", annotationLiterals);
         
         // Get property assertions
         String propsQuery = PREFIXES + """

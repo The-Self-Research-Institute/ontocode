@@ -22,6 +22,8 @@ final class PropertyChainInputs {
         Set<OWLObjectProperty> reachable = ontology.axioms(AxiomType.SUB_PROPERTY_CHAIN_OF)
                 .map(chain -> chain.getSuperProperty().getNamedProperty())
                 .collect(Collectors.toCollection(LinkedHashSet::new));
+        ontology.axioms(AxiomType.TRANSITIVE_OBJECT_PROPERTY)
+                .forEach(axiom -> reachable.add(axiom.getProperty().getNamedProperty()));
         if (reachable.isEmpty()) {
             return Set.of();
         }

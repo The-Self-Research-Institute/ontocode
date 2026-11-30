@@ -93,14 +93,14 @@ final class AssistantGraphWriter {
             Model added = new LinkedHashModel(patch.added());
             added.addAll(patch.insertedTrees());
             attachPrefixes(group, group.getTargetPath(), sourceFile, splicedFile, removed, added);
-            long version = reimportPipeline.finishPatch(projectId, group.getTargetPath(), splicedFile, userEmail,
-                    userEmail, removed, added, origin);
-            operationService.markCommitted(operation);
-            seedIndex(sourceFile, patch);
             if (editsTouchPrefixes(group)) {
                 datasetService.captureAndPersistPrefixesFromFile(projectId, splicedFile, group.getTargetPath(),
                         group.isDraft(), group.getDraftUserId());
             }
+            long version = reimportPipeline.finishPatch(projectId, group.getTargetPath(), splicedFile, userEmail,
+                    userEmail, removed, added, origin);
+            operationService.markCommitted(operation);
+            seedIndex(sourceFile, patch);
             perf.mark("patchFinish");
             log.info("[Assistant] Patched {} removed and {} added triples for group {} instead of reimporting",
                     removed.size(), added.size(), group.getId());

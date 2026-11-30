@@ -488,6 +488,18 @@ public class OntologyMutationService {
     );
 
     private String toUpdate(String projectId, MutationOp op) {
+        String update = opUpdate(projectId, op);
+        UpdateScope scope = UPDATE_SCOPE.get();
+        if (update == null || update.isBlank() || !RuleReferenceCleanup.appliesTo(op.type())
+                || scope != null && scope.patcherFirst()) {
+            return update;
+        }
+        String rules = new RuleReferenceCleanup(datasetService).deleteSparql(projectId, op.type(), op.iri(),
+                scope == null ? null : scope.graphUri());
+        return rules.isEmpty() ? update : rules + "\n;\n" + update;
+    }
+
+    private String opUpdate(String projectId, MutationOp op) {
         String type = op.type();
 
         if (!CLASS_IRI_OPS.contains(type)) {
@@ -808,7 +820,7 @@ public class OntologyMutationService {
             };
         } else if (type.equals("addDisjointUnion")) {
             log.info("[MUTATION] Processing addDisjointUnion: iri={}, value={}", op.iri(), op.value());
-            String[] memberIris = op.value() != null ? op.value().split(",") : new String[0];
+            String[] memberIris = listMembers(op.value());
             log.info("[MUTATION] Parsed {} member IRIs", memberIris.length);
             if (memberIris.length < 2) {
                 log.warn("[MUTATION] DisjointUnion requires at least 2 member classes, got {}", memberIris.length);
@@ -825,7 +837,7 @@ public class OntologyMutationService {
             log.info("[MUTATION] Processing deleteDisjointUnion: iri={}, target={}", op.iri(), op.target());
             return buildDeleteDisjointUnionSparql(op.iri(), op.target());
         } else if (type.equals("addHasKey")) {
-            String[] propertyIris = op.value() != null ? op.value().split(",") : new String[0];
+            String[] propertyIris = listMembers(op.value());
             if (propertyIris.length < 1) {
                 log.warn("[MUTATION] HasKey requires at least 1 property");
                 return "";
@@ -834,7 +846,7 @@ public class OntologyMutationService {
         } else if (type.equals("deleteHasKey")) {
             return buildDeleteHasKeySparql(op.iri(), op.target());
         } else if (type.equals("addIntersection")) {
-            String[] memberIris = op.value() != null ? op.value().split(",") : new String[0];
+            String[] memberIris = listMembers(op.value());
             if (memberIris.length < 2) {
                 log.warn("[MUTATION] Intersection requires at least 2 member classes");
                 return "";
@@ -844,7 +856,7 @@ public class OntologyMutationService {
             return buildDeleteComplexExpressionSparql(op.iri(), op.target(), op.axiomType());
         } else if (type.equals("addGCAIntersection")) {
 
-            String[] memberIris = op.value() != null ? op.value().split(",") : new String[0];
+            String[] memberIris = listMembers(op.value());
             if (memberIris.length < 2) {
                 log.warn("[MUTATION] GCA intersection requires at least 2 member classes");
                 return "";
@@ -852,14 +864,14 @@ public class OntologyMutationService {
             return buildGCAIntersectionSparql(op.iri(), memberIris);
         } else if (type.equals("addGCAUnion")) {
 
-            String[] memberIris = op.value() != null ? op.value().split(",") : new String[0];
+            String[] memberIris = listMembers(op.value());
             if (memberIris.length < 2) {
                 log.warn("[MUTATION] GCA union requires at least 2 member classes");
                 return "";
             }
             return buildGCAUnionSparql(op.iri(), memberIris);
         } else if (type.equals("addUnion")) {
-            String[] memberIris = op.value() != null ? op.value().split(",") : new String[0];
+            String[] memberIris = listMembers(op.value());
             if (memberIris.length < 2) {
                 log.warn("[MUTATION] Union requires at least 2 member classes");
                 return "";
@@ -872,7 +884,7 @@ public class OntologyMutationService {
         } else if (type.equals("deleteComplement")) {
             return buildDeleteComplexExpressionSparql(op.iri(), op.target(), op.axiomType());
         } else if (type.equals("addOneOf")) {
-            String[] individualIris = op.value() != null ? op.value().split(",") : new String[0];
+            String[] individualIris = listMembers(op.value());
             if (individualIris.length < 1) {
                 log.warn("[MUTATION] OneOf requires at least 1 individual");
                 return "";
@@ -1927,6 +1939,17 @@ public class OntologyMutationService {
                 || op.axiomType() == null && op.value() != null && op.value().contains(" SubClassOf ");
         return anonymousOrLegacy(projectId, op, gca ? AnonymousAxiomDelete.Kind.GENERAL_CLASS_AXIOM
                 : AnonymousAxiomDelete.Kind.SUB_CLASS_OF, op.ancestorIri(), () -> buildDeleteBlankNodeAxiomSparql(op.iri()));
+    }
+
+    static String[] listMembers(String value) {
+        if (value == null || value.isBlank()) {
+            return new String[0];
+        }
+        String[] spaced = value.trim().split("\\s+");
+        if (spaced.length > 1 && java.util.Arrays.stream(spaced).allMatch(t -> IRI_SCHEME.matcher(t).find())) {
+            return spaced;
+        }
+        return java.util.Arrays.stream(value.split(",")).map(String::trim).filter(t -> !t.isEmpty()).toArray(String[]::new);
     }
 
     record UpdateScope(String graphUri, boolean patcherFirst) {}

@@ -17,6 +17,8 @@ export interface MutationOp {
   cardinality?: number;
   axiomType?: string;
   oldValue?: string;
+  language?: string;
+  datatype?: string;
   ancestorIri?: string;
 }
 
@@ -58,6 +60,9 @@ export function isPrivateEditMode(): boolean {
 function resolveUseDraft(draft?: boolean): boolean {
   return draft !== undefined ? draft : !realTimeSyncEnabled;
 }
+
+const joinMembers = (members: string[]): string =>
+  members.every((m) => /^[A-Za-z][A-Za-z0-9+.-]*:(?!_)\S*$/.test(m)) ? members.join(' ') : members.join(',');
 
 export const ontologyMutationService = {
   setRealTimeSync(enabled: boolean) {
@@ -250,6 +255,16 @@ export const ontologyMutationService = {
       language,
       datatype,
     }], undefined, userId, username);
+  },
+
+  async replaceAnnotation(projectId: string, entityIri: string,
+                          old: { property: string; value: string; language?: string; datatype?: string },
+                          next: { property: string; value: string; language?: string; datatype?: string },
+                          userId?: string, username?: string): Promise<void> {
+    await this.applyMutations(projectId, [
+      { type: 'deleteAnnotation', iri: entityIri, ...old },
+      { type: 'addAnnotation', iri: entityIri, ...next },
+    ], undefined, userId, username);
   },
 
   /**
@@ -986,7 +1001,7 @@ export const ontologyMutationService = {
    */
   async addDisjointUnion(projectId: string, classIri: string, memberClassIris: string[]): Promise<void> {
     console.log('[MutationService] addDisjointUnion called:', { projectId, classIri, memberClassIris });
-    const valueStr = memberClassIris.join(',');
+    const valueStr = joinMembers(memberClassIris);
     console.log('[MutationService] DisjointUnion value string:', valueStr);
     
     await this.applyMutations(projectId, [{
@@ -1021,7 +1036,7 @@ export const ontologyMutationService = {
     await this.applyMutations(projectId, [{
       type: 'addHasKey',
       iri: classIri,
-      value: propertyIris.join(',')
+      value: joinMembers(propertyIris)
     }], undefined);
   },
 
@@ -1113,9 +1128,9 @@ export const ontologyMutationService = {
         target: newVal.iri,
       });
     } else if (newVal.intersection) {
-      ops.push({ type: 'addIntersection', iri: classIri, axiomType, value: newVal.intersection.join(',') });
+      ops.push({ type: 'addIntersection', iri: classIri, axiomType, value: joinMembers(newVal.intersection) });
     } else if (newVal.union) {
-      ops.push({ type: 'addUnion', iri: classIri, axiomType, value: newVal.union.join(',') });
+      ops.push({ type: 'addUnion', iri: classIri, axiomType, value: joinMembers(newVal.union) });
     }
 
     await this.applyMutations(projectId, ops, undefined, userId, username);
@@ -1143,7 +1158,7 @@ export const ontologyMutationService = {
     await this.applyMutations(projectId, [{
       type: 'addGCAIntersection',
       iri: classIri,
-      value: memberIris.join(',')
+      value: joinMembers(memberIris)
     }], undefined);
   },
 
@@ -1155,7 +1170,7 @@ export const ontologyMutationService = {
     await this.applyMutations(projectId, [{
       type: 'addGCAUnion',
       iri: classIri,
-      value: memberIris.join(',')
+      value: joinMembers(memberIris)
     }], undefined);
   },
 
@@ -1171,7 +1186,7 @@ export const ontologyMutationService = {
     await this.applyMutations(projectId, [{
       type: 'addIntersection',
       iri: classIri,
-      value: memberIris.join(','),
+      value: joinMembers(memberIris),
       axiomType
     }], undefined);
   },
@@ -1188,7 +1203,7 @@ export const ontologyMutationService = {
     await this.applyMutations(projectId, [{
       type: 'addUnion',
       iri: classIri,
-      value: memberIris.join(','),
+      value: joinMembers(memberIris),
       axiomType
     }], undefined);
   },

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Settings, X } from 'lucide-react';
 
 interface EntityPreferences {
@@ -51,6 +51,10 @@ const EntityPreferencesDialog: React.FC<EntityPreferencesDialogProps> = ({
   onSave
 }) => {
   const [preferences, setPreferences] = useState<EntityPreferences>(initialPreferences || DEFAULT_PREFERENCES);
+
+  useEffect(() => {
+    if (isOpen) setPreferences(initialPreferences || DEFAULT_PREFERENCES);
+  }, [isOpen, initialPreferences]);
 
   if (!isOpen) return null;
 

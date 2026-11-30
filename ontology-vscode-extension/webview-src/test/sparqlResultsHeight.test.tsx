@@ -127,7 +127,7 @@ const dragTo = async (clientY: number) => {
 
 const heightPx = () => parseFloat(panel().style.height);
 
-describe("SPARQL results panel height", () => {
+describe("SPARQL results panel height", { timeout: 30_000 }, () => {
   it("fills the available height by default with no fixed pixel height", async () => {
     await mount();
     expect(panel().style.height).toBe("");

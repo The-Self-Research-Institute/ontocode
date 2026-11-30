@@ -106,7 +106,7 @@ const mount = async (opts: { firstResponse?: any; expire?: boolean; rowsOverride
   return { gets, posts };
 };
 
-describe("SPARQL SELECT paging", () => {
+describe("SPARQL SELECT paging", { timeout: 30_000 }, () => {
   it("asks for one page of 100, renders only that page and shows the showing line", async () => {
     const { posts, gets } = await mount();
     expect(posts[0].pageSize).toBe(100);

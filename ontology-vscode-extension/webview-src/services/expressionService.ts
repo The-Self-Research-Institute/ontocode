@@ -3,7 +3,7 @@ import ontologyMutationService from './ontologyMutationService';
 import { isDesktop } from '../utils/desktop';
 import { announceMutationApplied } from '../utils/committedChange';
 
-export type ClassAxiomType = 'EquivalentTo' | 'SubClassOf' | 'DisjointWith';
+export type ClassAxiomType = 'EquivalentTo' | 'SubClassOf' | 'DisjointWith' | 'Types';
 export type PropertyRelationType = 'Domain' | 'Range';
 
 function withDraftParams(params: URLSearchParams, userId?: string): URLSearchParams {

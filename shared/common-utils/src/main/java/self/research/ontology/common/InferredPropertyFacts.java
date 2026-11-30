@@ -18,18 +18,18 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
-final class InferredPropertyFacts {
+public final class InferredPropertyFacts {
 
     static final int LOOKUP_LIMIT = 50_000;
     static final long TIME_LIMIT_MILLIS = 10_000;
 
-    record Result(Set<OWLAxiom> facts, boolean stoppedEarly, String note) {
+    public record Result(Set<OWLAxiom> facts, boolean stoppedEarly, String note) {
     }
 
     private InferredPropertyFacts() {
     }
 
-    static Result collect(OWLOntology ontology, OWLReasoner reasoner, OWLDataFactory df, int limit) {
+    public static Result collect(OWLOntology ontology, OWLReasoner reasoner, OWLDataFactory df, int limit) {
         return collect(ontology, reasoner, df, limit, LOOKUP_LIMIT, TIME_LIMIT_MILLIS);
     }
 
@@ -83,7 +83,7 @@ final class InferredPropertyFacts {
         }
     }
 
-    static List<OWLAxiom> share(Collection<OWLAxiom> classFacts, Collection<OWLAxiom> propertyFacts, int limit) {
+    public static List<OWLAxiom> share(Collection<OWLAxiom> classFacts, Collection<OWLAxiom> propertyFacts, int limit) {
         int propertyShare = Math.min(propertyFacts.size(), Math.max(limit / 2, limit - classFacts.size()));
         int classShare = Math.min(classFacts.size(), limit - propertyShare);
         List<OWLAxiom> shown = new ArrayList<>(classShare + propertyShare);

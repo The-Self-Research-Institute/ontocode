@@ -33,6 +33,9 @@ public class OntologyMetadataController {
     @Autowired(required = false)
     private PublicEditGate publicEditGate;
 
+    @Autowired(required = false)
+    private self.research.ontology.owlEditor.service.ImportGraphWriter importGraphWriter;
+
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private final OntologyMetadataService metadataService;
     private final SimpMessagingTemplate messagingTemplate;
@@ -265,8 +268,10 @@ public class OntologyMetadataController {
             ProjectImportService.ImportFetchResult fetch = projectImportService.fetchImportContent(projectId, importIri);
             switch (fetch.status()) {
                 case LOADED -> {
-                    String insertSparql = "INSERT DATA {\n" + fetch.insertTriplesBody() + "\n}";
-                    mutationService.applyRawUpdateWithHistory(projectId, insertSparql, draft, userId, username);
+                    if (importGraphWriter == null || !importGraphWriter.store(projectId, importIri, fetch.model())) {
+                        String insertSparql = "INSERT DATA {\n" + fetch.insertTriplesBody() + "\n}";
+                        mutationService.applyRawUpdateWithHistory(projectId, insertSparql, draft, userId, username);
+                    }
                     resolution.put("status", "loaded");
                     resolution.put("tripleCount", fetch.tripleCount());
                 }

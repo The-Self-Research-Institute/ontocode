@@ -29,6 +29,9 @@ public class RollbackMutationPlanner {
             "http://www.w3.org/2002/07/owl#IrreflexiveProperty");
     static final String RDFS_DOMAIN = "http://www.w3.org/2000/01/rdf-schema#domain";
     static final String RDFS_RANGE = "http://www.w3.org/2000/01/rdf-schema#range";
+    private static final Set<String> TARGET_PREDICATES = Set.of(
+            "http://www.w3.org/2000/01/rdf-schema#subClassOf", "http://www.w3.org/2000/01/rdf-schema#subPropertyOf",
+            "http://www.w3.org/2000/01/rdf-schema#domain", "http://www.w3.org/2000/01/rdf-schema#range");
     static final String RDFS_LABEL = "http://www.w3.org/2000/01/rdf-schema#label";
     static final String RDFS_COMMENT = "http://www.w3.org/2000/01/rdf-schema#comment";
     static final String OWL_THING = "http://www.w3.org/2002/07/owl#Thing";
@@ -185,7 +188,8 @@ public class RollbackMutationPlanner {
         boolean add = undo != sc.isAddition();
         String value = sc.isAddition() ? sc.getNewValue() : sc.getOldValue();
         String predicate = sc.getPredicate();
-        if (predicate == null || value == null || value.isEmpty()) {
+        if (predicate == null || value == null || value.isEmpty()
+                || TARGET_PREDICATES.contains(predicate) && (!looksLikeIri(value) || value.startsWith("_:"))) {
             return null;
         }
         return switch (predicate) {
@@ -217,7 +221,7 @@ public class RollbackMutationPlanner {
             plan.handled.add(sc.getId());
             return;
         }
-        String raw = genericRawUpdate(entity, sc, undo);
+        String raw = TARGET_PREDICATES.contains(sc.getPredicate()) ? null : genericRawUpdate(entity, sc, undo);
         if (raw != null) {
             plan.rawUpdates.add(raw);
             plan.handled.add(sc.getId());

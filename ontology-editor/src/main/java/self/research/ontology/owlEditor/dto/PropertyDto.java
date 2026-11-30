@@ -10,6 +10,7 @@ public class PropertyDto {
     private String description;
     private String type;
     private Map<String, List<String>> annotations;
+    private List<Map<String, String>> annotationLiterals;
     private List<String> domains;
     private List<String> ranges;
     private List<String> characteristics;
@@ -68,6 +69,14 @@ public class PropertyDto {
 
     public void setAnnotations(Map<String, List<String>> annotations) {
         this.annotations = annotations;
+    }
+
+    public List<Map<String, String>> getAnnotationLiterals() {
+        return annotationLiterals;
+    }
+
+    public void setAnnotationLiterals(List<Map<String, String>> annotationLiterals) {
+        this.annotationLiterals = annotationLiterals;
     }
 
     public List<String> getDomains() {

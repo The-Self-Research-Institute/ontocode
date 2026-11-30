@@ -62,6 +62,13 @@ class ExportScopeResolverTest {
     }
 
     @Test
+    void aDraftExportByEmailReadsTheDraftKeptUnderTheTokenUserId() {
+        ExportScopeResolver.Scope scope = resolver.resolve(requestFor("me@x.com", "u1"), true, "me@x.com");
+        assertTrue(scope.allowed());
+        assertEquals("u1", scope.contentScope().userId());
+    }
+
+    @Test
     void aDraftExportOfSomeoneElsesDraftIsRefused() {
         ExportScopeResolver.Scope scope = resolver.resolve(requestFor("me@x.com", "u1"), true, "other@x.com");
         assertEquals(403, scope.status());

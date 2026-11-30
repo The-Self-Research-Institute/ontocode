@@ -120,6 +120,7 @@ public class ManchesterExpressionService {
             case "EquivalentTo" -> df.getOWLEquivalentClassesAxiom(namedClass, expr);
             case "SubClassOf" -> df.getOWLSubClassOfAxiom(namedClass, expr);
             case "DisjointWith" -> df.getOWLDisjointClassesAxiom(namedClass, expr);
+            case "Types" -> df.getOWLClassAssertionAxiom(expr, df.getOWLNamedIndividual(IRI.create(classIri.trim())));
             default -> throw new IllegalArgumentException("Unsupported axiomType: " + axiomType);
         };
 

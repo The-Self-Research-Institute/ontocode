@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Panel, AnnotationsDisplay, MultiSelectSection, CollaboratorPresenceBar } from './common';
+import { annotationLiteralsOf } from '../../utils/annotationLiterals';
 import type { Individual, Property, PropertyAssertion, TreeNode } from '../../types';
 import { Plus, Trash2, Loader2, Search, Edit3 } from 'lucide-react';
 import { ManchesterSyntaxEditor, IndividualSelectorDialog, PropertyAssertionDialog, ClassExpressionDialog, IRIEditorDialog } from '../dialogs';
 import ontologyMutationService from '../../services/ontologyMutationService';
 import { notificationService } from '../../services/notificationService';
+import expressionService, { isManchesterClassExpression } from '../../services/expressionService';
 import apiClient from '../../services/apiClient';
 import { withDraftScope, withDraftAndUser } from '../../utils/draftScope';
 import { useCollaboration } from '../../contexts/CollaborationContext';
@@ -459,9 +461,15 @@ const IndividualEditor: React.FC<{
 
   const handleAddType = async (expression: string) => {
       try {
-          await ontologyMutationService.addClassAssertion(projectId, item.id, expression);
+          if (isManchesterClassExpression(expression)) {
+              await expressionService.addClassExpressionAxiom(projectId, item.id, 'Types', expression);
+          } else {
+              await ontologyMutationService.addClassAssertion(projectId, item.id, expression);
+          }
           onUpdate({ ...item, types: [...(item.types || []), expression] });
-      } catch (e) { console.error(e); }
+      } catch (e) {
+          notificationService.error("Type not added", e instanceof Error ? e.message : "The type could not be added.");
+      }
   };
 
   const openSameDifferentDialog = async (mode: 'same' | 'different', editingIri?: string) => {
@@ -630,7 +638,7 @@ const IndividualEditor: React.FC<{
           }
         >
           <div className="p-2">
-            <AnnotationsDisplay annotations={item.annotations} onDelete={onDeleteAnnotation} onEdit={onEditAnnotation} isViewOnly={isViewOnly} onViewOnlyAction={onViewOnlyAction} />
+            <AnnotationsDisplay annotations={item.annotations} literals={annotationLiteralsOf(item)} onDelete={onDeleteAnnotation} onEdit={onEditAnnotation} isViewOnly={isViewOnly} onViewOnlyAction={onViewOnlyAction} />
           </div>
         </Panel>
 

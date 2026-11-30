@@ -715,9 +715,11 @@ export const GraphToolbar: React.FC<GraphToolbarProps> = (props) => {
           <div style={sectionRow}>
             <button onClick={props.onToggleFilters} style={props.showFilters ? styles.btnActive : styles.btn} title="Filters">
               <Filter size={16} />
+              <span style={{ marginLeft: 6 }}>Filters</span>
             </button>
             <button onClick={props.onToggleSettings} style={props.showSettings ? styles.btnActive : styles.btn} title="Settings">
               <Settings size={16} />
+              <span style={{ marginLeft: 6 }}>Settings</span>
             </button>
             <button onClick={props.onToggleExplorer} style={props.showPropertyPanel ? styles.btnActive : styles.btn} title="Graph Explorer Sidebar">
               <FileText size={16} />
@@ -734,12 +736,15 @@ export const GraphToolbar: React.FC<GraphToolbarProps> = (props) => {
             </button>
             <button onClick={props.onToggleGrid} style={props.showGrid ? styles.btnActive : styles.btn} title="Grid">
               <Grid size={16} />
+              <span style={{ marginLeft: 6 }}>Grid</span>
             </button>
             <button onClick={props.onTogglePhysics} style={props.physicsEnabled ? styles.btnActive : styles.btn} title="Physics">
               <Zap size={16} />
+              <span style={{ marginLeft: 6 }}>Physics</span>
             </button>
             <button onClick={props.onToggleLegend} style={props.showLegend ? styles.btnActive : styles.btn} title="Toggle Legend">
               <FileText size={16} />
+              <span style={{ marginLeft: 6 }}>Legend</span>
             </button>
             {!props.focusedNodeId && (
               <button

@@ -283,7 +283,7 @@ public class CodeViewReimportPipeline {
             origin = req.origin() != null ? origin : ExactOrigins.manualWithDelta(oldModel, newModel);
             historyRecorder.record(req.projectId(), CodeViewHistoryRecorder.effectiveUserId(req.userId(), desktopMode),
                     CodeViewHistoryRecorder.effectiveUsername(req.username()), oldModel, newModel, req.draft(), origin,
-                    !oldModel.getNamespaces().isEmpty());
+                    !oldModel.getNamespaces().isEmpty() && !ChangeOrigin.AI.equals(origin.source()));
             return origin;
         } catch (Exception diffEx) {
             log.warn("[CODE-VIEW-SAVE] Failed to record change history diff (save itself succeeded): {}", diffEx.getMessage());

@@ -286,6 +286,9 @@ import ReleaseNotesModal from "./ReleaseNotesModal";
 import DraftCopyModal from "./dialogs/DraftCopyModal";
 import SyncModeControls from "./topbar/SyncModeControls";
 import { serverReason } from "../utils/serverReason";
+import {
+  annotationLiteralsOf, literalDatatype, literalMutationFields, replaceLiteral, sameLanguage, withoutLiteral, type AnnotationLiteral,
+} from "../utils/annotationLiterals";
 import PRsModal from "./PRsModal";
 import DraftPRPanel from "./DraftPRPanel";
 import RevertPrDialog from "./RevertPrDialog";
@@ -4912,10 +4915,14 @@ const Dashboard: React.FC<DashboardProps> = ({
     }
   };
 
-  const refreshOntologyImports = async () => {
+  const refreshOntologyImports = async (attempt = 0) => {
     if (!projectId) return;
     try {
       const response = await apiClient.get<any>(withDraftScope(`/api/ontology/metadata/${encodeProjectId(projectId)}/imports`));
+      if (response?.warming || response?.data?.warming) {
+        if (attempt < 20) window.setTimeout(() => void refreshOntologyImports(attempt + 1), 1500);
+        return;
+      }
       const payload = response?.data || response;
       const data = payload?.data || payload || [];
       const validImports = Array.isArray(data) ? data : [];
@@ -7381,7 +7388,7 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
           {
             query,
             types: [type],
-            scope: hierarchyImportsScope,
+            scope: "closure",
             userId: resolveMutationActor(user?.userId || user?.email, user?.username).userId,
             draft: isDraftScopeActive(),
           },
@@ -9515,7 +9522,7 @@ const updateItemInState = useCallback(
   );
 
   const handleEditAnnotation = useCallback(
-    async (propertyIri: string, currentValue: string) => {
+    async (propertyIri: string, currentValue: string, literal?: AnnotationLiteral) => {
       if (!projectId) return;
 
       setEditAnnotationData({
@@ -9523,6 +9530,7 @@ const updateItemInState = useCallback(
         originalPropertyIri: propertyIri,
         currentValue,
         entityId: mainTab !== "ActiveOntology" && selectedItem ? selectedItem.id : "ONTOLOGY",
+        ...(literal && { language: literal.language || "", datatype: literalDatatype(literal) }),
       });
       setEditAnnotationDialogOpen(true);
     },
@@ -9548,20 +9556,35 @@ const updateItemInState = useCallback(
 
       try {
         if (isEntityAnnotation && selectedItem) {
-          await ontologyMutationService.updateAnnotation(
-            projectId,
-            selectedItem.id,
-            propertyIri,
-            newValue,
-            user?.email || "anonymous",
-            user?.username || "Anonymous",
-            oldValue,
-            lang,
-            datatype,
-          );
+          const oldLiteral = oldLang === undefined ? undefined
+            : { property: targetPropertyIri, value: oldValue, ...literalMutationFields({ language: oldLang, datatype: oldDatatype }) };
+          if (oldLiteral && !sameLanguage(oldLang, lang)) {
+            await ontologyMutationService.replaceAnnotation(projectId, selectedItem.id, oldLiteral,
+              { property: propertyIri, value: newValue, language: lang, datatype },
+              user?.email || "anonymous", user?.username || "Anonymous");
+          } else {
+            await ontologyMutationService.updateAnnotation(
+              projectId,
+              selectedItem.id,
+              propertyIri,
+              newValue,
+              user?.email || "anonymous",
+              user?.username || "Anonymous",
+              oldValue,
+              lang,
+              datatype,
+            );
+          }
 
           const updatedAnnotations = { ...selectedItem.annotations, [propertyIri]: newValue };
-          const updatedItem: SelectableItem = { ...selectedItem, annotations: updatedAnnotations };
+          const literals = annotationLiteralsOf(selectedItem);
+          const updatedItem = {
+            ...selectedItem,
+            annotations: updatedAnnotations,
+            ...(literals && oldLiteral && {
+              annotationLiterals: replaceLiteral(literals, oldLiteral, { property: propertyIri, value: newValue, language: lang, datatype }),
+            }),
+          } as SelectableItem;
           if (propertyIri === "http://www.w3.org/2000/01/rdf-schema#label" || propertyIri === "rdfs:label") {
             updatedItem.label = newValue;
           }
@@ -9762,11 +9785,12 @@ const updateItemInState = useCallback(
   );
 
   const handleDeleteAnnotation = useCallback(
-    async (key: string, explicitValue?: string) => {
+    async (key: string, explicitValue?: string, literal?: AnnotationLiteral) => {
       if (!selectedItem || !selectedItem.annotations || !projectId) return;
 
       const raw = selectedItem.annotations[key];
       const value = explicitValue ?? (Array.isArray(raw) ? raw[0] : raw);
+      const exact = literalMutationFields(literal);
 
       setConfirmDialog({
         isOpen: true,
@@ -9781,11 +9805,13 @@ const updateItemInState = useCallback(
               value,
               user?.email || "anonymous",
               user?.username || "Anonymous",
+              exact.language,
+              exact.datatype,
             );
 
             const remainingAnnotations = { ...selectedItem.annotations } as Record<string, string | string[]>;
             if (Array.isArray(raw)) {
-              const nextValues = raw.filter((v) => v !== value);
+              const nextValues = literal ? raw.filter((_, i) => i !== raw.indexOf(value)) : raw.filter((v) => v !== value);
               if (nextValues.length > 0) {
                 remainingAnnotations[key] = nextValues;
               } else {
@@ -9803,11 +9829,12 @@ const updateItemInState = useCallback(
                   ? remaining
                   : selectedItem.id.split(/[#/]/).pop() ?? selectedItem.id;
             }
-            const updatedItem: SelectableItem = {
+            const updatedItem = {
               ...selectedItem,
               label: updatedLabel,
               annotations: remainingAnnotations as Record<string, string>,
-            };
+              ...(literal && { annotationLiterals: withoutLiteral(annotationLiteralsOf(selectedItem), literal) }),
+            } as SelectableItem;
             updateItemInState(updatedItem);
             if (key === hierarchyAnnotationPropIri) {
               setHierarchyAnnotationValues((prev) => {
@@ -12056,9 +12083,11 @@ const updateItemInState = useCallback(
       if (!projectId || !codeViewPage) return;
       const clamped = Math.max(0, Math.min(startLine, Math.max(0, codeViewPage.totalLines - 1)));
       const setBusy = keepEditorMounted ? setCodeViewRefreshing : setCodeViewLoading;
+      const requestToken = ++codeViewFetchTokenRef.current;
       setBusy(true);
       try {
         const res = await requestCodeViewPage(projectId, codeViewFormat, clamped);
+        if (codeViewFetchTokenRef.current !== requestToken) return;
         if (res?.success) {
           setCodeViewContent(res.content ?? "");
           setCodeViewPage(toCodeViewPage(res, clamped));
@@ -16972,7 +17001,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
         initialProperty={editAnnotationData?.propertyIri || ""}
         initialValue={editAnnotationData?.currentValue || ""}
         initialLang={editAnnotationData?.language || ""}
-        initialDatatype={editAnnotationData?.datatype || ""}
+        initialDatatype={editAnnotationData?.datatype ? shortenDatatype(editAnnotationData.datatype) : ""}
         onCreateProperty={handleDialogCreateAnnotationProperty}
         onRefreshProperties={handleRefreshAnnotationProperties}
         ontologyNamespace={effectiveOntologyIri ? `${effectiveOntologyIri}#` : undefined}
@@ -17348,7 +17377,6 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
         projectId={projectId}
         userId={resolveMutationActor(user?.userId || user?.email, user?.username).userId}
         draft={isDraftScopeActive()}
-        allowClosure={isDesktop()}
         onClose={() => setGlobalSearchOpen(false)}
         onNavigate={navigateToSearchHit}
       />
