@@ -2,14 +2,16 @@ import apiClient from './apiClient';
 import ontologyMutationService from './ontologyMutationService';
 import { isDesktop } from '../utils/desktop';
 import { announceMutationApplied } from '../utils/committedChange';
+import { resolveMutationActor } from '../utils/mutationActor';
 
 export type ClassAxiomType = 'EquivalentTo' | 'SubClassOf' | 'DisjointWith' | 'Types';
 export type PropertyRelationType = 'Domain' | 'Range';
 
-function withDraftParams(params: URLSearchParams, userId?: string): URLSearchParams {
+export function actorParams(userId?: string, username?: string): URLSearchParams {
+  const actor = resolveMutationActor(userId, username);
+  const params = new URLSearchParams({ userId: actor.userId, username: actor.username });
   if (!isDesktop() && ontologyMutationService.isPrivateEditMode()) {
     params.set('draft', 'true');
-    if (userId) params.set('userId', userId);
   }
   return params;
 }
@@ -54,7 +56,7 @@ function unwrap(res: unknown): Record<string, unknown> {
 export const expressionService = {
   async parseExpression(projectId: string, expression: string): Promise<ParseExpressionResult> {
     const res = await apiClient.post<ParseExpressionResult>(
-      `/api/ontology/${encodeURIComponent(projectId)}/expression/parse`,
+      `/api/ontology/${encodeURIComponent(projectId)}/expression/parse?${actorParams().toString()}`,
       { expression },
     );
     const payload = unwrap(res);
@@ -75,10 +77,7 @@ export const expressionService = {
     userId?: string,
     username?: string,
   ): Promise<void> {
-    const params = new URLSearchParams();
-    if (userId) params.set('userId', userId);
-    if (username) params.set('username', username);
-    withDraftParams(params, userId);
+    const params = actorParams(userId, username);
     const qs = params.toString();
     await apiClient.post(
       `/api/ontology/${encodeURIComponent(projectId)}/expression/add-class-axiom${qs ? `?${qs}` : ''}`,
@@ -96,10 +95,7 @@ export const expressionService = {
     userId?: string,
     username?: string,
   ): Promise<void> {
-    const params = new URLSearchParams();
-    if (userId) params.set('userId', userId);
-    if (username) params.set('username', username);
-    withDraftParams(params, userId);
+    const params = actorParams(userId, username);
     const qs = params.toString();
     await apiClient.post(
       `/api/ontology/${encodeURIComponent(projectId)}/expression/add-property-axiom${qs ? `?${qs}` : ''}`,
@@ -117,10 +113,7 @@ export const expressionService = {
     userId?: string,
     username?: string,
   ): Promise<void> {
-    const params = new URLSearchParams();
-    if (userId) params.set('userId', userId);
-    if (username) params.set('username', username);
-    withDraftParams(params, userId);
+    const params = actorParams(userId, username);
     const qs = params.toString();
     await apiClient.post(
       `/api/ontology/${encodeURIComponent(projectId)}/expression/delete-property-axiom${qs ? `?${qs}` : ''}`,
