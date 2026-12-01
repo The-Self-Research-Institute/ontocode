@@ -6481,7 +6481,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     return relations;
   }, [allNodes, allEdges]);
 
-  const renderHierarchyTree = useCallback((node: OntologyNode, level: number = 0): JSX.Element => {
+  const renderHierarchyTree = useCallback((node: OntologyNode, level: number = 0): React.JSX.Element => {
     const relations = nodeRelationsMap.get(node.id) || { children: [], parents: [], hasChildren: false, hasParents: false };
     const children = relations.children.map(id => allNodes.find(n => n.id === id)).filter(Boolean) as OntologyNode[];
     const isExpanded = expandedNodeIds.has(node.id);
