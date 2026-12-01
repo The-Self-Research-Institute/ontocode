@@ -10,6 +10,7 @@ import apiClient from './apiClient';
 import { ExplainPanel, WhyNotPanel } from './ExplainPanel';
 import { toExplainFact } from './explainText';
 import { useUndoRefresh } from './useUndoRefresh';
+import { HostAside } from './hostAside';
 import RuleBuilder from './RuleBuilder';
 import { rt, btn } from './resultsTheme';
 import { ControlPanel, useControlSession } from './ControlPanel';
@@ -19,7 +20,10 @@ import { AssertedAxiomsPanel, Owl2RlPanel } from './AxiomPanels';
 import { sqwrlMeta, localPage, pageKey, sqwrlRowsPath, nextSort, sortArrow, clampPage, pageCount, showingText, resultsLine, truncationNotice, buildCsv, buildTsv, formatNumber, filterRows, sortRows, SQWRL_EXPIRED_MESSAGE, SQWRL_PAGE_SIZES, SQWRL_DEFAULT_PAGE_SIZE, SQWRL_FILTER_DEBOUNCE_MS } from './sqwrlModel';
 import type { SqwrlSort } from './sqwrlModel';
 import type { SwrlRule, UnmigratedRule, ValidationResult as SwrlValidationResult, ExecutionResponse, PluginContext, SqwrlQueryResponse, InferredAxiom, AxiomsPageResponse } from './types';
-import { RuleHeads, headNameSet, parseRuleHeads, ruleGroupLabel, rulesProducing } from './ruleGroups';
+import { RuleHeads, headNameSet, parseRuleHeads } from './ruleGroups';
+import { RuleSummaryButton, RuleSummaryDialog } from './RuleSummaryDialog';
+import { RuleFilterChip, SearchHint, useAllFactsMatches } from './RuleSummaryParts';
+import { concludedBy, factRuleLabel, headSearchTerm, labelRuleNames } from './ruleSummary';
 import { withDraft, normalizeRulesResponse, unmigratedNotice, hasDisabledRule, isImportedRule, sourceLabel, localCopyBody, cloneRuleBody, ruleWriteBody, friendlyRuleError, applySavedRule, ruleFromResponse, needsValidation, importSessionFor, importSummaryLine, importButtonLabel, canRunImport, importOutcomeNotice, staleImportReport, importErrorMessage, isImportFile, skippedRowsView, isPagedRun, derivedSummary, formatCount, nextOffset, previousOffset, pageRangeText, pageCacheKey, axiomsPagePath, toggleSelection, addToSelection, allSelected, isExpiredRunError, pageErrorMessage, RESULTS_PAGE_SIZE, EXPIRED_RUN_MESSAGE, isSqwrlRule, inferredTotal, ruleTitle, INFERRED_NOTE, ADD_INFERRED_CAP, axiomsToOps, collectInferredAxioms, inferredPlan, resultCounts, resultHeading, searchMatchText, cutoffNote, showMoreLabel, countLabel, sectionTotal, groupLabel, groupTotal, ResultFilter } from './ruleModel';
 import { announceViewOnlyBlocked, isEditRefused } from './ruleModel';
 import type { AxiomKind, FactOp } from './ruleModel';
@@ -1091,12 +1095,12 @@ const groupAxiomsByRule = (axioms: InferredAxiom[], heads: RuleHeads[]): Map<str
   const byLabel = new Map<string, InferredAxiom[]>();
   axioms.forEach(ax => {
     const { name, literal } = axiomHeadKey(ax);
-    const label = ruleGroupLabel(rulesProducing(name, literal, heads));
+    const label = factRuleLabel(ax, name, literal, heads);
     const list = byLabel.get(label);
     if (list) { list.push(ax); } else { byLabel.set(label, [ax]); }
   });
   const position = (label: string): number => {
-    const index = heads.findIndex(h => label.split(' or ').includes(h.ruleName));
+    const index = heads.findIndex(h => labelRuleNames(label).includes(h.ruleName));
     return index < 0 ? heads.length : index;
   };
   const groups = new Map<string, GroupedAxiomItem[]>();
@@ -1211,7 +1215,9 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
   const defaultTab: AxiomKind = (results?.counts?.conclusions ?? 0) > 0 || (results?.counts?.structure ?? 0) === 0
     ? (hasRuleAttribution ? 'rules' : 'conclusions') : 'structure';
   const pagedKind: AxiomKind = tabChoice ?? defaultTab;
-  const pageKey = pageCacheKey(runId, pagedKind, debouncedQuery.trim(), offset);
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [ruleFilter, setRuleFilter] = useState<string | null>(null);
+  const pageKey = pageCacheKey(runId, pagedKind, debouncedQuery.trim(), offset, ruleFilter);
   const pageCached = pageCache[pageKey] !== undefined;
 
   useEffect(() => {
@@ -1220,6 +1226,7 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
 
   useEffect(() => {
     setTabChoice(null);
+    setRuleFilter(null);
     setOffset(0);
     setPageCache({});
     setPageError(null);
@@ -1250,7 +1257,7 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
     setPageLoading(true);
     setPageError(null);
     apiClient
-      .get<AxiomsPageResponse>(axiomsPagePath(projectId, runId, { offset, limit: RESULTS_PAGE_SIZE, kind: pagedKind, query: debouncedQuery }, draftMode))
+      .get<AxiomsPageResponse>(axiomsPagePath(projectId, runId, { offset, limit: RESULTS_PAGE_SIZE, kind: pagedKind, query: debouncedQuery, rule: ruleFilter }, draftMode))
       .then(res => {
         if (cancelled) return;
         const page: AxiomsPageResponse = { ...res, axioms: Array.isArray(res?.axioms) ? res.axioms : [], total: typeof res?.total === 'number' ? res.total : 0 };
@@ -1271,6 +1278,7 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
   if (pageCache[pageKey]) lastShownRef.current = pageCache[pageKey];
   const pageAxioms: InferredAxiom[] = currentPage?.axioms ?? [];
   const pageTotal = currentPage?.total ?? 0;
+  const allFactMatches = useAllFactsMatches(projectId, runId, debouncedQuery, paged && pagedKind === 'rules' && !ruleFilter && pageCached && pageTotal === 0, draftMode);
 
   const toggleSelected = (key: string) => {
     const ax = pageAxioms.find(a => a.description === key) ?? results?.inferredAxioms.find(a => a.description === key);
@@ -1314,7 +1322,7 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
   const structureTotal = results.inferredAxioms.filter(ax => ax.category === 'structure').length;
   const scope = scopeChoice ?? (conclusionTotal > 0 ? 'conclusions' : 'all');
   const inScope = paged ? pageAxioms : results.inferredAxioms.filter(ax => {
-    if (hasRuleAttribution && !showStandardFacts && ax.category === 'conclusion' && ax.origin !== 'RULE_ENGINE') {
+    if ((hasRuleAttribution && !showStandardFacts && ax.category === 'conclusion' && ax.origin !== 'RULE_ENGINE') || (ruleFilter && !concludedBy(ax, ruleFilter))) {
       return false;
     }
     if (!ax.category || scope === 'all') return true;
@@ -1389,6 +1397,11 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
     <div className="h-full overflow-y-auto">
     <div className="p-4 space-y-4">
       <style>{WHY_STYLE}</style>
+      {summaryOpen && (
+        <RuleSummaryDialog projectId={projectId} results={results} rules={rules} draftMode={draftMode} draftUserId={draftUserId} onClose={() => setSummaryOpen(false)}
+          onShowFacts={name => { setSummaryOpen(false); setRuleFilter(name); setSearchFilter(''); setOffset(0); if (paged) setTabChoice('rules'); else setScopeChoice('conclusions'); }}
+          onFindFacts={name => { setSummaryOpen(false); setRuleFilter(null); setSearchFilter(headSearchTerm(name, ruleHeads)); setOffset(0); if (paged) setTabChoice('conclusions'); else setShowStandardFacts(true); }} />
+      )}
       <p className="text-sm" style={rt.label} data-testid="inferred-note">{INFERRED_NOTE}</p>
       <div className="rounded-xl p-5 shadow-sm" style={rt.panel}>
         <h3 className="font-bold mb-4 text-lg flex items-center gap-2" style={rt.heading}>
@@ -1549,6 +1562,7 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
                   {searchMatchText(counts, searchFilter.trim())}
                 </div>
               )}
+              {paged && pagedKind === 'rules' && <SearchHint query={debouncedQuery} inRules={pageTotal} inAll={allFactMatches} onShow={() => { setTabChoice('conclusions'); setOffset(0); }} />}
               {onAdd && (matchedConclusions.length > 0 || (paged && selectedCount > 0)) && (
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
                   {addState.phase === 'idle' || addState.phase === 'done' || addState.phase === 'error' ? (
@@ -1612,7 +1626,7 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
                 <div className="mt-3 space-y-2 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
                     {hasRuleAttribution && (
-                      <button type="button" onClick={() => { setTabChoice('rules'); setOffset(0); }}
+                      <button type="button" onClick={() => { setTabChoice('rules'); setOffset(0); setRuleFilter(null); }}
                         className="px-3 py-1 rounded-full" style={pagedKind === 'rules' ? rt.chipOn : rt.button}>
                         From your rules ({formatCount(results.counts.ruleConclusions ?? 0)})
                       </button>
@@ -1620,12 +1634,14 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
                     {([['conclusions', `${hasRuleAttribution ? 'All facts about individuals' : 'Facts about individuals'} (${formatCount(results.counts.conclusions)})`], ['structure', `Class relationships (${formatCount(results.counts.structure)})`]] as const).map(([key, label]) => (
                       <button
                         key={key}
-                        onClick={() => { setTabChoice(key); setOffset(0); }}
+                        onClick={() => { setTabChoice(key); setOffset(0); setRuleFilter(null); }}
                         className="px-3 py-1 rounded-full" style={pagedKind === key ? rt.chipOn : rt.button}
                       >
                         {label}
                       </button>
                     ))}
+                    <RuleFilterChip ruleName={ruleFilter} onClear={() => { setRuleFilter(null); setOffset(0); }} />
+                    <RuleSummaryButton results={results} onOpen={() => setSummaryOpen(true)} />
                   </div>
                 </div>
               )}
@@ -1642,6 +1658,8 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
                   ))}
                   {results.omittedTrivialCount ? <span style={rt.label}>{formatCount(results.omittedTrivialCount)} trivial same-individual facts hidden</span> : null}
                   {cutoffNote(counts) ? <span style={rt.value} data-testid="cutoff-note">{cutoffNote(counts)}</span> : null}
+                  <RuleFilterChip ruleName={ruleFilter} onClear={() => setRuleFilter(null)} />
+                  <RuleSummaryButton results={results} onOpen={() => setSummaryOpen(true)} />
                 </div>
               )}
             </div>
@@ -2724,7 +2742,7 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
       )}
 
       <div className="flex-1 flex overflow-hidden">
-        <aside className="w-72 bg-white border-r border-gray-200 flex flex-col">
+        <HostAside storageKey="swrl-rules" defaultWidth={288} className="bg-white border-r border-gray-200 flex flex-col">
           <div className="p-3 border-b border-gray-100 space-y-2">
             <button
               onClick={handleNewRule}
@@ -2830,7 +2848,7 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
               </p>
             )}
           </div>
-        </aside>
+        </HostAside>
 
         <main className="flex-1 flex flex-col overflow-hidden">
           <div className="flex items-center gap-1 px-4 py-2 bg-white border-b border-gray-200">

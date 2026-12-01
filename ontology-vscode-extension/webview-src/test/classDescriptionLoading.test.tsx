@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ClassEditor from '../components/details/ClassEditor';
 import apiClient from '../services/apiClient';
+import { COMMITTED_CHANGE_EVENT } from '../utils/committedChange';
 import type { TreeNode } from '../types';
 
 vi.mock('../services/apiClient', () => ({ default: { get: vi.fn() } }));
@@ -104,5 +105,40 @@ describe('progressive class Description', () => {
     await clickTab('Description');
     await clickTab('Usage');
     expect(callsFor('/classes/usage/')).toHaveLength(1);
+  });
+
+  it('offers Retry after a failed read and renders the grouped desktop result', async () => {
+    let attempt = 0;
+    get.mockImplementation(async path => {
+      if (!path.includes('/classes/usage/')) return [];
+      if (++attempt === 1) throw new Error('Temporary read failure');
+      return { data: { subClasses: [{ iri: 'urn:Child', label: 'Recovered child' }], instances: [] } };
+    });
+    await act(async () => { root.render(<Fixture />); });
+    await clickTab('Usage');
+    expect(host.textContent).toContain('Could not load usage');
+    expect(host.textContent).not.toContain('No usages found');
+    await clickTab('Retry');
+    expect(host.textContent).toContain('Recovered child');
+    expect(attempt).toBe(2);
+  });
+
+  it('ignores a late response from before an edit', async () => {
+    const beforeEdit = deferred<unknown>();
+    let reads = 0;
+    get.mockImplementation(async path => {
+      if (!path.includes('/classes/usage/')) return [];
+      if (++reads === 1) return beforeEdit.promise;
+      return [{ type: 'subclass', subject: 'Updated child' }];
+    });
+    await act(async () => { root.render(<Fixture />); });
+    await clickTab('Usage');
+    await act(async () => {
+      window.dispatchEvent(new CustomEvent(COMMITTED_CHANGE_EVENT, { detail: { projectId: 'test' } }));
+    });
+    await act(async () => { beforeEdit.resolve([{ type: 'subclass', subject: 'Removed child' }]); });
+    expect(reads).toBe(2);
+    expect(host.textContent).toContain('Updated child');
+    expect(host.textContent).not.toContain('Removed child');
   });
 });

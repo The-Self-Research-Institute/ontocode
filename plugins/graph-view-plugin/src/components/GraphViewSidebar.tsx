@@ -131,6 +131,9 @@ export const GraphViewSidebar: React.FC<GraphViewSidebarProps> = ({
   isExternalNode
 }) => {
   const [sidebarMode, setSidebarMode] = useState<'entities' | 'hierarchy'>('hierarchy');
+  useEffect(() => {
+    if (showFilterSidebar || showSettings) setSidebarMode('entities');
+  }, [showFilterSidebar, showSettings]);
   const lastTreeSelectionRef = useRef<string | null>(null);
   const selectedIsProperty = selectedNode?.type === 'objectProperty' || selectedNode?.type === 'dataProperty';
   if (!selectedNode) lastTreeSelectionRef.current = null;

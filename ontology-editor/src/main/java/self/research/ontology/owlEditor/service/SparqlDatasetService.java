@@ -221,6 +221,9 @@ public class SparqlDatasetService {
     // Cache of graph URIs per project (projectId -> graphUri)
     private final Map<String, String> graphUriCache = new ConcurrentHashMap<>();
     private final Map<String, PartitionGraphs> partitionGraphCache = new ConcurrentHashMap<>();
+    private final ImportGraphCatalog importGraphCatalog = new ImportGraphCatalog();
+    @Value("${ontocode.imports.separate-graphs:false}")
+    private boolean separateImportGraphs;
     private static final long PARTITION_CACHE_TTL_MS = 120_000; // 2 minutes — partition graphs rarely change
 
     public interface ProgressListener {
@@ -1016,7 +1019,7 @@ public class SparqlDatasetService {
     private ProjectRepoCache.Loader projectRepoLoader() {
         return new ProjectRepoCache.Loader() {
             @Override public GraphQueryResult streamTriples(String pid) {
-                return execConstructAll(pid);
+                return execConstructAll(pid, true);
             }
             @Override public String graphUri(String pid) {
                 return getGraphUri(pid);
@@ -1075,10 +1078,15 @@ public class SparqlDatasetService {
      * turn closes its RepositoryConnection.
      */
     GraphQueryResult execConstructAll(String projectId) {
+        return execConstructAll(projectId, false);
+    }
+
+    private GraphQueryResult execConstructAll(String projectId, boolean includeImports) {
         ProjectGraphBinding binding = resolveBinding(projectId, false);
         final RepositoryConnection conn = TolerantRdfParsing.apply(binding.repository().getConnection());
         try {
-            String fromClause = buildFromClause(conn, projectId);
+            String fromClause = fromClause(includeImports
+                    ? scopeGraphUris(conn, projectId) : ownScopeGraphUris(conn, projectId));
             String q = "CONSTRUCT { ?s ?p ?o } " + fromClause + " WHERE { ?s ?p ?o }";
             GraphQuery gq = conn.prepareGraphQuery(q);
             gq.setIncludeInferred(false);
@@ -2901,17 +2909,27 @@ public class SparqlDatasetService {
      * additions, which is the common private-mode use case).
      */
     public void exportDatasetToStream(String projectId, String userId, RDFFormat format, OutputStream out) {
+        exportDatasetToStream(projectId, userId, format, out, false);
+    }
+
+    public void exportDatasetWithImportsToStream(String projectId, String userId, RDFFormat format, OutputStream out) {
+        exportDatasetToStream(projectId, userId, format, out, true);
+    }
+
+    private void exportDatasetToStream(String projectId, String userId, RDFFormat format, OutputStream out,
+                                       boolean includeImports) {
         ProjectGraphBinding binding = resolveBinding(projectId, false);
         try (RepositoryConnection conn = binding.repository().getConnection()) {
             long exportStart = System.nanoTime();
             boolean draft = userId != null && !userId.isBlank() && shouldScopeReadsToDraftCopy(projectId, userId);
+            List<String> graphs = new ArrayList<>(draft
+                    ? List.of(getDraftGraphUri(projectId, userId)) : getAllGraphUris(conn, projectId));
+            if (includeImports) {
+                graphs.addAll(importGraphsFor(projectId, graphs.get(0)));
+            }
             List<IRI> contexts = new ArrayList<>();
-            if (draft) {
-                contexts.add(conn.getValueFactory().createIRI(getDraftGraphUri(projectId, userId)));
-            } else {
-                for (String g : getAllGraphUris(conn, projectId)) {
-                    contexts.add(conn.getValueFactory().createIRI(g));
-                }
+            for (String g : graphs) {
+                contexts.add(conn.getValueFactory().createIRI(g));
             }
             conn.export(
                 projectScopedWriter(projectId, format, new OutputStreamWriter(out, StandardCharsets.UTF_8),
@@ -3211,7 +3229,7 @@ public class SparqlDatasetService {
             log.warn("Stripping {} bytes of garbage before {} content", contentStart, format);
             byte[] trimmed = new byte[head.length - contentStart];
             System.arraycopy(head, contentStart, trimmed, 0, trimmed.length);
-            return new SequenceInputStream(new ByteArrayInputStream(trimmed), buffered);
+            return new BufferedInputStream(new SequenceInputStream(new ByteArrayInputStream(trimmed), buffered), 64 * 1024);
         } catch (Exception e) {
             log.warn("Failed to strip leading bytes from {} stream: {}", format, e.getMessage());
             return inputStream;
@@ -3514,6 +3532,17 @@ public class SparqlDatasetService {
     }
 
     private List<String> scopeGraphUris(RepositoryConnection conn, String projectId) {
+        List<String> own = ownScopeGraphUris(conn, projectId);
+        List<String> imports = importGraphsFor(projectId, own.get(0));
+        if (imports.isEmpty()) {
+            return own;
+        }
+        List<String> graphs = new ArrayList<>(own);
+        graphs.addAll(imports);
+        return graphs;
+    }
+
+    private List<String> ownScopeGraphUris(RepositoryConnection conn, String projectId) {
         String userId = SparqlQueryContext.getUserId();
         if (shouldScopeReadsToDraftCopy(projectId, userId)) {
             return List.of(getDraftGraphUri(projectId, userId));
@@ -3521,9 +3550,41 @@ public class SparqlDatasetService {
         return getAllGraphUris(conn, projectId);
     }
 
+    public String editableReadGraphUri(String projectId) {
+        String userId = SparqlQueryContext.getUserId();
+        return shouldScopeReadsToDraftCopy(projectId, userId) ? getDraftGraphUri(projectId, userId) : getGraphUri(projectId);
+    }
+
+    public List<String> importReadGraphUris(String projectId) {
+        return importGraphsFor(projectId, editableReadGraphUri(projectId));
+    }
+
+    public List<String> mainImportGraphUris(String projectId) {
+        return importGraphsFor(projectId, getGraphUri(projectId));
+    }
+
+    public boolean separateImportGraphsEnabled() {
+        return separateImportGraphs;
+    }
+
+    private List<String> importGraphsFor(String projectId, String editableGraph) {
+        if (!separateImportGraphs) {
+            return List.of();
+        }
+        return importGraphCatalog.graphsFor(resolveBinding(projectId, false).repository(), projectId, editableGraph);
+    }
+
+    public String importGraphUri(String projectId, String importIri) {
+        return ImportGraphCatalog.graphUri(projectId, importIri);
+    }
+
     private String buildFromClause(RepositoryConnection conn, String projectId) {
+        return fromClause(scopeGraphUris(conn, projectId));
+    }
+
+    private static String fromClause(List<String> graphs) {
         StringBuilder builder = new StringBuilder();
-        for (String g : scopeGraphUris(conn, projectId)) {
+        for (String g : graphs) {
             builder.append("FROM <").append(g).append("> ");
         }
         return builder.toString().trim();
@@ -3569,6 +3630,7 @@ public class SparqlDatasetService {
      * Deliberately does NOT touch the partition graph cache (partitions only change on import).
      */
     private void invalidateDerivedCachesAfterUpdate(String projectId) {
+        importGraphCatalog.invalidate(projectId);
         String userId = SparqlQueryContext.getUserId();
         // userId alone doesn't mean "this was a draft mutation" — it's resolvable via
         // header/JWT on every authenticated request, draft or public alike. The mutation
@@ -3643,6 +3705,7 @@ public class SparqlDatasetService {
      */
     private void invalidateContextCaches(String projectId) {
         partitionGraphCache.remove(projectId);
+        importGraphCatalog.invalidate(projectId);
         graphSizes.reset(projectId);
         // Correct only for callers that resync the on-disk ontology.original.*/current.* file
         // to match this same import (ProjectImportService copies the uploaded file to disk

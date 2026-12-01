@@ -139,6 +139,16 @@ class MiniRuleEngine implements RuleStage {
                 Double right = number(args.get(1), binding);
                 return left != null && right != null && left < right ? Optional.of(binding) : Optional.empty();
             }
+            case "greaterThanOrEqual": {
+                Double left = number(args.get(0), binding);
+                Double right = number(args.get(1), binding);
+                return left != null && right != null && left >= right ? Optional.of(binding) : Optional.empty();
+            }
+            case "lessThanOrEqual": {
+                Double left = number(args.get(0), binding);
+                Double right = number(args.get(1), binding);
+                return left != null && right != null && left <= right ? Optional.of(binding) : Optional.empty();
+            }
             default:
                 return Optional.empty();
         }
@@ -186,16 +196,23 @@ class MiniRuleEngine implements RuleStage {
         if (atom instanceof SWRLClassAtom c && c.getArgument() instanceof SWRLVariable v && binding.get(v.getIRI()) instanceof org.semanticweb.owlapi.model.OWLIndividual i) {
             return Optional.of(df.getOWLClassAssertionAxiom(c.getPredicate(), i));
         }
-        if (atom instanceof SWRLObjectPropertyAtom p && p.getFirstArgument() instanceof SWRLVariable a && p.getSecondArgument() instanceof SWRLVariable b
-                && binding.get(a.getIRI()) instanceof org.semanticweb.owlapi.model.OWLIndividual x
-                && binding.get(b.getIRI()) instanceof org.semanticweb.owlapi.model.OWLIndividual y) {
-            return Optional.of(df.getOWLObjectPropertyAssertionAxiom(p.getPredicate(), x, y));
+        if (atom instanceof SWRLObjectPropertyAtom p && individual(p.getFirstArgument(), binding) != null
+                && individual(p.getSecondArgument(), binding) != null) {
+            return Optional.of(df.getOWLObjectPropertyAssertionAxiom(p.getPredicate(),
+                    individual(p.getFirstArgument(), binding), individual(p.getSecondArgument(), binding)));
         }
         if (atom instanceof SWRLDataPropertyAtom p && p.getFirstArgument() instanceof SWRLVariable a && p.getSecondArgument() instanceof SWRLVariable b
                 && binding.get(a.getIRI()) instanceof org.semanticweb.owlapi.model.OWLIndividual x && binding.get(b.getIRI()) instanceof OWLLiteral l) {
             return Optional.of(df.getOWLDataPropertyAssertionAxiom(p.getPredicate(), x, l));
         }
         return Optional.empty();
+    }
+
+    private static org.semanticweb.owlapi.model.OWLIndividual individual(SWRLIArgument arg, Map<IRI, Object> binding) {
+        if (arg instanceof SWRLIndividualArgument i) {
+            return i.getIndividual();
+        }
+        return arg instanceof SWRLVariable v && binding.get(v.getIRI()) instanceof org.semanticweb.owlapi.model.OWLIndividual x ? x : null;
     }
 
     @Override

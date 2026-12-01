@@ -101,7 +101,7 @@ public class InternalReasoningSupportController {
         StreamingResponseBody body = out -> {
             SparqlQueryContext.setWantsDraft(draft);
             try {
-                datasetService.exportDatasetToStream(projectId, userId, RDFFormat.TURTLE, out);
+                datasetService.exportDatasetWithImportsToStream(projectId, userId, RDFFormat.TURTLE, out);
             } finally {
                 SparqlQueryContext.clear();
             }
@@ -136,7 +136,7 @@ public class InternalReasoningSupportController {
             SparqlQueryContext.setUserId(userId);
             SparqlQueryContext.setWantsDraft(draft);
             try {
-                datasetService.exportDatasetToStream(projectId, userId, RDFFormat.NTRIPLES, out);
+                datasetService.exportDatasetWithImportsToStream(projectId, userId, RDFFormat.NTRIPLES, out);
             } finally {
                 SparqlQueryContext.clear();
             }

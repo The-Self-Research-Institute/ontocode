@@ -1,6 +1,7 @@
 import apiClient from './apiClient';
 import { resolveMutationActor } from '../utils/mutationActor';
 import { announceMutationApplied } from '../utils/committedChange';
+import { withNewEntityAnnotations } from '../utils/newEntityAnnotations';
 import { isPublicEditDisabled, PUBLIC_EDIT_DISABLED_EVENT } from '../utils/publicEditDisabled';
 
 export interface MutationOp {
@@ -17,6 +18,8 @@ export interface MutationOp {
   cardinality?: number;
   axiomType?: string;
   oldValue?: string;
+  language?: string;
+  datatype?: string;
   ancestorIri?: string;
 }
 
@@ -59,6 +62,9 @@ function resolveUseDraft(draft?: boolean): boolean {
   return draft !== undefined ? draft : !realTimeSyncEnabled;
 }
 
+const joinMembers = (members: string[]): string =>
+  members.every((m) => /^[A-Za-z][A-Za-z0-9+.-]*:(?!_)\S*$/.test(m)) ? members.join(' ') : members.join(',');
+
 export const ontologyMutationService = {
   setRealTimeSync(enabled: boolean) {
     realTimeSyncEnabled = enabled;
@@ -93,6 +99,7 @@ export const ontologyMutationService = {
     // Public/shared mode: write directly to the project main graph.
     const useDraft = resolveUseDraft(draft);
     const actor = resolveMutationActor(userId, username);
+    ops = withNewEntityAnnotations(ops);
 
     // Block mutations for members who must use Draft Mode but haven't started their copy yet.
     if (draftEditBlocked) {
@@ -250,6 +257,16 @@ export const ontologyMutationService = {
       language,
       datatype,
     }], undefined, userId, username);
+  },
+
+  async replaceAnnotation(projectId: string, entityIri: string,
+                          old: { property: string; value: string; language?: string; datatype?: string },
+                          next: { property: string; value: string; language?: string; datatype?: string },
+                          userId?: string, username?: string): Promise<void> {
+    await this.applyMutations(projectId, [
+      { type: 'deleteAnnotation', iri: entityIri, ...old },
+      { type: 'addAnnotation', iri: entityIri, ...next },
+    ], undefined, userId, username);
   },
 
   /**
@@ -986,7 +1003,7 @@ export const ontologyMutationService = {
    */
   async addDisjointUnion(projectId: string, classIri: string, memberClassIris: string[]): Promise<void> {
     console.log('[MutationService] addDisjointUnion called:', { projectId, classIri, memberClassIris });
-    const valueStr = memberClassIris.join(',');
+    const valueStr = joinMembers(memberClassIris);
     console.log('[MutationService] DisjointUnion value string:', valueStr);
     
     await this.applyMutations(projectId, [{
@@ -1021,7 +1038,7 @@ export const ontologyMutationService = {
     await this.applyMutations(projectId, [{
       type: 'addHasKey',
       iri: classIri,
-      value: propertyIris.join(',')
+      value: joinMembers(propertyIris)
     }], undefined);
   },
 
@@ -1049,7 +1066,7 @@ export const ontologyMutationService = {
     axiomType: 'SubClassOf' | 'EquivalentTo' | 'DisjointWith',
     old: {
       iri?: string;
-      restriction?: { property: string; restrictionType: string; filler: string; cardinality?: number; isData?: boolean };
+      restriction?: { property: string; restrictionType: string; filler: string; cardinality?: number; isData?: boolean; definition?: string };
     },
     newVal: {
       iri?: string;
@@ -1081,6 +1098,7 @@ export const ontologyMutationService = {
         restrictionType: old.restriction.restrictionType,
         target: old.restriction.filler,
         cardinality: old.restriction.cardinality,
+        ...(old.restriction.definition ? { value: old.restriction.definition } : {}),
       });
     } else if (old.iri) {
       ops.push({
@@ -1112,9 +1130,9 @@ export const ontologyMutationService = {
         target: newVal.iri,
       });
     } else if (newVal.intersection) {
-      ops.push({ type: 'addIntersection', iri: classIri, axiomType, value: newVal.intersection.join(',') });
+      ops.push({ type: 'addIntersection', iri: classIri, axiomType, value: joinMembers(newVal.intersection) });
     } else if (newVal.union) {
-      ops.push({ type: 'addUnion', iri: classIri, axiomType, value: newVal.union.join(',') });
+      ops.push({ type: 'addUnion', iri: classIri, axiomType, value: joinMembers(newVal.union) });
     }
 
     await this.applyMutations(projectId, ops, undefined, userId, username);
@@ -1142,7 +1160,7 @@ export const ontologyMutationService = {
     await this.applyMutations(projectId, [{
       type: 'addGCAIntersection',
       iri: classIri,
-      value: memberIris.join(',')
+      value: joinMembers(memberIris)
     }], undefined);
   },
 
@@ -1154,7 +1172,7 @@ export const ontologyMutationService = {
     await this.applyMutations(projectId, [{
       type: 'addGCAUnion',
       iri: classIri,
-      value: memberIris.join(',')
+      value: joinMembers(memberIris)
     }], undefined);
   },
 
@@ -1170,7 +1188,7 @@ export const ontologyMutationService = {
     await this.applyMutations(projectId, [{
       type: 'addIntersection',
       iri: classIri,
-      value: memberIris.join(','),
+      value: joinMembers(memberIris),
       axiomType
     }], undefined);
   },
@@ -1187,7 +1205,7 @@ export const ontologyMutationService = {
     await this.applyMutations(projectId, [{
       type: 'addUnion',
       iri: classIri,
-      value: memberIris.join(','),
+      value: joinMembers(memberIris),
       axiomType
     }], undefined);
   },
@@ -1196,15 +1214,14 @@ export const ontologyMutationService = {
    * Delete an axiom by its ID (blank node ID for anonymous axioms)
    * Used for deleting General Class Axioms, restrictions, etc.
    */
-  async deleteAxiom(projectId: string, axiomId: string, ancestorIri?: string, definition?: string): Promise<void> {
+  async deleteAxiom(projectId: string, axiomId: string, ancestorIri?: string, definition?: string,
+                    axiomType?: 'GeneralClassAxiom' | 'SubClassOf'): Promise<void> {
     await this.applyMutations(projectId, [{
       type: 'deleteAxiom',
       iri: axiomId,
       ...(ancestorIri ? { ancestorIri } : {}),
-      // GCI's axiomId is a real Fuseki blank-node id on the SPARQL path, but desktop's OWLAPI
-      // model has no such id (separately parsed) — definition lets the backend match by the
-      // same text the UI showed for this row instead.
-      ...(definition ? { value: definition } : {})
+      ...(definition ? { value: definition } : {}),
+      ...(axiomType ? { axiomType } : {})
     }], undefined);
   },
 
@@ -1270,7 +1287,7 @@ export const ontologyMutationService = {
     propertyIri: string,
     restrictionType: 'some' | 'only' | 'min' | 'max' | 'exactly' | 'value',
     fillerClassIri: string,
-    cardinality?: number,
+    cardinality?: number, definition?: string,
   ): Promise<void> {
     await this.applyMutations(projectId, [{
       type: 'deleteObjectRestriction',
@@ -1278,7 +1295,7 @@ export const ontologyMutationService = {
       property: propertyIri,
       restrictionType,
       target: fillerClassIri,
-      cardinality,
+      cardinality, ...(definition ? { value: definition } : {}),
       axiomType
     }], undefined);
   },
@@ -1293,7 +1310,7 @@ export const ontologyMutationService = {
     propertyIri: string,
     restrictionType: 'some' | 'only' | 'min' | 'max' | 'exactly',
     datatypeIri: string,
-    cardinality?: number,
+    cardinality?: number, definition?: string,
   ): Promise<void> {
     await this.applyMutations(projectId, [{
       type: 'deleteDataRestriction',
@@ -1301,7 +1318,7 @@ export const ontologyMutationService = {
       property: propertyIri,
       restrictionType,
       target: datatypeIri,
-      cardinality,
+      cardinality, ...(definition ? { value: definition } : {}),
       axiomType
     }], undefined);
   },

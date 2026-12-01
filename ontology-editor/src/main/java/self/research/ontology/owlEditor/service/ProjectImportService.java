@@ -1400,18 +1400,19 @@ public class ProjectImportService {
 
     public enum ImportFetchStatus { LOADED, DECLARED_ONLY, TOO_LARGE, FAILED }
 
-    public record ImportFetchResult(ImportFetchStatus status, String insertTriplesBody, long tripleCount, String detail) {
-        static ImportFetchResult loaded(String insertTriplesBody, long tripleCount) {
-            return new ImportFetchResult(ImportFetchStatus.LOADED, insertTriplesBody, tripleCount, null);
+    public record ImportFetchResult(ImportFetchStatus status, String insertTriplesBody, long tripleCount, String detail,
+                                    Model model) {
+        static ImportFetchResult loaded(String insertTriplesBody, long tripleCount, Model model) {
+            return new ImportFetchResult(ImportFetchStatus.LOADED, insertTriplesBody, tripleCount, null, model);
         }
         static ImportFetchResult declaredOnly(String detail) {
-            return new ImportFetchResult(ImportFetchStatus.DECLARED_ONLY, null, 0, detail);
+            return new ImportFetchResult(ImportFetchStatus.DECLARED_ONLY, null, 0, detail, null);
         }
         static ImportFetchResult tooLarge(String detail) {
-            return new ImportFetchResult(ImportFetchStatus.TOO_LARGE, null, 0, detail);
+            return new ImportFetchResult(ImportFetchStatus.TOO_LARGE, null, 0, detail, null);
         }
         static ImportFetchResult failed(String detail) {
-            return new ImportFetchResult(ImportFetchStatus.FAILED, null, 0, detail);
+            return new ImportFetchResult(ImportFetchStatus.FAILED, null, 0, detail, null);
         }
     }
 
@@ -1452,6 +1453,10 @@ public class ProjectImportService {
             try (InputStream in = Files.newInputStream(tempFile)) {
                 model = Rio.parse(in, importIri, format);
             }
+            for (org.eclipse.rdf4j.model.Resource header : new LinkedHashSet<>(model.filter(null,
+                    org.eclipse.rdf4j.model.vocabulary.RDF.TYPE, org.eclipse.rdf4j.model.vocabulary.OWL.ONTOLOGY).subjects())) {
+                model.remove(header, null, null);
+            }
 
             if (model.size() > Limit.MANUAL_IMPORT_MAX_TRIPLES.value()) {
                 log.info("[Import {}] Manual import {} has {} triples, exceeds {} triple cap — leaving as declaration only",
@@ -1472,7 +1477,7 @@ public class ProjectImportService {
                         .append(OwlAxiomSparqlWriter.toSparqlTerm(statement.getObject())).append(" .\n");
             }
             log.info("[Import {}] Fetched manual import {}: {} triples", projectId, importIri, model.size());
-            return ImportFetchResult.loaded(body.toString(), model.size());
+            return ImportFetchResult.loaded(body.toString(), model.size(), model);
         } catch (Exception e) {
             log.warn("[Import {}] Failed to fetch/parse manual import {}: {}", projectId, importIri, e.getMessage());
             return ImportFetchResult.failed(e.getMessage() != null ? e.getMessage() : "Unknown error while fetching import");

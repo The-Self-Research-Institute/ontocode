@@ -742,14 +742,14 @@ export function pageRangeText(offset: number, shown: number, total: number): str
   return `Showing ${formatCount(offset + 1)}-${formatCount(offset + shown)} of ${formatCount(total)}`;
 }
 
-export function pageCacheKey(runId: string, kind: AxiomKind, query: string, offset: number): string {
-  return `${runId}|${kind}|${query}|${offset}`;
+export function pageCacheKey(runId: string, kind: AxiomKind, query: string, offset: number, rule?: string | null): string {
+  return `${runId}|${kind}|${query}|${offset}${rule ? `|${rule}` : ''}`;
 }
 
 export function axiomsPagePath(
   projectId: string,
   runId: string,
-  opts: { offset: number; limit: number; kind: AxiomKind; query: string },
+  opts: { offset: number; limit: number; kind: AxiomKind; query: string; rule?: string | null },
   draftMode: boolean
 ): string {
   const params = new URLSearchParams();
@@ -758,6 +758,7 @@ export function axiomsPagePath(
   params.set('kind', opts.kind);
   const q = opts.query.trim();
   if (q) params.set('q', q);
+  if (opts.rule && opts.kind === 'rules') params.set('rule', opts.rule);
   return withDraft(`/api/ontology/${encodeURIComponent(projectId)}/rules/execute/${encodeURIComponent(runId)}/axioms?${params.toString()}`, draftMode);
 }
 

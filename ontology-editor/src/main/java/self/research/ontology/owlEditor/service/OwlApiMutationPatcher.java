@@ -98,7 +98,12 @@ public class OwlApiMutationPatcher {
                     }
                 }
                 if (!toRemove.isEmpty()) {
-                    manager.removeAxioms(ontology, toRemove);
+                    Set<OWLAxiom> stored = new HashSet<>();
+                    toRemove.forEach(axiom -> ontology.axiomsIgnoreAnnotations(axiom).forEach(stored::add));
+                    if (stored.isEmpty() && toAdd.isEmpty()) {
+                        return false;
+                    }
+                    manager.removeAxioms(ontology, stored);
                 }
                 if (!toAdd.isEmpty()) {
                     manager.addAxioms(ontology, toAdd);
@@ -268,11 +273,12 @@ public class OwlApiMutationPatcher {
                 yield true;
             }
             case "addAnnotation" -> {
-                if (op.iri() == null || op.property() == null || op.value() == null) yield false;
+                boolean iriValue = (op.value() == null || op.value().isBlank()) && op.target() != null && !op.target().isBlank();
+                if (op.iri() == null || op.property() == null || op.value() == null && !iriValue) yield false;
                 toAdd.add(df.getOWLAnnotationAssertionAxiom(
                         df.getOWLAnnotationProperty(IRI.create(op.property())),
                         IRI.create(op.iri()),
-                        literalValue(df, op.value(), op.language(), op.datatype())));
+                        iriValue ? IRI.create(op.target()) : literalValue(df, op.value(), op.language(), op.datatype())));
                 yield true;
             }
             case "updateClassLabel" -> {
@@ -336,7 +342,7 @@ public class OwlApiMutationPatcher {
             case "deleteIndividual" -> {
                 if (op.iri() == null) yield false;
                 OWLNamedIndividual ind = df.getOWLNamedIndividual(IRI.create(op.iri()));
-                toRemove.addAll(ontology.getReferencingAxioms(ind));
+                toRemove.addAll(withOwnAnnotations(ontology, ind));
                 yield true;
             }
             case "addClassAssertion" -> {
@@ -382,7 +388,7 @@ public class OwlApiMutationPatcher {
             case "deleteClass" -> {
                 Optional<OWLClass> cls = namedClass(op.iri(), df);
                 if (cls.isEmpty()) yield false;
-                toRemove.addAll(ontology.getReferencingAxioms(cls.get()));
+                toRemove.addAll(withOwnAnnotations(ontology, cls.get()));
                 yield true;
             }
             case "addObjectRestriction" -> {
@@ -440,10 +446,10 @@ public class OwlApiMutationPatcher {
                 yield removeDisjointProperty(df, op, toRemove);
             }
             case "addCharacteristic" -> {
-                yield addCharacteristic(df, op, toAdd);
+                yield addCharacteristic(ontology, df, op, toAdd);
             }
             case "deleteCharacteristic" -> {
-                yield removeCharacteristic(df, op, toRemove);
+                yield removeCharacteristic(ontology, df, op, toRemove);
             }
             case "addObjectPropertyAssertion" -> {
                 yield addObjectPropertyAssertion(df, op, toAdd);
@@ -475,7 +481,7 @@ public class OwlApiMutationPatcher {
             case "deleteDatatype" -> {
                 if (op.iri() == null) yield false;
                 OWLDatatype dt = df.getOWLDatatype(IRI.create(op.iri()));
-                toRemove.addAll(ontology.getReferencingAxioms(dt));
+                toRemove.addAll(withOwnAnnotations(ontology, dt));
                 yield true;
             }
             default -> false;
@@ -532,21 +538,29 @@ public class OwlApiMutationPatcher {
         return true;
     }
 
+    private static Set<OWLAxiom> withOwnAnnotations(OWLOntology ontology, OWLEntity entity) {
+        Set<OWLAxiom> axioms = new HashSet<>(ontology.getReferencingAxioms(entity));
+        if (ontology.entitiesInSignature(entity.getIRI()).count() <= 1) {
+            ontology.annotationAssertionAxioms(entity.getIRI()).forEach(axioms::add);
+        }
+        return axioms;
+    }
+
     private boolean deleteObjectProperty(OWLOntology ontology, OWLDataFactory df, String iri, Set<OWLAxiom> toRemove) {
         if (iri == null) return false;
-        toRemove.addAll(ontology.getReferencingAxioms(df.getOWLObjectProperty(IRI.create(iri))));
+        toRemove.addAll(withOwnAnnotations(ontology, df.getOWLObjectProperty(IRI.create(iri))));
         return true;
     }
 
     private boolean deleteDataProperty(OWLOntology ontology, OWLDataFactory df, String iri, Set<OWLAxiom> toRemove) {
         if (iri == null) return false;
-        toRemove.addAll(ontology.getReferencingAxioms(df.getOWLDataProperty(IRI.create(iri))));
+        toRemove.addAll(withOwnAnnotations(ontology, df.getOWLDataProperty(IRI.create(iri))));
         return true;
     }
 
     private boolean deleteAnnotationProperty(OWLOntology ontology, OWLDataFactory df, String iri, Set<OWLAxiom> toRemove) {
         if (iri == null) return false;
-        toRemove.addAll(ontology.getReferencingAxioms(df.getOWLAnnotationProperty(IRI.create(iri))));
+        toRemove.addAll(withOwnAnnotations(ontology, df.getOWLAnnotationProperty(IRI.create(iri))));
         return true;
     }
 
@@ -598,22 +612,29 @@ public class OwlApiMutationPatcher {
         return true;
     }
 
-    private boolean addCharacteristic(OWLDataFactory df, OntologyMutationService.MutationOp op, Set<OWLAxiom> toAdd) {
+    private boolean addCharacteristic(OWLOntology ontology, OWLDataFactory df, OntologyMutationService.MutationOp op, Set<OWLAxiom> toAdd) {
         if (op.iri() == null || op.target() == null) return false;
         OWLObjectProperty prop = df.getOWLObjectProperty(IRI.create(op.iri()));
-        OWLAxiom axiom = characteristicAxiom(df, prop, op.target());
+        OWLAxiom axiom = ontology.containsDataPropertyInSignature(prop.getIRI(), Imports.INCLUDED)
+                ? dataCharacteristicAxiom(df, prop.getIRI(), op.target()) : characteristicAxiom(df, prop, op.target());
         if (axiom == null) return false;
         toAdd.add(axiom);
         return true;
     }
 
-    private boolean removeCharacteristic(OWLDataFactory df, OntologyMutationService.MutationOp op, Set<OWLAxiom> toRemove) {
+    private boolean removeCharacteristic(OWLOntology ontology, OWLDataFactory df, OntologyMutationService.MutationOp op, Set<OWLAxiom> toRemove) {
         if (op.iri() == null || op.target() == null) return false;
         OWLObjectProperty prop = df.getOWLObjectProperty(IRI.create(op.iri()));
-        OWLAxiom axiom = characteristicAxiom(df, prop, op.target());
+        OWLAxiom axiom = ontology.containsDataPropertyInSignature(prop.getIRI(), Imports.INCLUDED)
+                ? dataCharacteristicAxiom(df, prop.getIRI(), op.target()) : characteristicAxiom(df, prop, op.target());
         if (axiom == null) return false;
         toRemove.add(axiom);
         return true;
+    }
+
+    private static OWLAxiom dataCharacteristicAxiom(OWLDataFactory df, IRI property, String characteristicIri) {
+        return "http://www.w3.org/2002/07/owl#FunctionalProperty".equals(characteristicIri) || "owl:FunctionalProperty".equals(characteristicIri)
+                ? df.getOWLFunctionalDataPropertyAxiom(df.getOWLDataProperty(property)) : null;
     }
 
     private OWLAxiom characteristicAxiom(OWLDataFactory df, OWLObjectProperty prop, String characteristicIri) {
@@ -914,6 +935,10 @@ public class OwlApiMutationPatcher {
             return false;
         }
         IRI propIri = IRI.create(propertyIri);
+        if (ontology.containsAnnotationPropertyInSignature(propIri, org.semanticweb.owlapi.model.parameters.Imports.EXCLUDED)) {
+            toAdd.add(df.getOWLAnnotationPropertyDomainAxiom(df.getOWLAnnotationProperty(propIri), domain.get().getIRI()));
+            return true;
+        }
         if (ontology.containsDataPropertyInSignature(propIri, org.semanticweb.owlapi.model.parameters.Imports.EXCLUDED)) {
             toAdd.add(df.getOWLDataPropertyDomainAxiom(df.getOWLDataProperty(propIri), domain.get()));
             return true;
@@ -932,6 +957,10 @@ public class OwlApiMutationPatcher {
             return false;
         }
         IRI propIri = IRI.create(propertyIri);
+        if (ontology.containsAnnotationPropertyInSignature(propIri, org.semanticweb.owlapi.model.parameters.Imports.EXCLUDED)) {
+            toRemove.add(df.getOWLAnnotationPropertyDomainAxiom(df.getOWLAnnotationProperty(propIri), domain.get().getIRI()));
+            return true;
+        }
         if (ontology.containsDataPropertyInSignature(propIri, org.semanticweb.owlapi.model.parameters.Imports.EXCLUDED)) {
             toRemove.add(df.getOWLDataPropertyDomainAxiom(df.getOWLDataProperty(propIri), domain.get()));
             return true;
@@ -977,6 +1006,11 @@ public class OwlApiMutationPatcher {
             return false;
         }
         IRI propIri = IRI.create(propertyIri);
+        if (ontology.containsAnnotationPropertyInSignature(propIri, org.semanticweb.owlapi.model.parameters.Imports.EXCLUDED)) {
+            String annotationRange = rangeIri.startsWith("xsd:") ? "http://www.w3.org/2001/XMLSchema#" + rangeIri.substring(4) : rangeIri;
+            toRemove.add(df.getOWLAnnotationPropertyRangeAxiom(df.getOWLAnnotationProperty(propIri), IRI.create(annotationRange)));
+            return true;
+        }
         if (ontology.containsDataPropertyInSignature(propIri, org.semanticweb.owlapi.model.parameters.Imports.EXCLUDED)
                 || rangeIri.contains("XMLSchema#") || rangeIri.startsWith("xsd:")) {
             String resolved = rangeIri.startsWith("xsd:") ? "http://www.w3.org/2001/XMLSchema#" + rangeIri.substring(4) : rangeIri;

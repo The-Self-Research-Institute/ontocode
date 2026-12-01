@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Plus, Trash2, CheckSquare, Square, Edit3, Search } from 'lucide-react';
 import { Panel, AnnotationsDisplay, MultiSelectSection, CollaboratorPresenceBar } from './common';
+import { annotationLiteralsOf } from '../../utils/annotationLiterals';
 import { ManchesterSyntaxEditor, PropertyChainDialog, IRIEditorDialog } from '../dialogs';
 import apiClient from '../../services/apiClient';
 import ontologyMutationService from '../../services/ontologyMutationService';
@@ -531,7 +532,7 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
                         </div>
                         {/* Annotations Content */}
                         <div className="bg-white border border-t-0 border-gray-200 rounded-b-sm">
-                            <AnnotationsDisplay annotations={item.annotations} onDelete={onDeleteAnnotation} onEdit={onEditAnnotation} isViewOnly={isViewOnly} onViewOnlyAction={onViewOnlyAction} />
+                            <AnnotationsDisplay annotations={item.annotations} literals={annotationLiteralsOf(item)} onDelete={onDeleteAnnotation} onEdit={onEditAnnotation} isViewOnly={isViewOnly} onViewOnlyAction={onViewOnlyAction} />
                         </div>
                     </div>
                 )}

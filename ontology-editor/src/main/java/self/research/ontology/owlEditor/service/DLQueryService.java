@@ -272,7 +272,7 @@ public class DLQueryService {
 
     private void exportForQuery(String projectId, String draftUserId, OutputStream out) {
         if (draftUserId == null || draftUserId.isBlank()) {
-            datasetService.exportDatasetToStream(projectId, RDFFormat.TURTLE, out);
+            datasetService.exportDatasetWithImportsToStream(projectId, null, RDFFormat.TURTLE, out);
             return;
         }
         String previousUser = SparqlQueryContext.getUserId();
@@ -280,7 +280,7 @@ public class DLQueryService {
         SparqlQueryContext.setUserId(draftUserId);
         SparqlQueryContext.setWantsDraft(true);
         try {
-            datasetService.exportDatasetToStream(projectId, draftUserId, RDFFormat.TURTLE, out);
+            datasetService.exportDatasetWithImportsToStream(projectId, draftUserId, RDFFormat.TURTLE, out);
         } finally {
             SparqlQueryContext.setUserId(previousUser);
             SparqlQueryContext.setWantsDraft(previousDraft);

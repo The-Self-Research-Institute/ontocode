@@ -5,6 +5,7 @@ import ReactDOM from 'react-dom/client';
 
 import * as LucideIcons from 'lucide-react';
 import { authenticatedFetch, getAuthHeaders } from './utils/authenticatedFetch';
+import { ResizableAside } from './components/dashboard-parts/ResizableAside';
 
 (window as any).React = React;
 (window as any).ReactDOM = ReactDOM;
@@ -27,3 +28,4 @@ export { React, ReactDOM, lucide as LucideReact };
 
 (window as any).authenticatedFetch = authenticatedFetch;
 (window as any).getAuthHeaders = getAuthHeaders;
+(window as any).OntoCodeUI = { ...((window as any).OntoCodeUI ?? {}), ResizableAside };

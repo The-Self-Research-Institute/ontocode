@@ -100,6 +100,9 @@ public class OntologyQueryController {
     @Autowired(required = false) @Nullable
     private self.research.ontology.owlEditor.service.FuzzyMembershipQueryService fuzzyMembershipQueryService;
 
+    @Autowired(required = false) @Nullable
+    private self.research.ontology.owlEditor.service.ImportedAxiomMarker importedAxiomMarker;
+
     /** Desktop: OWLAPI is authoritative; Fuseki may not be synced yet. */
     @Value("${ontocode.desktop.owlapi-first:false}")
     private boolean owlApiFirst;
@@ -489,8 +492,7 @@ public class OntologyQueryController {
                                             @RequestParam(defaultValue = "false") boolean ignoreWhitespace,
                                             @RequestParam(defaultValue = "true") boolean searchIris,
                                             @RequestParam(defaultValue = "false") boolean showAll,
-                                            @RequestParam(defaultValue = "50") int limit,
-                                            @RequestParam(defaultValue = "active") String scope) {
+                                            @RequestParam(defaultValue = "50") int limit) {
         SearchRequest request;
         try {
             request = new SearchRequest(
@@ -501,9 +503,7 @@ public class OntologyQueryController {
             return ResponseEntity.badRequest().body(Map.of("success", false, "error", e.getMessage()));
         }
         org.semanticweb.owlapi.model.parameters.Imports importsScope =
-                "closure".equalsIgnoreCase(scope)
-                        ? org.semanticweb.owlapi.model.parameters.Imports.INCLUDED
-                        : org.semanticweb.owlapi.model.parameters.Imports.EXCLUDED;
+                org.semanticweb.owlapi.model.parameters.Imports.INCLUDED;
         try {
             boolean owlApiPreferred = preferOwlApiPath(projectId);
             if (owlApiPreferred && desktopHierarchyService != null && desktopHierarchyService.hasOntology(projectId)) {
@@ -852,6 +852,9 @@ public class OntologyQueryController {
         } catch (Exception ignored) {}
         // 3. SPARQL fallback — store result in the database for next request
         Map<String, Object> details = queryService.classDetails(projectId, classIri);
+        if (importedAxiomMarker != null) {
+            importedAxiomMarker.mark(projectId, classIri, details);
+        }
         if (!hasDraft && classDetailCacheService != null && !details.isEmpty()) {
             classDetailCacheService.putDetails(projectId, classIri, details);
         }

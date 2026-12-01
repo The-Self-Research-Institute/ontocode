@@ -121,6 +121,7 @@ import { readerUserId, resolveMutationActor } from "../utils/mutationActor";
 import { affectedLists, announceMutationApplied, subscribeCommittedChange, type EntityList } from "../utils/committedChange";
 import { isDraftScopeActive, withDraftScope, withDraftAndUser, draftBodyFields, draftControlsVisible } from "../utils/draftScope";
 import { isBuiltInPrefix } from "../utils/builtInPrefixes";
+import { invertedPropertyEdit, namedDatatypeIri } from "../utils/propertyDescriptionEdits";
 import {
   searchEntities,
   buildSearchKey,
@@ -236,6 +237,7 @@ import {
 } from "./dashboard-parts/codeViewPaging";
 import { lintOntologyContent, type LintIssue } from "../utils/ontologyLinter";
 import { buildEntityIri, isBulkChangeIri, labelForNewEntity } from "../utils/entityIri";
+import { configureNewEntityAnnotations } from "../utils/newEntityAnnotations";
 import { requestChangeAssistantTab } from "../utils/changeAssistantNav";
 import { keepPendingChildren } from "../utils/treeChildren";
 import { useCommittedChangeRefresh } from "../hooks/useCommittedChangeRefresh";
@@ -278,13 +280,16 @@ import {
   STANDARD_ANNOTATION_PROPERTIES,
   mergeAnnotationProperties,
   combineReasonerResults,
-  showNotification,
+  showNotification, ResizableAside,
 } from "./dashboard-parts";
 import { OntoCodeLogo } from "./OntoCodeLogo";
 import ReleaseNotesModal from "./ReleaseNotesModal";
 import DraftCopyModal from "./dialogs/DraftCopyModal";
 import SyncModeControls from "./topbar/SyncModeControls";
 import { serverReason } from "../utils/serverReason";
+import {
+  annotationLiteralsOf, literalDatatype, literalMutationFields, replaceLiteral, sameLanguage, withoutLiteral, type AnnotationLiteral,
+} from "../utils/annotationLiterals";
 import PRsModal from "./PRsModal";
 import DraftPRPanel from "./DraftPRPanel";
 import RevertPrDialog from "./RevertPrDialog";
@@ -1473,7 +1478,6 @@ const Dashboard: React.FC<DashboardProps> = ({
       return [];
     }
   }, []);
-  const [searchMatchSubtreeDepth, setSearchMatchSubtreeDepth] = useState(5);
   const [serverSearch, setServerSearch] = useState<{ key: string; ids: Set<string> } | null>(null);
   const [showImportDialog, setShowImportDialog] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(false);
@@ -2415,28 +2419,6 @@ const Dashboard: React.FC<DashboardProps> = ({
       return haystack.toLowerCase().includes(lowercasedQuery);
     };
 
-    const clipToDepth = (items: SelectableItem[], maxDepth: number): SelectableItem[] => {
-      if (!Array.isArray(items) || maxDepth < 0) return [];
-      return items
-        .filter((item) => item && item.id)
-        .map((item) => {
-          const kids = Array.isArray((item as any).children) ? (item as any).children : [];
-          if (maxDepth === 0) {
-            return {
-              ...item,
-              children: [],
-              hasChildren: Boolean((item as any).hasChildren) || kids.length > 0,
-            } as any;
-          }
-          const clipped = clipToDepth(kids, maxDepth - 1);
-          return {
-            ...item,
-            children: clipped,
-            hasChildren: clipped.length > 0 || Boolean((item as any).hasChildren),
-          } as any;
-        });
-    };
-
     const filterRecursively = (items: SelectableItem[]): SelectableItem[] => {
       if (!Array.isArray(items)) {
         console.warn("[Dashboard] filterRecursively received non-array:", items);
@@ -2459,7 +2441,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         const childResults = children.length > 0 ? filterRecursively(children) : [];
 
         if (selfMatch) {
-          const subtree = clipToDepth(children, searchMatchSubtreeDepth);
+          const subtree = children;
           results.push({
             ...item,
             children: subtree,
@@ -2485,7 +2467,7 @@ const Dashboard: React.FC<DashboardProps> = ({
       );
     }
     return result;
-  }, [searchQuery, sourceData, entitiesTab, searchMatchSubtreeDepth, serverSearch, hierarchyImportsScope]);
+  }, [searchQuery, sourceData, entitiesTab, serverSearch, hierarchyImportsScope]);
 
   useEffect(() => {
     const trimmed = searchQuery.trim();
@@ -4911,10 +4893,14 @@ const Dashboard: React.FC<DashboardProps> = ({
     }
   };
 
-  const refreshOntologyImports = async () => {
+  const refreshOntologyImports = async (attempt = 0) => {
     if (!projectId) return;
     try {
       const response = await apiClient.get<any>(withDraftScope(`/api/ontology/metadata/${encodeProjectId(projectId)}/imports`));
+      if (response?.warming || response?.data?.warming) {
+        if (attempt < 20) window.setTimeout(() => void refreshOntologyImports(attempt + 1), 1500);
+        return;
+      }
       const payload = response?.data || response;
       const data = payload?.data || payload || [];
       const validImports = Array.isArray(data) ? data : [];
@@ -7380,7 +7366,7 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
           {
             query,
             types: [type],
-            scope: hierarchyImportsScope,
+            scope: "closure",
             userId: resolveMutationActor(user?.userId || user?.email, user?.username).userId,
             draft: isDraftScopeActive(),
           },
@@ -9514,7 +9500,7 @@ const updateItemInState = useCallback(
   );
 
   const handleEditAnnotation = useCallback(
-    async (propertyIri: string, currentValue: string) => {
+    async (propertyIri: string, currentValue: string, literal?: AnnotationLiteral) => {
       if (!projectId) return;
 
       setEditAnnotationData({
@@ -9522,6 +9508,7 @@ const updateItemInState = useCallback(
         originalPropertyIri: propertyIri,
         currentValue,
         entityId: mainTab !== "ActiveOntology" && selectedItem ? selectedItem.id : "ONTOLOGY",
+        ...(literal && { language: literal.language || "", datatype: literalDatatype(literal) }),
       });
       setEditAnnotationDialogOpen(true);
     },
@@ -9547,20 +9534,35 @@ const updateItemInState = useCallback(
 
       try {
         if (isEntityAnnotation && selectedItem) {
-          await ontologyMutationService.updateAnnotation(
-            projectId,
-            selectedItem.id,
-            propertyIri,
-            newValue,
-            user?.email || "anonymous",
-            user?.username || "Anonymous",
-            oldValue,
-            lang,
-            datatype,
-          );
+          const oldLiteral = oldLang === undefined ? undefined
+            : { property: targetPropertyIri, value: oldValue, ...literalMutationFields({ language: oldLang, datatype: oldDatatype }) };
+          if (oldLiteral && !sameLanguage(oldLang, lang)) {
+            await ontologyMutationService.replaceAnnotation(projectId, selectedItem.id, oldLiteral,
+              { property: propertyIri, value: newValue, language: lang, datatype },
+              user?.email || "anonymous", user?.username || "Anonymous");
+          } else {
+            await ontologyMutationService.updateAnnotation(
+              projectId,
+              selectedItem.id,
+              propertyIri,
+              newValue,
+              user?.email || "anonymous",
+              user?.username || "Anonymous",
+              oldValue,
+              lang,
+              datatype,
+            );
+          }
 
           const updatedAnnotations = { ...selectedItem.annotations, [propertyIri]: newValue };
-          const updatedItem: SelectableItem = { ...selectedItem, annotations: updatedAnnotations };
+          const literals = annotationLiteralsOf(selectedItem);
+          const updatedItem = {
+            ...selectedItem,
+            annotations: updatedAnnotations,
+            ...(literals && oldLiteral && {
+              annotationLiterals: replaceLiteral(literals, oldLiteral, { property: propertyIri, value: newValue, language: lang, datatype }),
+            }),
+          } as SelectableItem;
           if (propertyIri === "http://www.w3.org/2000/01/rdf-schema#label" || propertyIri === "rdfs:label") {
             updatedItem.label = newValue;
           }
@@ -9761,11 +9763,12 @@ const updateItemInState = useCallback(
   );
 
   const handleDeleteAnnotation = useCallback(
-    async (key: string, explicitValue?: string) => {
+    async (key: string, explicitValue?: string, literal?: AnnotationLiteral) => {
       if (!selectedItem || !selectedItem.annotations || !projectId) return;
 
       const raw = selectedItem.annotations[key];
       const value = explicitValue ?? (Array.isArray(raw) ? raw[0] : raw);
+      const exact = literalMutationFields(literal);
 
       setConfirmDialog({
         isOpen: true,
@@ -9780,11 +9783,13 @@ const updateItemInState = useCallback(
               value,
               user?.email || "anonymous",
               user?.username || "Anonymous",
+              exact.language,
+              exact.datatype,
             );
 
             const remainingAnnotations = { ...selectedItem.annotations } as Record<string, string | string[]>;
             if (Array.isArray(raw)) {
-              const nextValues = raw.filter((v) => v !== value);
+              const nextValues = literal ? raw.filter((_, i) => i !== raw.indexOf(value)) : raw.filter((v) => v !== value);
               if (nextValues.length > 0) {
                 remainingAnnotations[key] = nextValues;
               } else {
@@ -9802,11 +9807,12 @@ const updateItemInState = useCallback(
                   ? remaining
                   : selectedItem.id.split(/[#/]/).pop() ?? selectedItem.id;
             }
-            const updatedItem: SelectableItem = {
+            const updatedItem = {
               ...selectedItem,
               label: updatedLabel,
               annotations: remainingAnnotations as Record<string, string>,
-            };
+              ...(literal && { annotationLiterals: withoutLiteral(annotationLiteralsOf(selectedItem), literal) }),
+            } as SelectableItem;
             updateItemInState(updatedItem);
             if (key === hierarchyAnnotationPropIri) {
               setHierarchyAnnotationValues((prev) => {
@@ -10125,6 +10131,10 @@ const updateItemInState = useCallback(
   }, [classHierarchy, objectProperties, dataProperties, annotationProperties, individuals, flattenTree]);
 
   const effectiveOntologyIri = metadata?.ontologyIRI || undefined;
+
+  useEffect(() => {
+    configureNewEntityAnnotations({ preferences, ontologyIri: effectiveOntologyIri, username: user?.username });
+  }, [preferences, effectiveOntologyIri, user?.username]);
 
   const classExistingIris = useMemo(
     () => flattenTree(classHierarchy).map((n) => n.id),
@@ -10568,7 +10578,7 @@ const updateItemInState = useCallback(
           };
 
           setExpandedNodes((prev) => {
-            if (type === "subclass" && selectedItem?.id && !prev.includes(selectedItem.id)) {
+            if (preferences.expandNewEntities && type === "subclass" && selectedItem?.id && !prev.includes(selectedItem.id)) {
               return [...prev, selectedItem.id];
             }
             return prev;
@@ -10612,6 +10622,7 @@ const updateItemInState = useCallback(
             await new Promise((resolve) => setTimeout(resolve, 300));
             await loadChildren(parentIri, [newNode], true);
           }
+          if (preferences.selectAfterCreation) setSelectedItem(newNode);
         } else if (entitiesTab === "ObjectProperties") {
           parentIri = "http://www.w3.org/2002/07/owl#topObjectProperty";
           if (type === "subclass" && selectedItem?.id) {
@@ -10666,9 +10677,10 @@ const updateItemInState = useCallback(
 
           setObjectPropertyHierarchy((prev) => addNodeRecursively(prev));
 
-          if (parentIri && !expandedNodes.includes(parentIri)) {
+          if (preferences.expandNewEntities && parentIri && !expandedNodes.includes(parentIri)) {
             setExpandedNodes((prev) => [...prev, parentIri]);
           }
+          if (preferences.selectAfterCreation) setSelectedItem(newProp);
           setMetadata((prev) => (prev ? { ...prev, objectPropertyCount: (prev.objectPropertyCount || 0) + 1 } : prev));
           await refreshProperties();
         }
@@ -10680,7 +10692,7 @@ const updateItemInState = useCallback(
         showNotification(serverReason(error, "Failed to create entity. See console for details."), "error");
       }
     },
-    [projectId, selectedItem, addClassType, entitiesTab, effectiveOntologyIri, classHierarchy, markAsUnsaved, refreshProperties, loadChildren],
+    [projectId, selectedItem, addClassType, entitiesTab, effectiveOntologyIri, classHierarchy, markAsUnsaved, refreshProperties, loadChildren, preferences],
   );
 
   const handleCreateObjectProperty = useCallback(
@@ -10733,9 +10745,10 @@ const updateItemInState = useCallback(
           return objectPropInserted ? updated : [...prev, newProp];
         });
 
-        if (parentIri && !expandedNodes.includes(parentIri)) {
+        if (preferences.expandNewEntities && parentIri && !expandedNodes.includes(parentIri)) {
           setExpandedNodes((prev) => [...prev, parentIri]);
         }
+        if (preferences.selectAfterCreation) setSelectedItem(newProp);
 
         markAsUnsaved();
         setMetadata((prev) => (prev ? { ...prev, objectPropertyCount: (prev.objectPropertyCount || 0) + 1 } : prev));
@@ -10748,7 +10761,7 @@ const updateItemInState = useCallback(
         showNotification(serverReason(error, "Failed to create property. See console for details."), "error");
       }
     },
-    [projectId, selectedItem, addPropertyType, objectPropertyHierarchy, expandedNodes, effectiveOntologyIri, markAsUnsaved, refreshProperties],
+    [projectId, selectedItem, addPropertyType, objectPropertyHierarchy, expandedNodes, effectiveOntologyIri, markAsUnsaved, refreshProperties, preferences],
   );
 
   const handleCreateDataProperty = useCallback(
@@ -10801,9 +10814,10 @@ const updateItemInState = useCallback(
           return dataPropInserted ? updated : [...prev, newProp];
         });
 
-        if (parentIri && !expandedNodes.includes(parentIri)) {
+        if (preferences.expandNewEntities && parentIri && !expandedNodes.includes(parentIri)) {
           setExpandedNodes((prev) => [...prev, parentIri]);
         }
+        if (preferences.selectAfterCreation) setSelectedItem(newProp);
 
         markAsUnsaved();
         setMetadata((prev) => (prev ? { ...prev, dataPropertyCount: (prev.dataPropertyCount || 0) + 1 } : prev));
@@ -10816,7 +10830,7 @@ const updateItemInState = useCallback(
         showNotification(serverReason(error, "Failed to create data property. See console for details."), "error");
       }
     },
-    [projectId, selectedItem, addPropertyType, dataPropertyHierarchy, expandedNodes, effectiveOntologyIri, markAsUnsaved, refreshProperties],
+    [projectId, selectedItem, addPropertyType, dataPropertyHierarchy, expandedNodes, effectiveOntologyIri, markAsUnsaved, refreshProperties, preferences],
   );
 
   const handleCreateDatatype = useCallback(
@@ -11114,15 +11128,15 @@ const updateItemInState = useCallback(
       }
 
       if (activeTab === "Classes") {
+        if (!preferences.confirmBeforeDelete) {
+          void performDeleteClasses([item.id]);
+          return;
+        }
         setDeleteClassDialog({ isOpen: true, iri: item.id, label: item.label });
         return;
       }
 
-      setConfirmDialog({
-        isOpen: true,
-        title: "Delete Item",
-        message: `Are you sure you want to delete "${item.label}"? This action cannot be undone.`,
-        onConfirm: async () => {
+      const performDelete = async () => {
           isMutatingRef.current = true;
           try {
             console.log("[DELETE] Deleting item:", { id: item.id, label: item.label, tab: activeTab });
@@ -11228,10 +11242,19 @@ const updateItemInState = useCallback(
           } finally {
             isMutatingRef.current = false;
           }
-        },
+      };
+      if (!preferences.confirmBeforeDelete) {
+        void performDelete();
+        return;
+      }
+      setConfirmDialog({
+        isOpen: true,
+        title: "Delete Item",
+        message: `Delete "${item.label}"? You can undo this with Ctrl+Z or in Change Assistant.`,
+        onConfirm: performDelete,
       });
     },
-    [selectedItem, entitiesTab, projectId, refreshProperties, handleRefreshAnnotationProperties, markAsUnsaved],
+    [selectedItem, entitiesTab, projectId, refreshProperties, handleRefreshAnnotationProperties, markAsUnsaved, preferences, performDeleteClasses],
   );
 
   const handleChangeEntityIri = useCallback(
@@ -12055,9 +12078,11 @@ const updateItemInState = useCallback(
       if (!projectId || !codeViewPage) return;
       const clamped = Math.max(0, Math.min(startLine, Math.max(0, codeViewPage.totalLines - 1)));
       const setBusy = keepEditorMounted ? setCodeViewRefreshing : setCodeViewLoading;
+      const requestToken = ++codeViewFetchTokenRef.current;
       setBusy(true);
       try {
         const res = await requestCodeViewPage(projectId, codeViewFormat, clamped);
+        if (codeViewFetchTokenRef.current !== requestToken) return;
         if (res?.success) {
           setCodeViewContent(res.content ?? "");
           setCodeViewPage(toCodeViewPage(res, clamped));
@@ -12080,6 +12105,8 @@ const updateItemInState = useCallback(
     selection: codeViewSelection,
     setSelection: setCodeViewSelection,
   } = useAskAiCodeViewSync({
+    projectId: projectId || undefined,
+    draft: isDraftScopeActive(),
     codeViewContent,
     codeViewFormat,
     codeViewPage,
@@ -15806,7 +15833,7 @@ const updateItemInState = useCallback(
 
         return (
           <div className="flex flex-col md:flex-row h-full min-h-0 overflow-hidden">
-            <aside className="w-full md:w-80 flex-shrink-0 bg-white border-r border-gray-200 flex flex-col max-h-[42dvh] md:max-h-none">
+            <ResizableAside storageKey="individuals-hierarchy" defaultWidth={320} stackBelow={768} className="w-full bg-white border-r border-gray-200 flex flex-col max-h-[42dvh] md:max-h-none">
               <div className="p-2 border-b text-sm font-semibold text-gray-700 flex items-center justify-between">
                 <span>Class hierarchy</span>
                 {selectedClassForIndividuals && (
@@ -15860,7 +15887,7 @@ const updateItemInState = useCallback(
                   topLevelTotal={topLevelTotal}
                 />
               </div>
-            </aside>
+            </ResizableAside>
             <main className="flex-1 p-2 bg-gray-50">
               <div className="border bg-white h-full flex flex-col">
                 <div className="flex items-center justify-between text-xs border-b flex-shrink-0">
@@ -16462,34 +16489,35 @@ const updateItemInState = useCallback(
     if (!selectedItem || !projectId) return;
 
     try {
-      const getDisplayLabel = (iri: string): string => {
-        if (iri.includes("XMLSchema#")) {
-          return "xsd:" + iri.split("#").pop();
-        } else if (iri.includes("rdf-syntax-ns#")) {
-          return "rdf:" + iri.split("#").pop();
-        } else if (iri.includes("rdf-schema#") || iri.includes("2000/01/rdf-schema#")) {
-          return "rdfs:" + iri.split("#").pop();
-        } else if (iri.includes("owl#")) {
-          return "owl:" + iri.split("#").pop();
-        }
-        return iri.split("#").pop() || iri;
-      };
-
-      const displayLabel = getDisplayLabel(datatypeIri);
-
-      await ontologyMutationService.addPropertyRange(
-        projectId,
-        selectedItem.id,
-        datatypeIri,
-        user?.email || "anonymous",
-        user?.username || "Anonymous",
-      );
-      updateItemInState({ ...selectedItem, ranges: [...((selectedItem as Property).ranges || []), displayLabel] });
-    } catch (error) {
-      console.error("Failed to add data property range", error);
-    } finally {
+      const editing = selectorEditingItem;
+      const namedRange = namedDatatypeIri(datatypeIri);
+      const range = namedRange ?? datatypeIri;
+      const oldRange = editing && namedDatatypeIri(editing);
+      const ranges = (selectedItem as Property).ranges || [];
+      if (editing && !oldRange) {
+        showNotification("This range is an expression. Open Code View to replace it.", "warning");
+        return;
+      }
+      if (oldRange && !namedRange) {
+        await ontologyMutationService.applyMutations(projectId, [
+          { type: "deletePropertyRange", iri: selectedItem.id, target: oldRange },
+          { type: "addPropertyRange", iri: selectedItem.id, target: range },
+        ], undefined, user?.email, user?.username);
+      } else if (oldRange) {
+        await ontologyMutationService.editRelation(projectId, {
+          operation: "edit", relationshipType: "range", entityIri: selectedItem.id,
+          oldTargetIri: oldRange, targetIri: range, userId: user?.userId, username: user?.username,
+        });
+      } else {
+        await ontologyMutationService.addPropertyRange(projectId, selectedItem.id, range, user?.email, user?.username);
+      }
+      const updated = editing ? ranges.map(value => value === editing ? range : value) : [...ranges, range];
+      updateItemInState({ ...selectedItem, ranges: [...new Set(updated)] });
       setIsDataPropertyRangeDialogOpen(false);
       setSelectorTarget(null);
+      setSelectorEditingItem(null);
+    } catch {
+      showNotification("Could not save the data property range.", "error");
     }
   };
 
@@ -16626,6 +16654,19 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
     try {
       const finalExpression = isInverse ? `inverse(${expression})` : expression;
 
+      if (isInverse && (target === "inverse" || target === "equivalent")) {
+        const prop = selectedItem as Property;
+        const inverse = prop.inverseProperties || [];
+        const equivalent = (prop.equivalentProperties || []) as string[];
+        const toEquivalent = target === "inverse";
+        const ops = invertedPropertyEdit(prop.id, target, expression, editing);
+        await ontologyMutationService.applyMutations(projectId, ops, undefined, user?.email, user?.username);
+        updateItemInState({ ...selectedItem,
+          inverseProperties: toEquivalent ? inverse.filter(v => v !== editing) : [...new Set([...inverse, expression])],
+          equivalentProperties: toEquivalent ? [...new Set([...equivalent, expression])] : equivalent.filter(v => v !== editing),
+        });
+        return;
+      }
       if (editing) {
         await ontologyMutationService.editRelation(projectId, {
           operation: 'edit',
@@ -16955,7 +16996,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
         initialProperty={editAnnotationData?.propertyIri || ""}
         initialValue={editAnnotationData?.currentValue || ""}
         initialLang={editAnnotationData?.language || ""}
-        initialDatatype={editAnnotationData?.datatype || ""}
+        initialDatatype={editAnnotationData?.datatype ? shortenDatatype(editAnnotationData.datatype) : ""}
         onCreateProperty={handleDialogCreateAnnotationProperty}
         onRefreshProperties={handleRefreshAnnotationProperties}
         ontologyNamespace={effectiveOntologyIri ? `${effectiveOntologyIri}#` : undefined}
@@ -17331,7 +17372,6 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
         projectId={projectId}
         userId={resolveMutationActor(user?.userId || user?.email, user?.username).userId}
         draft={isDraftScopeActive()}
-        allowClosure={isDesktop()}
         onClose={() => setGlobalSearchOpen(false)}
         onNavigate={navigateToSearchHit}
       />
@@ -17976,8 +18016,6 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                   expandedNodes={expandedNodes}
                   searchQuery={searchQuery}
                   onSearchQueryChange={setSearchQuery}
-                  searchMatchSubtreeDepth={searchMatchSubtreeDepth}
-                  onSearchMatchSubtreeDepthChange={setSearchMatchSubtreeDepth}
                   onSelectItem={setSelectedItem}
                   onToggleNode={toggleNode}
                   onAddItem={handleAddItem}

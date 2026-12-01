@@ -453,12 +453,12 @@ export const OntoHierarchyGraphView: React.FC<OntoHierarchyGraphViewProps> = ({
   const handleZoomIn = useCallback(() => {
     const net = networkRef.current;
     if (!net) return;
-    net.moveTo({ scale: net.getScale() * 1.2, animation: { duration: 300 } });
+    net.moveTo({ scale: net.getScale() * 1.2, animation: { duration: 300, easingFunction: 'easeInOutQuad' } });
   }, []);
   const handleZoomOut = useCallback(() => {
     const net = networkRef.current;
     if (!net) return;
-    net.moveTo({ scale: net.getScale() * 0.8, animation: { duration: 300 } });
+    net.moveTo({ scale: net.getScale() * 0.8, animation: { duration: 300, easingFunction: 'easeInOutQuad' } });
   }, []);
   const handleFit = useCallback(() => {
     networkRef.current?.fit({ animation: { duration: 500, easingFunction: 'easeInOutQuad' } });

@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { computeEntityIriPreview, type EntityIriPreferences } from '../../utils/entityIri';
 import { IriPreviewField } from './IriPreviewField';
+import { NewEntityAnnotationFields } from './NewEntityAnnotationFields';
+import { useEntityPreferenceValues } from '../../contexts/EntityPreferencesContext';
 import { CreateButton } from './CreateButton';
 import { isDesktop } from '../../utils/desktop';
 
@@ -29,6 +31,7 @@ const AddClassDialog: React.FC<AddClassDialogProps> = ({
   iriPreferences,
   existingIris = [],
 }) => {
+  const showParent = useEntityPreferenceValues().showParentInDialog;
   const [name, setName] = useState('');
   const [iriOverride, setIriOverride] = useState<string | null>(null);
   const desktop = isDesktop();
@@ -78,7 +81,7 @@ const AddClassDialog: React.FC<AddClassDialogProps> = ({
           {getTitle()}
         </h3>
         <div className="space-y-4 text-sm">
-          <div className="bg-amber-50 border border-amber-100 rounded-lg p-3">
+          {showParent && (<div className="bg-amber-50 border border-amber-100 rounded-lg p-3">
             <p className="text-xs uppercase tracking-wide text-amber-700 font-semibold mb-1">
               {type === 'subclass' ? 'Parent class' : 'Sibling of'}
             </p>
@@ -86,7 +89,7 @@ const AddClassDialog: React.FC<AddClassDialogProps> = ({
             <p className="text-[11px] text-amber-700 mt-1">
               New classes inherit placement from their parent in the hierarchy.
             </p>
-          </div>
+          </div>)}
           <div>
             <label className="font-medium text-black block mb-2">Class Name</label>
             <input
@@ -105,6 +108,7 @@ const AddClassDialog: React.FC<AddClassDialogProps> = ({
             isDuplicate={isDuplicate}
             placeholder="(auto-generated from ontology IRI + class name)"
           />
+          <NewEntityAnnotationFields iri={computedIri} />
           <p className="text-[11px] text-gray-500">
             Tip: Keep names short and descriptive. You can edit descriptions and relationships after creation.
           </p>

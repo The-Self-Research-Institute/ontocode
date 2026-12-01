@@ -32,6 +32,8 @@ import self.research.ontology.common.SwrlBuiltIns;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import self.research.ontology.common.JustificationRendering;
+import self.research.ontology.common.InferredPropertyFacts;
+import self.research.ontology.common.ReasoningSnapshot;
 import java.util.*;
 import java.util.function.Supplier;
 import java.util.concurrent.CompletableFuture;
@@ -1428,7 +1430,7 @@ public class ReasonerService {
      * Get all inferred axioms
      */
     public Set<OWLAxiom> getInferredAxioms(OWLOntology ontology, ReasonerType type) {
-        Set<OWLAxiom> inferredAxioms = new HashSet<>();
+        Set<OWLAxiom> inferredAxioms = new LinkedHashSet<>();
         
         try {
             log.info("Generating inferred axioms");
@@ -1454,8 +1456,14 @@ public class ReasonerService {
                 }
             }
             
-            log.info("Generated {} inferred axioms", inferredAxioms.size());
-            return inferredAxioms;
+            int limit = ReasoningSnapshot.DEFAULT_INFERRED_AXIOM_LIMIT;
+            InferredPropertyFacts.Result properties =
+                    InferredPropertyFacts.collect(ontology, getReasoner(ontology, type), DATA_FACTORY, limit);
+            Set<OWLAxiom> ordered = new LinkedHashSet<>(InferredPropertyFacts.share(inferredAxioms, properties.facts(), limit));
+            ordered.addAll(inferredAxioms);
+            ordered.addAll(properties.facts());
+            log.info("Generated {} inferred axioms", ordered.size());
+            return ordered;
             
         } catch (Exception e) {
             log.error("Error generating inferred axioms", e);

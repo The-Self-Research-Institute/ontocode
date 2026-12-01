@@ -7,6 +7,9 @@ import org.semanticweb.owlapi.model.OWLLiteral;
 import org.semanticweb.owlapi.model.OWLObjectPropertyAssertionAxiom;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.OWLSameIndividualAxiom;
+import org.semanticweb.owlapi.model.AxiomType;
+import org.semanticweb.owlapi.model.SWRLDifferentIndividualsAtom;
+import org.semanticweb.owlapi.model.SWRLSameIndividualAtom;
 import org.semanticweb.owlapi.model.parameters.Imports;
 import self.research.ontology.common.rules.RuleExecutionResult.DerivedFact;
 import self.research.ontology.common.rules.RuleExecutionResult.Origin;
@@ -77,6 +80,14 @@ public final class RuleExecutionPresenter {
         return new Full(conclusions, structure, trivial);
     }
 
+    public static Full rulesFirst(Full full, Set<OWLAxiom> ruleConclusions) {
+        if (ruleConclusions == null || ruleConclusions.isEmpty()) {
+            return full;
+        }
+        return new Full(full.conclusions().stream().sorted(Comparator.comparing(axiom -> !ruleConclusions.contains(axiom))).toList(),
+                full.structure(), full.omittedTrivial());
+    }
+
     public static Set<OWLAxiom> ruleConclusions(Full full, List<DerivedFact> derived) {
         Set<OWLAxiom> conclusions = new HashSet<>(full.conclusions());
         Set<OWLAxiom> fromRules = new HashSet<>();
@@ -86,6 +97,33 @@ public final class RuleExecutionPresenter {
             }
         }
         return fromRules;
+    }
+
+    public static Set<OWLAxiom> ruleConclusions(Full full, List<DerivedFact> derived, OWLOntology rules) {
+        Set<Object> heads = new HashSet<>();
+        rules.getAxioms(AxiomType.SWRL_RULE, Imports.INCLUDED).forEach(rule -> rule.head().forEach(atom -> {
+            if (atom instanceof SWRLSameIndividualAtom || atom instanceof SWRLDifferentIndividualsAtom) {
+                heads.add(atom.getClass());
+            } else {
+                heads.add(atom.getPredicate());
+            }
+        }));
+        Set<OWLAxiom> fromRules = ruleConclusions(full, derived);
+        fromRules.removeIf(axiom -> !heads.contains(headPredicate(axiom)));
+        return fromRules;
+    }
+
+    private static Object headPredicate(OWLAxiom axiom) {
+        if (axiom instanceof OWLClassAssertionAxiom a) {
+            return a.getClassExpression();
+        }
+        if (axiom instanceof OWLObjectPropertyAssertionAxiom a) {
+            return a.getProperty();
+        }
+        if (axiom instanceof OWLDataPropertyAssertionAxiom a) {
+            return a.getProperty();
+        }
+        return axiom instanceof OWLSameIndividualAxiom ? SWRLSameIndividualAtom.class : SWRLDifferentIndividualsAtom.class;
     }
 
     public static Presented present(Iterable<OWLAxiom> derived, Set<OWLAxiom> asserted, int limit) {

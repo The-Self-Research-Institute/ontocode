@@ -9,6 +9,7 @@ import { draftBodyFields } from "../../utils/draftScope";
 import { extractLocalName } from "../../utils/draftChangeHelpers";
 import ManchesterSyntaxEditor from './ManchesterSyntaxEditor';
 import type { Axiom } from '../../types';
+import { literalTag, matchingLiterals, type AnnotationLiteral } from '../../utils/annotationLiterals';
 
 function copyEntityIdToClipboard(iri: string, kind: 'IRI' | 'Fragment'): void {
   const text = kind === 'Fragment' ? extractLocalName(iri) : iri;
@@ -157,8 +158,10 @@ const ColorizedAxiomDefinition: React.FC<{
       if (keywordIndex > 0) {
         const propertyParts = parts.slice(0, keywordIndex);
         const keyword = parts[keywordIndex];
-        const fillerParts = parts.slice(keywordIndex + 1);
-        const fillerText = fillerParts.join(' ');
+        const afterKeyword = parts.slice(keywordIndex + 1);
+        const count = ['min', 'max', 'exactly'].includes(keyword.toLowerCase()) && /^\d+$/.test(afterKeyword[0] ?? '')
+          ? afterKeyword[0] : null;
+        const fillerText = (count ? afterKeyword.slice(1) : afterKeyword).join(' ');
         
         // Find filler entity info
         const fillerEntity = findEntityIri(fillerText);
@@ -180,8 +183,8 @@ const ColorizedAxiomDefinition: React.FC<{
             {/* Keyword in magenta/pink - bold */}
             <span className="text-fuchsia-600 font-bold">{keyword}</span>
             {' '}
-            {/* Filler class/datatype - clickable if we have the IRI */}
-            {fillerEntity && onNavigate ? (
+            {count && <span className="text-gray-900">{count}{fillerText ? ' ' : ''}</span>}
+            {!fillerText ? null : fillerEntity && onNavigate ? (
               <span 
                 className="text-blue-600 underline cursor-pointer hover:text-blue-800"
                 onClick={(e) => { e.stopPropagation(); onNavigate(fillerEntity.iri, fillerEntity.type); }}
@@ -599,6 +602,9 @@ export const AxiomRow: React.FC<{
 }> = ({ axiom, onDelete, onEdit, onEditClick, isInferred: isInferredProp = false, isInActiveOntology = false, ontologyIri, hasAxiomAnnotations: hasAxiomAnnotationsProp = false, properties = [], dataProperties = [], onNavigate, isViewOnly = false, onViewOnlyAction, projectId, parentEntityIri, sectionName, resolveGCAAxiom, conflictIris }) => {
   // Handle isInferred from prop or axiom object (can be boolean or string 'true')
   const isInferred = isInferredProp || axiom.isInferred === true || axiom.isInferred === 'true';
+  const importedFlag = (axiom as { readOnly?: boolean | string }).readOnly;
+  const isImported = importedFlag === true || importedFlag === 'true';
+  const isLocked = isInferred || isImported;
   const { actualMode } = useTheme();
   const isDarkMode = actualMode === 'dark';
   const [isEditing, setIsEditing] = useState(false);
@@ -769,7 +775,7 @@ export const AxiomRow: React.FC<{
   // Handle double-click to edit
   const handleDoubleClick = () => {
     if (isViewOnly) { onViewOnlyAction?.(); return; }
-    if (!isInferred && (onEdit || onEditClick)) {
+    if (!isLocked && (onEdit || onEditClick)) {
       if (onEditClick) {
         const initialTab = determineInitialTab();
         const restrictionData = buildRestrictionData();
@@ -784,11 +790,11 @@ export const AxiomRow: React.FC<{
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (!isFocused) return;
 
-    if (e.key === 'Enter' && !isInferred && (onEdit || onEditClick)) {
+    if (e.key === 'Enter' && !isLocked && (onEdit || onEditClick)) {
       e.preventDefault();
       if (isViewOnly) { onViewOnlyAction?.(); return; }
       handleDoubleClick();
-    } else if (e.key === 'Delete' && !isInferred && !isDeleting) {
+    } else if (e.key === 'Delete' && !isLocked && !isDeleting) {
       e.preventDefault();
       if (isViewOnly) { onViewOnlyAction?.(); return; }
       onDelete(axiom.id);
@@ -851,6 +857,15 @@ export const AxiomRow: React.FC<{
                   Inferred
                 </span>
               )}
+              {isImported && (
+                <span
+                  className="ml-2 text-[10px] px-1.5 py-0.5 rounded font-medium"
+                  style={{ backgroundColor: 'var(--info-tint)', color: 'var(--info)' }}
+                  title="Comes from an imported ontology. Edit it in that ontology."
+                >
+                  Imported
+                </span>
+              )}
             </div>
           </div>
           <div className="flex items-center gap-1 ml-2">
@@ -887,7 +902,7 @@ export const AxiomRow: React.FC<{
             </button>
 
             {/* Edit button - only for asserted axioms */}
-            {!isInferred && (onEdit || onEditClick) && (
+            {!isLocked && (onEdit || onEditClick) && (
               <button
                 onClick={(e) => {
                   e.stopPropagation();
@@ -909,7 +924,7 @@ export const AxiomRow: React.FC<{
             )}
 
             {/* Delete button - only for asserted axioms that have a delete handler */}
-            {!isInferred && onDelete && (
+            {!isLocked && onDelete && (
               <button
                 onClick={async (e) => {
                   e.stopPropagation();
@@ -1316,8 +1331,8 @@ const getPropertyLabel = (uri: string): string => {
  */
 type AnnotationMap = Record<string, string | string[]>;
 
-const flattenAnnotations = (annotations?: AnnotationMap) => {
-  const rows: Array<{ property: string; value: string; rowKey: string }> = [];
+const flattenAnnotations = (annotations?: AnnotationMap, literals?: AnnotationLiteral[] | null) => {
+  const rows: Array<{ property: string; value: string; rowKey: string; literal?: AnnotationLiteral; tag?: string }> = [];
   if (!annotations) return rows;
   const seen = new Set<string>();
   Object.entries(annotations).forEach(([property, rawValue]) => {
@@ -1326,20 +1341,29 @@ const flattenAnnotations = (annotations?: AnnotationMap) => {
       const key = `${property}::${value}`;
       if (seen.has(key)) return;
       seen.add(key);
-      rows.push({ property, value, rowKey: key });
+      const matches = matchingLiterals(literals, property, value);
+      if (matches.length > 1) {
+        matches.forEach((literal) => {
+          const tag = literalTag(literal);
+          rows.push({ property, value, rowKey: `${key}::${tag}`, literal, tag });
+        });
+        return;
+      }
+      rows.push({ property, value, rowKey: key, literal: matches[0] });
     });
   });
   return rows;
 };
 
-export const AnnotationsDisplay = ({ annotations, onDelete, onEdit, isViewOnly = false, onViewOnlyAction }: {
+export const AnnotationsDisplay = ({ annotations, literals, onDelete, onEdit, isViewOnly = false, onViewOnlyAction }: {
   annotations?: AnnotationMap,
-  onDelete: (property: string, value?: string) => void,
-  onEdit?: (property: string, currentValue: string) => void,
+  literals?: AnnotationLiteral[] | null,
+  onDelete: (property: string, value?: string, literal?: AnnotationLiteral) => void,
+  onEdit?: (property: string, currentValue: string, literal?: AnnotationLiteral) => void,
   isViewOnly?: boolean,
   onViewOnlyAction?: () => void,
 }) => {
-  const rows = flattenAnnotations(annotations);
+  const rows = flattenAnnotations(annotations, literals);
   if (rows.length === 0) {
     return (
         <div className="p-3 text-xs text-gray-400 italic text-center">No annotations</div>
@@ -1381,11 +1405,12 @@ export const AnnotationsDisplay = ({ annotations, onDelete, onEdit, isViewOnly =
                 <span className="text-xs font-medium text-secondary font-mono" title={row.property}>
                   {propertyLabel}
                 </span>
+                {row.tag && <span className="text-xs text-tertiary font-mono">{row.tag}</span>}
               </div>
               <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                 {onEdit && (
                   <button
-                    onClick={() => isViewOnly ? onViewOnlyAction?.() : onEdit(row.property, row.value)}
+                    onClick={() => isViewOnly ? onViewOnlyAction?.() : onEdit(row.property, row.value, row.literal)}
                     className="p-1 rounded hover-overlay transition-all"
                     title={isViewOnly ? "View-only: upgrade to edit" : `Edit ${propertyLabel}`}
                   >
@@ -1393,7 +1418,7 @@ export const AnnotationsDisplay = ({ annotations, onDelete, onEdit, isViewOnly =
                   </button>
                 )}
                 <button
-                  onClick={() => isViewOnly ? onViewOnlyAction?.() : onDelete(row.property, row.value)}
+                  onClick={() => isViewOnly ? onViewOnlyAction?.() : onDelete(row.property, row.value, row.literal)}
                   className="p-1 rounded hover-overlay transition-all"
                   title={isViewOnly ? "View-only: upgrade to edit" : `Delete ${propertyLabel}`}
                 >

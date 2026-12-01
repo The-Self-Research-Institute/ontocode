@@ -90,7 +90,7 @@ public class UserUndoService {
 
     Next blockage(String projectId, boolean draft, Identity who, HistoryChange target) {
         String label = labelOf(target);
-        if (isBlank(target.getEntityIRI()) && !undoableWithoutEntity(target)) {
+        if (isBlank(target.getEntityIRI()) && !undoableWithoutEntity(target) && !setHasUndoableEntry(projectId, target)) {
             return new Next(false, ChangeRollbackService.UNDO, target.getId(), target.getChangeSetId(), null, null,
                     label, "Your change (" + label + ") can't be undone yet", List.of());
         }
@@ -241,6 +241,14 @@ public class UserUndoService {
 
     private static boolean newerThan(HistoryChange change, LocalDateTime moment) {
         return change != null && change.getTimestamp() != null && moment != null && change.getTimestamp().isAfter(moment);
+    }
+
+    private boolean setHasUndoableEntry(String projectId, HistoryChange target) {
+        if (isBlank(target.getChangeSetId())) {
+            return false;
+        }
+        return history.findByProjectIdAndChangeSetIdOrderByTimestampDesc(projectId, target.getChangeSetId()).stream()
+                .anyMatch(entry -> !entry.isReverted() && (!isBlank(entry.getEntityIRI()) || undoableWithoutEntity(entry)));
     }
 
     private static boolean undoableWithoutEntity(HistoryChange entry) {

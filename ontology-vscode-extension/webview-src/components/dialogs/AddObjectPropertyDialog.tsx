@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { computeEntityIriPreview, type EntityIriPreferences } from '../../utils/entityIri';
 import { IriPreviewField } from './IriPreviewField';
+import { NewEntityAnnotationFields } from './NewEntityAnnotationFields';
+import { useEntityPreferenceValues } from '../../contexts/EntityPreferencesContext';
 import { CreateButton } from './CreateButton';
 
 interface AddObjectPropertyDialogProps {
@@ -28,6 +30,7 @@ const AddObjectPropertyDialog: React.FC<AddObjectPropertyDialogProps> = ({
   iriPreferences,
   existingIris = [],
 }) => {
+  const showParent = useEntityPreferenceValues().showParentInDialog;
   const [name, setName] = useState('');
   const [iriOverride, setIriOverride] = useState<string | null>(null);
 
@@ -80,13 +83,13 @@ const AddObjectPropertyDialog: React.FC<AddObjectPropertyDialogProps> = ({
           {getTitle()}
         </h3>
         <div className="space-y-4 text-sm">
-          <div className="bg-blue-50 border border-blue-100 rounded-lg p-3">
+          {showParent && (<div className="bg-blue-50 border border-blue-100 rounded-lg p-3">
             <p className="text-xs uppercase tracking-wide text-blue-700 font-semibold mb-1">Parent property</p>
             <p className="text-sm font-mono text-blue-900">{parentLabel}</p>
             <p className="text-[11px] text-blue-700 mt-1">
               New properties inherit placement from their parent in the hierarchy.
             </p>
-          </div>
+          </div>)}
           <div>
             <label className="font-medium text-black block mb-2">Property Name</label>
             <input
@@ -105,6 +108,7 @@ const AddObjectPropertyDialog: React.FC<AddObjectPropertyDialogProps> = ({
             isDuplicate={isDuplicate}
             placeholder="(auto-generated from ontology IRI + property name)"
           />
+          <NewEntityAnnotationFields iri={computedIri} />
           <p className="text-[11px] text-gray-500">
             Tip: Keep names short and descriptive. You can edit domain/range and characteristics after creation.
           </p>

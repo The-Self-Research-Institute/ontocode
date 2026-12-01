@@ -1,8 +1,7 @@
 import { useRef, useState } from "react";
 import type { Toast } from "../components/ToastNotification";
+import { readingTimeMs } from "../services/notificationService";
 import type { ConfirmOptions, ShowConfirm, ShowToast } from "../utils/projectDashboardTypes";
-
-const TOAST_DURATION_MS = 4000;
 
 export function useDashboardFeedback() {
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -11,7 +10,7 @@ export function useDashboardFeedback() {
 
   const showToast: ShowToast = (message, type = "info") => {
     const id = `${Date.now()}-${Math.random()}`;
-    setToasts((prev) => [...prev, { id, message, type, duration: TOAST_DURATION_MS }]);
+    setToasts((prev) => [...prev, { id, message, type, duration: readingTimeMs(message, type) }]);
   };
 
   const dismissToast = (id: string) => setToasts((prev) => prev.filter((t) => t.id !== id));

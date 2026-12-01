@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { computeEntityIriPreview, isFullIriString, type EntityIriPreferences } from '../../utils/entityIri';
 import { extractLocalName } from '../../utils/draftChangeHelpers';
 import { IriPreviewField } from './IriPreviewField';
+import { NewEntityAnnotationFields } from './NewEntityAnnotationFields';
 import { CreateButton } from './CreateButton';
 
 interface CreateIndividualModalProps {
@@ -74,6 +75,7 @@ const CreateIndividualModal: React.FC<CreateIndividualModalProps> = ({
             isDuplicate={isDuplicate}
             placeholder="(auto-generated from ontology IRI + name, or paste a full IRI above)"
           />
+          <NewEntityAnnotationFields iri={computedIri} />
           <p className="text-[11px] text-gray-500">
             Tip: You can add types, property assertions, and same/different-individual relationships after creation in the entity editor.
           </p>

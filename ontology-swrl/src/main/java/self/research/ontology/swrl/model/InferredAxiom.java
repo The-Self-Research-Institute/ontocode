@@ -11,6 +11,8 @@ public class InferredAxiom {
     private String literalDatatypeIri;
     private String literalLangTag;
     private String category;
+    private java.util.List<String> ruleNames;
+    private java.util.List<String> possibleRuleNames;
 
     public InferredAxiom() {}
 
@@ -33,6 +35,11 @@ public class InferredAxiom {
         this.literalDatatypeIri = literalDatatypeIri;
         this.literalLangTag = literalLangTag;
     }
+
+    public java.util.List<String> getRuleNames() { return ruleNames; }
+    public void setRuleNames(java.util.List<String> ruleNames) { this.ruleNames = ruleNames; }
+    public java.util.List<String> getPossibleRuleNames() { return possibleRuleNames; }
+    public void setPossibleRuleNames(java.util.List<String> possibleRuleNames) { this.possibleRuleNames = possibleRuleNames; }
 
     public String getCategory() { return category; }
     public void setCategory(String category) { this.category = category; }

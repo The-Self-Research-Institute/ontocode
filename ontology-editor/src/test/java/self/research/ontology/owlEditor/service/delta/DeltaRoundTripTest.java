@@ -5,6 +5,9 @@ import org.eclipse.rdf4j.model.Model;
 import org.eclipse.rdf4j.model.impl.LinkedHashModel;
 import org.eclipse.rdf4j.model.impl.SimpleValueFactory;
 import org.eclipse.rdf4j.model.util.Models;
+import org.eclipse.rdf4j.model.vocabulary.RDFS;
+import org.eclipse.rdf4j.query.BooleanQuery;
+import org.eclipse.rdf4j.query.impl.SimpleDataset;
 import org.eclipse.rdf4j.repository.Repository;
 import org.eclipse.rdf4j.repository.RepositoryConnection;
 import org.eclipse.rdf4j.repository.sail.SailRepository;
@@ -63,6 +66,17 @@ class DeltaRoundTripTest {
         repo = createRepository();
         injector = Mockito.mock(SparqlDatasetService.class, Mockito.CALLS_REAL_METHODS);
         mutator = Mockito.mock(OntologyMutationService.class, Mockito.CALLS_REAL_METHODS);
+        SparqlDatasetService reads = Mockito.mock(SparqlDatasetService.class);
+        Mockito.when(reads.execAsk(Mockito.anyString(), Mockito.anyString())).thenAnswer(inv -> {
+            try (RepositoryConnection c = repo.getConnection()) {
+                BooleanQuery ask = c.prepareBooleanQuery(inv.getArgument(1, String.class));
+                SimpleDataset graph = new SimpleDataset();
+                graph.addDefaultGraph(vf.createIRI(G));
+                ask.setDataset(graph);
+                return ask.evaluate();
+            }
+        });
+        ReflectionTestUtils.setField(mutator, "datasetService", reads);
     }
 
     @AfterEach
@@ -166,11 +180,12 @@ class DeltaRoundTripTest {
     }
 
     @Test
-    void labelReplacementRestoresEveryLanguage() throws Exception {
+    void labelReplacementKeepsOtherLanguages() throws Exception {
         MutationOp op = new MutationOp("updateClassLabel", ex("A"), "Alpha", null, null, null, null, null, null, null, null,
                 null, null, null, null);
         ExactDelta delta = check(BASE, op);
-        assertEquals(2, delta.deleted().size());
+        assertEquals(1, delta.deleted().size());
+        assertTrue(delta.deleted().contains(vf.createIRI(ex("A")), RDFS.LABEL, vf.createLiteral("A", "en")));
     }
 
     @Test

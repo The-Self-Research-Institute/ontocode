@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject, type R
 import type { AppliedRange } from "../../../services/codeAssistantSession";
 import type { CodeHighlighterHandle } from "../../CodeHighlighter";
 import type { EditorSelectionContext } from "../../codeSelection";
+import { useCommittedChangeRefresh } from "../../../hooks/useCommittedChangeRefresh";
+import { appliedFormat, pageHoldingRange } from "../../codeAssistantAppliedLines";
 import {
   computeAskAiHighlight,
   toCodeViewFormat,
@@ -19,6 +21,8 @@ interface CodeViewPageWindow {
 }
 
 interface AskAiCodeViewSyncOptions {
+  projectId?: string;
+  draft?: boolean;
   codeViewContent: string;
   codeViewFormat: CodeViewFormat;
   codeViewPage: CodeViewPageWindow | null;
@@ -37,12 +41,19 @@ type ShowLines = (lines: Map<number, LineHighlight>, firstLine: number) => void;
 function useApplyHighlight(options: AskAiCodeViewSyncOptions, optionsRef: OptionsRef, showLines: ShowLines) {
   const { codeViewContent, codeViewFormat, codeViewPage, busy } = options;
   const pendingHighlightRef = useRef<PendingAskAiHighlight | null>(null);
+  const pagedRef = useRef(false);
   const reloadStartedAtRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (busy) return;
     const pending = pendingHighlightRef.current;
-    if (!pending) return;
+    if (!pending || appliedFormat(pending.ranges, codeViewFormat) !== codeViewFormat) return;
+    const holdingPage = pageHoldingRange(pending.ranges, codeViewFormat, codeViewPage);
+    if (holdingPage !== null && !pagedRef.current) {
+      pagedRef.current = true;
+      void optionsRef.current.loadCodeViewPage(holdingPage, true);
+      return;
+    }
     pendingHighlightRef.current = null;
     const reloadStartedAt = reloadStartedAtRef.current;
     reloadStartedAtRef.current = null;
@@ -65,9 +76,13 @@ function useApplyHighlight(options: AskAiCodeViewSyncOptions, optionsRef: Option
       return;
     }
     pendingHighlightRef.current = { texts: changedTexts, ranges: appliedRanges };
+    pagedRef.current = false;
     reloadStartedAtRef.current = performance.now();
-    if (page) {
-      void loadCodeViewPage(page.startLine, true);
+    const format = appliedFormat(appliedRanges, current);
+    if (format !== current) {
+      void fetchCodeViewContent(format, false, true, true);
+    } else if (page) {
+      void loadCodeViewPage(pageHoldingRange(appliedRanges, current, page) ?? page.startLine, true);
     } else {
       void fetchCodeViewContent(current, false, true, true);
     }
@@ -120,6 +135,12 @@ export function useAskAiCodeViewSync(options: AskAiCodeViewSyncOptions) {
   const optionsRef = useRef(options);
   optionsRef.current = options;
   const [selection, setSelection] = useState<EditorSelectionContext | null>(null);
+
+  useCommittedChangeRefresh(options.projectId, (change) => {
+    if (change.draft !== !!options.draft || options.hasUnsavedEditsRef.current) return;
+    if (options.codeViewPage) void options.loadCodeViewPage(options.codeViewPage.startLine, true);
+    else void options.fetchCodeViewContent(codeViewFormat, false, true, true);
+  });
 
   const showLines = useCallback((lines: Map<number, LineHighlight>, firstLine: number) => {
     const { highlighterRef, highlightClearTimeoutRef, setHighlightedLineNumbers } = optionsRef.current;
