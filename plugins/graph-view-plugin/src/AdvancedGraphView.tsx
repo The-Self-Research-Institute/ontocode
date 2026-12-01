@@ -1910,7 +1910,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     
     const isDark = effectiveDark;
 
-    const vowlArrowFill = isDark ? '#94a3b8' : '#000000';
+    const vowlArrowFill = isDark ? '#cbd5e1' : '#000000';
     (['arrow-vowl-object', 'arrow-vowl-data', 'arrow-vowl-annotation'] as const).forEach(id => {
       defs.append('marker')
         .attr('id', id)
@@ -1947,11 +1947,11 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     Object.entries(EDGE_TYPE_COLORS).forEach(([type, color]) => {
       let vowlColor = color;
-      if (type === 'subClassOf') vowlColor = isDark ? '#9ca3af' : '#374151';
+      if (type === 'subClassOf') vowlColor = isDark ? '#cbd5e1' : '#374151';
       else if (type === 'equivalentClass') vowlColor = '#2563eb';
       else if (type === 'disjointWith') vowlColor = '#f97316';
-      else if (type === 'domain') vowlColor = isDark ? '#94a3b8' : '#666666';
-      else if (type === 'range') vowlColor = isDark ? '#94a3b8' : '#666666';
+      else if (type === 'domain') vowlColor = isDark ? '#cbd5e1' : '#666666';
+      else if (type === 'range') vowlColor = isDark ? '#cbd5e1' : '#666666';
 
       appendArrowMarker(`arrow-vowl-${type}`, vowlColor, type === 'subClassOf' || type === 'subPropertyOf');
     });
