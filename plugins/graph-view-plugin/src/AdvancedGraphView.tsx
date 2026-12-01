@@ -1950,8 +1950,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       if (type === 'subClassOf') vowlColor = isDark ? '#9ca3af' : '#374151';
       else if (type === 'equivalentClass') vowlColor = '#2563eb';
       else if (type === 'disjointWith') vowlColor = '#f97316';
-      else if (type === 'domain') vowlColor = '#666666';
-      else if (type === 'range') vowlColor = '#666666';
+      else if (type === 'domain') vowlColor = isDark ? '#94a3b8' : '#666666';
+      else if (type === 'range') vowlColor = isDark ? '#94a3b8' : '#666666';
 
       appendArrowMarker(`arrow-vowl-${type}`, vowlColor, type === 'subClassOf' || type === 'subPropertyOf');
     });
@@ -1961,8 +1961,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       if (type === 'subClassOf') forceColor = isDark ? '#fbbf24' : '#FFA500';
       else if (type === 'instanceOf') forceColor = isDark ? '#cbd5e1' : '#000000';
       else if (type === 'propertyRelation') forceColor = isDark ? '#cbd5e1' : '#000000';
-      else if (type === 'domain') forceColor = '#666666';
-      else if (type === 'range') forceColor = '#666666';
+      else if (type === 'domain') forceColor = isDark ? '#94a3b8' : '#666666';
+      else if (type === 'range') forceColor = isDark ? '#94a3b8' : '#666666';
 
       appendArrowMarker(`arrow-${type}`, forceColor, type === 'subClassOf' || type === 'subPropertyOf');
     });
@@ -2973,20 +2973,11 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         const isDark = effectiveDark;
         
         if (visualizationType === 'vowl') {
-          if (d.type === 'subClassOf') {
-            return '#000000';
-          }
-          if (d.type === 'operand') {
-            return '#000000';
-          }
-          if (d.type === 'propertyRelation') {
-            return '#000000';
-          }
-          const vowlEdge = vowlNotationService.edgeToVOWLEdge(d);
+          const vowlInk = isDark ? '#cbd5e1' : '#000000';
           if (d.type === 'disjointWith' || d.type === 'equivalentClass') {
-            return vowlEdge.stroke || '#000000';
+            return vowlNotationService.edgeToVOWLEdge(d).stroke || vowlInk;
           }
-          return '#000000';
+          return vowlInk;
         }
         if (visualizationType === 'ontograph') {
           if (d.type === 'subClassOf') return isDark ? '#60a5fa' : '#3b82f6';
@@ -4030,6 +4021,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             if (t === 'individual') return '#111111';
             if (t === 'datatype') return '#111111';
           }
+          if (visualizationType === 'force') return effectiveDark ? '#e5e7eb' : '#1f2937';
           return getReadableTextColor(painted);
         }
         if (visualizationType === 'ontograph') {

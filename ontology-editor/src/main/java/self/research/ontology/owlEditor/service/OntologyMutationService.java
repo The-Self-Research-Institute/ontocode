@@ -529,8 +529,10 @@ public class OntologyMutationService {
                 + "DELETE { <" + op.iri() + "> ?p ?o } WHERE { <" + op.iri() + "> ?p ?o };\n"
                 + "DELETE { ?s ?p <" + op.iri() + "> } WHERE { ?s ?p <" + op.iri() + "> }";
         } else if (type.equals("addAnnotation")) {
+            String object = (op.value() == null || op.value().isBlank()) && op.target() != null && !op.target().isBlank()
+                ? "<" + op.target() + ">" : annotationLiteral(op.value(), op.language(), op.datatype());
             return "INSERT DATA {\n"
-                + "<" + op.iri() + "> <" + op.property() + "> " + annotationLiteral(op.value(), op.language(), op.datatype()) + " .\n"
+                + "<" + op.iri() + "> <" + op.property() + "> " + object + " .\n"
                 + "}";
         } else if (type.equals("updateAnnotation")) {
             String whereClause = op.oldValue() != null && !op.oldValue().isBlank()

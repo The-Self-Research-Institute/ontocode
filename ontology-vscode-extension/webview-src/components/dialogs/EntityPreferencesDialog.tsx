@@ -1,23 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Settings, X } from 'lucide-react';
-
-interface EntityPreferences {
-  autoGenerateIRI: boolean;
-  iriGenerationPattern: 'namespace_entity' | 'namespace_hash_entity' | 'namespace_slash_entity' | 'custom';
-  customPattern: string;
-  enableAnnotations: boolean;
-  defaultAnnotations: {
-    label: boolean;
-    comment: boolean;
-    seeAlso: boolean;
-    isDefinedBy: boolean;
-  };
-  confirmBeforeDelete: boolean;
-  expandNewEntities: boolean;
-  selectAfterCreation: boolean;
-  showParentInDialog: boolean;
-  enableDragDrop: boolean;
-}
+import type { EntityPreferences } from '../../contexts/EntityPreferencesContext';
+import { DefaultAnnotationSettings } from './DefaultAnnotationSettings';
 
 interface EntityPreferencesDialogProps {
   isOpen: boolean;
@@ -37,6 +21,9 @@ const DEFAULT_PREFERENCES: EntityPreferences = {
     seeAlso: false,
     isDefinedBy: false
   },
+  labelLanguage: '',
+  addCreator: false,
+  addCreatedDate: false,
   confirmBeforeDelete: true,
   expandNewEntities: true,
   selectAfterCreation: true,
@@ -162,74 +149,7 @@ const EntityPreferencesDialog: React.FC<EntityPreferencesDialogProps> = ({
             )}
           </section>
 
-          {/* Default Annotations Section */}
-          <section className="space-y-3">
-            <h4 className="text-sm font-semibold text-gray-800 border-b pb-2">Default Annotations</h4>
-
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={preferences.enableAnnotations}
-                onChange={(e) => setPreferences({ ...preferences, enableAnnotations: e.target.checked })}
-                className="w-4 h-4 text-purple-600"
-              />
-              <span>Enable default annotations for new entities</span>
-            </label>
-
-            {preferences.enableAnnotations && (
-              <div className="ml-6 space-y-2">
-                <p className="text-xs text-gray-600 mb-2">Include these annotations:</p>
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={preferences.defaultAnnotations.label}
-                    onChange={(e) => setPreferences({
-                      ...preferences,
-                      defaultAnnotations: { ...preferences.defaultAnnotations, label: e.target.checked }
-                    })}
-                    className="w-4 h-4 text-purple-600"
-                  />
-                  <span>rdfs:label</span>
-                </label>
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={preferences.defaultAnnotations.comment}
-                    onChange={(e) => setPreferences({
-                      ...preferences,
-                      defaultAnnotations: { ...preferences.defaultAnnotations, comment: e.target.checked }
-                    })}
-                    className="w-4 h-4 text-purple-600"
-                  />
-                  <span>rdfs:comment</span>
-                </label>
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={preferences.defaultAnnotations.seeAlso}
-                    onChange={(e) => setPreferences({
-                      ...preferences,
-                      defaultAnnotations: { ...preferences.defaultAnnotations, seeAlso: e.target.checked }
-                    })}
-                    className="w-4 h-4 text-purple-600"
-                  />
-                  <span>rdfs:seeAlso</span>
-                </label>
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={preferences.defaultAnnotations.isDefinedBy}
-                    onChange={(e) => setPreferences({
-                      ...preferences,
-                      defaultAnnotations: { ...preferences.defaultAnnotations, isDefinedBy: e.target.checked }
-                    })}
-                    className="w-4 h-4 text-purple-600"
-                  />
-                  <span>rdfs:isDefinedBy</span>
-                </label>
-              </div>
-            )}
-          </section>
+          <DefaultAnnotationSettings preferences={preferences} setPreferences={setPreferences} />
 
           {/* Behavior Section */}
           <section className="space-y-3">

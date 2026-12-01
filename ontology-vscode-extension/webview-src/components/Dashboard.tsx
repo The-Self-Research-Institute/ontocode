@@ -237,6 +237,7 @@ import {
 } from "./dashboard-parts/codeViewPaging";
 import { lintOntologyContent, type LintIssue } from "../utils/ontologyLinter";
 import { buildEntityIri, isBulkChangeIri, labelForNewEntity } from "../utils/entityIri";
+import { configureNewEntityAnnotations } from "../utils/newEntityAnnotations";
 import { requestChangeAssistantTab } from "../utils/changeAssistantNav";
 import { keepPendingChildren } from "../utils/treeChildren";
 import { useCommittedChangeRefresh } from "../hooks/useCommittedChangeRefresh";
@@ -1477,7 +1478,6 @@ const Dashboard: React.FC<DashboardProps> = ({
       return [];
     }
   }, []);
-  const [searchMatchSubtreeDepth, setSearchMatchSubtreeDepth] = useState(5);
   const [serverSearch, setServerSearch] = useState<{ key: string; ids: Set<string> } | null>(null);
   const [showImportDialog, setShowImportDialog] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(false);
@@ -2419,28 +2419,6 @@ const Dashboard: React.FC<DashboardProps> = ({
       return haystack.toLowerCase().includes(lowercasedQuery);
     };
 
-    const clipToDepth = (items: SelectableItem[], maxDepth: number): SelectableItem[] => {
-      if (!Array.isArray(items) || maxDepth < 0) return [];
-      return items
-        .filter((item) => item && item.id)
-        .map((item) => {
-          const kids = Array.isArray((item as any).children) ? (item as any).children : [];
-          if (maxDepth === 0) {
-            return {
-              ...item,
-              children: [],
-              hasChildren: Boolean((item as any).hasChildren) || kids.length > 0,
-            } as any;
-          }
-          const clipped = clipToDepth(kids, maxDepth - 1);
-          return {
-            ...item,
-            children: clipped,
-            hasChildren: clipped.length > 0 || Boolean((item as any).hasChildren),
-          } as any;
-        });
-    };
-
     const filterRecursively = (items: SelectableItem[]): SelectableItem[] => {
       if (!Array.isArray(items)) {
         console.warn("[Dashboard] filterRecursively received non-array:", items);
@@ -2463,7 +2441,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         const childResults = children.length > 0 ? filterRecursively(children) : [];
 
         if (selfMatch) {
-          const subtree = clipToDepth(children, searchMatchSubtreeDepth);
+          const subtree = children;
           results.push({
             ...item,
             children: subtree,
@@ -2489,7 +2467,7 @@ const Dashboard: React.FC<DashboardProps> = ({
       );
     }
     return result;
-  }, [searchQuery, sourceData, entitiesTab, searchMatchSubtreeDepth, serverSearch, hierarchyImportsScope]);
+  }, [searchQuery, sourceData, entitiesTab, serverSearch, hierarchyImportsScope]);
 
   useEffect(() => {
     const trimmed = searchQuery.trim();
@@ -10154,6 +10132,10 @@ const updateItemInState = useCallback(
 
   const effectiveOntologyIri = metadata?.ontologyIRI || undefined;
 
+  useEffect(() => {
+    configureNewEntityAnnotations({ preferences, ontologyIri: effectiveOntologyIri, username: user?.username });
+  }, [preferences, effectiveOntologyIri, user?.username]);
+
   const classExistingIris = useMemo(
     () => flattenTree(classHierarchy).map((n) => n.id),
     [flattenTree, classHierarchy],
@@ -10596,7 +10578,7 @@ const updateItemInState = useCallback(
           };
 
           setExpandedNodes((prev) => {
-            if (type === "subclass" && selectedItem?.id && !prev.includes(selectedItem.id)) {
+            if (preferences.expandNewEntities && type === "subclass" && selectedItem?.id && !prev.includes(selectedItem.id)) {
               return [...prev, selectedItem.id];
             }
             return prev;
@@ -10640,6 +10622,7 @@ const updateItemInState = useCallback(
             await new Promise((resolve) => setTimeout(resolve, 300));
             await loadChildren(parentIri, [newNode], true);
           }
+          if (preferences.selectAfterCreation) setSelectedItem(newNode);
         } else if (entitiesTab === "ObjectProperties") {
           parentIri = "http://www.w3.org/2002/07/owl#topObjectProperty";
           if (type === "subclass" && selectedItem?.id) {
@@ -10694,9 +10677,10 @@ const updateItemInState = useCallback(
 
           setObjectPropertyHierarchy((prev) => addNodeRecursively(prev));
 
-          if (parentIri && !expandedNodes.includes(parentIri)) {
+          if (preferences.expandNewEntities && parentIri && !expandedNodes.includes(parentIri)) {
             setExpandedNodes((prev) => [...prev, parentIri]);
           }
+          if (preferences.selectAfterCreation) setSelectedItem(newProp);
           setMetadata((prev) => (prev ? { ...prev, objectPropertyCount: (prev.objectPropertyCount || 0) + 1 } : prev));
           await refreshProperties();
         }
@@ -10708,7 +10692,7 @@ const updateItemInState = useCallback(
         showNotification(serverReason(error, "Failed to create entity. See console for details."), "error");
       }
     },
-    [projectId, selectedItem, addClassType, entitiesTab, effectiveOntologyIri, classHierarchy, markAsUnsaved, refreshProperties, loadChildren],
+    [projectId, selectedItem, addClassType, entitiesTab, effectiveOntologyIri, classHierarchy, markAsUnsaved, refreshProperties, loadChildren, preferences],
   );
 
   const handleCreateObjectProperty = useCallback(
@@ -10761,9 +10745,10 @@ const updateItemInState = useCallback(
           return objectPropInserted ? updated : [...prev, newProp];
         });
 
-        if (parentIri && !expandedNodes.includes(parentIri)) {
+        if (preferences.expandNewEntities && parentIri && !expandedNodes.includes(parentIri)) {
           setExpandedNodes((prev) => [...prev, parentIri]);
         }
+        if (preferences.selectAfterCreation) setSelectedItem(newProp);
 
         markAsUnsaved();
         setMetadata((prev) => (prev ? { ...prev, objectPropertyCount: (prev.objectPropertyCount || 0) + 1 } : prev));
@@ -10776,7 +10761,7 @@ const updateItemInState = useCallback(
         showNotification(serverReason(error, "Failed to create property. See console for details."), "error");
       }
     },
-    [projectId, selectedItem, addPropertyType, objectPropertyHierarchy, expandedNodes, effectiveOntologyIri, markAsUnsaved, refreshProperties],
+    [projectId, selectedItem, addPropertyType, objectPropertyHierarchy, expandedNodes, effectiveOntologyIri, markAsUnsaved, refreshProperties, preferences],
   );
 
   const handleCreateDataProperty = useCallback(
@@ -10829,9 +10814,10 @@ const updateItemInState = useCallback(
           return dataPropInserted ? updated : [...prev, newProp];
         });
 
-        if (parentIri && !expandedNodes.includes(parentIri)) {
+        if (preferences.expandNewEntities && parentIri && !expandedNodes.includes(parentIri)) {
           setExpandedNodes((prev) => [...prev, parentIri]);
         }
+        if (preferences.selectAfterCreation) setSelectedItem(newProp);
 
         markAsUnsaved();
         setMetadata((prev) => (prev ? { ...prev, dataPropertyCount: (prev.dataPropertyCount || 0) + 1 } : prev));
@@ -10844,7 +10830,7 @@ const updateItemInState = useCallback(
         showNotification(serverReason(error, "Failed to create data property. See console for details."), "error");
       }
     },
-    [projectId, selectedItem, addPropertyType, dataPropertyHierarchy, expandedNodes, effectiveOntologyIri, markAsUnsaved, refreshProperties],
+    [projectId, selectedItem, addPropertyType, dataPropertyHierarchy, expandedNodes, effectiveOntologyIri, markAsUnsaved, refreshProperties, preferences],
   );
 
   const handleCreateDatatype = useCallback(
@@ -11142,15 +11128,15 @@ const updateItemInState = useCallback(
       }
 
       if (activeTab === "Classes") {
+        if (!preferences.confirmBeforeDelete) {
+          void performDeleteClasses([item.id]);
+          return;
+        }
         setDeleteClassDialog({ isOpen: true, iri: item.id, label: item.label });
         return;
       }
 
-      setConfirmDialog({
-        isOpen: true,
-        title: "Delete Item",
-        message: `Are you sure you want to delete "${item.label}"? This action cannot be undone.`,
-        onConfirm: async () => {
+      const performDelete = async () => {
           isMutatingRef.current = true;
           try {
             console.log("[DELETE] Deleting item:", { id: item.id, label: item.label, tab: activeTab });
@@ -11256,10 +11242,19 @@ const updateItemInState = useCallback(
           } finally {
             isMutatingRef.current = false;
           }
-        },
+      };
+      if (!preferences.confirmBeforeDelete) {
+        void performDelete();
+        return;
+      }
+      setConfirmDialog({
+        isOpen: true,
+        title: "Delete Item",
+        message: `Delete "${item.label}"? You can undo this with Ctrl+Z or in Change Assistant.`,
+        onConfirm: performDelete,
       });
     },
-    [selectedItem, entitiesTab, projectId, refreshProperties, handleRefreshAnnotationProperties, markAsUnsaved],
+    [selectedItem, entitiesTab, projectId, refreshProperties, handleRefreshAnnotationProperties, markAsUnsaved, preferences, performDeleteClasses],
   );
 
   const handleChangeEntityIri = useCallback(
@@ -18021,8 +18016,6 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                   expandedNodes={expandedNodes}
                   searchQuery={searchQuery}
                   onSearchQueryChange={setSearchQuery}
-                  searchMatchSubtreeDepth={searchMatchSubtreeDepth}
-                  onSearchMatchSubtreeDepthChange={setSearchMatchSubtreeDepth}
                   onSelectItem={setSelectedItem}
                   onToggleNode={toggleNode}
                   onAddItem={handleAddItem}

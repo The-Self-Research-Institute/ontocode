@@ -273,11 +273,12 @@ public class OwlApiMutationPatcher {
                 yield true;
             }
             case "addAnnotation" -> {
-                if (op.iri() == null || op.property() == null || op.value() == null) yield false;
+                boolean iriValue = (op.value() == null || op.value().isBlank()) && op.target() != null && !op.target().isBlank();
+                if (op.iri() == null || op.property() == null || op.value() == null && !iriValue) yield false;
                 toAdd.add(df.getOWLAnnotationAssertionAxiom(
                         df.getOWLAnnotationProperty(IRI.create(op.property())),
                         IRI.create(op.iri()),
-                        literalValue(df, op.value(), op.language(), op.datatype())));
+                        iriValue ? IRI.create(op.target()) : literalValue(df, op.value(), op.language(), op.datatype())));
                 yield true;
             }
             case "updateClassLabel" -> {

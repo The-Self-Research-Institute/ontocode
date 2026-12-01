@@ -27,6 +27,7 @@ import { useCollaboration } from '../contexts/CollaborationContext';
 import { useAuth } from '../custom-hook/useAuth';
 import { notificationService } from '../services/notificationService';
 import InlineRenameInput from './InlineRenameInput';
+import { useEntityPreferenceValues } from '../contexts/EntityPreferencesContext';
 
 interface EntityHierarchyProps {
   entitiesTab: string;
@@ -35,9 +36,6 @@ interface EntityHierarchyProps {
   expandedNodes: string[];
   searchQuery: string;
   onSearchQueryChange: (query: string) => void;
-  /** Under each search hit, how many levels of descendants to show (0–5). Default handled by parent. */
-  searchMatchSubtreeDepth?: number;
-  onSearchMatchSubtreeDepthChange?: (depth: number) => void;
   onSelectItem: (item: SelectableItem) => void;
   onToggleNode: (nodeId: string) => void;
   onAddItem: (type: 'subclass' | 'sibling' | 'individual') => void;
@@ -100,8 +98,6 @@ const EntityHierarchy = ({
   expandedNodes,
   searchQuery,
   onSearchQueryChange,
-  searchMatchSubtreeDepth = 5,
-  onSearchMatchSubtreeDepthChange,
   onSelectItem,
   onToggleNode,
   onAddItem,
@@ -137,6 +133,7 @@ const EntityHierarchy = ({
   isLoadingMoreTopLevel = false,
   topLevelTotal = 0,
 }: EntityHierarchyProps) => {
+  const entityPreferences = useEntityPreferenceValues();
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; item: SelectableItem } | null>(null);
   const [draggedItem, setDraggedItem] = useState<SelectableItem | null>(null);
   const [renamingItemId, setRenamingItemId] = useState<string | null>(null);
@@ -384,7 +381,7 @@ const EntityHierarchy = ({
     const hasChildren = 'hasChildren' in item && item.hasChildren;
     const isExpanded = isTreeNode && hasChildren && expandedNodes.includes(item.id);
     const isDragging = draggedItem?.id === item.id;
-    const canDrag = entitiesTab === 'Classes' && viewMode === 'asserted';
+    const canDrag = entitiesTab === 'Classes' && viewMode === 'asserted' && entityPreferences.enableDragDrop;
 
     // Check if class is defined (has equivalent classes) vs primitive
     const isDefined = entitiesTab === 'Classes' && (
@@ -918,24 +915,6 @@ const EntityHierarchy = ({
                   } as React.CSSProperties} />
           </div>
 
-          {onSearchMatchSubtreeDepthChange && (
-            <div className="mt-2 flex flex-wrap gap-2 text-[10px] text-gray-600">
-              <label className="flex items-center gap-1" title="Under each match, show only this many descendant levels. Unrelated branches stay hidden.">
-                Depth
-                <select
-                  value={searchMatchSubtreeDepth}
-                  onChange={(e) => onSearchMatchSubtreeDepthChange(Number(e.target.value))}
-                  className="border rounded px-1 py-0.5 text-[10px] bg-white"
-                  style={{ borderColor: 'var(--color-border)', color: 'var(--color-text)' }}
-                >
-                  {[0, 1, 2, 3, 4, 5].map((d) => (
-                    <option key={d} value={d}>{d}</option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          )}
-          
           {/* Tips banner */}
           {!hideToolbarActions && entitiesTab === 'Classes' && viewMode === 'asserted' && (
             <div className="mt-2 text-[10px] text-gray-500 bg-blue-50 border border-blue-200 rounded p-2">

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { computeEntityIriPreview, type EntityIriPreferences } from '../../utils/entityIri';
 import { IriPreviewField } from './IriPreviewField';
+import { NewEntityAnnotationFields } from './NewEntityAnnotationFields';
 import { CreateButton } from './CreateButton';
 
 interface AddDatatypeDialogProps {
@@ -89,6 +90,7 @@ const AddDatatypeDialog: React.FC<AddDatatypeDialogProps> = ({
             isDuplicate={isDuplicate}
             placeholder="(auto-generated from ontology IRI + datatype name)"
           />
+          <NewEntityAnnotationFields iri={computedIri} />
           <p className="text-[11px] text-gray-500">
             Tip: You can define restrictions and data ranges after creating the datatype in the entity editor.
           </p>

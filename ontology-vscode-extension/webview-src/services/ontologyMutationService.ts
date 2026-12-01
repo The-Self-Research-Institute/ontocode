@@ -1,6 +1,7 @@
 import apiClient from './apiClient';
 import { resolveMutationActor } from '../utils/mutationActor';
 import { announceMutationApplied } from '../utils/committedChange';
+import { withNewEntityAnnotations } from '../utils/newEntityAnnotations';
 import { isPublicEditDisabled, PUBLIC_EDIT_DISABLED_EVENT } from '../utils/publicEditDisabled';
 
 export interface MutationOp {
@@ -98,6 +99,7 @@ export const ontologyMutationService = {
     // Public/shared mode: write directly to the project main graph.
     const useDraft = resolveUseDraft(draft);
     const actor = resolveMutationActor(userId, username);
+    ops = withNewEntityAnnotations(ops);
 
     // Block mutations for members who must use Draft Mode but haven't started their copy yet.
     if (draftEditBlocked) {
