@@ -1897,19 +1897,16 @@ public class ReasonerController {
                     fact -> fact.origin() == RuleExecutionResult.Origin.UNDETERMINED);
             Set<OWLAxiom> ruleConclusions = attributionComplete
                     ? RuleExecutionPresenter.ruleConclusions(full, result.derived(), ontology) : null;
-            if (ruleConclusions != null && !ruleConclusions.isEmpty()) {
-                full = new RuleExecutionPresenter.Full(
-                        full.conclusions().stream().sorted(java.util.Comparator.comparing(axiom ->
-                                !ruleConclusions.contains(axiom))).toList(), full.structure(), full.omittedTrivial());
-            }
-            String runId = storeRun(projectId, isDraft, request, full, ruleConclusions);
+            full = RuleExecutionPresenter.rulesFirst(full, ruleConclusions);
+            var attribution = self.research.ontology.owlEditor.service.RuleAttributionView.attribute(ontology, result, asserted, ruleConclusions);
+            String runId = storeRun(projectId, isDraft, request, full, ruleConclusions, attribution);
             RuleExecutionPresenter.Presented presented = runId != null
                     ? RuleExecutionPresenter.firstPage(full, RuleExecutionPresenter.FIRST_PAGE)
                     : RuleExecutionPresenter.limited(full, RuleExecutionPresenter.MAX_INFERRED);
             List<Map<String, Object>> axioms = new ArrayList<>();
             for (OWLAxiom axiom : presented.ordered()) {
                 String category = presented.conclusions().contains(axiom) ? "conclusion" : "structure";
-                axioms.add(RuleExecutionPresenter.toJson(axiom, category, ruleConclusions));
+                axioms.add(self.research.ontology.owlEditor.service.RuleAttributionView.toJson(axiom, category, ruleConclusions, attribution));
             }
 
             List<Map<String, String>> skipped = new ArrayList<>();
@@ -1946,6 +1943,7 @@ public class ReasonerController {
             body.put("runId", runId);
             body.put("counts", RuleExecutionPresenter.counts(full, attributionComplete ? ruleConclusions.size() : null));
             body.put("attributionComplete", attributionComplete);
+            body.put("ruleSummary", self.research.ontology.owlEditor.service.RuleAttributionView.summary(attribution, full, result.derived(), ruleConclusions));
             body.put("executionMode", "all");
             body.put("status", status.name());
             body.put("statusLabel", status.label());
@@ -1976,12 +1974,12 @@ public class ReasonerController {
     }
 
     private String storeRun(String projectId, boolean isDraft, HttpServletRequest request, RuleExecutionPresenter.Full full,
-                            Set<OWLAxiom> ruleConclusions) {
+                            Set<OWLAxiom> ruleConclusions, self.research.ontology.common.rules.RuleAttribution.Outcome attribution) {
         if (ruleRunStore == null || ruleRunAccess == null) {
             return null;
         }
         Optional<String> owner = ruleRunAccess.identity(request);
-        return owner.map(id -> ruleRunStore.put(projectId, id, isDraft, full.conclusions(), full.structure(), ruleConclusions))
+        return owner.map(id -> ruleRunStore.put(projectId, id, isDraft, full.conclusions(), full.structure(), ruleConclusions, attribution))
                 .orElse(null);
     }
 

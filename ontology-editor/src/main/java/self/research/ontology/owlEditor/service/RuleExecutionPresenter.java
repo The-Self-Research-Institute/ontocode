@@ -80,6 +80,14 @@ public final class RuleExecutionPresenter {
         return new Full(conclusions, structure, trivial);
     }
 
+    public static Full rulesFirst(Full full, Set<OWLAxiom> ruleConclusions) {
+        if (ruleConclusions == null || ruleConclusions.isEmpty()) {
+            return full;
+        }
+        return new Full(full.conclusions().stream().sorted(Comparator.comparing(axiom -> !ruleConclusions.contains(axiom))).toList(),
+                full.structure(), full.omittedTrivial());
+    }
+
     public static Set<OWLAxiom> ruleConclusions(Full full, List<DerivedFact> derived) {
         Set<OWLAxiom> conclusions = new HashSet<>(full.conclusions());
         Set<OWLAxiom> fromRules = new HashSet<>();

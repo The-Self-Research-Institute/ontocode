@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import self.research.ontology.common.admission.CacheAccount;
 import self.research.ontology.common.admission.ReservationLedger;
+import self.research.ontology.common.rules.RuleAttribution;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -28,7 +29,8 @@ public class RuleRunStore {
     public static final int MAX_STORED_AXIOMS = 150_000;
 
     public record Run(String id, String projectId, String ownerId, boolean draft, Instant createdAt,
-                      List<OWLAxiom> conclusions, List<OWLAxiom> structure, boolean capped, Set<OWLAxiom> ruleConclusions) {
+                      List<OWLAxiom> conclusions, List<OWLAxiom> structure, boolean capped, Set<OWLAxiom> ruleConclusions,
+                      RuleAttribution.Outcome attribution) {
     }
 
     private final Clock clock;
@@ -72,6 +74,11 @@ public class RuleRunStore {
 
     public synchronized String put(String projectId, String ownerId, boolean draft,
                                    List<OWLAxiom> conclusions, List<OWLAxiom> structure, Set<OWLAxiom> ruleConclusions) {
+        return put(projectId, ownerId, draft, conclusions, structure, ruleConclusions, null);
+    }
+
+    public synchronized String put(String projectId, String ownerId, boolean draft, List<OWLAxiom> conclusions,
+                                   List<OWLAxiom> structure, Set<OWLAxiom> ruleConclusions, RuleAttribution.Outcome attribution) {
         purgeExpired();
         boolean capped = conclusions.size() > conclusionCap || structure.size() > structureCap;
         int conclusionCount = Math.min(conclusions.size(), Math.min(conclusionCap, axiomBudget));
@@ -85,10 +92,12 @@ public class RuleRunStore {
         String id = UUID.randomUUID().toString();
         Set<OWLAxiom> keptRuleConclusions = ruleConclusions == null ? null : keptConclusions.stream()
                 .filter(ruleConclusions::contains).collect(java.util.stream.Collectors.toUnmodifiableSet());
-        Run run = new Run(id, projectId, ownerId, draft, clock.instant(), keptConclusions, keptStructure, capped, keptRuleConclusions);
+        Run run = new Run(id, projectId, ownerId, draft, clock.instant(), keptConclusions, keptStructure, capped, keptRuleConclusions,
+                RuleAttributionView.keep(attribution, keptRuleConclusions));
         runs.put(id, run);
+        int attributed = keptRuleConclusions == null || attribution == null ? 0 : keptRuleConclusions.size();
         RetainedMemory.retainUntilCollected(account, run,
-                RetainedMemory.saturatingMultiply(keptConclusions.size() + keptStructure.size(),
+                RetainedMemory.saturatingMultiply(keptConclusions.size() + keptStructure.size() + attributed,
                         RetainedMemory.BYTES_PER_RULE_RUN_AXIOM));
         return id;
     }

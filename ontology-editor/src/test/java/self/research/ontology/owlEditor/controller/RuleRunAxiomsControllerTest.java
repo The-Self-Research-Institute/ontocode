@@ -90,7 +90,7 @@ class RuleRunAxiomsControllerTest {
 
     private ResponseEntity<Map<String, Object>> get(String project, String run, int offset, int limit, String kind, String q,
                                                     boolean draft, MockHttpServletRequest request) {
-        return controller.axioms(project, run, offset, limit, kind, q, draft, request);
+        return controller.axioms(project, run, offset, limit, kind, q, null, draft, request);
     }
 
     private ResponseEntity<Map<String, Object>> ann(String run, int offset, int limit, String kind, String q) {

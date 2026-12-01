@@ -815,7 +815,6 @@ public class SwrlEngineService {
 
         logger.info("Executing {} selected rules for project: {}", selectedRules.size(), projectId);
 
-        // Execute with timeout
         Set<OWLAxiom> assertedBefore = InferredAxiomPresenter.assertionsOf(ontology);
         Inferred inferred = inferKeepingGoodRules(projectId, ontology, engine, selectedRules);
         Set<OWLAxiom> inferredAxioms = inferred.axioms();
@@ -837,7 +836,6 @@ public class SwrlEngineService {
                 .register(meterRegistry));
         }
 
-        // Extract executed rule names
         List<String> executedRuleNames = selectedRules.stream()
             .map(OntologyRules.Entry::name)
             .collect(Collectors.toList());
@@ -855,6 +853,7 @@ public class SwrlEngineService {
         applyPresentation(result, presented);
         result.setCompletion(skipped.isEmpty() ? "completed" : "completed_with_warnings");
         result.setExecutionMode("selected");
+        SelectedRuleAttribution.apply(result, engine, selectedRules, assertedBefore, inferredAxioms, presented.ordered(), presented.conclusions());
         chainFacts.describe(result);
         return result;
     }

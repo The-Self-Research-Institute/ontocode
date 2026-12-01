@@ -101,6 +101,28 @@ export interface InferredAxiom {
   objectIri?: string | null;
   objectLiteral?: string | null;
   literalDatatypeIri?: string | null;
+  ruleNames?: string[] | null;
+  possibleRuleNames?: string[] | null;
+}
+
+export interface RuleSummaryRow {
+  ruleName: string;
+  ruleId?: string;
+  result: 'PRODUCED' | 'NO_MATCH' | 'NOTHING_NEW' | 'NOT_RUN' | 'UNKNOWN';
+  fired: number;
+  newFacts: number;
+  possibleFacts: number;
+  alreadyKnown: number;
+  alreadyAsserted: number;
+  note?: string | null;
+  closestIndividual?: string | null;
+}
+
+export interface RuleSummaryData {
+  exact: boolean;
+  rules: RuleSummaryRow[];
+  unexplained?: number;
+  followOnFacts?: number;
 }
 
 export interface ExecutionResponse {
@@ -129,6 +151,7 @@ export interface ExecutionResponse {
   truncated?: boolean;
   runId?: string;
   counts?: { conclusions: number; ruleConclusions?: number; structure: number; omittedTrivial?: number };
+  ruleSummary?: RuleSummaryData | null;
   skippedRules?: Array<string | { ruleName?: string; name?: string; ruleId?: string; reason?: string }>;
 }
 

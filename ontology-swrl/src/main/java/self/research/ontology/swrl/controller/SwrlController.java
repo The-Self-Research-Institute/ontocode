@@ -470,10 +470,10 @@ public class SwrlController {
                 result.getInferredAxioms(),
                 result.getErrorMessage()
             );
-            // Pass through rule names and execution mode
             response.setExecutedRuleNames(result.getExecutedRuleNames());
             response.setExecutedRuleIds(result.getExecutedRuleIds());
             response.setExecutionMode(result.getExecutionMode());
+            response.setRuleSummary(result.getRuleSummary());
             response.setSkippedRules(result.getSkippedRules());
             response.setConclusionCount(result.getConclusionCount());
             response.setStructureCount(result.getStructureCount());

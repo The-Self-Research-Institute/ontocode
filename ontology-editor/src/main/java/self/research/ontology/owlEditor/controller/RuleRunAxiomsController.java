@@ -36,6 +36,7 @@ public class RuleRunAxiomsController {
             @RequestParam(defaultValue = "" + RuleRunPager.DEFAULT_LIMIT) int limit,
             @RequestParam(defaultValue = "conclusions") String kind,
             @RequestParam(required = false) String q,
+            @RequestParam(required = false) String rule,
             @RequestParam(defaultValue = "false") boolean draft,
             HttpServletRequest request
     ) {
@@ -58,6 +59,6 @@ public class RuleRunAxiomsController {
         if (limit < 1 || limit > RuleRunPager.MAX_LIMIT) {
             return ResponseEntity.badRequest().body(Map.of("message", "limit must be between 1 and " + RuleRunPager.MAX_LIMIT));
         }
-        return ResponseEntity.ok(RuleRunPager.page(found.get(), kind, q, offset, limit));
+        return ResponseEntity.ok(RuleRunPager.page(found.get(), kind, q, rule, offset, limit));
     }
 }
