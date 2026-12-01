@@ -124,6 +124,8 @@ export interface ProposedDiffEntry {
   after: string;
   startLine?: number | null;
   lineCount?: number | null;
+  applied?: boolean;
+  jumpLine?: number;
 }
 
 export interface ProposedCheckResult {

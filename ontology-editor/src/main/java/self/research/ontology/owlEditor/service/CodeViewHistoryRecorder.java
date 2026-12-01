@@ -84,7 +84,9 @@ final class CodeViewHistoryRecorder {
 
         int namedChangeCount = (int) (added.stream().filter(this::isNamedTriple).count()
                 + removed.stream().filter(this::isNamedTriple).count());
-        if (namedChangeCount > Limit.CODE_VIEW_BULK_DIFF_THRESHOLD.value()) {
+        long changedSubjects = java.util.stream.Stream.concat(added.stream(), removed.stream())
+                .filter(this::isNamedTriple).map(Statement::getSubject).distinct().count();
+        if (changedSubjects > Limit.CODE_VIEW_BULK_DIFF_THRESHOLD.value()) {
             String bulkDescription = "Code View save added/changed " + namedChangeCount
                     + " statements — logged as a single bulk entry rather than one per statement";
             historyService.recordEdit(projectId, userId, username,

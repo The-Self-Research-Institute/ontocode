@@ -1,7 +1,7 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
-import { appliedFormat, pageHoldingRange, withAppliedLines } from "../components/codeAssistantAppliedLines";
+import { appliedFormat, displayEntries, pageHoldingRange, withAppliedLines } from "../components/codeAssistantAppliedLines";
 import { CodeAssistantDiffEntry } from "../components/CodeAssistantDiffEntry";
 import type { ProposedEditGroupResult } from "../services/codeAssistantSession";
 
@@ -34,6 +34,17 @@ describe("BUG-22 proposal lines follow where the change was applied", () => {
     expect(open).toHaveBeenCalledWith("turtle", 336);
     act(() => root.unmount());
     expect(applied.diff[1]).toMatchObject({ startLine: 18, lineCount: 1 });
+  });
+
+  it("shows an unchanged anchor line as kept and numbers later entries in the resulting file", () => {
+    const xsd = "@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .";
+    const shown = displayEntries([
+      { targetPath: "turtle", before: `${xsd}\n`, after: `${xsd}\n@prefix foaf: <http://xmlns.com/foaf/0.1/> .\n@prefix schema: <http://schema.org/> .\n@prefix prov: <http://www.w3.org/ns/prov#> .\n@prefix geo: <http://www.w3.org/2003/01/geo/wgs84_pos#> .\n`, startLine: 10, lineCount: 1 },
+      { targetPath: "turtle", before: "", after: ":Order a owl:Class .\n", startLine: 12, lineCount: 0 },
+    ]);
+    expect(shown[0]).toMatchObject({ before: "", startLine: 11, lineCount: 0, jumpLine: 11 });
+    expect(shown[0].after.split("\n")).toHaveLength(4);
+    expect(shown[1]).toMatchObject({ startLine: 16, lineCount: 0, jumpLine: 12 });
   });
 
   it("keeps the proposal lines when the server sent no applied range", () => {

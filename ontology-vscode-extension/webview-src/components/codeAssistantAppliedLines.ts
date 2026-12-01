@@ -1,4 +1,4 @@
-import type { AppliedRange, ProposedEditGroupResult } from "../services/codeAssistantSession";
+import type { AppliedRange, ProposedDiffEntry, ProposedEditGroupResult } from "../services/codeAssistantSession";
 import { toCodeViewFormat, type CodeViewFormat } from "./codeViewHighlight";
 
 interface PageWindow {
@@ -20,10 +20,50 @@ export function withAppliedLines(group: ProposedEditGroupResult, ranges: Applied
       if (index < 0) return entry;
       const [range] = unused.splice(index, 1);
       return entry.after
-        ? { ...entry, startLine: range.startLine, lineCount: range.lineCount }
-        : { ...entry, startLine: range.startLine };
+        ? { ...entry, startLine: range.startLine, lineCount: range.lineCount, applied: true }
+        : { ...entry, startLine: range.startLine, applied: true };
     }),
   };
+}
+
+function textLines(text: string): string[] {
+  if (!text) return [];
+  const lines = text.split("\n");
+  if (lines[lines.length - 1] === "") lines.pop();
+  return lines;
+}
+
+export function displayEntries(entries: ProposedDiffEntry[]): ProposedDiffEntry[] {
+  const out = [...entries];
+  const order = entries.map((entry, index) => ({ entry, index }))
+    .sort((x, y) => (x.entry.startLine ?? 0) - (y.entry.startLine ?? 0));
+  let shift = 0;
+  for (const { entry, index } of order) {
+    const before = textLines(entry.before);
+    const after = textLines(entry.after);
+    let lead = 0;
+    while (lead < before.length && lead < after.length && before[lead] === after[lead]) lead++;
+    let trail = 0;
+    while (trail < before.length - lead && trail < after.length - lead
+      && before[before.length - 1 - trail] === after[after.length - 1 - trail]) trail++;
+    const removed = before.slice(lead, before.length - trail);
+    const added = after.slice(lead, after.length - trail);
+    const shown: ProposedDiffEntry = { ...entry, before: removed.join("\n"), after: added.join("\n") };
+    if (typeof entry.startLine === "number") {
+      const start = entry.startLine + lead;
+      if (entry.applied) {
+        shown.startLine = start;
+        shown.lineCount = added.length || removed.length;
+      } else {
+        shown.startLine = start + shift;
+        shown.lineCount = removed.length;
+        shown.jumpLine = start;
+        shift += added.length - removed.length;
+      }
+    }
+    out[index] = shown;
+  }
+  return out;
 }
 
 export function appliedFormat(ranges: AppliedRange[], current: CodeViewFormat): CodeViewFormat {
