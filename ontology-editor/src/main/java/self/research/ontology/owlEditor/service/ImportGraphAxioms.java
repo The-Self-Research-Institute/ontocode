@@ -1,7 +1,7 @@
 package self.research.ontology.owlEditor.service;
 
+import self.research.ontology.owlEditor.util.OWLFormatConverter;
 import org.eclipse.rdf4j.rio.RDFFormat;
-import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.formats.NTriplesDocumentFormat;
 import org.semanticweb.owlapi.io.StringDocumentSource;
 import org.semanticweb.owlapi.model.IRI;
@@ -37,7 +37,7 @@ final class ImportGraphAxioms {
                 if (triples == null || triples.isBlank()) {
                     continue;
                 }
-                OWLOntologyManager scratch = OWLManager.createOWLOntologyManager();
+                OWLOntologyManager scratch = OWLFormatConverter.createManagerWithAllowedImports();
                 scratch.setOntologyLoaderConfiguration(new OWLOntologyLoaderConfiguration()
                         .setMissingImportHandlingStrategy(MissingImportHandlingStrategy.SILENT));
                 OWLOntology imported = scratch.loadOntologyFromOntologyDocument(

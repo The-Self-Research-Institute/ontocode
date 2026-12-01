@@ -52,6 +52,10 @@ public class OWLFormatConverter {
         return manager;
     }
 
+    public static OWLOntologyManager createManagerWithAllowedImports() {
+        return self.research.ontology.common.owl.OntologyImports.manager();
+    }
+
     public static void blockRemoteImports(OWLOntologyManager manager) {
         manager.addIRIMapper(iri -> {
             String s = iri.toString();

@@ -1,6 +1,6 @@
 package self.research.ontology.owlEditor.service;
 
-import self.research.ontology.owlEditor.util.SafeUrlFetch;
+import self.research.ontology.common.net.SafeUrlFetch;
 import org.eclipse.rdf4j.rio.RDFFormat;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

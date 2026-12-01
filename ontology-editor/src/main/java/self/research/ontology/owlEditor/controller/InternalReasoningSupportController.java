@@ -1,5 +1,6 @@
 package self.research.ontology.owlEditor.controller;
 
+import self.research.ontology.owlEditor.util.OWLFormatConverter;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -161,7 +162,7 @@ public class InternalReasoningSupportController {
     private Optional<OWLOntology> snapshotOntology(String projectId) {
         return owlApiContext.ontology(projectId).map(live -> {
             try {
-                return org.semanticweb.owlapi.apibinding.OWLManager.createOWLOntologyManager()
+                return OWLFormatConverter.createManagerWithAllowedImports()
                         .copyOntology(live, org.semanticweb.owlapi.model.parameters.OntologyCopy.DEEP);
             } catch (Exception e) {
                 log.warn("[InternalReasoning] Failed to snapshot in-memory OWLAPI model for {}: {}", projectId, e.getMessage());

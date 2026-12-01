@@ -1,4 +1,4 @@
-package self.research.ontology.owlEditor.util;
+package self.research.ontology.common.net;
 
 import org.apache.hc.client5.http.DnsResolver;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
@@ -34,10 +34,13 @@ public final class SafeUrlFetch {
     private record Fetched(Path file, URI redirect) {
     }
 
+    public record Limits(int connectTimeoutMs, int readTimeoutMs, java.util.function.Predicate<String> hostAllowed) {
+        public static final Limits DEFAULT = new Limits(15_000, 60_000, host -> true);
+    }
+
     private static final int MAX_REDIRECTS = 5;
-    private static final int CONNECT_TIMEOUT_MS = 15_000;
-    private static final int READ_TIMEOUT_MS = 60_000;
     private static final String INTERNAL_MESSAGE = "The URL points to an internal address";
+    private static final String NOT_ALLOWED_MESSAGE = "The URL's host is not on the allowed list";
 
     private SafeUrlFetch() {
     }
@@ -122,10 +125,20 @@ public final class SafeUrlFetch {
     }
 
     public static Path downloadToTemp(String uri, long maxBytes, boolean allowInternal) throws IOException {
-        return downloadToTemp(uri, maxBytes, allowInternal, InetAddress::getAllByName);
+        return downloadToTemp(uri, maxBytes, allowInternal, Limits.DEFAULT, InetAddress::getAllByName);
+    }
+
+    public static Path downloadToTemp(String uri, long maxBytes, boolean allowInternal, Limits limits)
+            throws IOException {
+        return downloadToTemp(uri, maxBytes, allowInternal, limits, InetAddress::getAllByName);
     }
 
     static Path downloadToTemp(String uri, long maxBytes, boolean allowInternal, Resolver resolver)
+            throws IOException {
+        return downloadToTemp(uri, maxBytes, allowInternal, Limits.DEFAULT, resolver);
+    }
+
+    static Path downloadToTemp(String uri, long maxBytes, boolean allowInternal, Limits limits, Resolver resolver)
             throws IOException {
         DnsResolver dns = new DnsResolver() {
             @Override
@@ -150,13 +163,13 @@ public final class SafeUrlFetch {
                 .setMaxConnTotal(1)
                 .setMaxConnPerRoute(1)
                 .setDefaultConnectionConfig(ConnectionConfig.custom()
-                        .setConnectTimeout(Timeout.ofMilliseconds(CONNECT_TIMEOUT_MS))
-                        .setSocketTimeout(Timeout.ofMilliseconds(READ_TIMEOUT_MS))
+                        .setConnectTimeout(Timeout.ofMilliseconds(limits.connectTimeoutMs()))
+                        .setSocketTimeout(Timeout.ofMilliseconds(limits.readTimeoutMs()))
                         .build())
                 .build();
         RequestConfig requestConfig = RequestConfig.custom()
                 .setRedirectsEnabled(false)
-                .setResponseTimeout(Timeout.ofMilliseconds(READ_TIMEOUT_MS))
+                .setResponseTimeout(Timeout.ofMilliseconds(limits.readTimeoutMs()))
                 .build();
         try (CloseableHttpClient client = HttpClients.custom()
                 .setConnectionManager(manager)
@@ -167,6 +180,9 @@ public final class SafeUrlFetch {
                 .build()) {
             URI current = requireHttpUri(uri);
             for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
+                if (!limits.hostAllowed().test(current.getHost().toLowerCase(java.util.Locale.ROOT))) {
+                    throw new IOException(NOT_ALLOWED_MESSAGE);
+                }
                 Fetched fetched = fetchOnce(client, current, maxBytes);
                 if (fetched.file() != null) {
                     return fetched.file();

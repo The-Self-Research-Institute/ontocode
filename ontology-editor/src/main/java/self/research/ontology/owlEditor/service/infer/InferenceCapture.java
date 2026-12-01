@@ -1,9 +1,9 @@
 package self.research.ontology.owlEditor.service.infer;
 
+import self.research.ontology.owlEditor.util.OWLFormatConverter;
 import org.eclipse.rdf4j.model.Statement;
 import org.eclipse.rdf4j.rio.RDFFormat;
 import org.eclipse.rdf4j.rio.Rio;
-import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.formats.NTriplesDocumentFormat;
 import org.semanticweb.owlapi.io.StreamDocumentSource;
 import org.semanticweb.owlapi.model.AxiomType;
@@ -57,7 +57,7 @@ public final class InferenceCapture {
         try {
             Bytes bytes = new Bytes();
             Rio.write(statements, bytes, RDFFormat.NTRIPLES);
-            OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+            OWLOntologyManager manager = OWLFormatConverter.createManagerWithAllowedImports();
             StreamDocumentSource document = new StreamDocumentSource(bytes.reader(),
                     IRI.create("urn:ontocode:inference:capture"), new NTriplesDocumentFormat(), "application/n-triples");
             return manager.loadOntologyFromOntologyDocument(document);

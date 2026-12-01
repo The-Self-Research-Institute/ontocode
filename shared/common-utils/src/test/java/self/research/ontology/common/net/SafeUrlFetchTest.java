@@ -1,4 +1,4 @@
-package self.research.ontology.owlEditor.util;
+package self.research.ontology.common.net;
 
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
@@ -88,6 +88,52 @@ class SafeUrlFetchTest {
         } finally {
             server.stop(0);
         }
+    }
+
+    @Test
+    void aHostOffTheAllowedListIsRefusedWithoutConnecting() throws Exception {
+        java.util.concurrent.atomic.AtomicInteger hits = new java.util.concurrent.atomic.AtomicInteger();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            hits.incrementAndGet();
+            exchange.sendResponseHeaders(200, -1);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/a.owl";
+            SafeUrlFetch.Limits onlyW3 = new SafeUrlFetch.Limits(2_000, 2_000, "www.w3.org"::equals);
+            assertThrows(IOException.class, () -> SafeUrlFetch.downloadToTemp(url, 1024, true, onlyW3));
+            assertEquals(0, hits.get());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void aRedirectToAHostOffTheAllowedListIsNotFollowed() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        int port = server.getAddress().getPort();
+        server.createContext("/start", exchange -> {
+            exchange.getResponseHeaders().add("Location", "http://localhost:" + exchange.getLocalAddress().getPort() + "/final");
+            exchange.sendResponseHeaders(302, -1);
+            exchange.close();
+        });
+        server.createContext("/final", exchange -> {
+            byte[] body = "<rdf/>".getBytes();
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/start";
+            SafeUrlFetch.Limits only127 = new SafeUrlFetch.Limits(2_000, 2_000, "127.0.0.1"::equals);
+            assertThrows(IOException.class, () -> SafeUrlFetch.downloadToTemp(url, 1024, true, only127));
+        } finally {
+            server.stop(0);
+        }
+        assertEquals(true, port >= 0);
     }
 
     @Test
