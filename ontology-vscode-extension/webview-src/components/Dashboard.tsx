@@ -280,7 +280,7 @@ import {
   STANDARD_ANNOTATION_PROPERTIES,
   mergeAnnotationProperties,
   combineReasonerResults,
-  showNotification,
+  showNotification, ResizableAside,
 } from "./dashboard-parts";
 import { OntoCodeLogo } from "./OntoCodeLogo";
 import ReleaseNotesModal from "./ReleaseNotesModal";
@@ -15833,7 +15833,7 @@ const updateItemInState = useCallback(
 
         return (
           <div className="flex flex-col md:flex-row h-full min-h-0 overflow-hidden">
-            <aside className="w-full md:w-80 flex-shrink-0 bg-white border-r border-gray-200 flex flex-col max-h-[42dvh] md:max-h-none">
+            <ResizableAside storageKey="individuals-hierarchy" defaultWidth={320} stackBelow={768} className="w-full bg-white border-r border-gray-200 flex flex-col max-h-[42dvh] md:max-h-none">
               <div className="p-2 border-b text-sm font-semibold text-gray-700 flex items-center justify-between">
                 <span>Class hierarchy</span>
                 {selectedClassForIndividuals && (
@@ -15887,7 +15887,7 @@ const updateItemInState = useCallback(
                   topLevelTotal={topLevelTotal}
                 />
               </div>
-            </aside>
+            </ResizableAside>
             <main className="flex-1 p-2 bg-gray-50">
               <div className="border bg-white h-full flex flex-col">
                 <div className="flex items-center justify-between text-xs border-b flex-shrink-0">

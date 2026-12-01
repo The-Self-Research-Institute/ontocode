@@ -6,6 +6,7 @@ export { PluginPlaceholder } from "./PluginPlaceholder";
 export type { PluginPlaceholderProps } from "./PluginPlaceholder";
 export { ConfirmDialog, DeleteClassDialog, DuplicateFileDialog, SaveErrorDialog, LintProblemsPanel, PromptDialog } from "./DashboardDialogs";
 export { DetailsPanel } from "./DetailsPanel";
+export { ResizableAside } from "./ResizableAside";
 export {
   type TopLevelClass,
   type FileInfo,

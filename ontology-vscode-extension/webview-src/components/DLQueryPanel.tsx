@@ -20,50 +20,8 @@ import {
 } from 'lucide-react';
 import type { TreeNode } from '../types';
 import { withDraftScope } from '../utils/draftScope';
-
-// Types
-interface DLQueryResult {
-  type: 'class' | 'individual';
-  iri: string;
-  label: string;
-  description?: string;
-}
-
-interface DLQueryResponse {
-  success: boolean;
-  async?: boolean;
-  jobId?: string;
-  status?: string;
-  queuePosition?: number;
-  estimatedWaitTimeMs?: number;
-  query?: string;
-  queryType?: string[];
-  results?: {
-    superclasses?: DLQueryResult[];
-    directSuperclasses?: DLQueryResult[];
-    subclasses?: DLQueryResult[];
-    directSubclasses?: DLQueryResult[];
-    equivalentClasses?: DLQueryResult[];
-    instances?: DLQueryResult[];
-    directInstances?: DLQueryResult[];
-  };
-  executionTime?: number;
-  executionTimeMs?: number;
-  error?: string;
-  downgradedWarning?: string;
-}
-
-interface DLQueryJobUpdate {
-  jobId: string;
-  projectId: string;
-  status: string;
-  queuePosition?: number;
-  estimatedWaitTimeMs?: number;
-  message?: string;
-  executionTimeMs?: number;
-  result?: DLQueryResponse['results'];
-  error?: string;
-}
+import { ResizableAside } from './dashboard-parts/ResizableAside';
+import type { DLQueryResult, DLQueryResponse, DLQueryJobUpdate } from './dlQueryTypes';
 
 const formatDlQueryProgress = (detail: DLQueryJobUpdate): string => {
   const waitSec = detail.estimatedWaitTimeMs
@@ -625,7 +583,7 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
   return (
     <div className="flex h-full bg-gray-50">
       {/* Left Sidebar - Class Hierarchy */}
-      <aside className="w-72 bg-white border-r border-gray-200 flex flex-col overflow-hidden">
+      <ResizableAside storageKey="dl-query-left" defaultWidth={288} className="bg-white border-r border-gray-200 flex flex-col overflow-hidden">
         <div className="p-3 border-b border-gray-100">
           <h3 className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">Class Hierarchy</h3>
           <div className="relative">
@@ -646,7 +604,7 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
             <div className="p-3 text-xs text-gray-500 text-center">No classes found.</div>
           )}
         </div>
-      </aside>
+      </ResizableAside>
 
       {/* Main Query Area */}
       <main className="flex-1 flex flex-col p-3 overflow-hidden">
@@ -912,7 +870,7 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
       </main>
       
       {/* Right Sidebar - Query Options & Examples */}
-      <aside className="w-72 bg-white border-l border-gray-200 flex flex-col overflow-hidden">
+      <ResizableAside storageKey="dl-query-right" side="right" defaultWidth={288} className="bg-white border-l border-gray-200 flex flex-col overflow-hidden">
         {/* Query Type Selection */}
         <div className="p-3 border-b border-gray-100">
           <h3 className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">Query For</h3>
@@ -993,7 +951,7 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
             </div>
           </div>
         </div>
-      </aside>
+      </ResizableAside>
       
       {/* Add to Ontology Dialog */}
       {showAddDialog && (

@@ -10,6 +10,7 @@ import apiClient from './apiClient';
 import { ExplainPanel, WhyNotPanel } from './ExplainPanel';
 import { toExplainFact } from './explainText';
 import { useUndoRefresh } from './useUndoRefresh';
+import { HostAside } from './hostAside';
 import RuleBuilder from './RuleBuilder';
 import { rt, btn } from './resultsTheme';
 import { ControlPanel, useControlSession } from './ControlPanel';
@@ -2741,7 +2742,7 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
       )}
 
       <div className="flex-1 flex overflow-hidden">
-        <aside className="w-72 bg-white border-r border-gray-200 flex flex-col">
+        <HostAside storageKey="swrl-rules" defaultWidth={288} className="bg-white border-r border-gray-200 flex flex-col">
           <div className="p-3 border-b border-gray-100 space-y-2">
             <button
               onClick={handleNewRule}
@@ -2847,7 +2848,7 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
               </p>
             )}
           </div>
-        </aside>
+        </HostAside>
 
         <main className="flex-1 flex flex-col overflow-hidden">
           <div className="flex items-center gap-1 px-4 py-2 bg-white border-b border-gray-200">

@@ -10,6 +10,7 @@ import self.research.ontology.owlEditor.util.PerfPhases;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Slf4j
@@ -137,6 +138,7 @@ final class AssistantGraphWriter {
 
     private Outcome reimport(AssistantEditGroupDocument group, Path sourceFile, Path splicedFile, String userEmail, PerfPhases perf,
                              ChangeOrigin origin) {
+        Map<String, String> prefixesBefore = prefixesBefore(group, sourceFile);
         AssistantApplyOperationDocument operation;
         try {
             operation = operationService.prepare(group, userEmail);
@@ -165,20 +167,31 @@ final class AssistantGraphWriter {
             return new Outcome(null, failed);
         }
         perf.mark("reimport");
-        recordPrefixChanges(group, sourceFile, splicedFile, draft, draft ? draftUserId : userEmail, userEmail, origin);
+        recordPrefixChanges(group, prefixesBefore, splicedFile, draft, draft ? draftUserId : userEmail, userEmail, origin);
         operationService.markCommitted(operation);
         return new Outcome(new Written(result.sourceVersion(), result.cacheMatchesSubmittedContent(), false), null);
     }
 
-    private void recordPrefixChanges(AssistantEditGroupDocument group, Path sourceFile, Path splicedFile, boolean draft,
-                                     String historyUserId, String username, ChangeOrigin origin) {
+    private static Map<String, String> prefixesBefore(AssistantEditGroupDocument group, Path sourceFile) {
         if (!editsTouchPrefixes(group)) {
+            return null;
+        }
+        try {
+            return PrefixScanner.scan(sourceFile, group.getTargetPath());
+        } catch (Exception scanEx) {
+            log.debug("[Assistant] Could not read prefix declarations before the edit: {}", scanEx.getMessage());
+            return null;
+        }
+    }
+
+    private void recordPrefixChanges(AssistantEditGroupDocument group, Map<String, String> prefixesBefore, Path splicedFile,
+                                     boolean draft, String historyUserId, String username, ChangeOrigin origin) {
+        if (prefixesBefore == null) {
             return;
         }
         try {
             reimportPipeline.recordPrefixChanges(group.getProjectId(), historyUserId, username, draft, origin,
-                    PrefixScanner.scan(sourceFile, group.getTargetPath()),
-                    PrefixScanner.scan(splicedFile, group.getTargetPath()));
+                    prefixesBefore, PrefixScanner.scan(splicedFile, group.getTargetPath()));
         } catch (Exception scanEx) {
             log.debug("[Assistant] Could not compare prefix declarations for the change history: {}", scanEx.getMessage());
         }
