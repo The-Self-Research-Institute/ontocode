@@ -1,8 +1,11 @@
 package self.research.ontology.swrl.service;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.semanticweb.owlapi.io.StringDocumentSource;
 import org.semanticweb.owlapi.model.OWLOntology;
+import self.research.ontology.common.owl.OntologyImports;
 import self.research.ontology.swrl.model.ExecutionResult;
 
 import java.time.Duration;
@@ -20,6 +23,16 @@ class SkippedImportNotesTest {
                 owl:imports <http://www.semanticweb.org/pizzatutorial/ontologies/2026/PizzaImportTest> .
             :Pizza a owl:Class .
             """;
+
+    @BeforeEach
+    void onlyOneSiteIsAllowedSoNothingLeavesThisMachine() {
+        OntologyImports.configure(OntologyImports.Policy.of("purl.obolibrary.org", false, false, false, 4, null));
+    }
+
+    @AfterEach
+    void restoreTheDefaultImportRules() {
+        OntologyImports.configure(OntologyImports.Policy.defaults());
+    }
 
     @Test
     void anOntologyWithAnUnreachableImportLoadsQuicklyAndTheRunSaysTheImportWasSkipped() throws Exception {

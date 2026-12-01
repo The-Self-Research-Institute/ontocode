@@ -285,6 +285,8 @@ import {
 import { OntoCodeLogo } from "./OntoCodeLogo";
 import ReleaseNotesModal from "./ReleaseNotesModal";
 import DraftCopyModal from "./dialogs/DraftCopyModal";
+import ImportIriDialog from "./dialogs/ImportIriDialog";
+import { ImportBadge, badgeFromAddResult, classifyImportInput } from "../utils/importIri";
 import SyncModeControls from "./topbar/SyncModeControls";
 import { serverReason } from "../utils/serverReason";
 import {
@@ -1373,6 +1375,7 @@ const Dashboard: React.FC<DashboardProps> = ({
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
   const [importDialogData, setImportDialogData] = useState({ iri: "", isEdit: false, originalIri: "" });
   const [isSavingImport, setIsSavingImport] = useState(false);
+  const [sessionImportBadges, setSessionImportBadges] = useState<Record<string, ImportBadge>>({});
   const [showImportClosure, setShowImportClosure] = useState(false);
   const [expandedImports, setExpandedImports] = useState<Set<string>>(new Set());
   const [isOntologyAnnotationDialogOpen, setIsOntologyAnnotationDialogOpen] = useState(false);
@@ -5133,37 +5136,7 @@ const Dashboard: React.FC<DashboardProps> = ({
     setIsSavingImport(true);
     let importResolution: { status?: string; tripleCount?: number; reason?: string } | null = null;
     try {
-      const isUrl = iri.startsWith("http://") || iri.startsWith("https://") || iri.startsWith("ftp://");
-
-      const isLocalFile =
-        !isUrl &&
-        (/^[A-Za-z]:[\\\/]/.test(iri) ||
-          iri.startsWith("/") ||
-          iri.startsWith("./") ||
-          iri.startsWith("../") ||
-          iri.startsWith("file://") ||
-          /^[^:\/]+\.(?:owl|rdf|ttl|n3|nt|xml)$/i.test(iri));
-
-      console.log("[Dashboard] Import IRI:", iri);
-      console.log("[Dashboard] Is URL:", isUrl);
-      console.log("[Dashboard] Is local file:", isLocalFile);
-
-      let importIriForBackend = iri.trim();
-
-      if (isLocalFile && !iri.startsWith("file://") && !isUrl) {
-        let normalizedPath = iri.replace(/\\/g, "/");
-
-        if (/^[A-Za-z]:\//.test(normalizedPath)) {
-          importIriForBackend = "file:///" + normalizedPath;
-        } else if (normalizedPath.startsWith("/")) {
-          importIriForBackend = "file://" + normalizedPath;
-        } else if (normalizedPath.startsWith("./") || normalizedPath.startsWith("../")) {
-          importIriForBackend = normalizedPath.replace(/^\.\//, "").replace(/^\.\.\//, "");
-        } else {
-          importIriForBackend = normalizedPath;
-        }
-        console.log("[Dashboard] Converted to URI:", importIriForBackend);
-      }
+      const { isLocalFile, hasActualPath, backendIri: importIriForBackend } = classifyImportInput(iri);
 
       if (isEdit && originalIri !== importIriForBackend) {
         await apiClient.delete(
@@ -5181,10 +5154,10 @@ const Dashboard: React.FC<DashboardProps> = ({
         if (addImportRes?.success === false) throw new Error(addImportRes.error || "Could not save import.");
         setOntologyImports(prev => [...new Set([...prev.filter(value => !isEdit || value !== originalIri), importIriForBackend])]);
         importResolution = addImportRes?.resolution ?? null;
-        console.log("[Dashboard] ✅ Import IRI saved to backend, resolution:", importResolution);
+        const badge = badgeFromAddResult(importResolution);
+        if (badge) setSessionImportBadges((prev) => ({ ...prev, [importIriForBackend]: badge }));
       }
 
-      const hasActualPath = iri.startsWith("file://") || /^[A-Za-z]:[\\\/]/.test(iri) || iri.startsWith("/");
       if (isLocalFile && hasActualPath && window.vscode) {
         console.log("[Dashboard] Local file with actual path detected, requesting upload:", iri);
         const cleanPath = iri.startsWith("file://") ? iri.replace("file:///", "").replace("file://", "") : iri;
@@ -6367,7 +6340,8 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
     return parts[parts.length - 1] || iri;
   };
 
-  const getImportResolutionStatus = (iri: string): { label: string; tone: "success" | "warning" | "error" | "neutral"; detail: string } => {
+  const getImportResolutionStatus = (iri: string): ImportBadge => {
+    if (sessionImportBadges[iri]) return sessionImportBadges[iri];
     const resolution = (metadata as any)?.importResolution || {};
     const loaded = Array.isArray(resolution.loaded) ? resolution.loaded : [];
     const declaredOnly = Array.isArray(resolution.declaredOnly) ? resolution.declaredOnly : [];
@@ -18877,164 +18851,15 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
       )}
 
       {isImportDialogOpen && (
-        <div className="fixed inset-0 z-[70] bg-black/50 flex items-center justify-center">
-          <div
-            className="bg-white rounded-lg shadow-xl max-w-2xl w-full mx-4"
-            style={{ backgroundColor: "var(--surface-1)", border: "1px solid var(--border)" }}
-          >
-            <div
-              className="px-5 py-3 border-b flex items-center justify-between"
-              style={{ borderColor: "var(--border)", backgroundColor: "var(--surface-2)" }}
-            >
-              <div className="flex items-center gap-2">
-                <Download size={16} style={{ color: "var(--accent)" }} />
-                <h3 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-                  {importDialogData.isEdit ? "Edit Ontology Import" : "Import Ontology"}
-                </h3>
-              </div>
-              <button
-                onClick={() => setIsImportDialogOpen(false)}
-                className="text-xs hover:opacity-70"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <div className="p-5 space-y-4">
-              <div>
-                <label className="block text-xs font-medium mb-2" style={{ color: "var(--text-primary)" }}>
-                  Import IRI or File Path
-                </label>
-                <div
-                  className="text-[11px] mb-3 p-2 rounded flex items-start gap-2"
-                  style={{ backgroundColor: "var(--surface-2)", color: "var(--text-secondary)" }}
-                >
-                  <Info size={12} className="flex-shrink-0 mt-0.5" style={{ color: "var(--accent)" }} />
-                  <span>
-                    Specify the IRI of the ontology to import. This can be a web URL (http/https) or a local file path.
-                  </span>
-                </div>
-
-                <div className="space-y-3">
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={importDialogData.iri}
-                      onChange={(e) => setImportDialogData({ ...importDialogData, iri: e.target.value })}
-                      placeholder="Enter ontology IRI or file path (e.g., C:\\ontologies\\import.owl)"
-                      className="flex-1 px-3 py-2.5 text-sm border rounded font-mono"
-                      style={{
-                        backgroundColor: "var(--bg)",
-                        color: "var(--text-primary)",
-                        borderColor: "var(--border)",
-                      }}
-                      autoFocus
-                    />
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1 h-px" style={{ backgroundColor: "var(--border)" }}></div>
-                    <span className="text-[10px]" style={{ color: "var(--text-tertiary)" }}>
-                      OR
-                    </span>
-                    <div className="flex-1 h-px" style={{ backgroundColor: "var(--border)" }}></div>
-                  </div>
-
-                  <label
-                    className="flex items-center justify-center gap-2 px-4 py-3 border-2 border-dashed rounded cursor-pointer transition-all"
-                    style={{ borderColor: "var(--border)", color: "var(--text-secondary)" }}
-                    onMouseEnter={(e) => (e.currentTarget.style.borderColor = "var(--accent)")}
-                    onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--border)")}
-                  >
-                    <FileCode size={18} />
-                    <div className="text-xs">
-                      <div className="font-medium" style={{ color: "var(--text-primary)" }}>
-                        Browse for local ontology file
-                      </div>
-                      <div className="text-[10px] mt-0.5" style={{ color: "var(--text-tertiary)" }}>
-                        Supports .owl, .rdf, .ttl, .n3, .nt files and .zip ontology packages
-                      </div>
-                    </div>
-                    <input
-                      type="file"
-                      accept=".owl,.rdf,.xml,.ttl,.n3,.nt,.jsonld,.zip"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) {
-                          const filePath = (file as any).path || file.name;
-                          setImportDialogData({ ...importDialogData, iri: filePath });
-                        }
-                      }}
-                    />
-                  </label>
-                </div>
-              </div>
-
-              <div>
-                <div className="text-xs font-medium mb-2" style={{ color: "var(--text-primary)" }}>
-                  Common Ontology Libraries
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { label: "OWL", iri: "http://www.w3.org/2002/07/owl#" },
-                    { label: "RDFS", iri: "http://www.w3.org/2000/01/rdf-schema#" },
-                    { label: "Dublin Core", iri: "http://purl.org/dc/elements/1.1/" },
-                    { label: "FOAF", iri: "http://xmlns.com/foaf/0.1/" },
-                    { label: "SKOS", iri: "http://www.w3.org/2004/02/skos/core#" },
-                    { label: "Schema.org", iri: "http://schema.org/" },
-                  ].map((ontology) => (
-                    <button
-                      key={ontology.iri}
-                      onClick={() => setImportDialogData({ ...importDialogData, iri: ontology.iri })}
-                      className="px-3 py-2 text-[11px] rounded text-left border transition-colors"
-                      style={{
-                        backgroundColor:
-                          importDialogData.iri === ontology.iri ? "var(--accent-tint)" : "var(--surface-2)",
-                        color: importDialogData.iri === ontology.iri ? "var(--accent)" : "var(--text-primary)",
-                        borderColor: importDialogData.iri === ontology.iri ? "var(--accent)" : "var(--border)",
-                      }}
-                    >
-                      <div className="font-medium">{ontology.label}</div>
-                      <div className="text-[9px] font-mono mt-0.5 opacity-70 truncate">{ontology.iri}</div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex justify-between items-center pt-3 border-t" style={{ borderColor: "var(--border)" }}>
-                <div className="text-[10px]" style={{ color: "var(--text-tertiary)" }}>
-                  <Info size={10} className="inline mr-1" />
-                  The imported ontology will be added to your imports list
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => setIsImportDialogOpen(false)}
-                    className="px-4 py-2 text-xs rounded transition-colors"
-                    style={{ backgroundColor: "var(--surface-3)", color: "var(--text-primary)" }}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={() => {
-                      if (!importDialogData.iri.trim()) {
-                        notificationService.error("Validation Error", "Import IRI is required.");
-                        return;
-                      }
-                      handleSaveImport(importDialogData.iri, importDialogData.isEdit, importDialogData.originalIri);
-                    }}
-                    disabled={isSavingImport}
-                    className="px-4 py-2 text-xs rounded transition-colors flex items-center gap-1.5 disabled:opacity-60"
-                    style={{ backgroundColor: "var(--accent)", color: "var(--on-accent)" }}
-                  >
-                    <Download size={12} />
-                    {isSavingImport ? "Saving import…" : importDialogData.isEdit ? "Update Import" : "Import Ontology"}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <ImportIriDialog
+          data={importDialogData}
+          onChange={(iri) => setImportDialogData((prev) => ({ ...prev, iri }))}
+          onClose={() => setIsImportDialogOpen(false)}
+          onSave={handleSaveImport}
+          isSaving={isSavingImport}
+          projectId={projectId}
+          existingImports={ontologyImports}
+        />
       )}
 
       <CollaborativeCursors cursors={collaboratorCursors} />
