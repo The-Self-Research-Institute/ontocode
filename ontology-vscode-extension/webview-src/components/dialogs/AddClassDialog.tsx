@@ -1,18 +1,21 @@
 import React, { useState } from 'react';
-import { computeEntityIriPreview } from '../../utils/entityIri';
+import { computeEntityIriPreview, type EntityIriPreferences } from '../../utils/entityIri';
 import { IriPreviewField } from './IriPreviewField';
+import { NewEntityAnnotationFields } from './NewEntityAnnotationFields';
+import { useEntityPreferenceValues } from '../../contexts/EntityPreferencesContext';
 import { CreateButton } from './CreateButton';
 import { isDesktop } from '../../utils/desktop';
 
 interface AddClassDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  onCreate: (name: string) => void;
+  onCreate: (name: string, computedIri: string) => void;
   type: 'subclass' | 'sibling';
   parentLabel: string;
   syncMode?: 'private' | 'public';
   /** Ontology base IRI, used to compute the live IRI preview (matches backend's {ontologyIri}#{name} convention). */
   ontologyIri?: string;
+  iriPreferences?: EntityIriPreferences;
   /** Every existing class IRI in the ontology, used to block duplicate creation before it reaches the backend. */
   existingIris?: string[];
 }
@@ -25,9 +28,12 @@ const AddClassDialog: React.FC<AddClassDialogProps> = ({
   parentLabel,
   syncMode = 'private',
   ontologyIri,
+  iriPreferences,
   existingIris = [],
 }) => {
+  const showParent = useEntityPreferenceValues().showParentInDialog;
   const [name, setName] = useState('');
+  const [iriOverride, setIriOverride] = useState<string | null>(null);
   const desktop = isDesktop();
 
   if (!isOpen) return null;
@@ -36,13 +42,20 @@ const AddClassDialog: React.FC<AddClassDialogProps> = ({
     ontologyIri,
     name,
     existingIris,
+    iriPreferences,
+    iriOverride,
   );
+
+  const handleClose = () => {
+    setName('');
+    setIriOverride(null);
+    onClose();
+  };
 
   const handleCreate = () => {
     if (canCreate) {
-      onCreate(trimmedName);
-      setName('');
-      onClose();
+      onCreate(trimmedName, computedIri);
+      handleClose();
     }
   };
 
@@ -50,11 +63,6 @@ const AddClassDialog: React.FC<AddClassDialogProps> = ({
     if (e.key === 'Enter') {
       handleCreate();
     }
-  };
-
-  const handleClose = () => {
-    setName('');
-    onClose();
   };
 
   const getTitle = () => {
@@ -73,7 +81,7 @@ const AddClassDialog: React.FC<AddClassDialogProps> = ({
           {getTitle()}
         </h3>
         <div className="space-y-4 text-sm">
-          <div className="bg-amber-50 border border-amber-100 rounded-lg p-3">
+          {showParent && (<div className="bg-amber-50 border border-amber-100 rounded-lg p-3">
             <p className="text-xs uppercase tracking-wide text-amber-700 font-semibold mb-1">
               {type === 'subclass' ? 'Parent class' : 'Sibling of'}
             </p>
@@ -81,7 +89,7 @@ const AddClassDialog: React.FC<AddClassDialogProps> = ({
             <p className="text-[11px] text-amber-700 mt-1">
               New classes inherit placement from their parent in the hierarchy.
             </p>
-          </div>
+          </div>)}
           <div>
             <label className="font-medium text-black block mb-2">Class Name</label>
             <input
@@ -96,9 +104,11 @@ const AddClassDialog: React.FC<AddClassDialogProps> = ({
           </div>
           <IriPreviewField
             computedIri={computedIri}
+            onChangeIri={setIriOverride}
             isDuplicate={isDuplicate}
             placeholder="(auto-generated from ontology IRI + class name)"
           />
+          <NewEntityAnnotationFields iri={computedIri} />
           <p className="text-[11px] text-gray-500">
             Tip: Keep names short and descriptive. You can edit descriptions and relationships after creation.
           </p>

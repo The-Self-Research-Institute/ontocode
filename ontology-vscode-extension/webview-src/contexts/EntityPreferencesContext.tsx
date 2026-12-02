@@ -11,6 +11,9 @@ export interface EntityPreferences {
     seeAlso: boolean;
     isDefinedBy: boolean;
   };
+  labelLanguage: string;
+  addCreator: boolean;
+  addCreatedDate: boolean;
   confirmBeforeDelete: boolean;
   expandNewEntities: boolean;
   selectAfterCreation: boolean;
@@ -29,6 +32,9 @@ const DEFAULT_PREFERENCES: EntityPreferences = {
     seeAlso: false,
     isDefinedBy: false
   },
+  labelLanguage: '',
+  addCreator: false,
+  addCreatedDate: false,
   confirmBeforeDelete: true,
   expandNewEntities: true,
   selectAfterCreation: true,
@@ -50,7 +56,12 @@ export const EntityPreferencesProvider: React.FC<{ children: ReactNode }> = ({ c
     const stored = localStorage.getItem('entityPreferences');
     if (stored) {
       try {
-        return JSON.parse(stored);
+        const parsed = JSON.parse(stored) as Partial<EntityPreferences>;
+        return {
+          ...DEFAULT_PREFERENCES,
+          ...parsed,
+          defaultAnnotations: { ...DEFAULT_PREFERENCES.defaultAnnotations, ...parsed.defaultAnnotations },
+        };
       } catch (e) {
         console.error('Failed to parse stored preferences:', e);
       }
@@ -85,5 +96,8 @@ export const useEntityPreferences = () => {
   }
   return context;
 };
+
+export const useEntityPreferenceValues = (): EntityPreferences =>
+  useContext(EntityPreferencesContext)?.preferences ?? DEFAULT_PREFERENCES;
 
 export { DEFAULT_PREFERENCES };

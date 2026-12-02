@@ -383,9 +383,10 @@ export interface UnmigratedListedRule {
   error?: string;
 }
 
-export function withDraft(path: string, draftMode: boolean): string {
+export function withDraft(path: string, draftMode: boolean, userId?: string): string {
   if (!draftMode) return path;
-  return path + (path.includes('?') ? '&draft=true' : '?draft=true');
+  const scope = path + (path.includes('?') ? '&draft=true' : '?draft=true');
+  return userId ? `${scope}&userId=${encodeURIComponent(userId)}` : scope;
 }
 
 export function normalizeRulesResponse(res: unknown): { rules: ListedRule[]; unmigrated: UnmigratedListedRule[] } {
@@ -674,10 +675,11 @@ export function applySavedRule<T extends { id: string; ruleName: string }>(
 export const RESULTS_PAGE_SIZE = 50;
 export const EXPIRED_RUN_MESSAGE = 'This result has expired. Run Execute again.';
 
-export type AxiomKind = 'conclusions' | 'structure';
+export type AxiomKind = 'rules' | 'conclusions' | 'structure';
 
 export interface RunCounts {
   conclusions: number;
+  ruleConclusions?: number;
   structure: number;
   omittedTrivial?: number;
 }
@@ -707,7 +709,14 @@ export function derivedSummary(counts: RunCounts): string {
   const total = facts + relations + omitted;
   if (total <= 0) return '';
   const parts: string[] = [];
-  if (facts > 0) parts.push(`${formatCount(facts)} ${pluralize(facts, 'fact about an individual', 'facts about individuals')} from your rules`);
+  if (counts.ruleConclusions === undefined) {
+    if (facts > 0) parts.push(`${formatCount(facts)} ${pluralize(facts, 'inferred fact', 'inferred facts')} about individuals`);
+  } else if (facts > 0) {
+    const ruleFacts = counts.ruleConclusions;
+    const standardFacts = facts - ruleFacts;
+    if (ruleFacts > 0) parts.push(`${formatCount(ruleFacts)} ${pluralize(ruleFacts, 'fact', 'facts')} from your rules`);
+    if (standardFacts > 0) parts.push(`${formatCount(standardFacts)} ${pluralize(standardFacts, 'fact', 'facts')} from standard reasoning`);
+  }
   parts.push(relations > 0 ? `${formatCount(relations)} ${pluralize(relations, 'class relationship', 'class relationships')} from standard reasoning` : 'no class relationships');
   if (omitted > 0) parts.push(`${formatCount(omitted)} trivial ${pluralize(omitted, 'one', 'ones')} hidden`);
   return `${formatCount(total)} produced: ${parts.join(', ')}.`;
@@ -733,14 +742,14 @@ export function pageRangeText(offset: number, shown: number, total: number): str
   return `Showing ${formatCount(offset + 1)}-${formatCount(offset + shown)} of ${formatCount(total)}`;
 }
 
-export function pageCacheKey(runId: string, kind: AxiomKind, query: string, offset: number): string {
-  return `${runId}|${kind}|${query}|${offset}`;
+export function pageCacheKey(runId: string, kind: AxiomKind, query: string, offset: number, rule?: string | null): string {
+  return `${runId}|${kind}|${query}|${offset}${rule ? `|${rule}` : ''}`;
 }
 
 export function axiomsPagePath(
   projectId: string,
   runId: string,
-  opts: { offset: number; limit: number; kind: AxiomKind; query: string },
+  opts: { offset: number; limit: number; kind: AxiomKind; query: string; rule?: string | null },
   draftMode: boolean
 ): string {
   const params = new URLSearchParams();
@@ -749,6 +758,7 @@ export function axiomsPagePath(
   params.set('kind', opts.kind);
   const q = opts.query.trim();
   if (q) params.set('q', q);
+  if (opts.rule && opts.kind === 'rules') params.set('rule', opts.rule);
   return withDraft(`/api/ontology/${encodeURIComponent(projectId)}/rules/execute/${encodeURIComponent(runId)}/axioms?${params.toString()}`, draftMode);
 }
 
@@ -810,7 +820,7 @@ export const ASSERTED_TYPES = ['ClassAssertion', 'ObjectPropertyAssertion', 'Dat
 export function assertedAxiomsPath(
   projectId: string,
   opts: { page: number; pageSize: number; search: string; type: string },
-  draftMode: boolean
+  draftMode: boolean, userId?: string
 ): string {
   const params = new URLSearchParams();
   params.set('page', String(opts.page));
@@ -818,7 +828,7 @@ export function assertedAxiomsPath(
   const q = opts.search.trim();
   if (q) params.set('search', q);
   if (opts.type) params.set('type', opts.type);
-  return withDraft(`/api/swrl/${encodeURIComponent(projectId)}/axioms/asserted?${params.toString()}`, draftMode);
+  return withDraft(`/api/swrl/${encodeURIComponent(projectId)}/axioms/asserted?${params.toString()}`, draftMode, userId);
 }
 
 export function canGoNextAssertedPage(page: number, pageSize: number, total: number): boolean {
@@ -856,21 +866,21 @@ export const OWL2RL_EXPIRED_MESSAGE = 'These results have expired. Compute the c
 export function owl2rlStartPath(
   projectId: string,
   opts: { pageSize: number; type: string; filter: string },
-  draftMode: boolean
+  draftMode: boolean, userId?: string
 ): string {
   const params = new URLSearchParams();
   params.set('pageSize', String(opts.pageSize));
   if (opts.type) params.set('type', opts.type);
   const f = opts.filter.trim();
   if (f) params.set('filter', f);
-  return withDraft(`/api/swrl/${encodeURIComponent(projectId)}/owl2rl?${params.toString()}`, draftMode);
+  return withDraft(`/api/swrl/${encodeURIComponent(projectId)}/owl2rl?${params.toString()}`, draftMode, userId);
 }
 
 export function owl2rlRunPath(
   projectId: string,
   runId: string,
   opts: { page: number; pageSize: number; type: string; filter: string },
-  draftMode: boolean
+  draftMode: boolean, userId?: string
 ): string {
   const params = new URLSearchParams();
   params.set('page', String(opts.page));
@@ -878,7 +888,7 @@ export function owl2rlRunPath(
   if (opts.type) params.set('type', opts.type);
   const f = opts.filter.trim();
   if (f) params.set('filter', f);
-  return withDraft(`/api/swrl/${encodeURIComponent(projectId)}/owl2rl/runs/${encodeURIComponent(runId)}?${params.toString()}`, draftMode);
+  return withDraft(`/api/swrl/${encodeURIComponent(projectId)}/owl2rl/runs/${encodeURIComponent(runId)}?${params.toString()}`, draftMode, userId);
 }
 
 export function owl2rlErrorMessage(e: any): string {
@@ -988,6 +998,10 @@ export interface RunLike {
   structureCount?: number;
   counts?: { conclusions: number; structure: number };
   status?: string;
+  statusLabel?: string;
+  completion?: string;
+  message?: string;
+  limitations?: string[];
   skippedRules?: Array<string | { ruleName?: string; name?: string; ruleId?: string; reason?: string }>;
 }
 
@@ -1073,8 +1087,8 @@ export interface TransferSummary {
   elapsedMs: number;
 }
 
-export function transferSummaryPath(projectId: string, draftMode: boolean): string {
-  return withDraft(`/api/swrl/${encodeURIComponent(projectId)}/transfer-summary`, draftMode);
+export function transferSummaryPath(projectId: string, draftMode: boolean, userId?: string): string {
+  return withDraft(`/api/swrl/${encodeURIComponent(projectId)}/transfer-summary`, draftMode, userId);
 }
 
 function countLine(n: number, label: string): string {
@@ -1118,7 +1132,9 @@ export function runLogLines(run: RunLike & { executionTimeMs?: number; errorMess
   }
   const ran = run.executedRuleNames?.length ?? run.totalRulesExecuted ?? 0;
   return [
-    'Rules ran successfully.',
+    run.statusLabel || (run.completion === 'completed_with_warnings' ? 'Rules ran with warnings.' : 'Rules ran successfully.'),
+    ...(run.status && run.status !== 'COMPLETED' && run.message ? [run.message] : []),
+    ...(run.limitations ?? []),
     `Number of rules run: ${formatCount(ran)}`,
     ...skippedLogLines(skippedInfo(run)),
     inferredLogLine(run),

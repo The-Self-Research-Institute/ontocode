@@ -83,10 +83,10 @@ export const CodeAssistantDiffEntry: React.FC<CodeAssistantDiffEntryProps> = ({ 
         {hasRange && onShowInCodeView && (
           <button
             type="button"
-            onClick={() => onShowInCodeView(entry.targetPath, entry.startLine as number)}
+            onClick={() => onShowInCodeView(entry.targetPath, entry.jumpLine ?? (entry.startLine as number))}
             className="ml-auto font-sans font-semibold text-blue-700 hover:underline"
           >
-            Show in Code View
+            Open {formatName(entry.targetPath)} in Code View
           </button>
         )}
       </div>

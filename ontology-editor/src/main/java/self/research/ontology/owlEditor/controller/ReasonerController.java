@@ -1,7 +1,7 @@
 package self.research.ontology.owlEditor.controller;
 
+import self.research.ontology.owlEditor.util.OWLFormatConverter;
 import self.research.ontology.owlEditor.service.Limit;
-import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.model.*;
 import org.semanticweb.owlapi.reasoner.Node;
 import org.semanticweb.owlapi.reasoner.NodeSet;
@@ -220,7 +220,7 @@ public class ReasonerController {
             Optional<OWLOntology> live = owlApiContext.ontology(projectId);
             if (live.isPresent()) {
                 try {
-                    OWLOntologyManager snapshotManager = OWLManager.createOWLOntologyManager();
+                    OWLOntologyManager snapshotManager = OWLFormatConverter.createManagerWithAllowedImports();
                     OWLOntology snapshot = snapshotManager.copyOntology(live.get(), org.semanticweb.owlapi.model.parameters.OntologyCopy.DEEP);
                     log.info("Ontology loaded from OWLAPI in-memory cache for project {}: {} axioms, {} classes",
                             projectId, snapshot.getAxiomCount(), snapshot.getClassesInSignature().size());
@@ -271,12 +271,12 @@ public class ReasonerController {
             log.info("Attempting to load ontology from Fuseki for project: {}", projectId);
             tempFile = Files.createTempFile("reasoner-" + projectId + "-", ".nt");
             try (OutputStream out = Files.newOutputStream(tempFile)) {
-                datasetService.exportDatasetToStream(projectId, RDFFormat.NTRIPLES, out);
+                datasetService.exportDatasetWithImportsToStream(projectId, null, RDFFormat.NTRIPLES, out);
             }
             long tempBytes = Files.size(tempFile);
             log.info("Streamed ontology to temp file: {} bytes", tempBytes);
             if (tempBytes > 0) {
-                OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+                OWLOntologyManager manager = OWLFormatConverter.createManagerWithAllowedImports();
                 try (InputStream in = Files.newInputStream(tempFile)) {
                     org.semanticweb.owlapi.io.StreamDocumentSource source =
                         new org.semanticweb.owlapi.io.StreamDocumentSource(
@@ -314,7 +314,7 @@ public class ReasonerController {
         log.info("Found ontology file: {}", resource.getFilename());
         
         try (InputStream inputStream = resource.getInputStream()) {
-            OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+            OWLOntologyManager manager = OWLFormatConverter.createManagerWithAllowedImports();
             log.info("Loading ontology from input stream for project: {}", projectId);
             OWLOntology ontology = manager.loadOntologyFromOntologyDocument(inputStream);
             log.info("Ontology loaded successfully for project: {}", projectId);
@@ -1875,7 +1875,9 @@ public class ReasonerController {
     ) {
         long started = System.currentTimeMillis();
         try {
-            String resolvedUserId = resolveUserId(projectId, userId, request);
+            String resolvedUserId = draft
+                    ? self.research.ontology.owlEditor.service.RequestActor.forScope(request, userId, true)
+                    : resolveUserId(projectId, userId, request);
             boolean isDraft = draft && resolvedUserId != null && !resolvedUserId.isBlank();
             String draftUserId = isDraft ? resolvedUserId : null;
             OWLOntology ontology = isDraft ? loadDraftOntology(projectId, draftUserId) : loadOntology(projectId);
@@ -1885,19 +1887,26 @@ public class ReasonerController {
                          heavyWork.admitRuleExecute(resolvedUserId, ontology.getAxiomCount())) {
                 result = new RuleExecution(ruleStage,
                         input -> new org.semanticweb.HermiT.ReasonerFactory().createReasoner(input), "HermiT 1.4.5.519")
-                        .run(ontology, projectId + ":" + ontology.getAxiomCount(), RuleExecutionLimits.defaults());
+                        .runForDisplay(ontology, projectId + ":" + ontology.getAxiomCount(), RuleExecutionLimits.defaults());
             }
 
             Set<OWLAxiom> asserted = RuleExecutionPresenter.assertionsOf(ontology);
             List<OWLAxiom> derived = result.derived().stream().map(RuleExecutionResult.DerivedFact::axiom).toList();
             RuleExecutionPresenter.Full full = RuleExecutionPresenter.partition(derived, asserted);
-            String runId = storeRun(projectId, isDraft, request, full);
+            boolean attributionComplete = result.derived().stream().noneMatch(
+                    fact -> fact.origin() == RuleExecutionResult.Origin.UNDETERMINED);
+            Set<OWLAxiom> ruleConclusions = attributionComplete
+                    ? RuleExecutionPresenter.ruleConclusions(full, result.derived(), ontology) : null;
+            full = RuleExecutionPresenter.rulesFirst(full, ruleConclusions);
+            var attribution = self.research.ontology.owlEditor.service.RuleAttributionView.attribute(ontology, result, asserted, ruleConclusions);
+            String runId = storeRun(projectId, isDraft, request, full, ruleConclusions, attribution);
             RuleExecutionPresenter.Presented presented = runId != null
                     ? RuleExecutionPresenter.firstPage(full, RuleExecutionPresenter.FIRST_PAGE)
                     : RuleExecutionPresenter.limited(full, RuleExecutionPresenter.MAX_INFERRED);
             List<Map<String, Object>> axioms = new ArrayList<>();
             for (OWLAxiom axiom : presented.ordered()) {
-                axioms.add(RuleExecutionPresenter.toJson(axiom, presented.conclusions().contains(axiom) ? "conclusion" : "structure"));
+                String category = presented.conclusions().contains(axiom) ? "conclusion" : "structure";
+                axioms.add(self.research.ontology.owlEditor.service.RuleAttributionView.toJson(axiom, category, ruleConclusions, attribution));
             }
 
             List<Map<String, String>> skipped = new ArrayList<>();
@@ -1932,7 +1941,9 @@ public class ReasonerController {
             body.put("omittedTrivialCount", presented.omittedTrivial());
             body.put("truncated", presented.truncated());
             body.put("runId", runId);
-            body.put("counts", runCounts(full));
+            body.put("counts", RuleExecutionPresenter.counts(full, attributionComplete ? ruleConclusions.size() : null));
+            body.put("attributionComplete", attributionComplete);
+            body.put("ruleSummary", self.research.ontology.owlEditor.service.RuleAttributionView.summary(attribution, full, result.derived(), ruleConclusions));
             body.put("executionMode", "all");
             body.put("status", status.name());
             body.put("statusLabel", status.label());
@@ -1962,24 +1973,14 @@ public class ReasonerController {
         }
     }
 
-    private String storeRun(String projectId, boolean isDraft, HttpServletRequest request, RuleExecutionPresenter.Full full) {
+    private String storeRun(String projectId, boolean isDraft, HttpServletRequest request, RuleExecutionPresenter.Full full,
+                            Set<OWLAxiom> ruleConclusions, self.research.ontology.common.rules.RuleAttribution.Outcome attribution) {
         if (ruleRunStore == null || ruleRunAccess == null) {
             return null;
         }
         Optional<String> owner = ruleRunAccess.identity(request);
-        return owner.map(id -> ruleRunStore.put(projectId, id, isDraft, full.conclusions(), full.structure())).orElse(null);
-    }
-
-    private static Map<String, Object> runCounts(RuleExecutionPresenter.Full full) {
-        Map<String, Object> counts = new LinkedHashMap<>();
-        counts.put("conclusions", full.conclusions().size());
-        counts.put("structure", full.structure().size());
-        counts.put("omittedTrivial", full.omittedTrivial());
-        if (full.conclusions().size() > self.research.ontology.owlEditor.service.RuleRunStore.MAX_CONCLUSIONS
-                || full.structure().size() > self.research.ontology.owlEditor.service.RuleRunStore.MAX_STRUCTURE) {
-            counts.put("capped", true);
-        }
-        return counts;
+        return owner.map(id -> ruleRunStore.put(projectId, id, isDraft, full.conclusions(), full.structure(), ruleConclusions, attribution))
+                .orElse(null);
     }
 
     private String resolveUserId(String projectId, String clientSuppliedUserId, HttpServletRequest request) {

@@ -1,22 +1,15 @@
 package self.research.ontology.owlEditor.service;
 
 import org.eclipse.rdf4j.rio.RDFFormat;
-import org.semanticweb.owlapi.apibinding.OWLManager;
-import org.semanticweb.owlapi.expression.OWLEntityChecker;
-import org.semanticweb.owlapi.expression.ShortFormEntityChecker;
 import org.semanticweb.owlapi.model.*;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 import org.semanticweb.owlapi.reasoner.OWLReasonerFactory;
 import org.semanticweb.owlapi.search.EntitySearcher;
-import org.semanticweb.owlapi.util.BidirectionalShortFormProvider;
-import org.semanticweb.owlapi.util.BidirectionalShortFormProviderAdapter;
-import org.semanticweb.owlapi.util.ShortFormProvider;
-import org.semanticweb.owlapi.util.SimpleShortFormProvider;
-import org.semanticweb.owlapi.util.mansyntax.ManchesterOWLSyntaxParser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import self.research.ontology.common.owl.ManchesterNames;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -152,18 +145,7 @@ public class DLQueryService {
 
     public OWLClassExpression parseClassExpression(OWLOntology ontology, String expression) {
         try {
-            OWLOntologyManager manager = ontology.getOWLOntologyManager();
-            ShortFormProvider shortFormProvider = new SimpleShortFormProvider();
-            Set<OWLOntology> importsClosure = ontology.getImportsClosure();
-            BidirectionalShortFormProvider bidiProvider = new BidirectionalShortFormProviderAdapter(
-                    manager, importsClosure, shortFormProvider);
-            OWLEntityChecker entityChecker = new ShortFormEntityChecker(bidiProvider);
-
-            ManchesterOWLSyntaxParser parser = OWLManager.createManchesterParser();
-            parser.setOWLEntityChecker(entityChecker);
-            parser.setDefaultOntology(ontology);
-            parser.setStringToParse(expression);
-            return parser.parseClassExpression();
+            return ManchesterNames.of(ontology).parser(expression).parseClassExpression();
         } catch (Exception e) {
             log.error("Failed to parse Manchester expression '{}': {}", expression, e.getMessage());
             try {
@@ -220,10 +202,10 @@ public class DLQueryService {
 
         importService.syncProjectToFuseki(projectId);
         try {
-            long tripleCount = datasetService.getDatasetSize(projectId);
-            if (tripleCount > maxReasonerTriples) {
-                throw new IllegalArgumentException(
-                        "This ontology is too large for DL Query. Try a simpler expression or use the SPARQL tab instead.");
+            long tripleCount = datasetService.getDatasetSizeOrUnknown(projectId);
+            if (tripleCount < 0 || tripleCount > maxReasonerTriples) {
+                throw new IllegalArgumentException(tripleCount < 0 ? "This ontology's size could not be determined right now. Try DL Query again in a moment."
+                        : "This ontology is too large for DL Query. Try a simpler expression or use the SPARQL tab instead.");
             }
             log.info("DL Query size check passed for {}: {} triples", projectId, tripleCount);
             held[0] = heavyWork.admitLoad(draftUserId, self.research.ontology.common.admission.WorkKind.DL_QUERY,
@@ -242,7 +224,7 @@ public class DLQueryService {
                 exportForQuery(projectId, draftUserId, out);
             }
             if (Files.size(tempFile) > 0) {
-                OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+                OWLOntologyManager manager = self.research.ontology.owlEditor.util.OWLFormatConverter.createManagerWithAllowedImports();
                 try (InputStream in = Files.newInputStream(tempFile)) {
                     OWLOntology ontology = manager.loadOntologyFromOntologyDocument(in);
                     log.info("DL Query loaded ontology from Fuseki for {} ({} axioms)", projectId, ontology.getAxiomCount());
@@ -263,7 +245,7 @@ public class DLQueryService {
         BlobResource resource = blobFiles.getFileByProjectId(projectId)
                 .or(() -> blobFiles.getFileByName(projectId + ".owl"))
                 .orElseThrow(() -> new RuntimeException("Ontology file not found for project: " + projectId));
-        OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+        OWLOntologyManager manager = self.research.ontology.owlEditor.util.OWLFormatConverter.createManagerWithAllowedImports();
         try (InputStream inputStream = resource.getInputStream()) {
             OWLOntology ontology = manager.loadOntologyFromOntologyDocument(inputStream);
             return new LoadedOntology(manager, ontology);
@@ -272,7 +254,7 @@ public class DLQueryService {
 
     private void exportForQuery(String projectId, String draftUserId, OutputStream out) {
         if (draftUserId == null || draftUserId.isBlank()) {
-            datasetService.exportDatasetToStream(projectId, RDFFormat.TURTLE, out);
+            datasetService.exportDatasetWithImportsToStream(projectId, null, RDFFormat.TURTLE, out);
             return;
         }
         String previousUser = SparqlQueryContext.getUserId();
@@ -280,7 +262,7 @@ public class DLQueryService {
         SparqlQueryContext.setUserId(draftUserId);
         SparqlQueryContext.setWantsDraft(true);
         try {
-            datasetService.exportDatasetToStream(projectId, draftUserId, RDFFormat.TURTLE, out);
+            datasetService.exportDatasetWithImportsToStream(projectId, draftUserId, RDFFormat.TURTLE, out);
         } finally {
             SparqlQueryContext.setUserId(previousUser);
             SparqlQueryContext.setWantsDraft(previousDraft);

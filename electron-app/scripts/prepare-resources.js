@@ -8,6 +8,12 @@ const https         = require('https');
 const { pipeline }  = require('stream/promises');
 const zlib          = require('zlib');
 const crypto        = require('crypto');
+const vcRuntime     = require('./vcRuntime');
+const swrlJar       = require('./swrlJar');
+const peArch        = require('./peArch');
+const pgArm64       = require('./pgArm64Source');
+const pgMarker      = require('./postgresBuildMarker');
+const jreModules    = require('./jreModules');
 
 const REPO_ROOT  = path.resolve(__dirname, '..', '..');
 const RESOURCES  = path.resolve(__dirname, '..', 'resources', 'backend');
@@ -21,7 +27,8 @@ const JRE_CACHE_ROOT = path.join(RESOURCES, '.jre-cache');
 const TARGET_PLATFORM = process.env.TARGET_PLATFORM || process.platform;
 const CROSS_BUILDING = TARGET_PLATFORM !== process.platform;
 
-const TARGET_ARCH = process.env.TARGET_ARCH || process.arch;
+const archArg = process.argv.find((a) => a.startsWith('--arch='));
+const TARGET_ARCH = archArg ? archArg.slice('--arch='.length) : (process.env.TARGET_ARCH || process.arch);
 
 const FUSEKI_VERSION = '6.1.0';
 const FUSEKI_SHA512 = '75457f45d14397876a41ed51abe7ae5d2f1e708dfe1315765f858158bc5c6813bc036ec1539ddc4dffd26201f5cc31fadec299ca5c3dc2548b723513ed31d326';
@@ -29,15 +36,24 @@ const FUSEKI_MIRROR_URL = `https://www.apache.org/dyn/mirrors/mirrors.cgi?action
 const FUSEKI_ARCHIVE_URL = `https://archive.apache.org/dist/jena/binaries/apache-jena-fuseki-${FUSEKI_VERSION}.tar.gz`;
 const TAR_LOCAL = process.platform === 'win32' ? '--force-local ' : '';
 
-const POSTGRES_VERSION = '17.11.0';
-const POSTGRES_MAJOR = '17';
+const POSTGRES_VERSION = '19.0.0';
+const POSTGRES_MAJOR = '19';
 const POSTGRES_MAVEN_BASE = 'https://repo1.maven.org/maven2/io/zonky/test/postgres';
 const POSTGRES_BUILDS = {
-    'win32-x64':    { artifact: 'windows-amd64',  sha256: '98040fae18dd9633ff95932125b0cecf0a45a1a9312e216e2a33ad03a31d4251' },
-    'linux-x64':    { artifact: 'linux-amd64',    sha256: '0dd7b72b6f335b8ecfb355fa24c5781e8a93edd09880bb77eb52ebbf29b3e96d' },
-    'linux-arm64':  { artifact: 'linux-arm64v8',  sha256: '8b042e0ea418b1927d95399207950da0734d27fe01e29503ade3bdc464ad4c2b' },
-    'darwin-x64':   { artifact: 'darwin-amd64',   sha256: 'd464ff178e9860ba204662ac23fa547504b7fd392392ff2fb92e3fd73b5bdb64' },
-    'darwin-arm64': { artifact: 'darwin-arm64v8', sha256: 'a1c2786acb0c398f9b2d76806fc52f5dc8b222cbc8e9383a9b9702084daaf3a5' },
+    'win32-x64':    { artifact: 'windows-amd64',  sha256: '538f61803fb19e959f57831af9e81102ba0e41f782387cfc60a8e55e2fec1bb1' },
+    'linux-x64':    { artifact: 'linux-amd64',    sha256: '61dda90676c519d27ad2e0fa080e1ff94b16b01871337cbaf5eb446e16bda147' },
+    'linux-arm64':  { artifact: 'linux-arm64v8',  sha256: '2550ff0550957ba530ae638f77d32444883d5e3fcdfc54ea315c8014b5c87534' },
+    'darwin-x64':   { artifact: 'darwin-amd64',   sha256: '99a17c697cd3be22e3ea40fcabc5a1453c79889bef4620f4f3a85dcb3de12e2c' },
+    'darwin-arm64': { artifact: 'darwin-arm64v8', sha256: 'b1792b1bf3a8e36bd245e14095cdabb34eae93d8fe55e27a2d44938846efe1e7' },
+};
+const POSTGRES_LEGACY_VERSION = '17.12.0';
+const POSTGRES_LEGACY_MAJOR = '17';
+const POSTGRES_LEGACY_BUILDS = {
+    'win32-x64':    { artifact: 'windows-amd64',  sha256: 'bebadbe868ed53adb1c12033a381e41005915205ea9fedaa2349f5467fa7016b' },
+    'linux-x64':    { artifact: 'linux-amd64',    sha256: '7a8951dc117490f2d4161600836c8b1055306aff86e0a472aad55457651e5cbd' },
+    'linux-arm64':  { artifact: 'linux-arm64v8',  sha256: 'b1b880df7027b711852b6fb64d8ceb4d149e1d02bc5fc7665b6af881c64d0fdc' },
+    'darwin-x64':   { artifact: 'darwin-amd64',   sha256: 'aa639f96ffc1358a6191364835d93a8739289cee01d95ff1eab54ffe365625a8' },
+    'darwin-arm64': { artifact: 'darwin-arm64v8', sha256: '31fcf0b329fa909e050c1bc615bdb0fd6180add1043c2612f5acd5a086449c0b' },
 };
 
 const JLINK_MODULES = [
@@ -61,6 +77,7 @@ const JLINK_MODULES = [
     'jdk.httpserver',
     'jdk.jfr',
     'jdk.management',
+    'jdk.net',
     'jdk.unsupported',
     'jdk.zipfs',
 ].join(',');
@@ -72,6 +89,8 @@ const TEMURIN_URLS = {
 };
 
 const TEMURIN_LINUX_ARM64_URL = 'https://api.adoptium.net/v3/binary/latest/21/ga/linux/aarch64/jre/hotspot/normal/eclipse';
+const TEMURIN_WIN_ARM64_URL = 'https://api.adoptium.net/v3/binary/latest/21/ga/windows/aarch64/jre/hotspot/normal/eclipse';
+const MS_JDK17_ARM64_URL = 'https://aka.ms/download-jdk/microsoft-jdk-17-windows-aarch64.zip';
 
 const TEMURIN_17_URLS = {
     win32:  'https://api.adoptium.net/v3/binary/latest/17/ga/windows/x64/jre/hotspot/normal/eclipse',
@@ -122,6 +141,7 @@ function restoreJreFromCache(marker, destDir, javaBinRelPath) {
     const cacheDir = jreCacheDir(marker);
     const cachedJavaBin = path.join(cacheDir, javaBinRelPath);
     if (!fs.existsSync(cachedJavaBin)) return false;
+    if (jreModules.missingModules(cacheDir, JLINK_MODULES.split(',')).length > 0) return false;
 
     removeDir(destDir);
     fs.cpSync(cacheDir, destDir, { recursive: true });
@@ -185,6 +205,11 @@ function copyOwlEditorJar() {
 
 function copySwrlJar() {
     const src = path.join(REPO_ROOT, 'ontology-swrl', 'target', 'ontology-swrl-1.0.0.jar');
+    const problem = fs.existsSync(src) ? swrlJar.describeProblem(src, 17) : null;
+    if (problem) {
+        console.error(`  ✗  ${problem}`);
+        process.exit(1);
+    }
     copyIfExists(src, path.join(JARS_DIR, 'swrl.jar'), 'swrl.jar');
 }
 
@@ -252,40 +277,134 @@ async function downloadFuseki(cachedSrc) {
     }
 }
 
+function postgresPreparedForThisArch(destDir) {
+    if (TARGET_PLATFORM !== 'win32') return true;
+    const machine = peArch.peMachine(path.join(destDir, 'bin', 'postgres.exe'));
+    return machine === null || machine === TARGET_ARCH;
+}
+
+function unzipInto(zipPath, destDir) {
+    if (process.platform === 'win32') {
+        execFileSync('powershell', ['-NoProfile', '-Command',
+            `Expand-Archive -Path '${zipPath}' -DestinationPath '${destDir}' -Force`], { stdio: 'inherit', timeout: 120_000 });
+    } else {
+        execFileSync('unzip', ['-oq', zipPath, '-d', destDir], { stdio: 'inherit', timeout: 120_000 });
+    }
+}
+
+async function copyPostgresWinArm64(destDir) {
+    const pin = pgArm64.loadPin();
+    const exe = path.join(destDir, 'bin', 'postgres.exe');
+    const marker = path.join(destDir, '.arm64-sha256');
+    const prepared = fs.existsSync(exe) && peArch.peMachine(exe) === 'arm64'
+        && fs.existsSync(marker) && fs.readFileSync(marker, 'utf8').trim() === pin.sha256;
+    if (prepared) {
+        console.log('  ✓  postgres/win32 (ARM64) already prepared');
+        return true;
+    }
+    const source = pgArm64.resolveSource();
+    if (!source) {
+        console.error('  ✗  No ARM64 PostgreSQL available. Set ONTOCODE_PG_ARM64_FILE to postgres-<version>-windows-arm64.zip,');
+        console.error('     or put its download link in scripts/postgres-win-arm64.json');
+        return false;
+    }
+    const downloaded = path.join(RESOURCES, 'pg-arm64-download.zip');
+    try {
+        let zipPath = source.file;
+        if (source.kind === 'url') {
+            console.log(`  → Downloading PostgreSQL ${pin.version} for ARM64…`);
+            ensureDir(RESOURCES);
+            await downloadFile(source.url, downloaded);
+            zipPath = downloaded;
+        }
+        const check = pgArm64.verify(zipPath, pin.sha256);
+        if (!check.ok) {
+            throw new Error(`Checksum mismatch for ${zipPath}\n       expected: ${pin.sha256}\n       got:      ${check.actual}`);
+        }
+        console.log('  ✓  Checksum verified');
+        removeDir(destDir);
+        ensureDir(destDir);
+        unzipInto(zipPath, destDir);
+        if (peArch.peMachine(exe) !== 'arm64') throw new Error('postgres.exe in that zip is not an ARM64 program');
+        fs.writeFileSync(marker, pin.sha256);
+        console.log(`  ✓  Installed PostgreSQL ${pin.version} (ARM64) into postgres/win32`);
+        return true;
+    } catch (err) {
+        console.error(`  ✗  ARM64 PostgreSQL preparation failed: ${err.message}`);
+        removeDir(destDir);
+        return false;
+    } finally {
+        fs.rmSync(downloaded, { force: true });
+    }
+}
+
 async function copyPostgres() {
     console.log('\n[3/4] PostgreSQL binaries');
     const key = `${TARGET_PLATFORM}-${TARGET_ARCH}`;
-    const source = POSTGRES_BUILDS[key];
     const destDir = path.join(RESOURCES, 'postgres', TARGET_PLATFORM);
     const exe = TARGET_PLATFORM === 'win32' ? 'postgres.exe' : 'postgres';
+    if (key === 'win32-arm64') {
+        if (!(await copyPostgresWinArm64(destDir))) return false;
+        await buildPostgresClusterTemplate(destDir);
+        removeDir(legacyPostgresDir());
+        return true;
+    }
+    const source = POSTGRES_BUILDS[key];
     if (!source) {
         console.error(`  ✗  No bundled PostgreSQL build for ${key}`);
         return false;
     }
-    if (fs.existsSync(path.join(destDir, 'bin', exe)) && fs.existsSync(path.join(destDir, 'PG_MAJOR'))
-        && fs.readFileSync(path.join(destDir, 'PG_MAJOR'), 'utf8').trim() === POSTGRES_MAJOR) {
+    if (postgresAlreadyPrepared(destDir, exe, POSTGRES_MAJOR, POSTGRES_VERSION)) {
         console.log(`  ✓  postgres/${TARGET_PLATFORM} already prepared`);
     } else {
-        const ok = await downloadPostgres(source, destDir);
+        const ok = await downloadPostgres(source, destDir, POSTGRES_VERSION, POSTGRES_MAJOR);
         if (!ok) return false;
     }
     await buildPostgresClusterTemplate(destDir);
-    return true;
+    return copyLegacyPostgres();
 }
 
-async function downloadPostgres(source, destDir) {
-    const jarName = `embedded-postgres-binaries-${source.artifact}-${POSTGRES_VERSION}.jar`;
+function postgresAlreadyPrepared(destDir, exe, major, version) {
+    return fs.existsSync(path.join(destDir, 'bin', exe)) && fs.existsSync(path.join(destDir, 'PG_MAJOR'))
+        && fs.readFileSync(path.join(destDir, 'PG_MAJOR'), 'utf8').trim() === major
+        && pgMarker.matches(destDir, pgMarker.label(TARGET_PLATFORM, TARGET_ARCH, version))
+        && postgresPreparedForThisArch(destDir);
+}
+
+function legacyPostgresDir() {
+    return path.join(RESOURCES, 'postgres-legacy', TARGET_PLATFORM);
+}
+
+async function copyLegacyPostgres() {
+    const key = `${TARGET_PLATFORM}-${TARGET_ARCH}`;
+    const destDir = legacyPostgresDir();
+    const source = POSTGRES_LEGACY_BUILDS[key];
+    if (!source) {
+        console.log(`  ℹ  No previous PostgreSQL for ${key}; existing ${POSTGRES_LEGACY_MAJOR} databases there are not upgraded`);
+        removeDir(destDir);
+        return true;
+    }
+    const exe = TARGET_PLATFORM === 'win32' ? 'postgres.exe' : 'postgres';
+    if (postgresAlreadyPrepared(destDir, exe, POSTGRES_LEGACY_MAJOR, POSTGRES_LEGACY_VERSION)) {
+        console.log(`  ✓  postgres-legacy/${TARGET_PLATFORM} (PostgreSQL ${POSTGRES_LEGACY_MAJOR}, for upgrading old databases) already prepared`);
+        return true;
+    }
+    return downloadPostgres(source, destDir, POSTGRES_LEGACY_VERSION, POSTGRES_LEGACY_MAJOR);
+}
+
+async function downloadPostgres(source, destDir, version, major) {
+    const jarName = `embedded-postgres-binaries-${source.artifact}-${version}.jar`;
     const localJar = path.join(os.homedir(), '.m2', 'repository', 'io', 'zonky', 'test', 'postgres',
-        `embedded-postgres-binaries-${source.artifact}`, POSTGRES_VERSION, jarName);
+        `embedded-postgres-binaries-${source.artifact}`, version, jarName);
     const jarPath = path.join(RESOURCES, jarName);
-    const extractDir = path.join(RESOURCES, `_postgres-extract-${TARGET_PLATFORM}`);
+    const extractDir = path.join(RESOURCES, `_postgres-extract-${TARGET_PLATFORM}-${major}`);
     ensureDir(RESOURCES);
     try {
         if (fs.existsSync(localJar)) {
             fs.copyFileSync(localJar, jarPath);
         } else {
-            console.log(`  → Downloading PostgreSQL ${POSTGRES_VERSION} (${source.artifact}) from Maven Central…`);
-            await downloadFile(`${POSTGRES_MAVEN_BASE}/embedded-postgres-binaries-${source.artifact}/${POSTGRES_VERSION}/${jarName}`, jarPath);
+            console.log(`  → Downloading PostgreSQL ${version} (${source.artifact}) from Maven Central…`);
+            await downloadFile(`${POSTGRES_MAVEN_BASE}/embedded-postgres-binaries-${source.artifact}/${version}/${jarName}`, jarPath);
         }
         const actual = crypto.createHash('sha256').update(fs.readFileSync(jarPath)).digest('hex');
         if (actual !== source.sha256) {
@@ -310,8 +429,9 @@ async function downloadPostgres(source, destDir) {
         ensureDir(destDir);
         execFileSync('tar', ['-xJf', txz, '-C', path.relative(extractDir, destDir).replace(/\\/g, '/')],
             { stdio: 'inherit', timeout: 300_000, cwd: extractDir });
-        fs.writeFileSync(path.join(destDir, 'PG_MAJOR'), POSTGRES_MAJOR, 'utf8');
-        console.log(`  ✓  Installed PostgreSQL ${POSTGRES_VERSION} into postgres/${TARGET_PLATFORM}`);
+        fs.writeFileSync(path.join(destDir, 'PG_MAJOR'), major, 'utf8');
+        pgMarker.write(destDir, pgMarker.label(TARGET_PLATFORM, TARGET_ARCH, version));
+        console.log(`  ✓  Installed PostgreSQL ${version} into ${path.relative(RESOURCES, destDir).replace(/\\/g, '/')}`);
         return true;
     } catch (err) {
         console.error(`  ✗  PostgreSQL preparation failed: ${err.message}`);
@@ -378,6 +498,9 @@ async function bundleJre() {
             removeDir(JRE_DIR);
         } else if (major < REQUIRED_JRE_MAJOR) {
             console.warn(`  ⚠  Existing bundled JRE is Java ${major}, need >=${REQUIRED_JRE_MAJOR} — re-creating`);
+            removeDir(JRE_DIR);
+        } else if (jreModules.missingModules(JRE_DIR, JLINK_MODULES.split(',')).length > 0) {
+            console.warn(`  ⚠  Existing bundled JRE lacks ${jreModules.missingModules(JRE_DIR, JLINK_MODULES.split(',')).join(', ')} — re-creating`);
             removeDir(JRE_DIR);
         } else {
             console.log(`  ✓  Bundled JRE already present: Java ${major}`);
@@ -469,7 +592,56 @@ async function tryJlink() {
 
 const JRE17_ARCH_MARKER = path.join(JRE17_DIR, '.prepared-for');
 
+async function buildSwrlJreWinArm64() {
+    const javaExe = path.join(JRE17_DIR, 'bin', 'java.exe');
+    const expectedMarker = 'win32-arm64';
+    const actualMarker = fs.existsSync(JRE17_ARCH_MARKER) ? fs.readFileSync(JRE17_ARCH_MARKER, 'utf8').trim() : null;
+    if (fs.existsSync(javaExe) && actualMarker === expectedMarker && peArch.peMachine(javaExe) === 'arm64') {
+        console.log('  ✓  Bundled SWRL JRE (Java 17, ARM64) already present');
+        return;
+    }
+    const cacheKey = `swrl-${expectedMarker}`;
+    if (restoreJreFromCache(cacheKey, JRE17_DIR, path.relative(JRE17_DIR, javaExe))) {
+        fs.writeFileSync(JRE17_ARCH_MARKER, expectedMarker);
+        return;
+    }
+    removeDir(JRE17_DIR);
+    const hostJdk = findJdkHome(17);
+    const jlinkBin = hostJdk ? path.join(hostJdk, 'bin', process.platform === 'win32' ? 'jlink.exe' : 'jlink') : null;
+    if (!jlinkBin || !fs.existsSync(jlinkBin)) {
+        console.error('  ✗  A JDK 17 with jlink is needed on this PC to cut the ARM64 Java 17 (set JAVA17_HOME)');
+        return;
+    }
+    const jdkZip = path.join(RESOURCES, 'msjdk17-arm64.zip');
+    const jdkDir = path.join(RESOURCES, '_msjdk17-arm64');
+    try {
+        console.log('  → Downloading Microsoft Build of OpenJDK 17 for Windows ARM64…');
+        ensureDir(RESOURCES);
+        await downloadFile(MS_JDK17_ARM64_URL, jdkZip);
+        removeDir(jdkDir);
+        extractJreArchive(jdkZip, jdkDir, 'win32');
+        const jmods = path.join(jdkDir, 'jmods');
+        if (!fs.existsSync(jmods)) throw new Error('the ARM64 JDK has no jmods folder');
+        console.log('  → Cutting a small Java 17 for ARM64 with jlink…');
+        execSync(
+            `"${jlinkBin}" --module-path "${jmods}" --add-modules ${JLINK_MODULES} --output "${JRE17_DIR}" --strip-debug --no-man-pages --no-header-files --compress=2`,
+            { stdio: 'inherit', timeout: 300_000 },
+        );
+        if (peArch.peMachine(javaExe) !== 'arm64') throw new Error('the Java 17 that jlink produced is not ARM64');
+        fs.writeFileSync(JRE17_ARCH_MARKER, expectedMarker);
+        saveJreToCache(cacheKey, JRE17_DIR);
+        console.log('  ✓  SWRL JRE (Java 17, ARM64) ready');
+    } catch (err) {
+        console.error(`  ✗  ARM64 Java 17 failed: ${err.message}`);
+        removeDir(JRE17_DIR);
+    } finally {
+        fs.rmSync(jdkZip, { force: true });
+        removeDir(jdkDir);
+    }
+}
+
 async function bundleSwrlJre() {
+    if (TARGET_PLATFORM === 'win32' && TARGET_ARCH === 'arm64') return buildSwrlJreWinArm64();
     const javaBin = path.join(JRE17_DIR, 'bin', TARGET_PLATFORM === 'win32' ? 'java.exe' : 'java');
     const expectedMarker = `${TARGET_PLATFORM}-${TARGET_ARCH}`;
     const actualMarker = fs.existsSync(JRE17_ARCH_MARKER) ? fs.readFileSync(JRE17_ARCH_MARKER, 'utf8').trim() : null;
@@ -481,6 +653,9 @@ async function bundleSwrlJre() {
             removeDir(JRE17_DIR);
         } else if (major !== 17) {
             console.warn(`  ⚠  Existing bundled SWRL JRE is Java ${major}, need exactly 17 — re-creating`);
+            removeDir(JRE17_DIR);
+        } else if (jreModules.missingModules(JRE17_DIR, JLINK_MODULES.split(',')).length > 0) {
+            console.warn(`  ⚠  Existing bundled SWRL JRE lacks ${jreModules.missingModules(JRE17_DIR, JLINK_MODULES.split(',')).join(', ')} — re-creating`);
             removeDir(JRE17_DIR);
         } else {
             console.log(`  ✓  Bundled SWRL JRE already present: Java ${major}`);
@@ -574,7 +749,9 @@ async function downloadTemurin() {
     const platform = TARGET_PLATFORM;
     const url = (platform === 'linux' && TARGET_ARCH === 'arm64')
         ? TEMURIN_LINUX_ARM64_URL
-        : TEMURIN_URLS[platform];
+        : (platform === 'win32' && TARGET_ARCH === 'arm64')
+            ? TEMURIN_WIN_ARM64_URL
+            : TEMURIN_URLS[platform];
     if (!url) {
         console.error(`  ✗  No Temurin URL configured for platform "${platform}" arch "${TARGET_ARCH}"`);
         console.error('     Add the URL to TEMURIN_URLS in prepare-resources.js');
@@ -611,21 +788,18 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
 
 function downloadFileOnce(url, dest, redirectsLeft = 5) {
     return new Promise((resolve, reject) => {
-        const file = fs.createWriteStream(dest);
         function follow(u, remaining) {
             const req = https.get(u, { family: 4, headers: { 'User-Agent': 'ontocode-build/1.0' } }, (res) => {
-                if (res.statusCode === 301 || res.statusCode === 302 || res.statusCode === 307) {
-                    if (remaining <= 0) {
-                        file.close();
-                        return reject(new Error('Too many redirects'));
-                    }
-                    file.close();
-                    return follow(res.headers.location, remaining - 1);
+                if (res.statusCode === 301 || res.statusCode === 302 || res.statusCode === 307 || res.statusCode === 308) {
+                    res.resume();
+                    if (remaining <= 0) return reject(new Error('Too many redirects'));
+                    return follow(new URL(res.headers.location, u).toString(), remaining - 1);
                 }
                 if (res.statusCode !== 200) {
-                    file.close();
+                    res.resume();
                     return reject(new Error(`HTTP ${res.statusCode}`));
                 }
+                const file = fs.createWriteStream(dest);
                 const total = parseInt(res.headers['content-length'] || '0', 10);
                 let received = 0;
                 res.on('data', (chunk) => {
@@ -731,6 +905,7 @@ async function main() {
     await bundleJre();
     console.log('\n[5/5] SWRL JRE (dedicated JDK 17 — Drools/MVEL incompatible with JDK 21+)');
     await bundleSwrlJre();
+    copyVcRuntimeForPostgres();
     copySwrlJar();
     generateJreBaseCdsArchives();
 
@@ -739,6 +914,26 @@ async function main() {
         process.exit(1);
     }
     console.log('\n✓  All required resources present — ready for: npm run dist\n');
+}
+
+function postgresBinDir() {
+    return path.join(RESOURCES, 'postgres', TARGET_PLATFORM, 'bin');
+}
+
+function postgresBinDirs() {
+    const legacyBin = path.join(legacyPostgresDir(), 'bin');
+    return fs.existsSync(legacyBin) ? [postgresBinDir(), legacyBin] : [postgresBinDir()];
+}
+
+function copyVcRuntimeForPostgres() {
+    if (TARGET_PLATFORM !== 'win32') return;
+    console.log('\n[PostgreSQL] Visual C++ runtime next to postgres.exe (a clean Windows does not have it)');
+    for (const binDir of postgresBinDirs()) {
+        const result = vcRuntime.bundleVcRuntime(binDir, [path.join(JRE_DIR, 'bin'), path.join(JRE17_DIR, 'bin')], vcRuntime.requiredFor(TARGET_ARCH));
+        result.copied.forEach((name) => console.log(`  ✓  copied ${name}`));
+        result.present.forEach((name) => console.log(`  ✓  ${name} already there`));
+        result.missing.forEach((name) => console.error(`  ✗  ${name} not found in the bundled JREs`));
+    }
 }
 
 function requiredResourcesPresent() {
@@ -754,6 +949,24 @@ function requiredResourcesPresent() {
         const ok = fs.existsSync(p);
         console.log(`  ${ok ? '✓' : '✗'}  ${label}`);
         if (!ok) allOk = false;
+    }
+    const legacyExpected = Boolean(POSTGRES_LEGACY_BUILDS[`${TARGET_PLATFORM}-${TARGET_ARCH}`]);
+    const legacyOk = fs.existsSync(path.join(legacyPostgresDir(), 'bin', `postgres${TARGET_PLATFORM === 'win32' ? '.exe' : ''}`));
+    if (legacyExpected) {
+        console.log(`  ${legacyOk ? '✓' : '✗'}  PostgreSQL ${POSTGRES_LEGACY_MAJOR} for upgrading existing databases`);
+        if (!legacyOk) allOk = false;
+    }
+    if (TARGET_PLATFORM === 'win32') {
+        const lacking = postgresBinDirs().flatMap((dir) => vcRuntime.missingVcRuntime(dir, vcRuntime.requiredFor(TARGET_ARCH)));
+        console.log(`  ${lacking.length ? '✗' : '✓'}  Visual C++ runtime next to postgres.exe${lacking.length ? ` — missing ${lacking.join(', ')}` : ''}`);
+        if (lacking.length) allOk = false;
+        const wrongArch = peArch.findArchMismatches([...postgresBinDirs(), path.join(JRE_DIR, 'bin'), path.join(JRE17_DIR, 'bin')], TARGET_ARCH);
+        if (wrongArch.length) {
+            wrongArch.slice(0, 5).forEach((w) => console.log(`  ${TARGET_ARCH === 'arm64' ? '✗' : '⚠'}  ${path.basename(w.file)} is ${w.arch}, not ${TARGET_ARCH}`));
+            if (TARGET_ARCH === 'arm64') allOk = false;
+        } else {
+            console.log(`  ✓  every bundled program is ${TARGET_ARCH}`);
+        }
     }
     const templateOk = fs.existsSync(path.join(RESOURCES, 'postgres', TARGET_PLATFORM, 'cluster-template', 'PG_VERSION'));
     console.log(`  ${templateOk ? '✓' : '⚠'}  empty database template${templateOk ? '' : ' — missing, the first start will take about 35 seconds longer'}`);

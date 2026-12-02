@@ -9,6 +9,7 @@ import org.eclipse.rdf4j.model.Statement;
 import org.eclipse.rdf4j.model.vocabulary.OWL;
 import org.eclipse.rdf4j.model.vocabulary.RDF;
 import org.eclipse.rdf4j.model.vocabulary.RDFS;
+import self.research.ontology.owlEditor.service.delta.CanonicalGraph;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -69,8 +70,12 @@ final class CodeViewHistoryRecorder {
         added.removeAll(oldModel);
         Set<Statement> removed = new LinkedHashSet<>(oldModel);
         removed.removeAll(newModel);
+        alignStructure(oldModel, newModel, added, removed);
         if (added.isEmpty() && removed.isEmpty()) {
             return false;
+        }
+        if (ChangeOrigin.AI.equals(actor.origin().source()) && actor.origin().exact() == null) {
+            actor = new Actor(projectId, userId, username, draft, ExactOrigins.withDelta(actor.origin(), oldModel, newModel));
         }
         if (actor.origin().ruleNote() != null) {
             recordRule(actor, actor.origin().ruleNote());
@@ -79,7 +84,9 @@ final class CodeViewHistoryRecorder {
 
         int namedChangeCount = (int) (added.stream().filter(this::isNamedTriple).count()
                 + removed.stream().filter(this::isNamedTriple).count());
-        if (namedChangeCount > Limit.CODE_VIEW_BULK_DIFF_THRESHOLD.value()) {
+        long changedSubjects = java.util.stream.Stream.concat(added.stream(), removed.stream())
+                .filter(this::isNamedTriple).map(Statement::getSubject).distinct().count();
+        if (changedSubjects > Limit.CODE_VIEW_BULK_DIFF_THRESHOLD.value()) {
             String bulkDescription = "Code View save added/changed " + namedChangeCount
                     + " statements — logged as a single bulk entry rather than one per statement";
             historyService.recordEdit(projectId, userId, username,
@@ -112,6 +119,38 @@ final class CodeViewHistoryRecorder {
                     + (structuralChanges == 1 ? "" : "s"), "Restrictions, unions, rules or other axioms without a name");
         }
         return true;
+    }
+
+    private void alignStructure(Model oldModel, Model newModel, Set<Statement> added, Set<Statement> removed) {
+        long addedStructural = added.stream().filter(statement -> !isNamedTriple(statement)).count();
+        long removedStructural = removed.stream().filter(statement -> !isNamedTriple(statement)).count();
+        if (addedStructural == 0 && removedStructural == 0) {
+            return;
+        }
+        Model oldStructure = structuralStatements(oldModel);
+        Model newStructure = structuralStatements(newModel);
+        int limit = Limit.WHOLE_GRAPH_MAX_TRIPLES.value();
+        if (oldStructure.size() > limit || newStructure.size() > limit) {
+            if (addedStructural == removedStructural && ExactOrigins.isUnchanged(oldStructure, newStructure)) {
+                added.removeIf(statement -> !isNamedTriple(statement));
+                removed.removeIf(statement -> !isNamedTriple(statement));
+            }
+            return;
+        }
+        Model before = CanonicalGraph.canonicalise(oldStructure);
+        Model after = CanonicalGraph.canonicalise(newStructure);
+        added.removeIf(statement -> !isNamedTriple(statement));
+        removed.removeIf(statement -> !isNamedTriple(statement));
+        after.stream().filter(statement -> !before.contains(statement)).forEach(added::add);
+        before.stream().filter(statement -> !after.contains(statement)).forEach(removed::add);
+    }
+
+    private Model structuralStatements(Model model) {
+        Model structure = new org.eclipse.rdf4j.model.impl.LinkedHashModel();
+        for (Statement statement : model) {
+            if (!isNamedTriple(statement)) structure.add(statement);
+        }
+        return structure;
     }
 
     static final String RULE_CHANGE = "ruleChange";

@@ -22,7 +22,6 @@ export interface GlobalSearchDialogProps {
   projectId?: string | null;
   userId?: string;
   draft?: boolean;
-  allowClosure: boolean;
   onClose: () => void;
   onNavigate: (hit: FlatHit, ancestors: EntitySearchAncestor[]) => void;
 }
@@ -94,7 +93,6 @@ const GlobalSearchDialog: React.FC<GlobalSearchDialogProps> = ({
   projectId,
   userId,
   draft,
-  allowClosure,
   onClose,
   onNavigate,
 }) => {
@@ -103,7 +101,6 @@ const GlobalSearchDialog: React.FC<GlobalSearchDialogProps> = ({
   const [regex, setRegex] = useState(false);
   const [hideDeprecated, setHideDeprecated] = useState(false);
   const [hideBuiltins, setHideBuiltins] = useState(false);
-  const [closure, setClosure] = useState(false);
   const [caseSensitive, setCaseSensitive] = useState(false);
   const [wholeWords, setWholeWords] = useState(false);
   const [ignoreWhitespace, setIgnoreWhitespace] = useState(false);
@@ -166,7 +163,7 @@ const GlobalSearchDialog: React.FC<GlobalSearchDialogProps> = ({
             ignoreWhitespace,
             searchIris,
             showAll,
-            scope: closure && allowClosure ? "closure" : "active",
+            scope: "closure",
             userId,
             draft,
           },
@@ -204,7 +201,7 @@ const GlobalSearchDialog: React.FC<GlobalSearchDialogProps> = ({
       clearTimeout(timer);
       if (retry) {clearTimeout(retry);}
     };
-  }, [open, projectId, query, types, annotations, regex, hideDeprecated, hideBuiltins, closure, allowClosure, caseSensitive, wholeWords, ignoreWhitespace, searchIris, showAll, userId, draft]);
+  }, [open, projectId, query, types, annotations, regex, hideDeprecated, hideBuiltins, caseSensitive, wholeWords, ignoreWhitespace, searchIris, showAll, userId, draft]);
 
   const hits = useMemo(() => (response ? flattenHits(response, types) : []), [response, types]);
   const visible = useMemo(() => hits.filter((hit) => !collapsed.includes(hit.type)), [hits, collapsed]);
@@ -371,7 +368,6 @@ const GlobalSearchDialog: React.FC<GlobalSearchDialogProps> = ({
             <Toggle label="Search in annotation values" checked={annotations} onChange={setAnnotations} />
             <Toggle label="Hide deprecated" checked={hideDeprecated} onChange={setHideDeprecated} />
             <Toggle label="Hide built-ins" checked={hideBuiltins} onChange={setHideBuiltins} />
-            {allowClosure && <Toggle label="Include imports" checked={closure} onChange={setClosure} />}
           </div>
 
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>

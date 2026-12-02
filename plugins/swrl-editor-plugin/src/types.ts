@@ -95,14 +95,38 @@ export interface InferredAxiom {
   description: string;
   readable: string;
   category?: 'conclusion' | 'structure';
+  origin?: 'RULE_ENGINE' | 'OWL_REASONER';
   subjectIri?: string | null;
   predicateIri?: string | null;
   objectIri?: string | null;
   objectLiteral?: string | null;
   literalDatatypeIri?: string | null;
+  ruleNames?: string[] | null;
+  possibleRuleNames?: string[] | null;
+}
+
+export interface RuleSummaryRow {
+  ruleName: string;
+  ruleId?: string;
+  result: 'PRODUCED' | 'NO_MATCH' | 'NOTHING_NEW' | 'NOT_RUN' | 'UNKNOWN';
+  fired: number;
+  newFacts: number;
+  possibleFacts: number;
+  alreadyKnown: number;
+  alreadyAsserted: number;
+  note?: string | null;
+  closestIndividual?: string | null;
+}
+
+export interface RuleSummaryData {
+  exact: boolean;
+  rules: RuleSummaryRow[];
+  unexplained?: number;
+  followOnFacts?: number;
 }
 
 export interface ExecutionResponse {
+  attributionComplete?: boolean;
   success: boolean;
   executionTimeMs: number;
   inferredAxiomsCount: number;
@@ -115,6 +139,7 @@ export interface ExecutionResponse {
   conclusionCount?: number;
   status?: string;
   statusLabel?: string;
+  completion?: string;
   message?: string;
   limitations?: string[];
   consistencyStatement?: string;
@@ -125,7 +150,8 @@ export interface ExecutionResponse {
   omittedTrivialCount?: number;
   truncated?: boolean;
   runId?: string;
-  counts?: { conclusions: number; structure: number; omittedTrivial?: number };
+  counts?: { conclusions: number; ruleConclusions?: number; structure: number; omittedTrivial?: number };
+  ruleSummary?: RuleSummaryData | null;
   skippedRules?: Array<string | { ruleName?: string; name?: string; ruleId?: string; reason?: string }>;
 }
 

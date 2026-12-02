@@ -19,6 +19,7 @@ import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -63,7 +64,7 @@ public class JdbcHistoryChangeRepository implements HistoryChangeRepository {
 
     @Override
     public HistoryChange save(HistoryChange change) {
-        prepare(change);
+        prepare(change, new HashMap<>());
         EditorSql.update(jdbc, UPSERT.sql(), args(change));
         return change;
     }
@@ -74,8 +75,9 @@ public class JdbcHistoryChangeRepository implements HistoryChangeRepository {
             return new ArrayList<>();
         }
         List<Object[]> rows = new ArrayList<>(changes.size());
+        Map<String, String> knownUsers = new HashMap<>();
         for (HistoryChange change : changes) {
-            prepare(change);
+            prepare(change, knownUsers);
             rows.add(args(change));
         }
         transactions.executeWithoutResult(status ->
@@ -369,9 +371,12 @@ public class JdbcHistoryChangeRepository implements HistoryChangeRepository {
             + "and changed_at >= ? and changed_at <= ? "
             + "and (change_set_id is null or operation_type = 'publishDraft')";
 
-    private void prepare(HistoryChange change) {
+    private void prepare(HistoryChange change, Map<String, String> knownUsers) {
         if (change.getId() == null || change.getId().isBlank()) {
             change.setId(Ids.newObjectId());
+        }
+        if (!change.isDraft()) {
+            change.setUserId(EditorUsers.idOrSelf(jdbc, change.getUserId(), knownUsers));
         }
         if (change.isDraft() && change.getDraftSessionId() == null
                 && change.getProjectId() != null && change.getUserId() != null) {

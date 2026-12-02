@@ -20,6 +20,7 @@ import self.research.ontology.owlEditor.service.ExactChangeRecorder;
 import self.research.ontology.owlEditor.service.OntologyMutationService;
 import self.research.ontology.common.preview.PreviewStamp;
 import self.research.ontology.owlEditor.service.MutationPreconditionGuard;
+import self.research.ontology.owlEditor.service.AxiomNotFoundException;
 import self.research.ontology.owlEditor.service.StalePreviewException;
 import self.research.ontology.owlEditor.service.ProjectWriteLockRegistry;
 import self.research.ontology.owlEditor.service.RequestActor;
@@ -144,6 +145,7 @@ public class OntologyCrudController {
                     "draftCopyNotReady", true
                 ));
             } catch (Exception e) {
+                if (e instanceof AxiomNotFoundException missing) return axiomNotFound(true, missing);
                 log.error("[MUTATION] Failed to apply draft mutations for project {}: {}", projectId, e.getMessage(), e);
                 return ResponseEntity.status(500).body(Map.of(
                     "success", false,
@@ -198,6 +200,7 @@ public class OntologyCrudController {
                     "message", e.getMessage()
                 ));
             } catch (Exception e) {
+                if (e instanceof AxiomNotFoundException missing) return axiomNotFound(false, missing);
                 log.error("[MUTATION] Failed to apply mutations for project {}: {}", projectId, e.getMessage(), e);
                 return ResponseEntity.status(500).body(Map.of(
                     "success", false,
@@ -313,6 +316,10 @@ public class OntologyCrudController {
         if (preconditionGuard != null) {
             preconditionGuard.check(projectId, draft, userId, precondition);
         }
+    }
+
+    private static ResponseEntity<?> axiomNotFound(boolean draft, AxiomNotFoundException e) {
+        return ResponseEntity.status(409).body(Map.of("success", false, "draft", draft, "error", e.getMessage(), "message", e.getMessage()));
     }
 
     private static ResponseEntity<?> stalePreview(boolean draft, StalePreviewException e) {

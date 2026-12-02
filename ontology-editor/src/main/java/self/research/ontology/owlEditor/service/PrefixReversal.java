@@ -31,7 +31,7 @@ final class PrefixReversal {
         String oldNamespace = blankToNull(oldValue);
         String newNamespace = blankToNull(newValue);
         String oldPrefix = blankToNull(oldPrefixValue);
-        if (prefix == null || prefix.isBlank()) {
+        if (prefix == null) {
             return Optional.empty();
         }
         boolean renamed = oldPrefix != null && !oldPrefix.equals(prefix);

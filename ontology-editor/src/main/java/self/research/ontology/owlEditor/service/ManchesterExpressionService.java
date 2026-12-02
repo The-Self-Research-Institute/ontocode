@@ -1,16 +1,10 @@
 package self.research.ontology.owlEditor.service;
 
 import lombok.extern.slf4j.Slf4j;
-import org.semanticweb.owlapi.apibinding.OWLManager;
+import self.research.ontology.common.owl.ManchesterNames;
 import self.research.ontology.owlEditor.util.OWLFormatConverter;
-import org.semanticweb.owlapi.expression.OWLEntityChecker;
-import org.semanticweb.owlapi.expression.ShortFormEntityChecker;
 import org.semanticweb.owlapi.model.*;
-import org.semanticweb.owlapi.util.BidirectionalShortFormProvider;
-import org.semanticweb.owlapi.util.BidirectionalShortFormProviderAdapter;
-import org.semanticweb.owlapi.util.ShortFormProvider;
-import org.semanticweb.owlapi.util.SimpleShortFormProvider;
-import org.semanticweb.owlapi.util.mansyntax.ManchesterOWLSyntaxParser;
+import org.semanticweb.owlapi.manchestersyntax.renderer.ParserException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -20,6 +14,7 @@ import self.research.ontology.owlEditor.util.OwlAxiomSparqlWriter;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.Set;
+import self.research.ontology.owlEditor.util.SharedFileDocumentSource;
 
 /**
  * Shared Manchester OWL Syntax parse + persist for class expressions and GCAs.
@@ -46,9 +41,10 @@ public class ManchesterExpressionService {
         this.mutationService = mutationService;
     }
 
-    public OWLClassExpression parseClassExpression(String projectId, String expression) throws Exception {
-        OWLOntology ontology = loadOntology(projectId);
-        return parseClassExpression(ontology, expression);
+    public OWLClassExpression parseClassExpression(String projectId, String expression, boolean draft, String userId)
+            throws Exception {
+        OWLOntology ontology = loadOntology(projectId, draft, userId);
+        return parseClassExpression(ontology, expression, draft);
     }
 
     public void addGeneralClassAxiom(String projectId, String subClassExpr, String superClassExpr) throws Exception {
@@ -64,8 +60,8 @@ public class ManchesterExpressionService {
         OWLOntology ontology = loadOntology(projectId, draft, userId);
         OWLDataFactory df = ontology.getOWLOntologyManager().getOWLDataFactory();
 
-        OWLClassExpression subClass = parseClassExpression(ontology, subClassExpr.trim());
-        OWLClassExpression superClass = parseClassExpression(ontology, superClassExpr.trim());
+        OWLClassExpression subClass = parseClassExpression(ontology, subClassExpr.trim(), draft);
+        OWLClassExpression superClass = parseClassExpression(ontology, superClassExpr.trim(), draft);
 
         if (subClass == null || superClass == null) {
             throw new IllegalArgumentException("Could not parse GCA class expressions");
@@ -113,12 +109,13 @@ public class ManchesterExpressionService {
         OWLOntology ontology = loadOntology(projectId, draft, userId);
         OWLDataFactory df = ontology.getOWLOntologyManager().getOWLDataFactory();
         OWLClass namedClass = df.getOWLClass(IRI.create(classIri.trim()));
-        OWLClassExpression expr = parseClassExpression(ontology, expression.trim());
+        OWLClassExpression expr = parseClassExpression(ontology, expression.trim(), draft);
 
         OWLAxiom axiom = switch (axiomType) {
             case "EquivalentTo" -> df.getOWLEquivalentClassesAxiom(namedClass, expr);
             case "SubClassOf" -> df.getOWLSubClassOfAxiom(namedClass, expr);
             case "DisjointWith" -> df.getOWLDisjointClassesAxiom(namedClass, expr);
+            case "Types" -> df.getOWLClassAssertionAxiom(expr, df.getOWLNamedIndividual(IRI.create(classIri.trim())));
             default -> throw new IllegalArgumentException("Unsupported axiomType: " + axiomType);
         };
 
@@ -143,7 +140,7 @@ public class ManchesterExpressionService {
 
         OWLOntology ontology = loadOntology(projectId, draft, userId);
         OWLDataFactory df = ontology.getOWLOntologyManager().getOWLDataFactory();
-        OWLClassExpression domain = parseClassExpression(ontology, expression.trim());
+        OWLClassExpression domain = parseClassExpression(ontology, expression.trim(), draft);
 
         OWLAxiom axiom = isDataProperty
                 ? df.getOWLDataPropertyDomainAxiom(df.getOWLDataProperty(IRI.create(propertyIri.trim())), domain)
@@ -174,10 +171,10 @@ public class ManchesterExpressionService {
 
         OWLAxiom axiom;
         if (isDataProperty) {
-            OWLDataRange range = parseDataRange(ontology, expression.trim());
+            OWLDataRange range = parseDataRange(ontology, expression.trim(), draft);
             axiom = df.getOWLDataPropertyRangeAxiom(df.getOWLDataProperty(propIri), range);
         } else {
-            OWLClassExpression range = parseClassExpression(ontology, expression.trim());
+            OWLClassExpression range = parseClassExpression(ontology, expression.trim(), draft);
             axiom = df.getOWLObjectPropertyRangeAxiom(df.getOWLObjectProperty(propIri), range);
         }
 
@@ -213,7 +210,7 @@ public class ManchesterExpressionService {
                                               boolean isDataProperty, boolean draft, String userId) throws Exception {
         OWLOntology ontology = loadOntology(projectId, draft, userId);
         OWLDataFactory df = ontology.getOWLOntologyManager().getOWLDataFactory();
-        OWLClassExpression domain = parseClassExpression(ontology, expression.trim());
+        OWLClassExpression domain = parseClassExpression(ontology, expression.trim(), draft);
         return isDataProperty
                 ? df.getOWLDataPropertyDomainAxiom(df.getOWLDataProperty(IRI.create(propertyIri.trim())), domain)
                 : df.getOWLObjectPropertyDomainAxiom(df.getOWLObjectProperty(IRI.create(propertyIri.trim())), domain);
@@ -225,10 +222,10 @@ public class ManchesterExpressionService {
         OWLDataFactory df = ontology.getOWLOntologyManager().getOWLDataFactory();
         IRI propIri = IRI.create(propertyIri.trim());
         if (isDataProperty) {
-            OWLDataRange range = parseDataRange(ontology, expression.trim());
+            OWLDataRange range = parseDataRange(ontology, expression.trim(), draft);
             return df.getOWLDataPropertyRangeAxiom(df.getOWLDataProperty(propIri), range);
         }
-        OWLClassExpression range = parseClassExpression(ontology, expression.trim());
+        OWLClassExpression range = parseClassExpression(ontology, expression.trim(), draft);
         return df.getOWLObjectPropertyRangeAxiom(df.getOWLObjectProperty(propIri), range);
     }
 
@@ -294,13 +291,13 @@ private void deleteAxioms(String projectId, Set<? extends OWLAxiom> axioms, bool
         log.info("[Manchester] OWLAPI cache miss for project {} — exporting from Fuseki (slow path)", projectId);
         Path exportPath = storageManager.exportOntology(projectId, "rdfxml");
         OWLOntologyManager manager = OWLFormatConverter.createManagerWithSilentImports();
-        return manager.loadOntologyFromOntologyDocument(exportPath.toFile());
+        return manager.loadOntologyFromOntologyDocument(SharedFileDocumentSource.of(exportPath));
     }
 
     public OWLOntology loadFreshOntology(String projectId) throws Exception {
         Path exportPath = storageManager.exportOntology(projectId, "rdfxml");
         OWLOntologyManager manager = OWLFormatConverter.createManagerWithSilentImports();
-        return manager.loadOntologyFromOntologyDocument(exportPath.toFile());
+        return manager.loadOntologyFromOntologyDocument(SharedFileDocumentSource.of(exportPath));
     }
 
     // Matches a bare http(s)/urn IRI that isn't already wrapped in <...> — same rule already
@@ -315,33 +312,34 @@ private void deleteAxioms(String projectId, Set<? extends OWLAxiom> axioms, bool
         return BARE_IRI.matcher(expression).replaceAll("<$1>");
     }
 
-    private OWLClassExpression parseClassExpression(OWLOntology ontology, String expression) throws Exception {
-        OWLOntologyManager manager = ontology.getOWLOntologyManager();
-        ShortFormProvider shortFormProvider = new SimpleShortFormProvider();
-        Set<OWLOntology> importsClosure = ontology.getImportsClosure();
-        BidirectionalShortFormProvider bidiProvider = new BidirectionalShortFormProviderAdapter(
-                manager, importsClosure, shortFormProvider);
-        OWLEntityChecker entityChecker = new ShortFormEntityChecker(bidiProvider);
-
-        ManchesterOWLSyntaxParser parser = OWLManager.createManchesterParser();
-        parser.setOWLEntityChecker(entityChecker);
-        parser.setDefaultOntology(ontology);
-        parser.setStringToParse(wrapBareIris(expression));
-        return parser.parseClassExpression();
+    private OWLClassExpression parseClassExpression(OWLOntology ontology, String expression, boolean draft) {
+        ManchesterNames names = ManchesterNames.of(ontology);
+        String text = wrapBareIris(expression);
+        try {
+            return names.parser(text).parseClassExpression();
+        } catch (ParserException | IllegalArgumentException e) {
+            throw ManchesterParseErrors.explain(e, names, text, draft,
+                    fixed -> failure(() -> names.parser(fixed).parseClassExpression()));
+        }
     }
 
-    private OWLDataRange parseDataRange(OWLOntology ontology, String expression) throws Exception {
-        OWLOntologyManager manager = ontology.getOWLOntologyManager();
-        ShortFormProvider shortFormProvider = new SimpleShortFormProvider();
-        Set<OWLOntology> importsClosure = ontology.getImportsClosure();
-        BidirectionalShortFormProvider bidiProvider = new BidirectionalShortFormProviderAdapter(
-                manager, importsClosure, shortFormProvider);
-        OWLEntityChecker entityChecker = new ShortFormEntityChecker(bidiProvider);
+    private OWLDataRange parseDataRange(OWLOntology ontology, String expression, boolean draft) {
+        ManchesterNames names = ManchesterNames.of(ontology);
+        String text = wrapBareIris(expression);
+        try {
+            return names.parser(text).parseDataRange();
+        } catch (ParserException | IllegalArgumentException e) {
+            throw ManchesterParseErrors.explain(e, names, text, draft,
+                    fixed -> failure(() -> names.parser(fixed).parseDataRange()));
+        }
+    }
 
-        ManchesterOWLSyntaxParser parser = OWLManager.createManchesterParser();
-        parser.setOWLEntityChecker(entityChecker);
-        parser.setDefaultOntology(ontology);
-        parser.setStringToParse(wrapBareIris(expression));
-        return parser.parseDataRange();
+    private static RuntimeException failure(Runnable attempt) {
+        try {
+            attempt.run();
+            return null;
+        } catch (RuntimeException e) {
+            return e;
+        }
     }
 }

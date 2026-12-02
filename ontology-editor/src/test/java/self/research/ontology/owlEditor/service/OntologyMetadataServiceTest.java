@@ -1,5 +1,9 @@
 package self.research.ontology.owlEditor.service;
 
+import org.eclipse.rdf4j.query.QueryResults;
+import org.eclipse.rdf4j.repository.sail.SailRepository;
+import org.eclipse.rdf4j.rio.RDFFormat;
+import org.eclipse.rdf4j.sail.memory.MemoryStore;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -8,11 +12,13 @@ import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.io.StringReader;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -59,6 +65,37 @@ class OntologyMetadataServiceTest {
     @AfterEach
     void tearDown() {
         SparqlQueryContext.clear();
+    }
+
+    @Test
+    void readsTheRootHeaderEvenIfAnImportWasLoadedFirstAndUsesAVersionIri() throws Exception {
+        assertEquals("http://ex.org/project", readHeader("<http://ex.org/project>"));
+    }
+
+    @Test
+    void anAnonymousProjectNeverInheritsItsImportedOntologysIri() throws Exception {
+        assertNull(readHeader("[]"));
+    }
+
+    private String readHeader(String root) throws Exception {
+        var repository = new SailRepository(new MemoryStore());
+        try (var connection = repository.getConnection()) {
+            connection.add(new StringReader("""
+                    @prefix owl: <http://www.w3.org/2002/07/owl#> .
+                    <http://ex.org/bfo> a owl:Ontology ; owl:versionIRI <http://ex.org/bfo/v1> ;
+                      owl:imports <http://ex.org/external> .
+                    <http://ex.org/external> a owl:Ontology .
+                    %s a owl:Ontology ; owl:imports <http://ex.org/bfo/v1> .
+                    """.formatted(root)), "", RDFFormat.TURTLE);
+            when(datasetService.execSelect(eq("fresh-project"), anyString())).thenAnswer(call -> {
+                try (var rows = connection.prepareTupleQuery(call.getArgument(1, String.class)).evaluate()) {
+                    return new SimpleTupleQueryResult(rows.getBindingNames(), QueryResults.asList(rows));
+                }
+            });
+            return service.currentOntologyIri("fresh-project", false, null);
+        } finally {
+            repository.shutDown();
+        }
     }
 
     @Test
@@ -253,6 +290,45 @@ class OntologyMetadataServiceTest {
 
         assertEquals("http://ex.org/live", service.currentOntologyIri("proj-1", false, null));
         verify(datasetService, never()).execSelect(anyString(), anyString());
+    }
+
+    @Test
+    void theFirstMetadataLoadOnDesktopDoesNotWaitForOrQueryTheGraphStoreWhenTheLiveModelIsLoaded() throws Exception {
+        var manager = org.semanticweb.owlapi.apibinding.OWLManager.createOWLOntologyManager();
+        var ontology = manager.createOntology(new org.semanticweb.owlapi.model.OWLOntologyID(
+                java.util.Optional.of(org.semanticweb.owlapi.model.IRI.create("http://ex.org/live")),
+                java.util.Optional.of(org.semanticweb.owlapi.model.IRI.create("http://ex.org/live/2.0"))));
+        manager.applyChange(new org.semanticweb.owlapi.model.AddImport(ontology, manager.getOWLDataFactory()
+                .getOWLImportsDeclaration(org.semanticweb.owlapi.model.IRI.create("http://ex.org/other"))));
+        var cache = org.mockito.Mockito.mock(self.research.ontology.owlEditor.cache.ProjectOntologyCache.class);
+        when(cache.get("proj-1")).thenReturn(Optional.of(
+                new self.research.ontology.owlEditor.cache.ProjectOntologyCache.CachedOntology(ontology, null, manager, false)));
+        var desktop = org.mockito.Mockito.mock(DesktopOwlApiMutationService.class);
+        when(desktop.isAuthoritative("proj-1")).thenReturn(true);
+        ReflectionTestUtils.setField(service, "ontologyCache", cache);
+        ReflectionTestUtils.setField(service, "desktopOwlApi", desktop);
+        when(projectMetadataService.readMeta("proj-1")).thenReturn(Optional.empty());
+        var format = new org.semanticweb.owlapi.formats.RDFXMLDocumentFormat();
+        format.setPrefix("ex:", "http://ex.org/");
+        manager.setOntologyFormat(ontology, format);
+
+        Map<String, Object> metadata = service.getMetadata("proj-1");
+
+        verify(importService, never()).syncProjectToFuseki(anyString());
+        assertTrue(metadata.get("prefixes").toString().contains("http://ex.org/"));
+        verify(datasetService, never()).execSelect(anyString(), anyString());
+        assertEquals("http://ex.org/live", metadata.get("ontologyIRI"));
+        assertEquals("http://ex.org/live/2.0", metadata.get("versionIRI"));
+        assertEquals(List.of("http://ex.org/other"), metadata.get("imports"));
+    }
+
+    @Test
+    void theFirstMetadataLoadOutsideDesktopStillSyncsAndQueriesTheGraphStore() {
+        givenPublicPrefixes(Map.of("ex", "http://ex.org/"));
+
+        service.getMetadata("proj-1");
+
+        verify(importService).syncProjectToFuseki("proj-1");
     }
 
     private void givenPublicPrefixes(Map<String, String> prefixes) {

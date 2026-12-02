@@ -6,7 +6,10 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-    max-width: 400px;
+    width: min(400px, calc(100vw - 40px));
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+    padding: 4px;
 }
 
 .toast {
@@ -14,12 +17,14 @@
     align-items: center;
     gap: 12px;
     padding: 12px 16px;
-    background: var(--vscode-editor-background);
+    background: var(--vscode-editor-background, var(--surface-1, #ffffff));
+    color: var(--vscode-foreground, var(--text-primary, #111111));
     border-radius: 8px;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--vscode-panel-border, var(--border, #e4e7ec));
     border-left: 4px solid;
     animation: slideInRight 0.3s ease;
-    min-width: 300px;
+    min-width: 0;
 }
 
 @keyframes slideInRight {
@@ -49,6 +54,30 @@
     border-left-color: #2196f3;
 }
 
+.toast.toast-success {
+    background:
+        linear-gradient(var(--success-tint, rgba(16, 185, 129, 0.12)), var(--success-tint, rgba(16, 185, 129, 0.12))),
+        var(--vscode-editor-background, var(--surface-1, #ffffff));
+}
+
+.toast.toast-error {
+    background:
+        linear-gradient(var(--error-tint, rgba(239, 68, 68, 0.12)), var(--error-tint, rgba(239, 68, 68, 0.12))),
+        var(--vscode-editor-background, var(--surface-1, #ffffff));
+}
+
+.toast.toast-warning {
+    background:
+        linear-gradient(var(--warning-tint, rgba(245, 158, 11, 0.14)), var(--warning-tint, rgba(245, 158, 11, 0.14))),
+        var(--vscode-editor-background, var(--surface-1, #ffffff));
+}
+
+.toast.toast-info {
+    background:
+        linear-gradient(var(--info-tint, rgba(59, 130, 246, 0.1)), var(--info-tint, rgba(59, 130, 246, 0.1))),
+        var(--vscode-editor-background, var(--surface-1, #ffffff));
+}
+
 .toast-avatar {
     width: 24px;
     height: 24px;
@@ -64,7 +93,7 @@
 
 .toast-icon {
     flex-shrink: 0;
-    color: var(--vscode-foreground);
+    color: var(--vscode-foreground, var(--text-primary, #111111));
 }
 
 .toast-success .toast-icon {
@@ -84,17 +113,118 @@
 }
 
 .toast-message {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
     flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
     font-size: 13px;
-    color: var(--vscode-foreground);
+    color: var(--vscode-foreground, var(--text-primary, #111111));
     line-height: 1.4;
+}
+
+.toast-view,
+.notification-history-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    border: 0;
+    border-radius: 4px;
+    padding: 6px;
+    font-size: 12px;
+    color: var(--vscode-foreground, var(--text-secondary, #374151));
+    cursor: pointer;
+}
+
+.toast-view {
+    text-decoration: underline;
+}
+
+.toast-view:hover,
+.notification-history-button:hover {
+    background: var(--vscode-list-hoverBackground, var(--hover-overlay, #f3f4f6));
+}
+
+.notification-history {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(560px, calc(100vw - 32px));
+    max-height: min(75vh, 640px);
+    padding: 0;
+    border: 1px solid var(--vscode-panel-border, var(--border, #d1d5db));
+    border-radius: 12px;
+    background: var(--vscode-editor-background, var(--surface-1, #ffffff));
+    color: var(--vscode-foreground, var(--text-primary, #1f2937));
+    box-shadow: 0 16px 48px #0003;
+}
+
+.notification-history[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.notification-history::backdrop {
+    background: #0005;
+}
+
+.notification-history header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--vscode-panel-border, var(--border, #d1d5db));
+}
+
+.notification-history h2 {
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.notification-history ol {
+    overflow-y: auto;
+}
+
+.notification-history li {
+    display: flex;
+    gap: 10px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--vscode-panel-border, var(--divider, #d1d5db));
+}
+
+.notification-history li:last-child {
+    border-bottom: 0;
+}
+
+.notification-history-type {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: capitalize;
+}
+
+.notification-history-message {
+    font-size: 13px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.notification-history li > div:last-child {
+    min-width: 0;
+}
+
+.notification-history > p {
+    padding: 16px;
 }
 
 .toast-close {
     flex-shrink: 0;
     background: none;
     border: none;
-    color: var(--vscode-descriptionForeground);
+    color: var(--vscode-descriptionForeground, var(--text-secondary, #444444));
     cursor: pointer;
     padding: 4px;
     display: flex;
@@ -105,10 +235,10 @@
 }
 
 .toast-close:hover {
-    background: var(--vscode-list-hoverBackground);
-    color: var(--vscode-foreground);
+    background: var(--vscode-list-hoverBackground, var(--hover-overlay, #f3f4f6));
+    color: var(--vscode-foreground, var(--text-primary, #111111));
 }
 
 .toast-close:active {
-    background: var(--vscode-list-activeSelectionBackground);
+    background: var(--vscode-list-activeSelectionBackground, var(--pressed-overlay, #e5e7eb));
 }

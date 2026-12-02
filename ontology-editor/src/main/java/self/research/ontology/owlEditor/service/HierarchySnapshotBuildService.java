@@ -1,6 +1,5 @@
 package self.research.ontology.owlEditor.service;
 
-import org.semanticweb.owlapi.apibinding.OWLManager;
 import self.research.ontology.owlEditor.util.OWLFormatConverter;
 import org.semanticweb.owlapi.model.*;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
@@ -18,6 +17,7 @@ import self.research.ontology.owlEditor.hierarchy.OntologyMetricsComputer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import self.research.ontology.owlEditor.util.SharedFileDocumentSource;
 
 @Service
 public class HierarchySnapshotBuildService {
@@ -32,6 +32,9 @@ public class HierarchySnapshotBuildService {
 
     @Value("${ontocode.hierarchy.snapshot.enabled:true}")
     private boolean snapshotEnabled;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.beans.factory.ObjectProvider<SparqlDatasetService> datasetServiceProvider;
 
     public HierarchySnapshotBuildService(StorageManager storageManager,
                                          HierarchySnapshotBuilder snapshotBuilder,
@@ -80,14 +83,17 @@ public class HierarchySnapshotBuildService {
             }
 
             long start = System.currentTimeMillis();
-            manager = OWLManager.createOWLOntologyManager();
+            manager = OWLFormatConverter.createManagerWithSilentImports();
             manager.setOntologyLoaderConfiguration(
                     new OWLOntologyLoaderConfiguration()
                             .setMissingImportHandlingStrategy(MissingImportHandlingStrategy.SILENT)
                             .setLoadAnnotationAxioms(true));
 
             OWLFormatConverter.blockRemoteImports(manager);
-            ontology = manager.loadOntologyFromOntologyDocument(path.toFile());
+            ontology = manager.loadOntologyFromOntologyDocument(SharedFileDocumentSource.of(path));
+            if (datasetServiceProvider != null) {
+                ImportGraphAxioms.mergeInto(ontology, datasetServiceProvider.getIfAvailable(), projectId);
+            }
             reasoner = new StructuralReasonerFactory().createNonBufferingReasoner(ontology);
             reasoner.precomputeInferences();
 

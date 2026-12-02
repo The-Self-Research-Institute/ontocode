@@ -43,7 +43,10 @@ public class ExportScopeResolver {
         String claimUserId = claims == null ? null : claims[1];
         boolean owns = requestedUserId.equalsIgnoreCase(verified)
                 || (claimUserId != null && requestedUserId.equalsIgnoreCase(claimUserId));
-        return owns ? new Scope(true, requestedUserId, 200, null)
-                : Scope.refused(403, "You can only export your own draft");
+        if (!owns) {
+            return Scope.refused(403, "You can only export your own draft");
+        }
+        String draftOwner = JwtIdentityExtractor.extractUserId(request).orElse(verified);
+        return new Scope(true, draftOwner, 200, null);
     }
 }

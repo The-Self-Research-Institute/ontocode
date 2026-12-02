@@ -83,6 +83,9 @@ import { isDesktop, warmOntologyInMemory, ensureDesktopFusekiSync, scheduleSilen
 import { cancelOntologyExport } from "../services/exportService";
 import { warnAboutRulesInExport } from "../services/exportRulesWarning";
 import { adviceAfterSlowFailure, adviceBeforeRun } from "../utils/slowReasonerAdvice";
+import { pickFileToOpen, starterOntology } from "../utils/editorEntryFile";
+import { recordCitationOnServer } from "../utils/citationServer";
+import { metadataStillSettling, retryUntilSettled } from "../utils/metadataSettling";
 import {
   cancelReasonerSnapshots,
   invalidateReasonerSnapshots,
@@ -118,6 +121,7 @@ import { readerUserId, resolveMutationActor } from "../utils/mutationActor";
 import { affectedLists, announceMutationApplied, subscribeCommittedChange, type EntityList } from "../utils/committedChange";
 import { isDraftScopeActive, withDraftScope, withDraftAndUser, draftBodyFields, draftControlsVisible } from "../utils/draftScope";
 import { isBuiltInPrefix } from "../utils/builtInPrefixes";
+import { invertedPropertyEdit, namedDatatypeIri } from "../utils/propertyDescriptionEdits";
 import {
   searchEntities,
   buildSearchKey,
@@ -216,8 +220,9 @@ import { isSaveDisabledInDraft } from "./dashboard-parts/draftSave";
 import { discardDraftMessage, runDraftDiscard } from "./dashboard-parts/discardDraft";
 import { useResizablePanelWidth } from "./dashboard-parts/hooks/useResizablePanelWidth";
 import { CodeViewAskAiSidebar, CodeViewAskAiStatus, CodeViewAskAiToggle } from "./dashboard-parts/CodeViewAskAiSidebar";
+import CodeViewLoadingNotice from "./CodeViewLoadingNotice";
 import { CodeAssistantLabelOverlayProvider } from "./CodeAssistantLabelOverlayContext";
-import { getStoredShowLabelOverlay, setStoredShowLabelOverlay } from "../services/LlmInsightsService";
+import { assistantKeyBridge, getStoredShowLabelOverlay, setStoredShowLabelOverlay } from "../services/LlmInsightsService";
 import { userScopedKey } from "../utils/userScopedKey";
 import { isTrustedMessage } from '../utils/trustedMessage';
 import { useCodeViewDownload } from "./dashboard-parts/hooks/useCodeViewDownload";
@@ -232,6 +237,7 @@ import {
 } from "./dashboard-parts/codeViewPaging";
 import { lintOntologyContent, type LintIssue } from "../utils/ontologyLinter";
 import { buildEntityIri, isBulkChangeIri, labelForNewEntity } from "../utils/entityIri";
+import { configureNewEntityAnnotations } from "../utils/newEntityAnnotations";
 import { requestChangeAssistantTab } from "../utils/changeAssistantNav";
 import { keepPendingChildren } from "../utils/treeChildren";
 import { useCommittedChangeRefresh } from "../hooks/useCommittedChangeRefresh";
@@ -274,13 +280,18 @@ import {
   STANDARD_ANNOTATION_PROPERTIES,
   mergeAnnotationProperties,
   combineReasonerResults,
-  showNotification,
+  showNotification, ResizableAside,
 } from "./dashboard-parts";
 import { OntoCodeLogo } from "./OntoCodeLogo";
 import ReleaseNotesModal from "./ReleaseNotesModal";
 import DraftCopyModal from "./dialogs/DraftCopyModal";
+import ImportIriDialog from "./dialogs/ImportIriDialog";
+import { ImportBadge, badgeFromAddResult, classifyImportInput } from "../utils/importIri";
 import SyncModeControls from "./topbar/SyncModeControls";
 import { serverReason } from "../utils/serverReason";
+import {
+  annotationLiteralsOf, literalDatatype, literalMutationFields, replaceLiteral, sameLanguage, withoutLiteral, type AnnotationLiteral,
+} from "../utils/annotationLiterals";
 import PRsModal from "./PRsModal";
 import DraftPRPanel from "./DraftPRPanel";
 import RevertPrDialog from "./RevertPrDialog";
@@ -1363,6 +1374,8 @@ const Dashboard: React.FC<DashboardProps> = ({
   });
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
   const [importDialogData, setImportDialogData] = useState({ iri: "", isEdit: false, originalIri: "" });
+  const [isSavingImport, setIsSavingImport] = useState(false);
+  const [sessionImportBadges, setSessionImportBadges] = useState<Record<string, ImportBadge>>({});
   const [showImportClosure, setShowImportClosure] = useState(false);
   const [expandedImports, setExpandedImports] = useState<Set<string>>(new Set());
   const [isOntologyAnnotationDialogOpen, setIsOntologyAnnotationDialogOpen] = useState(false);
@@ -1377,7 +1390,13 @@ const Dashboard: React.FC<DashboardProps> = ({
     datatype?: string;
   } | null>(null);
   const [mainTab, setMainTab] = useState("Entities");
-  const [entitiesTab, setEntitiesTab] = useState("Classes");
+  const [{ entitiesTab, searchQuery }, setEntitySearch] = useState({ entitiesTab: "Classes", searchQuery: "" });
+  const setEntitiesTab = useCallback((tab: string) => {
+    setEntitySearch(current => current.entitiesTab === tab ? current : { entitiesTab: tab, searchQuery: "" });
+  }, []);
+  const setSearchQuery = useCallback((query: string) => {
+    setEntitySearch(current => current.searchQuery === query ? current : { ...current, searchQuery: query });
+  }, []);
   const [selectedItem, setSelectedItem] = useState<SelectableItem | null>(null);
   const [expandedNodes, setExpandedNodes] = useState<string[]>(["http://www.w3.org/2002/07/owl#Thing"]);
   const expandedNodesRef = useRef<string[]>(["http://www.w3.org/2002/07/owl#Thing"]);
@@ -1462,8 +1481,6 @@ const Dashboard: React.FC<DashboardProps> = ({
       return [];
     }
   }, []);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchMatchSubtreeDepth, setSearchMatchSubtreeDepth] = useState(5);
   const [serverSearch, setServerSearch] = useState<{ key: string; ids: Set<string> } | null>(null);
   const [showImportDialog, setShowImportDialog] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(false);
@@ -1774,6 +1791,7 @@ const Dashboard: React.FC<DashboardProps> = ({
   }, [hasUserSelectedFile]);
 
   const { preferences, updatePreferences } = useEntityPreferences();
+  const [swrlDraftRevision, setSwrlDraftRevision] = useState(0);
 
   const [isClassSelectorOpen, setIsClassSelectorOpen] = useState(false);
   const [isPropertyExpressionDialogOpen, setIsPropertyExpressionDialogOpen] = useState(false);
@@ -2029,6 +2047,8 @@ const Dashboard: React.FC<DashboardProps> = ({
     "rdfxml" | "turtle" | "ntriples" | "owlxml" | "manchester" | "functional" | "jsonld"
   >("rdfxml");
   const [codeViewContent, setCodeViewContent] = useState<string>("");
+  const citationViewRef = useRef({ projectId, codeViewFormat, codeViewContent });
+  citationViewRef.current = { projectId, codeViewFormat, codeViewContent };
   const [codeViewLoading, setCodeViewLoading] = useState(false);
   const [highlightedLineNumbers, setHighlightedLineNumbers] = useState<Map<number, { startCol: number; endCol: number } | "full"> | undefined>(undefined);
   const [codeViewRefreshing, setCodeViewRefreshing] = useState(false);
@@ -2402,28 +2422,6 @@ const Dashboard: React.FC<DashboardProps> = ({
       return haystack.toLowerCase().includes(lowercasedQuery);
     };
 
-    const clipToDepth = (items: SelectableItem[], maxDepth: number): SelectableItem[] => {
-      if (!Array.isArray(items) || maxDepth < 0) return [];
-      return items
-        .filter((item) => item && item.id)
-        .map((item) => {
-          const kids = Array.isArray((item as any).children) ? (item as any).children : [];
-          if (maxDepth === 0) {
-            return {
-              ...item,
-              children: [],
-              hasChildren: Boolean((item as any).hasChildren) || kids.length > 0,
-            } as any;
-          }
-          const clipped = clipToDepth(kids, maxDepth - 1);
-          return {
-            ...item,
-            children: clipped,
-            hasChildren: clipped.length > 0 || Boolean((item as any).hasChildren),
-          } as any;
-        });
-    };
-
     const filterRecursively = (items: SelectableItem[]): SelectableItem[] => {
       if (!Array.isArray(items)) {
         console.warn("[Dashboard] filterRecursively received non-array:", items);
@@ -2446,7 +2444,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         const childResults = children.length > 0 ? filterRecursively(children) : [];
 
         if (selfMatch) {
-          const subtree = clipToDepth(children, searchMatchSubtreeDepth);
+          const subtree = children;
           results.push({
             ...item,
             children: subtree,
@@ -2472,7 +2470,7 @@ const Dashboard: React.FC<DashboardProps> = ({
       );
     }
     return result;
-  }, [searchQuery, sourceData, entitiesTab, searchMatchSubtreeDepth, serverSearch, hierarchyImportsScope]);
+  }, [searchQuery, sourceData, entitiesTab, serverSearch, hierarchyImportsScope]);
 
   useEffect(() => {
     const trimmed = searchQuery.trim();
@@ -4539,34 +4537,29 @@ const Dashboard: React.FC<DashboardProps> = ({
                 console.debug("[Dashboard] cache-status counts:", e);
               }
             }
-            const res = await apiClient.get<any>(
-              `/api/ontology/metadata/${encodedProjectId}${cacheBuster}${cacheBuster ? "&" : "?"}userId=${encodeURIComponent(hierarchyUserId)}${draftScopeParam}`,
-              undefined,
-              { signal },
-            );
-            if (!isStaleLoad()) applyMetadataResponse(res);
+            let res: any = null;
+            try {
+              res = await apiClient.get<any>(
+                `/api/ontology/metadata/${encodedProjectId}${cacheBuster}${cacheBuster ? "&" : "?"}userId=${encodeURIComponent(hierarchyUserId)}${draftScopeParam}`,
+                undefined,
+                { signal },
+              );
+              if (!isStaleLoad()) applyMetadataResponse(res);
+            } catch (e: any) {
+              if (e?.name === "AbortError" || e?.code === "ERR_CANCELED") throw e;
+              console.warn("[Dashboard] Metadata request failed, retrying:", e?.message || e);
+            }
 
-            if (!isDesktop() && !isStaleLoad()) {
-              const firstCount = Number((res?.data || res)?.classCount ?? (res?.data || res)?.counts?.classes ?? 0);
-              if (!(firstCount > 0)) {
-                for (let i = 0; i < 20 && !signal.aborted; i++) {
-                  await new Promise((r) => setTimeout(r, 3000));
-                  if (isStaleLoad()) return;
-                  try {
-                    const again = await apiClient.get<any>(
-                      `/api/ontology/metadata/${encodedProjectId}?_t=${Date.now()}&userId=${encodeURIComponent(hierarchyUserId)}${draftScopeParam}`,
-                      undefined,
-                      { signal },
-                    );
-                    const againCount = Number((again?.data || again)?.classCount ?? (again?.data || again)?.counts?.classes ?? 0);
-                    if (againCount > 0) {
-                      if (!isStaleLoad()) applyMetadataResponse(again);
-                      break;
-                    }
-                  } catch {
-                  }
-                }
-              }
+            if (!isDesktop() && !isStaleLoad() && metadataStillSettling(res)) {
+              await retryUntilSettled(
+                () => apiClient.get<any>(
+                  `/api/ontology/metadata/${encodedProjectId}?_t=${Date.now()}&userId=${encodeURIComponent(hierarchyUserId)}${draftScopeParam}`,
+                  undefined,
+                  { signal },
+                ),
+                (again) => { if (!isStaleLoad()) { applyMetadataResponse(again); } },
+                { attempts: 20, waitMs: 3000, stopped: () => signal.aborted || isStaleLoad() },
+              );
             }
           } catch (e: any) {
             if (e?.name !== "AbortError" && e?.code !== "ERR_CANCELED") {
@@ -4903,10 +4896,14 @@ const Dashboard: React.FC<DashboardProps> = ({
     }
   };
 
-  const refreshOntologyImports = async () => {
+  const refreshOntologyImports = async (attempt = 0) => {
     if (!projectId) return;
     try {
       const response = await apiClient.get<any>(withDraftScope(`/api/ontology/metadata/${encodeProjectId(projectId)}/imports`));
+      if (response?.warming || response?.data?.warming) {
+        if (attempt < 20) window.setTimeout(() => void refreshOntologyImports(attempt + 1), 1500);
+        return;
+      }
       const payload = response?.data || response;
       const data = payload?.data || payload || [];
       const validImports = Array.isArray(data) ? data : [];
@@ -5131,40 +5128,15 @@ const Dashboard: React.FC<DashboardProps> = ({
   };
 
   const handleSaveImport = async (iri: string, isEdit: boolean, originalIri: string) => {
-    if (!projectId || !iri.trim()) return;
+    if (isSavingImport || !iri.trim()) return;
+    if (!projectId) {
+      notificationService.error("Import Failed", "Open an ontology before adding an import.");
+      return;
+    }
+    setIsSavingImport(true);
     let importResolution: { status?: string; tripleCount?: number; reason?: string } | null = null;
     try {
-      const isUrl = iri.startsWith("http://") || iri.startsWith("https://") || iri.startsWith("ftp://");
-
-      const isLocalFile =
-        !isUrl &&
-        (/^[A-Za-z]:[\\\/]/.test(iri) ||
-          iri.startsWith("/") ||
-          iri.startsWith("./") ||
-          iri.startsWith("../") ||
-          iri.startsWith("file://") ||
-          /^[^:\/]+\.(?:owl|rdf|ttl|n3|nt|xml)$/i.test(iri));
-
-      console.log("[Dashboard] Import IRI:", iri);
-      console.log("[Dashboard] Is URL:", isUrl);
-      console.log("[Dashboard] Is local file:", isLocalFile);
-
-      let importIriForBackend = iri.trim();
-
-      if (isLocalFile && !iri.startsWith("file://") && !isUrl) {
-        let normalizedPath = iri.replace(/\\/g, "/");
-
-        if (/^[A-Za-z]:\//.test(normalizedPath)) {
-          importIriForBackend = "file:///" + normalizedPath;
-        } else if (normalizedPath.startsWith("/")) {
-          importIriForBackend = "file://" + normalizedPath;
-        } else if (normalizedPath.startsWith("./") || normalizedPath.startsWith("../")) {
-          importIriForBackend = normalizedPath.replace(/^\.\//, "").replace(/^\.\.\//, "");
-        } else {
-          importIriForBackend = normalizedPath;
-        }
-        console.log("[Dashboard] Converted to URI:", importIriForBackend);
-      }
+      const { isLocalFile, hasActualPath, backendIri: importIriForBackend } = classifyImportInput(iri);
 
       if (isEdit && originalIri !== importIriForBackend) {
         await apiClient.delete(
@@ -5175,25 +5147,17 @@ const Dashboard: React.FC<DashboardProps> = ({
       if (!isEdit || originalIri !== importIriForBackend) {
         console.log("[Dashboard] Posting import IRI to backend:", importIriForBackend);
 
-        if (isEdit && originalIri !== importIriForBackend) {
-          setOntologyImports((prev) => {
-            const filtered = prev.filter((i) => i !== originalIri);
-            return [...filtered, importIriForBackend];
-          });
-        } else if (!isEdit) {
-          setOntologyImports((prev) => [...prev, importIriForBackend]);
-        }
-        console.log("[Dashboard] ⚡ Optimistically added import to UI");
-
         const addImportRes = await apiClient.post(withDraftScope(`/api/ontology/metadata/${projectId}/imports`), {
           importIri: importIriForBackend,
           ...draftBodyFields(),
         });
+        if (addImportRes?.success === false) throw new Error(addImportRes.error || "Could not save import.");
+        setOntologyImports(prev => [...new Set([...prev.filter(value => !isEdit || value !== originalIri), importIriForBackend])]);
         importResolution = addImportRes?.resolution ?? null;
-        console.log("[Dashboard] ✅ Import IRI saved to backend, resolution:", importResolution);
+        const badge = badgeFromAddResult(importResolution);
+        if (badge) setSessionImportBadges((prev) => ({ ...prev, [importIriForBackend]: badge }));
       }
 
-      const hasActualPath = iri.startsWith("file://") || /^[A-Za-z]:[\\\/]/.test(iri) || iri.startsWith("/");
       if (isLocalFile && hasActualPath && window.vscode) {
         console.log("[Dashboard] Local file with actual path detected, requesting upload:", iri);
         const cleanPath = iri.startsWith("file://") ? iri.replace("file:///", "").replace("file://", "") : iri;
@@ -5248,6 +5212,9 @@ const Dashboard: React.FC<DashboardProps> = ({
       });
       const errorMsg = error?.response?.data?.message || error?.message || "Could not save import.";
       notificationService.error("Import Failed", errorMsg);
+      void refreshOntologyImports();
+    } finally {
+      setIsSavingImport(false);
     }
   };
 
@@ -6254,31 +6221,13 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
     autoCreateRanForProjectRef.current = initialProjectId;
 
     fetchProjectFiles(initialProjectId).then(async (files) => {
-      const existingNames = new Set(files.map((f) => f.filename.toLowerCase()));
-      const baseSlug =
-        (initialProjectName || "")
-          .trim()
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-")
-          .replace(/^-+|-+$/g, "") || "untitled-ontology";
-
-      let fileName = `${baseSlug}.owl`;
-      for (let n = 2; existingNames.has(fileName.toLowerCase()); n++) {
-        fileName = `${baseSlug}-${n}.owl`;
+      const existingFile = pickFileToOpen(files, initialProjectId, localStorage.getItem("ontocode_lastProjectId"));
+      if (existingFile) {
+        autoCreateRanForProjectRef.current = null;
+        handleLoadProjectFile(existingFile.id, existingFile.filename);
+        return;
       }
-
-      const ontologyIRI = `http://example.org/ontologies/${fileName.replace(/\.owl$/, "")}`;
-      const content = `<?xml version="1.0"?>
-<rdf:RDF xmlns="${ontologyIRI}#"
-     xml:base="${ontologyIRI}"
-     xmlns:owl="http://www.w3.org/2002/07/owl#"
-     xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
-     xmlns:xml="http://www.w3.org/XML/1998/namespace"
-     xmlns:xsd="http://www.w3.org/2001/XMLSchema#"
-     xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#">
-    <owl:Ontology rdf:about="${ontologyIRI}"/>
-    <owl:Class rdf:about="http://www.w3.org/2002/07/owl#Thing"/>
-</rdf:RDF>`;
+      const { fileName, content } = starterOntology(initialProjectName, files.map((f) => f.filename));
       const file = new File([content], fileName, { type: "application/rdf+xml" });
       const formData = new FormData();
       formData.append("file", file, fileName);
@@ -6319,9 +6268,9 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
 
   const shouldDeferHierarchyDuringFileOpen = useCallback(() => {
     if (fileLoadingRef.current) return true;
-    if (initialProjectId && activeFileId && projectId === initialProjectId) return true;
+    if (initialProjectId && projectId === initialProjectId && (activeFileId || !selectedFileId || selectedFileId === "__editor__")) return true;
     return false;
-  }, [initialProjectId, activeFileId, projectId]);
+  }, [initialProjectId, activeFileId, projectId, selectedFileId]);
 
   const fetchAbortControllerRef = useRef<AbortController | null>(null);
   const fetchDataGenerationRef = useRef(0);
@@ -6391,7 +6340,8 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
     return parts[parts.length - 1] || iri;
   };
 
-  const getImportResolutionStatus = (iri: string): { label: string; tone: "success" | "warning" | "error" | "neutral"; detail: string } => {
+  const getImportResolutionStatus = (iri: string): ImportBadge => {
+    if (sessionImportBadges[iri]) return sessionImportBadges[iri];
     const resolution = (metadata as any)?.importResolution || {};
     const loaded = Array.isArray(resolution.loaded) ? resolution.loaded : [];
     const declaredOnly = Array.isArray(resolution.declaredOnly) ? resolution.declaredOnly : [];
@@ -7390,7 +7340,7 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
           {
             query,
             types: [type],
-            scope: hierarchyImportsScope,
+            scope: "closure",
             userId: resolveMutationActor(user?.userId || user?.email, user?.username).userId,
             draft: isDraftScopeActive(),
           },
@@ -9276,7 +9226,7 @@ const updateItemInState = useCallback(
         }
 
         if (isViewOnlyMember) {
-          notificationService.error("Not Available", "This file hasn't been loaded yet. Ask the project owner to open it first.");
+          notificationService.error("Not Available", isProjectViewerRole ? "This file hasn't been opened in the editor yet. Ask the project owner to open it once, then you can view it." : "This file hasn't been opened in the editor yet. On a free or expired workspace plan only the workspace owner can open new files. Ask the workspace owner to open it once, or to renew the plan.");
           setIsInitialLoading(false);
           setIsHierarchyLoading(false);
           setIsMetadataLoading(false);
@@ -9524,7 +9474,7 @@ const updateItemInState = useCallback(
   );
 
   const handleEditAnnotation = useCallback(
-    async (propertyIri: string, currentValue: string) => {
+    async (propertyIri: string, currentValue: string, literal?: AnnotationLiteral) => {
       if (!projectId) return;
 
       setEditAnnotationData({
@@ -9532,6 +9482,7 @@ const updateItemInState = useCallback(
         originalPropertyIri: propertyIri,
         currentValue,
         entityId: mainTab !== "ActiveOntology" && selectedItem ? selectedItem.id : "ONTOLOGY",
+        ...(literal && { language: literal.language || "", datatype: literalDatatype(literal) }),
       });
       setEditAnnotationDialogOpen(true);
     },
@@ -9557,20 +9508,35 @@ const updateItemInState = useCallback(
 
       try {
         if (isEntityAnnotation && selectedItem) {
-          await ontologyMutationService.updateAnnotation(
-            projectId,
-            selectedItem.id,
-            propertyIri,
-            newValue,
-            user?.email || "anonymous",
-            user?.username || "Anonymous",
-            oldValue,
-            lang,
-            datatype,
-          );
+          const oldLiteral = oldLang === undefined ? undefined
+            : { property: targetPropertyIri, value: oldValue, ...literalMutationFields({ language: oldLang, datatype: oldDatatype }) };
+          if (oldLiteral && !sameLanguage(oldLang, lang)) {
+            await ontologyMutationService.replaceAnnotation(projectId, selectedItem.id, oldLiteral,
+              { property: propertyIri, value: newValue, language: lang, datatype },
+              user?.email || "anonymous", user?.username || "Anonymous");
+          } else {
+            await ontologyMutationService.updateAnnotation(
+              projectId,
+              selectedItem.id,
+              propertyIri,
+              newValue,
+              user?.email || "anonymous",
+              user?.username || "Anonymous",
+              oldValue,
+              lang,
+              datatype,
+            );
+          }
 
           const updatedAnnotations = { ...selectedItem.annotations, [propertyIri]: newValue };
-          const updatedItem: SelectableItem = { ...selectedItem, annotations: updatedAnnotations };
+          const literals = annotationLiteralsOf(selectedItem);
+          const updatedItem = {
+            ...selectedItem,
+            annotations: updatedAnnotations,
+            ...(literals && oldLiteral && {
+              annotationLiterals: replaceLiteral(literals, oldLiteral, { property: propertyIri, value: newValue, language: lang, datatype }),
+            }),
+          } as SelectableItem;
           if (propertyIri === "http://www.w3.org/2000/01/rdf-schema#label" || propertyIri === "rdfs:label") {
             updatedItem.label = newValue;
           }
@@ -9771,11 +9737,12 @@ const updateItemInState = useCallback(
   );
 
   const handleDeleteAnnotation = useCallback(
-    async (key: string, explicitValue?: string) => {
+    async (key: string, explicitValue?: string, literal?: AnnotationLiteral) => {
       if (!selectedItem || !selectedItem.annotations || !projectId) return;
 
       const raw = selectedItem.annotations[key];
       const value = explicitValue ?? (Array.isArray(raw) ? raw[0] : raw);
+      const exact = literalMutationFields(literal);
 
       setConfirmDialog({
         isOpen: true,
@@ -9790,11 +9757,13 @@ const updateItemInState = useCallback(
               value,
               user?.email || "anonymous",
               user?.username || "Anonymous",
+              exact.language,
+              exact.datatype,
             );
 
             const remainingAnnotations = { ...selectedItem.annotations } as Record<string, string | string[]>;
             if (Array.isArray(raw)) {
-              const nextValues = raw.filter((v) => v !== value);
+              const nextValues = literal ? raw.filter((_, i) => i !== raw.indexOf(value)) : raw.filter((v) => v !== value);
               if (nextValues.length > 0) {
                 remainingAnnotations[key] = nextValues;
               } else {
@@ -9812,11 +9781,12 @@ const updateItemInState = useCallback(
                   ? remaining
                   : selectedItem.id.split(/[#/]/).pop() ?? selectedItem.id;
             }
-            const updatedItem: SelectableItem = {
+            const updatedItem = {
               ...selectedItem,
               label: updatedLabel,
               annotations: remainingAnnotations as Record<string, string>,
-            };
+              ...(literal && { annotationLiterals: withoutLiteral(annotationLiteralsOf(selectedItem), literal) }),
+            } as SelectableItem;
             updateItemInState(updatedItem);
             if (key === hierarchyAnnotationPropIri) {
               setHierarchyAnnotationValues((prev) => {
@@ -10134,20 +10104,11 @@ const updateItemInState = useCallback(
     return map;
   }, [classHierarchy, objectProperties, dataProperties, annotationProperties, individuals, flattenTree]);
 
-  const effectiveOntologyIri = useMemo(() => {
-    if (metadata?.ontologyIRI) return metadata.ontologyIRI;
-    const sampleIri =
-      flattenTree(classHierarchy).find((n) => n.id && n.id !== "http://www.w3.org/2002/07/owl#Thing")?.id ||
-      flattenTree(objectPropertyHierarchy).find((n) => n.id)?.id ||
-      flattenTree(dataPropertyHierarchy).find((n) => n.id)?.id ||
-      individuals.find((i) => i.id)?.id;
-    if (!sampleIri) return undefined;
-    const hashIndex = sampleIri.lastIndexOf('#');
-    if (hashIndex > -1) return sampleIri.slice(0, hashIndex);
-    const slashIndex = sampleIri.lastIndexOf('/');
-    if (slashIndex > -1) return sampleIri.slice(0, slashIndex);
-    return undefined;
-  }, [metadata?.ontologyIRI, classHierarchy, objectPropertyHierarchy, dataPropertyHierarchy, individuals, flattenTree]);
+  const effectiveOntologyIri = metadata?.ontologyIRI || undefined;
+
+  useEffect(() => {
+    configureNewEntityAnnotations({ preferences, ontologyIri: effectiveOntologyIri, username: user?.username });
+  }, [preferences, effectiveOntologyIri, user?.username]);
 
   const classExistingIris = useMemo(
     () => flattenTree(classHierarchy).map((n) => n.id),
@@ -10178,7 +10139,7 @@ const updateItemInState = useCallback(
 
       try {
         console.log("[handleAddObjectProperty] Creating property:", name, "type:", type, "parentId:", parentId);
-        const newIri = buildEntityIri(effectiveOntologyIri, name || "NewObjectProperty");
+        const newIri = buildEntityIri(effectiveOntologyIri, name || "NewObjectProperty", preferences);
         if (flattenTree(objectPropertyHierarchy).some((n) => n.id === newIri)) {
           showNotification(`An object property with IRI "${newIri}" already exists.`, "error");
           return;
@@ -10216,7 +10177,7 @@ const updateItemInState = useCallback(
         throw error;
       }
     },
-    [projectId, effectiveOntologyIri, flattenTree, objectPropertyHierarchy, user, refreshProperties, showNotification],
+    [projectId, effectiveOntologyIri, preferences, flattenTree, objectPropertyHierarchy, user, refreshProperties, showNotification],
   );
 
   const handleAddDataProperty = useCallback(
@@ -10229,7 +10190,7 @@ const updateItemInState = useCallback(
 
       try {
         console.log("[handleAddDataProperty] Creating property:", name, "type:", type, "parentId:", parentId);
-        const newIri = buildEntityIri(effectiveOntologyIri, name || "NewDataProperty");
+        const newIri = buildEntityIri(effectiveOntologyIri, name || "NewDataProperty", preferences);
         if (flattenTree(dataPropertyHierarchy).some((n) => n.id === newIri)) {
           showNotification(`A data property with IRI "${newIri}" already exists.`, "error");
           return;
@@ -10267,7 +10228,7 @@ const updateItemInState = useCallback(
         throw error;
       }
     },
-    [projectId, effectiveOntologyIri, flattenTree, dataPropertyHierarchy, user, refreshProperties, showNotification],
+    [projectId, effectiveOntologyIri, preferences, flattenTree, dataPropertyHierarchy, user, refreshProperties, showNotification],
   );
 
   const handleAddClassInline = useCallback(
@@ -10280,7 +10241,7 @@ const updateItemInState = useCallback(
 
       try {
         console.log("[handleAddClassInline] Creating class:", name, "type:", type, "parentId:", parentId);
-        const newIri = buildEntityIri(effectiveOntologyIri, name || "NewClass");
+        const newIri = buildEntityIri(effectiveOntologyIri, name || "NewClass", preferences);
         if (flattenTree(classHierarchy).some((n) => n.id === newIri)) {
           showNotification(`A class with IRI "${newIri}" already exists.`, "error");
           return;
@@ -10371,7 +10332,7 @@ const updateItemInState = useCallback(
         throw error;
       }
     },
-    [projectId, effectiveOntologyIri, flattenTree, classHierarchy, user, loadChildren, showNotification, expandedNodes, markAsUnsaved],
+    [projectId, effectiveOntologyIri, preferences, flattenTree, classHierarchy, user, loadChildren, showNotification, expandedNodes, markAsUnsaved],
   );
 
   const handleAddItem = useCallback(
@@ -10541,13 +10502,13 @@ const updateItemInState = useCallback(
   );
 
   const handleCreateClass = useCallback(
-    async (name: string) => {
+    async (name: string, computedIri?: string) => {
       if (!projectId) return;
 
       const type = addClassType;
 
       try {
-        const newIri = buildEntityIri(effectiveOntologyIri, name);
+        const newIri = computedIri ?? buildEntityIri(effectiveOntologyIri, name);
 
         let parentIri = "http://www.w3.org/2002/07/owl#Thing";
 
@@ -10591,7 +10552,7 @@ const updateItemInState = useCallback(
           };
 
           setExpandedNodes((prev) => {
-            if (type === "subclass" && selectedItem?.id && !prev.includes(selectedItem.id)) {
+            if (preferences.expandNewEntities && type === "subclass" && selectedItem?.id && !prev.includes(selectedItem.id)) {
               return [...prev, selectedItem.id];
             }
             return prev;
@@ -10635,6 +10596,7 @@ const updateItemInState = useCallback(
             await new Promise((resolve) => setTimeout(resolve, 300));
             await loadChildren(parentIri, [newNode], true);
           }
+          if (preferences.selectAfterCreation) setSelectedItem(newNode);
         } else if (entitiesTab === "ObjectProperties") {
           parentIri = "http://www.w3.org/2002/07/owl#topObjectProperty";
           if (type === "subclass" && selectedItem?.id) {
@@ -10689,9 +10651,10 @@ const updateItemInState = useCallback(
 
           setObjectPropertyHierarchy((prev) => addNodeRecursively(prev));
 
-          if (parentIri && !expandedNodes.includes(parentIri)) {
+          if (preferences.expandNewEntities && parentIri && !expandedNodes.includes(parentIri)) {
             setExpandedNodes((prev) => [...prev, parentIri]);
           }
+          if (preferences.selectAfterCreation) setSelectedItem(newProp);
           setMetadata((prev) => (prev ? { ...prev, objectPropertyCount: (prev.objectPropertyCount || 0) + 1 } : prev));
           await refreshProperties();
         }
@@ -10703,17 +10666,17 @@ const updateItemInState = useCallback(
         showNotification(serverReason(error, "Failed to create entity. See console for details."), "error");
       }
     },
-    [projectId, selectedItem, addClassType, entitiesTab, effectiveOntologyIri, classHierarchy, markAsUnsaved, refreshProperties, loadChildren],
+    [projectId, selectedItem, addClassType, entitiesTab, effectiveOntologyIri, classHierarchy, markAsUnsaved, refreshProperties, loadChildren, preferences],
   );
 
   const handleCreateObjectProperty = useCallback(
-    async (name: string) => {
+    async (name: string, computedIri?: string) => {
       if (!projectId) return;
 
       const type = addPropertyType;
 
       try {
-        const newIri = buildEntityIri(effectiveOntologyIri, name);
+        const newIri = computedIri ?? buildEntityIri(effectiveOntologyIri, name);
 
         let parentIri = "http://www.w3.org/2002/07/owl#topObjectProperty";
         if (type === "subproperty" && selectedItem?.id) {
@@ -10756,9 +10719,10 @@ const updateItemInState = useCallback(
           return objectPropInserted ? updated : [...prev, newProp];
         });
 
-        if (parentIri && !expandedNodes.includes(parentIri)) {
+        if (preferences.expandNewEntities && parentIri && !expandedNodes.includes(parentIri)) {
           setExpandedNodes((prev) => [...prev, parentIri]);
         }
+        if (preferences.selectAfterCreation) setSelectedItem(newProp);
 
         markAsUnsaved();
         setMetadata((prev) => (prev ? { ...prev, objectPropertyCount: (prev.objectPropertyCount || 0) + 1 } : prev));
@@ -10771,17 +10735,17 @@ const updateItemInState = useCallback(
         showNotification(serverReason(error, "Failed to create property. See console for details."), "error");
       }
     },
-    [projectId, selectedItem, addPropertyType, objectPropertyHierarchy, expandedNodes, effectiveOntologyIri, markAsUnsaved, refreshProperties],
+    [projectId, selectedItem, addPropertyType, objectPropertyHierarchy, expandedNodes, effectiveOntologyIri, markAsUnsaved, refreshProperties, preferences],
   );
 
   const handleCreateDataProperty = useCallback(
-    async (name: string) => {
+    async (name: string, computedIri?: string) => {
       if (!projectId) return;
 
       const type = addPropertyType;
 
       try {
-        const newIri = buildEntityIri(effectiveOntologyIri, name);
+        const newIri = computedIri ?? buildEntityIri(effectiveOntologyIri, name);
 
         let parentIri = "http://www.w3.org/2002/07/owl#topDataProperty";
         if (type === "subproperty" && selectedItem?.id) {
@@ -10824,9 +10788,10 @@ const updateItemInState = useCallback(
           return dataPropInserted ? updated : [...prev, newProp];
         });
 
-        if (parentIri && !expandedNodes.includes(parentIri)) {
+        if (preferences.expandNewEntities && parentIri && !expandedNodes.includes(parentIri)) {
           setExpandedNodes((prev) => [...prev, parentIri]);
         }
+        if (preferences.selectAfterCreation) setSelectedItem(newProp);
 
         markAsUnsaved();
         setMetadata((prev) => (prev ? { ...prev, dataPropertyCount: (prev.dataPropertyCount || 0) + 1 } : prev));
@@ -10839,15 +10804,15 @@ const updateItemInState = useCallback(
         showNotification(serverReason(error, "Failed to create data property. See console for details."), "error");
       }
     },
-    [projectId, selectedItem, addPropertyType, dataPropertyHierarchy, expandedNodes, effectiveOntologyIri, markAsUnsaved, refreshProperties],
+    [projectId, selectedItem, addPropertyType, dataPropertyHierarchy, expandedNodes, effectiveOntologyIri, markAsUnsaved, refreshProperties, preferences],
   );
 
   const handleCreateDatatype = useCallback(
-    async (name: string) => {
+    async (name: string, computedIri?: string) => {
       if (!projectId) return;
 
       try {
-        const newIri = buildEntityIri(effectiveOntologyIri, name);
+        const newIri = computedIri ?? buildEntityIri(effectiveOntologyIri, name);
 
         await ontologyMutationService.createDatatype(
           projectId,
@@ -10877,11 +10842,11 @@ const updateItemInState = useCallback(
   );
 
   const handleCreateAnnotationProperty = useCallback(
-    async (name: string) => {
+    async (name: string, computedIri?: string) => {
       if (!projectId) return;
 
       try {
-        const newIri = buildEntityIri(effectiveOntologyIri, name);
+        const newIri = computedIri ?? buildEntityIri(effectiveOntologyIri, name);
 
         const linkedParentIri: string | null =
           addPropertyType === "subproperty" && selectedItem?.id ? selectedItem.id : null;
@@ -10925,7 +10890,7 @@ const updateItemInState = useCallback(
   );
 
   const handleAddIndividual = useCallback(
-    async (name: string) => {
+    async (name: string, computedIri?: string) => {
       if (!projectId) {
         showNotification("No project loaded.", "error");
         return;
@@ -10935,7 +10900,7 @@ const updateItemInState = useCallback(
         return;
       }
 
-      const id = buildEntityIri(effectiveOntologyIri, name);
+      const id = computedIri ?? buildEntityIri(effectiveOntologyIri, name);
 
       const classIri =
         entitiesTab === "Classes" && selectedItem?.id ? selectedItem.id : "http://www.w3.org/2002/07/owl#Thing";
@@ -11137,15 +11102,15 @@ const updateItemInState = useCallback(
       }
 
       if (activeTab === "Classes") {
+        if (!preferences.confirmBeforeDelete) {
+          void performDeleteClasses([item.id]);
+          return;
+        }
         setDeleteClassDialog({ isOpen: true, iri: item.id, label: item.label });
         return;
       }
 
-      setConfirmDialog({
-        isOpen: true,
-        title: "Delete Item",
-        message: `Are you sure you want to delete "${item.label}"? This action cannot be undone.`,
-        onConfirm: async () => {
+      const performDelete = async () => {
           isMutatingRef.current = true;
           try {
             console.log("[DELETE] Deleting item:", { id: item.id, label: item.label, tab: activeTab });
@@ -11251,10 +11216,19 @@ const updateItemInState = useCallback(
           } finally {
             isMutatingRef.current = false;
           }
-        },
+      };
+      if (!preferences.confirmBeforeDelete) {
+        void performDelete();
+        return;
+      }
+      setConfirmDialog({
+        isOpen: true,
+        title: "Delete Item",
+        message: `Delete "${item.label}"? You can undo this with Ctrl+Z or in Change Assistant.`,
+        onConfirm: performDelete,
       });
     },
-    [selectedItem, entitiesTab, projectId, refreshProperties, handleRefreshAnnotationProperties, markAsUnsaved],
+    [selectedItem, entitiesTab, projectId, refreshProperties, handleRefreshAnnotationProperties, markAsUnsaved, preferences, performDeleteClasses],
   );
 
   const handleChangeEntityIri = useCallback(
@@ -12012,6 +11986,7 @@ const updateItemInState = useCallback(
           discard: (id, actor) => draftTrackingService.discardDrafts(id, actor),
           onDiscarded: () => {
             setDraftCount(0);
+            setSwrlDraftRevision(revision => revision + 1);
             setHasUnsavedChanges(false);
             codeViewDirtyRef.current = false;
             fetchData(projectId, false);
@@ -12077,9 +12052,11 @@ const updateItemInState = useCallback(
       if (!projectId || !codeViewPage) return;
       const clamped = Math.max(0, Math.min(startLine, Math.max(0, codeViewPage.totalLines - 1)));
       const setBusy = keepEditorMounted ? setCodeViewRefreshing : setCodeViewLoading;
+      const requestToken = ++codeViewFetchTokenRef.current;
       setBusy(true);
       try {
         const res = await requestCodeViewPage(projectId, codeViewFormat, clamped);
+        if (codeViewFetchTokenRef.current !== requestToken) return;
         if (res?.success) {
           setCodeViewContent(res.content ?? "");
           setCodeViewPage(toCodeViewPage(res, clamped));
@@ -12102,6 +12079,8 @@ const updateItemInState = useCallback(
     selection: codeViewSelection,
     setSelection: setCodeViewSelection,
   } = useAskAiCodeViewSync({
+    projectId: projectId || undefined,
+    draft: isDraftScopeActive(),
     codeViewContent,
     codeViewFormat,
     codeViewPage,
@@ -12418,6 +12397,12 @@ const updateItemInState = useCallback(
         return;
       }
 
+      const citationCacheScope = draftBodyFields();
+      const isCurrentCitationView = () => {
+        const view = citationViewRef.current;
+        return view.projectId === projectId && view.codeViewFormat === codeViewFormat
+          && draftBodyFields().userId === citationCacheScope.userId;
+      };
       notificationService.info("Inserting Citation", "Adding citation to all formats...");
 
       let insertAtIndex = 0;
@@ -13051,10 +13036,6 @@ const updateItemInState = useCallback(
         }
         console.log("[Dashboard] Modified content length:", modifiedContent.length, "bytes");
 
-        setCodeViewContent(modifiedContent);
-        setHasLocalCodeViewChanges(true);
-        console.log("[Dashboard] Code view updated locally with full citation at line", insertAtIndex);
-
         console.log(
           "[Dashboard] Inserting citation - current format at line",
           insertAtIndex,
@@ -13273,18 +13254,7 @@ const updateItemInState = useCallback(
         }
 
         const citationUrn = `urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}`;
-        try {
-          await codeViewCacheService.store(projectId, {
-            content: modifiedContent,
-            format: codeViewFormat,
-            citationUrn: citationUrn,
-            referencedEntity: referencedEntity || "",
-          });
-          console.log("[Dashboard] Current format cache stored:", codeViewFormat);
-          console.log("[Dashboard] Stored citation-entity mapping:", citationUrn, "->", referencedEntity || "(none)");
-        } catch (e) {
-          console.warn("[Dashboard] Failed to store current format cache:", e);
-        }
+        const formatContents = new Map<string, string>([[codeViewFormat, modifiedContent]]);
 
         function findEntityLocation(content: string, entity: string): number {
           if (!entity) {
@@ -13527,7 +13497,7 @@ const updateItemInState = useCallback(
           return startLine + 1;
         }
 
-        const succeededFormats: string[] = [codeViewFormat];
+        const succeededFormats: string[] = [];
         const failedFormats: string[] = [];
 
         for (const fmt of otherFormats) {
@@ -13571,14 +13541,7 @@ const updateItemInState = useCallback(
               });
               const jsonLdBase = fmtContent || JSON.stringify({ "@context": DEFAULT_JSONLD_CONTEXT, "@graph": [] });
               const fmtModifiedContent = insertCitationNodeIntoJsonLd(jsonLdBase, jsonLdCitationNode);
-              await codeViewCacheService.store(projectId, {
-                content: fmtModifiedContent,
-                format: fmt,
-                citationUrn: citationUrn,
-                referencedEntity: referencedEntity || "",
-              });
-              console.log("[Dashboard] JSON-LD format cache stored with citation node");
-              succeededFormats.push(fmt);
+              formatContents.set(fmt, fmtModifiedContent);
               continue;
             }
 
@@ -13693,14 +13656,7 @@ const updateItemInState = useCallback(
               fmtLines.splice(fmtInsertIndex, 0, ...fmtCitationLines);
 
               const fmtModifiedContent = fmtLines.join("\n");
-              await codeViewCacheService.store(projectId, {
-                content: fmtModifiedContent,
-                format: fmt,
-                citationUrn: citationUrn,
-                referencedEntity: referencedEntity || "",
-              });
-              console.log("[Dashboard] Format cache stored with citation near entity:", fmt);
-              succeededFormats.push(fmt);
+              formatContents.set(fmt, fmtModifiedContent);
             }
           } catch (fmtError) {
             console.warn(`[Dashboard] Failed to update format ${fmt}:`, fmtError);
@@ -13708,13 +13664,35 @@ const updateItemInState = useCallback(
           }
         }
 
-        if (failedFormats.length > 0) {
-          console.warn(`[Dashboard] Citation sync failed for formats: ${failedFormats.join(", ")}`);
+        if (!isCurrentCitationView() || citationViewRef.current.codeViewContent !== codeViewContent) {
+          throw new Error("The code view changed while the citation was being prepared. Please insert it again.");
         }
-        console.log(`[Dashboard] Citation inserted in formats: ${succeededFormats.join(", ")}`);
-        setHasLocalCodeViewChanges(false);
+        await recordCitationOnServer(projectId, generateTurtleCitationBlock(), { title }, resolveMutationActor(user?.userId, user?.username));
+        const updateEditor = isCurrentCitationView() && citationViewRef.current.codeViewContent === codeViewContent;
+        if (updateEditor) {
+          setCodeViewContent(modifiedContent);
+          setHasLocalCodeViewChanges(true);
+        }
 
-        console.log("[Dashboard] Citations stored in cache for all formats, GraphDB will be updated on save/export");
+        for (const [format, content] of formatContents) {
+          try {
+            await codeViewCacheService.store(projectId, {
+              content,
+              format,
+              citationUrn,
+              referencedEntity: referencedEntity || "",
+            }, citationCacheScope);
+            succeededFormats.push(format);
+          } catch (error) {
+            console.warn(`[Dashboard] Failed to store citation in the ${format} cache:`, error);
+            failedFormats.push(format);
+          }
+        }
+
+        if (updateEditor && isCurrentCitationView() && succeededFormats.includes(codeViewFormat)
+          && citationViewRef.current.codeViewContent === modifiedContent) {
+          setHasLocalCodeViewChanges(false);
+        }
 
         console.log("[Dashboard] ========== CITATION INSERTION SUMMARY ==========");
         console.log("[Dashboard] Current format:", codeViewFormat);
@@ -13747,7 +13725,7 @@ const updateItemInState = useCallback(
         console.log("[Dashboard] Citation insertion mode reset after successful insertion");
       } catch (error) {
         console.error("[Dashboard] Error inserting citation at location:", error);
-        notificationService.error("Citation Error", "Failed to insert citation at location");
+        notificationService.error("Citation not inserted", error instanceof Error ? error.message : "Failed to insert citation at location");
         setPendingCitation(null);
         setCitationInsertionMode(false);
         setSelectedInsertionLine(null);
@@ -13755,7 +13733,7 @@ const updateItemInState = useCallback(
         console.log("[Dashboard] Citation insertion mode reset due to error");
       }
     },
-    [pendingCitation, projectId, codeViewFormat, codeViewContent],
+    [pendingCitation, projectId, codeViewFormat, codeViewContent, user],
   );
 
   const syncCitationRemovalToOtherFormats = useCallback(
@@ -13981,16 +13959,6 @@ const updateItemInState = useCallback(
                 console.warn("[Dashboard] Failed to store jsonld cache after removal:", e);
               }
 
-              if (window.vscode) {
-                window.vscode.postMessage({
-                  type: "uploadOntologyContent",
-                  content: modifiedContent,
-                  format: "jsonld",
-                  projectId: projectId,
-                });
-                await new Promise((resolve) => setTimeout(resolve, 500));
-              }
-
               await syncCitationRemovalToOtherFormats(citationUri, "jsonld");
 
               console.log("[Dashboard] Removing citation from GraphDB:", citationUri);
@@ -14202,17 +14170,6 @@ const updateItemInState = useCallback(
               console.log("[Dashboard] Current format cache stored after removal");
             } catch (e) {
               console.warn("[Dashboard] Failed to store current format cache:", e);
-            }
-
-            if (window.vscode) {
-              window.vscode.postMessage({
-                type: "uploadOntologyContent",
-                content: modifiedContent,
-                format: codeViewFormat,
-                projectId: projectId,
-              });
-
-              await new Promise((resolve) => setTimeout(resolve, 500));
             }
 
             await syncCitationRemovalToOtherFormats(citationUri, codeViewFormat);
@@ -14666,9 +14623,7 @@ const updateItemInState = useCallback(
                     )}
                     <CodeViewAskAiStatus recovery={recovery} refreshing={codeViewRefreshing} />
                     {codeViewLoading ? (
-                      <div className="flex items-center justify-center h-64">
-                        <div className="text-gray-500">Loading ontology content...</div>
-                      </div>
+                      <CodeViewLoadingNotice />
                     ) : (
                       <CodeHighlighter
                         ref={codeHighlighterRef}
@@ -14811,6 +14766,7 @@ const updateItemInState = useCallback(
                 draftMode: pluginDraftMode,
                 userId: graphActor.userId,
                 username: graphActor.username,
+                assistantKey: assistantKeyBridge,
                 permissions: {
                   canEdit: !readonlyMode,
                   canDelete: !readonlyMode,
@@ -14852,7 +14808,8 @@ const updateItemInState = useCallback(
 
         if (plugin?.component && projectId) {
           const PluginComponent = plugin.component;
-          return <PluginComponent projectId={projectId} draftMode={pluginDraftMode} />;
+          return <PluginComponent key={swrlDraftRevision} projectId={projectId} draftMode={pluginDraftMode}
+            draftUserId={pluginDraftMode ? readerUserId(user) : undefined} />;
         }
 
         return (
@@ -15850,7 +15807,7 @@ const updateItemInState = useCallback(
 
         return (
           <div className="flex flex-col md:flex-row h-full min-h-0 overflow-hidden">
-            <aside className="w-full md:w-80 flex-shrink-0 bg-white border-r border-gray-200 flex flex-col max-h-[42dvh] md:max-h-none">
+            <ResizableAside storageKey="individuals-hierarchy" defaultWidth={320} stackBelow={768} className="w-full bg-white border-r border-gray-200 flex flex-col max-h-[42dvh] md:max-h-none">
               <div className="p-2 border-b text-sm font-semibold text-gray-700 flex items-center justify-between">
                 <span>Class hierarchy</span>
                 {selectedClassForIndividuals && (
@@ -15904,7 +15861,7 @@ const updateItemInState = useCallback(
                   topLevelTotal={topLevelTotal}
                 />
               </div>
-            </aside>
+            </ResizableAside>
             <main className="flex-1 p-2 bg-gray-50">
               <div className="border bg-white h-full flex flex-col">
                 <div className="flex items-center justify-between text-xs border-b flex-shrink-0">
@@ -16506,34 +16463,35 @@ const updateItemInState = useCallback(
     if (!selectedItem || !projectId) return;
 
     try {
-      const getDisplayLabel = (iri: string): string => {
-        if (iri.includes("XMLSchema#")) {
-          return "xsd:" + iri.split("#").pop();
-        } else if (iri.includes("rdf-syntax-ns#")) {
-          return "rdf:" + iri.split("#").pop();
-        } else if (iri.includes("rdf-schema#") || iri.includes("2000/01/rdf-schema#")) {
-          return "rdfs:" + iri.split("#").pop();
-        } else if (iri.includes("owl#")) {
-          return "owl:" + iri.split("#").pop();
-        }
-        return iri.split("#").pop() || iri;
-      };
-
-      const displayLabel = getDisplayLabel(datatypeIri);
-
-      await ontologyMutationService.addPropertyRange(
-        projectId,
-        selectedItem.id,
-        datatypeIri,
-        user?.email || "anonymous",
-        user?.username || "Anonymous",
-      );
-      updateItemInState({ ...selectedItem, ranges: [...((selectedItem as Property).ranges || []), displayLabel] });
-    } catch (error) {
-      console.error("Failed to add data property range", error);
-    } finally {
+      const editing = selectorEditingItem;
+      const namedRange = namedDatatypeIri(datatypeIri);
+      const range = namedRange ?? datatypeIri;
+      const oldRange = editing && namedDatatypeIri(editing);
+      const ranges = (selectedItem as Property).ranges || [];
+      if (editing && !oldRange) {
+        showNotification("This range is an expression. Open Code View to replace it.", "warning");
+        return;
+      }
+      if (oldRange && !namedRange) {
+        await ontologyMutationService.applyMutations(projectId, [
+          { type: "deletePropertyRange", iri: selectedItem.id, target: oldRange },
+          { type: "addPropertyRange", iri: selectedItem.id, target: range },
+        ], undefined, user?.email, user?.username);
+      } else if (oldRange) {
+        await ontologyMutationService.editRelation(projectId, {
+          operation: "edit", relationshipType: "range", entityIri: selectedItem.id,
+          oldTargetIri: oldRange, targetIri: range, userId: user?.userId, username: user?.username,
+        });
+      } else {
+        await ontologyMutationService.addPropertyRange(projectId, selectedItem.id, range, user?.email, user?.username);
+      }
+      const updated = editing ? ranges.map(value => value === editing ? range : value) : [...ranges, range];
+      updateItemInState({ ...selectedItem, ranges: [...new Set(updated)] });
       setIsDataPropertyRangeDialogOpen(false);
       setSelectorTarget(null);
+      setSelectorEditingItem(null);
+    } catch {
+      showNotification("Could not save the data property range.", "error");
     }
   };
 
@@ -16670,6 +16628,19 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
     try {
       const finalExpression = isInverse ? `inverse(${expression})` : expression;
 
+      if (isInverse && (target === "inverse" || target === "equivalent")) {
+        const prop = selectedItem as Property;
+        const inverse = prop.inverseProperties || [];
+        const equivalent = (prop.equivalentProperties || []) as string[];
+        const toEquivalent = target === "inverse";
+        const ops = invertedPropertyEdit(prop.id, target, expression, editing);
+        await ontologyMutationService.applyMutations(projectId, ops, undefined, user?.email, user?.username);
+        updateItemInState({ ...selectedItem,
+          inverseProperties: toEquivalent ? inverse.filter(v => v !== editing) : [...new Set([...inverse, expression])],
+          equivalentProperties: toEquivalent ? [...new Set([...equivalent, expression])] : equivalent.filter(v => v !== editing),
+        });
+        return;
+      }
       if (editing) {
         await ontologyMutationService.editRelation(projectId, {
           operation: 'edit',
@@ -16886,15 +16857,16 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
         onClose={() => setCreateIndividualModalOpen(false)}
         onCreate={handleAddIndividual}
         ontologyIri={effectiveOntologyIri}
+        iriPreferences={preferences}
         existingIris={individualExistingIris}
       />
       <CreateIndividualModal
         isOpen={isCreateIndividualForClassOpen}
         onClose={() => setCreateIndividualForClassOpen(false)}
-        onCreate={async (name: string) => {
+        onCreate={async (name: string, computedIri: string) => {
           if (!projectId || !selectedClassForIndividuals) return;
           try {
-            await ontologyMutationService.addIndividual(projectId, name, selectedClassForIndividuals.id);
+            await ontologyMutationService.createIndividual(projectId, computedIri, name, selectedClassForIndividuals.id);
             await loadClassInstances();
             setCreateIndividualForClassOpen(false);
           } catch (error) {
@@ -16903,6 +16875,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
           }
         }}
         ontologyIri={effectiveOntologyIri}
+        iriPreferences={preferences}
         existingIris={individualExistingIris}
       />
       <AddClassDialog
@@ -16913,6 +16886,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
         parentLabel={classParentLabel}
         syncMode={syncMode}
         ontologyIri={effectiveOntologyIri}
+        iriPreferences={preferences}
         existingIris={classExistingIris}
       />
       <AddObjectPropertyDialog
@@ -16931,6 +16905,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
           entitiesTab === "ObjectProperties" ? "object" : entitiesTab === "DataProperties" ? "data" : "annotation"
         }
         ontologyIri={effectiveOntologyIri}
+        iriPreferences={preferences}
         existingIris={
           entitiesTab === "ObjectProperties"
             ? objectPropertyExistingIris
@@ -16944,6 +16919,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
         onClose={() => setAddDatatypeDialogOpen(false)}
         onCreate={handleCreateDatatype}
         ontologyIri={effectiveOntologyIri}
+        iriPreferences={preferences}
         existingIris={datatypeExistingIris}
       />
       <AddAnnotationDialog
@@ -16994,7 +16970,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
         initialProperty={editAnnotationData?.propertyIri || ""}
         initialValue={editAnnotationData?.currentValue || ""}
         initialLang={editAnnotationData?.language || ""}
-        initialDatatype={editAnnotationData?.datatype || ""}
+        initialDatatype={editAnnotationData?.datatype ? shortenDatatype(editAnnotationData.datatype) : ""}
         onCreateProperty={handleDialogCreateAnnotationProperty}
         onRefreshProperties={handleRefreshAnnotationProperties}
         ontologyNamespace={effectiveOntologyIri ? `${effectiveOntologyIri}#` : undefined}
@@ -17370,7 +17346,6 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
         projectId={projectId}
         userId={resolveMutationActor(user?.userId || user?.email, user?.username).userId}
         draft={isDraftScopeActive()}
-        allowClosure={isDesktop()}
         onClose={() => setGlobalSearchOpen(false)}
         onNavigate={navigateToSearchHit}
       />
@@ -17914,6 +17889,12 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                   )}
                 </button>
               )}
+              <ToastNotification
+                showHistory
+                toasts={collaboration.state.notifications.map((notification) => ({ id: notification.id, type: notification.type,
+                  message: notification.message, username: notification.username, color: notification.userColor, duration: notification.durationMs }))}
+                onDismiss={collaboration.removeNotification}
+              />
               <button
                 onClick={() => setShowThemeSettings(true)}
                 className="ontocode-icon-hover-accent cursor-pointer disabled:cursor-not-allowed flex items-center gap-1.5 text-xs p-2 rounded-md"
@@ -17975,7 +17956,8 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                   <span>{tab.label}</span>
                   <TabCountBadge
                     loading={
-                      (tab.id === "Classes" && isHierarchyLoading) ||
+                      (tab.id === "Classes" &&
+                        (isHierarchyLoading || (isMetadataLoading && !(Number((metadata as any)?.classCount) > 0)))) ||
                       ((tab.id === "ObjectProperties" || tab.id === "DataProperties") &&
                         isPropertiesLoading) ||
                       (tab.id === "Individuals" && isIndividualsLoading) ||
@@ -18008,8 +17990,6 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                   expandedNodes={expandedNodes}
                   searchQuery={searchQuery}
                   onSearchQueryChange={setSearchQuery}
-                  searchMatchSubtreeDepth={searchMatchSubtreeDepth}
-                  onSearchMatchSubtreeDepthChange={setSearchMatchSubtreeDepth}
                   onSelectItem={setSelectedItem}
                   onToggleNode={toggleNode}
                   onAddItem={handleAddItem}
@@ -18757,17 +18737,6 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
         />
       )}
 
-      <div className="fixed top-4 right-4 z-[9999] space-y-2">
-        {collaboration.state.notifications.map((notification) => (
-          <ToastNotification
-            key={notification.id}
-            toasts={[{ id: notification.id, type: notification.type, message: notification.message, username: notification.username, color: notification.userColor, duration: notification.durationMs }]}
-            onDismiss={() => collaboration.removeNotification(notification.id)}
-          />
-        ))}
-      </div>
-
-
       <PluginMarketplace
         isOpen={showPluginMarketplace}
         onClose={() => setShowPluginMarketplace(false)}
@@ -18882,163 +18851,15 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
       )}
 
       {isImportDialogOpen && (
-        <div className="fixed inset-0 z-[70] bg-black/50 flex items-center justify-center">
-          <div
-            className="bg-white rounded-lg shadow-xl max-w-2xl w-full mx-4"
-            style={{ backgroundColor: "var(--surface-1)", border: "1px solid var(--border)" }}
-          >
-            <div
-              className="px-5 py-3 border-b flex items-center justify-between"
-              style={{ borderColor: "var(--border)", backgroundColor: "var(--surface-2)" }}
-            >
-              <div className="flex items-center gap-2">
-                <Download size={16} style={{ color: "var(--accent)" }} />
-                <h3 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-                  {importDialogData.isEdit ? "Edit Ontology Import" : "Import Ontology"}
-                </h3>
-              </div>
-              <button
-                onClick={() => setIsImportDialogOpen(false)}
-                className="text-xs hover:opacity-70"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <div className="p-5 space-y-4">
-              <div>
-                <label className="block text-xs font-medium mb-2" style={{ color: "var(--text-primary)" }}>
-                  Import IRI or File Path
-                </label>
-                <div
-                  className="text-[11px] mb-3 p-2 rounded flex items-start gap-2"
-                  style={{ backgroundColor: "var(--surface-2)", color: "var(--text-secondary)" }}
-                >
-                  <Info size={12} className="flex-shrink-0 mt-0.5" style={{ color: "var(--accent)" }} />
-                  <span>
-                    Specify the IRI of the ontology to import. This can be a web URL (http/https) or a local file path.
-                  </span>
-                </div>
-
-                <div className="space-y-3">
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={importDialogData.iri}
-                      onChange={(e) => setImportDialogData({ ...importDialogData, iri: e.target.value })}
-                      placeholder="Enter ontology IRI or file path (e.g., C:\\ontologies\\import.owl)"
-                      className="flex-1 px-3 py-2.5 text-sm border rounded font-mono"
-                      style={{
-                        backgroundColor: "var(--bg)",
-                        color: "var(--text-primary)",
-                        borderColor: "var(--border)",
-                      }}
-                      autoFocus
-                    />
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1 h-px" style={{ backgroundColor: "var(--border)" }}></div>
-                    <span className="text-[10px]" style={{ color: "var(--text-tertiary)" }}>
-                      OR
-                    </span>
-                    <div className="flex-1 h-px" style={{ backgroundColor: "var(--border)" }}></div>
-                  </div>
-
-                  <label
-                    className="flex items-center justify-center gap-2 px-4 py-3 border-2 border-dashed rounded cursor-pointer transition-all"
-                    style={{ borderColor: "var(--border)", color: "var(--text-secondary)" }}
-                    onMouseEnter={(e) => (e.currentTarget.style.borderColor = "var(--accent)")}
-                    onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--border)")}
-                  >
-                    <FileCode size={18} />
-                    <div className="text-xs">
-                      <div className="font-medium" style={{ color: "var(--text-primary)" }}>
-                        Browse for local ontology file
-                      </div>
-                      <div className="text-[10px] mt-0.5" style={{ color: "var(--text-tertiary)" }}>
-                        Supports .owl, .rdf, .ttl, .n3, .nt files and .zip ontology packages
-                      </div>
-                    </div>
-                    <input
-                      type="file"
-                      accept=".owl,.rdf,.xml,.ttl,.n3,.nt,.jsonld,.zip"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) {
-                          const filePath = (file as any).path || file.name;
-                          setImportDialogData({ ...importDialogData, iri: filePath });
-                        }
-                      }}
-                    />
-                  </label>
-                </div>
-              </div>
-
-              <div>
-                <div className="text-xs font-medium mb-2" style={{ color: "var(--text-primary)" }}>
-                  Common Ontology Libraries
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { label: "OWL", iri: "http://www.w3.org/2002/07/owl#" },
-                    { label: "RDFS", iri: "http://www.w3.org/2000/01/rdf-schema#" },
-                    { label: "Dublin Core", iri: "http://purl.org/dc/elements/1.1/" },
-                    { label: "FOAF", iri: "http://xmlns.com/foaf/0.1/" },
-                    { label: "SKOS", iri: "http://www.w3.org/2004/02/skos/core#" },
-                    { label: "Schema.org", iri: "http://schema.org/" },
-                  ].map((ontology) => (
-                    <button
-                      key={ontology.iri}
-                      onClick={() => setImportDialogData({ ...importDialogData, iri: ontology.iri })}
-                      className="px-3 py-2 text-[11px] rounded text-left border transition-colors"
-                      style={{
-                        backgroundColor:
-                          importDialogData.iri === ontology.iri ? "var(--accent-tint)" : "var(--surface-2)",
-                        color: importDialogData.iri === ontology.iri ? "var(--accent)" : "var(--text-primary)",
-                        borderColor: importDialogData.iri === ontology.iri ? "var(--accent)" : "var(--border)",
-                      }}
-                    >
-                      <div className="font-medium">{ontology.label}</div>
-                      <div className="text-[9px] font-mono mt-0.5 opacity-70 truncate">{ontology.iri}</div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex justify-between items-center pt-3 border-t" style={{ borderColor: "var(--border)" }}>
-                <div className="text-[10px]" style={{ color: "var(--text-tertiary)" }}>
-                  <Info size={10} className="inline mr-1" />
-                  The imported ontology will be added to your imports list
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => setIsImportDialogOpen(false)}
-                    className="px-4 py-2 text-xs rounded transition-colors"
-                    style={{ backgroundColor: "var(--surface-3)", color: "var(--text-primary)" }}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={() => {
-                      if (!importDialogData.iri.trim()) {
-                        notificationService.error("Validation Error", "Import IRI is required.");
-                        return;
-                      }
-                      handleSaveImport(importDialogData.iri, importDialogData.isEdit, importDialogData.originalIri);
-                    }}
-                    className="px-4 py-2 text-xs rounded transition-colors flex items-center gap-1.5"
-                    style={{ backgroundColor: "var(--accent)", color: "var(--on-accent)" }}
-                  >
-                    <Download size={12} />
-                    {importDialogData.isEdit ? "Update Import" : "Import Ontology"}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <ImportIriDialog
+          data={importDialogData}
+          onChange={(iri) => setImportDialogData((prev) => ({ ...prev, iri }))}
+          onClose={() => setIsImportDialogOpen(false)}
+          onSave={handleSaveImport}
+          isSaving={isSavingImport}
+          projectId={projectId}
+          existingImports={ontologyImports}
+        />
       )}
 
       <CollaborativeCursors cursors={collaboratorCursors} />

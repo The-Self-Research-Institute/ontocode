@@ -3,6 +3,7 @@ import { Loader2, CheckCircle, AlertCircle, ShieldAlert } from "lucide-react";
 import type { ProposedEditGroupResult } from "../services/codeAssistantSession";
 import type { GroupDecision } from "../services/codeAssistantApplyQueue";
 import { CodeAssistantDiffEntry } from "./CodeAssistantDiffEntry";
+import { displayEntries } from "./codeAssistantAppliedLines";
 import { CodeAssistantCheckNotes, CodeAssistantFailedChecks, CodeAssistantPendingChecks } from "./CodeAssistantFailedChecks";
 
 export function hasPendingCheck(group: ProposedEditGroupResult): boolean {
@@ -110,7 +111,7 @@ const GroupBody: React.FC<{ group: ProposedEditGroupResult; dimmed: boolean; onS
     )}
     {group.validation.passed && <CodeAssistantCheckNotes checks={group.validation.checks} />}
     <CodeAssistantPendingChecks checks={group.validation.checks} />
-    {group.diff.map((d, i) => (
+    {displayEntries(group.diff).map((d, i) => (
       <CodeAssistantDiffEntry key={i} entry={d} onShowInCodeView={onShowInCodeView} />
     ))}
   </div>

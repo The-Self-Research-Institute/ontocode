@@ -12,9 +12,9 @@ final class UndoIdentityResolver {
     private UndoIdentityResolver() {
     }
 
-    private static String[] withDesktopUser(String[] claims) {
-        String[] all = java.util.Arrays.copyOf(claims, claims.length + 1);
-        all[claims.length] = JwtIdentityExtractor.DESKTOP_USER;
+    private static String[] with(String[] values, String extra) {
+        String[] all = java.util.Arrays.copyOf(values, values.length + 1);
+        all[values.length] = extra;
         return all;
     }
 
@@ -22,7 +22,9 @@ final class UndoIdentityResolver {
         String verified = JwtIdentityExtractor.extractEmail(request).orElse(null);
         if (verified != null) {
             String[] claims = JwtClaimUtils.extractIdentityClaims(request.getHeader("Authorization"));
-            return support.isDesktop() ? Identity.of(verified, withDesktopUser(claims)) : Identity.of(verified, claims);
+            String primary = claims.length > 0 && claims[0] != null && !claims[0].isBlank() ? claims[0] : verified;
+            String[] aliases = with(claims, verified);
+            return Identity.of(primary, support.isDesktop() ? with(aliases, JwtIdentityExtractor.DESKTOP_USER) : aliases);
         }
         if (JwtIdentityExtractor.signatureRequired()) {
             return null;

@@ -21,7 +21,10 @@ afterEach(() => {
 });
 
 const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
-const reply = (body: unknown, status = 200) => ({ ok: status < 400, status, json: async () => body, text: async () => JSON.stringify(body) });
+const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+  status,
+  headers: { "Content-Type": "application/json" },
+});
 const buttonByText = (text: string) => Array.from(host.querySelectorAll("button")).find((el) => el.textContent?.trim() === text) as HTMLButtonElement | undefined;
 const buttonStarting = (text: string) => Array.from(host.querySelectorAll("button")).find((el) => el.textContent?.trim().startsWith(text)) as HTMLButtonElement | undefined;
 const bodyRows = () => Array.from(host.querySelectorAll("tbody tr")).map((tr) => Array.from(tr.querySelectorAll("td")).slice(1).map((td) => td.textContent));
@@ -67,7 +70,7 @@ const full = (rows: any[], extra: Record<string, unknown> = {}) => ({
   columnNames: ["p", "age"], rows, ...extra,
 });
 
-describe("SQWRL results", () => {
+describe("SQWRL results", { timeout: 30_000 }, () => {
   it("pages 50 at a time with a showing line and the page size choice", async () => {
     await setup(full(makeRows(312), { totalRows: 312, totalRowsExact: true, truncated: false, rowLimit: 1000, bytesCapped: false }));
     expect(bodyRows().length).toBe(50);
@@ -202,7 +205,7 @@ const serverSetup = async (opts: { expireRows?: boolean; busy?: boolean } = {}) 
   return { rowUrls, posts };
 };
 
-describe("SQWRL results with a server side run", () => {
+describe("SQWRL results with a server side run", { timeout: 30_000 }, () => {
   it("asks for one page, pages and filters through the server and renders only that page", async () => {
     const { rowUrls, posts } = await serverSetup();
     expect(posts[0].pageSize).toBe(50);

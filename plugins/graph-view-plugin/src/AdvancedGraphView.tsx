@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import * as d3 from 'd3';
-import { renderNodeTooltip } from './utils/tooltipDom';
 import {
   RefreshCw,
   ZoomIn,
@@ -79,14 +78,16 @@ import {
   visibilityForDegree
 } from './HierarchicalLazyLoading';
 import { VowlDegreeControl } from './components/VowlDegreeControl';
+import { setAssistantKeyBridge } from './services/LlmInsightsService';
 import { useIsDarkTheme } from './hooks/useIsDarkTheme';
 import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion';
 import { loadLastView, saveLastView, loadUiPrefs, saveUiPrefs, OntographLayoutType, VowlDisplayOptions, DEFAULT_VOWL_OPTIONS } from './viewMemory';
 import { applyVowlTransform, isThingIri, vowlOriginalNodeId, buildVowlNeighborhoods, placeVowlNeighborhoods } from './vowlTransform';
 import { GraphToolbar, RELATIONSHIP_VISIBILITY_CONTROLS } from './components/GraphToolbar';
-import { WebGLGraphView, buildBenchmarkData, type WebGLCameraHandle } from './renderers/WebGLGraphView';
+import { WebGLGraphView, buildBenchmarkData, type WebGLCameraHandle, type NetworkViewState, type NetworkFocusState } from './renderers/WebGLGraphView';
 import { isWebGLAvailable } from './renderers/graphAdapter';
 import { announceGraphMutation, installGraphCacheInvalidation, subscribeGraphRefresh } from './services/mutationRefresh';
+import { clearEntityDetailsCache } from './hooks/useEntityDetails';
 
 interface D3Node extends OntologyNode, d3.SimulationNodeDatum {
   x?: number;
@@ -330,6 +331,10 @@ const buildDegreeMap = (edges: OntologyEdge[]): Map<string, number> => {
   return map;
 };
 
+const MAX_LAYOUT_COORD = 1e6;
+const isSaneLayoutPoint = (p?: { x?: number | null; y?: number | null } | null): p is { x: number; y: number } =>
+  !!p && Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x as number) < MAX_LAYOUT_COORD && Math.abs(p.y as number) < MAX_LAYOUT_COORD;
+
 const GRAPH_DEBUG = typeof window !== 'undefined' && window.localStorage?.getItem('ontocode.graphView.debug') === 'true';
 const graphLog = (...args: unknown[]) => {
   if (GRAPH_DEBUG) console.log(...args);
@@ -491,6 +496,14 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   const assertedGraphRef = useRef<{ nodes: OntologyNode[]; edges: OntologyEdge[] } | null>(null);
   const inferredGraphRef = useRef<{ nodes: OntologyNode[]; edges: OntologyEdge[] } | null>(null);
   const nodePositionsRef = useRef<Map<string, { x: number; y: number }>>(new Map());
+  const viewMemoryRef = useRef<Map<string, {
+    nodeKey: string;
+    transform?: d3.ZoomTransform;
+    positions?: Map<string, { x: number; y: number }>;
+    network?: NetworkViewState;
+  }>>(new Map());
+  const viewRestoreRef = useRef<{ key: string; transform: d3.ZoomTransform; until: number } | null>(null);
+  const networkFocusRef = useRef<NetworkFocusState>(null);
   const vowlPinnedHubIdsRef = useRef<Set<string>>(new Set());
   const vowlHubFingerprintRef = useRef<string>('');
   const applyViewportCullingRef = useRef<() => void>(() => {});
@@ -507,6 +520,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   const visibleNodeIds = hierarchyState.visible;
   const expandedNodeIds = hierarchyState.expanded;
   const canEdit = !readonly && (context?.permissions?.canEdit ?? true);
+  setAssistantKeyBridge(context?.assistantKey);
   const updateHierarchyState = useCallback((updater: (prev: HierarchyState) => HierarchyState) => {
     setHierarchyState(prev => updater({
       visible: new Set(prev.visible),
@@ -578,6 +592,9 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
   useEffect(() => {
     nodePositionsRef.current.clear();
+    viewMemoryRef.current.clear();
+    viewRestoreRef.current = null;
+    networkFocusRef.current = null;
     vowlHubFingerprintRef.current = '';
     vowlPinnedHubIdsRef.current = new Set();
   }, [projectId]);
@@ -612,6 +629,23 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   }, [editMode]);
   const [showPropertyPanel, setShowPropertyPanel] = useState(() => loadUiPrefs()?.showPropertyPanel ?? false);
   const [selectedNodeInfo, setSelectedNodeInfo] = useState<OntologyNode | null>(null);
+  const selectEdgePropertyRef = useRef<(edge: { id: string; metadata?: Record<string, any> }) => void>(() => {});
+  selectEdgePropertyRef.current = (edge) => {
+    const source = (edge as any)?.metadata ? edge : allEdges.find(e => e.id === edge?.id);
+    const propertyIri = (source as any)?.metadata?.propertyIri;
+    if (!propertyIri) return;
+    const found = allNodes.find(n => n.id === propertyIri || (n as any).uri === propertyIri);
+    const propertyType = (source as any)?.metadata?.propertyType === 'dataProperty' ? 'dataProperty' : 'objectProperty';
+    const propertyNode = found ?? ({
+      id: propertyIri,
+      uri: propertyIri,
+      label: (source as any)?.label || propertyIri.split(/[#/]/).pop() || propertyIri,
+      type: propertyType,
+      metadata: {}
+    } as unknown as OntologyNode);
+    setSelectedNodeInfo(propertyNode);
+    setShowPropertyPanel(true);
+  };
   
   const initialViewMemory = useMemo(() => loadLastView(projectId), [projectId]);
   const isFirstEverOpen = initialViewMemory === null;
@@ -661,6 +695,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   const [entrancePhase, setEntrancePhase] = useState<'pending' | 'playing' | 'done'>('pending');
   const userInteractedRef = useRef(false);
   const pendingToggleFrameRef = useRef<string | null>(null);
+  const treeFrameRef = useRef<{ nodeId: string; until: number } | null>(null);
+  const treeMinZoom = visualizationType === 'ontograph' && (ontographLayoutType === 'tree' || ontographLayoutType === 'horizontal') ? 0.03 : 0.1;
   const hasSeenGraphRef = useRef(!isFirstEverOpen);
 
   useEffect(() => {
@@ -1071,13 +1107,15 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   );
 
   useEffect(() => {
-    const nodeIds = new Set(allNodes.map(n => n.id));
+    const nodeById = new Map(allNodes.map(n => [n.id, n] as const));
     setSelectedNodes(prev => {
       if (prev.size === 0) return prev;
-      const kept = new Set(Array.from(prev).filter(id => nodeIds.has(id)));
+      const kept = new Set(Array.from(prev).filter(id => nodeById.has(id)));
       return kept.size === prev.size ? prev : kept;
     });
-    setSelectedNodeInfo(prev => (prev && !nodeIds.has(prev.id) ? null : prev));
+    setSelectedNodeInfo(prev => (prev ? nodeById.get(prev.id) ?? null : prev));
+    setHierarchyRootNode(prev => (prev ? nodeById.get(prev.id) ?? prev : prev));
+    clearEntityDetailsCache();
   }, [allNodes]);
 
   useEffect(() => {
@@ -1115,6 +1153,10 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
   const [vowlDegree, setVowlDegree] = useState<number | null>(null);
   const [vowlDegreeOpenToken, setVowlDegreeOpenToken] = useState(0);
+  const [vowlDegreeCloseToken, setVowlDegreeCloseToken] = useState(0);
+  const handleToolbarOptionsOpenChange = useCallback((open: boolean) => {
+    if (open) setVowlDegreeCloseToken(t => t + 1);
+  }, []);
   const vowlDegreeVisibleRef = useRef<Set<string> | null>(null);
   const classDegrees = useMemo(() => computeClassDegrees(allNodes, allEdges), [allNodes, allEdges]);
   const maxClassDegree = useMemo(
@@ -1131,7 +1173,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   const vowlDegreeActive = vowlDegree !== null && vowlDegreeVisibleRef.current === visibleNodeIds;
   const degreeCollapseAvailable = webglActive ||
     visualizationType === 'vowl' ||
-    (visualizationType === 'ontograph' && ontographLayoutType === 'tree');
+    (visualizationType === 'ontograph' && (ontographLayoutType === 'tree' || ontographLayoutType === 'horizontal'));
   const vowlDegreeShownClasses = useMemo(() => {
     if (vowlDegree === null) return 0;
     let count = 0;
@@ -1466,7 +1508,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       console.log(`[Filtering] OntoGraph mode: Applied relationship visibility ${beforeFilter} -> ${filtered.length}`);
     }
 
-    if (filterMode === 'force') {
+    if (filterMode === 'force' || (filterMode === 'ontograph' && (ontographLayoutType === 'tree' || ontographLayoutType === 'horizontal'))) {
       filtered = filtered.filter(e => e.type !== 'disjointWith');
     }
 
@@ -1486,7 +1528,48 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     }
     
     return filtered;
-  }, [visibleEdges, filteredNodes, filters, visualizationType, vowlFilters, allNodes, assertionView, vowlOptions, webglActive]);
+  }, [visibleEdges, filteredNodes, filters, visualizationType, vowlFilters, allNodes, assertionView, vowlOptions, webglActive, ontographLayoutType]);
+
+  const filteredNodeKey = useMemo(
+    () => filteredNodes.map(n => n.id).sort().join('\u0001'),
+    [filteredNodes]
+  );
+  const svgViewKey = visualizationType === 'vowl' ? 'vowl' : `${visualizationType}:${ontographLayoutType}`;
+  const isViewRestoreHeld = (key: string): boolean => {
+    const hold = viewRestoreRef.current;
+    return !!hold && hold.key === key && Date.now() < hold.until;
+  };
+  const switchVisualizationType = (next: VisualizationType) => {
+    rememberCurrentView();
+    setSettings(prev => prev.renderer === 'webgl' ? { ...prev, renderer: 'svg' } : prev);
+    setVisualizationType(next);
+    if (next === 'ontograph' && ontographLayoutType === 'spring') {
+      setOntographLayoutType('tree');
+    }
+    if (next === 'vowl') {
+      nodePositionsRef.current.clear();
+      setClassDistance(170);
+      setDatatypeDistance(85);
+    }
+  };
+  const rememberCurrentView = () => {
+    if (webglActive) {
+      const state = webglCamRef.current?.getViewState();
+      if (state) viewMemoryRef.current.set('network', { nodeKey: filteredNodeKey, network: state });
+      return;
+    }
+    if (!svgRef.current) return;
+    viewMemoryRef.current.set(svgViewKey, {
+      nodeKey: filteredNodeKey,
+      transform: d3.zoomTransform(svgRef.current),
+      positions: visualizationType === 'vowl' ? new Map(nodePositionsRef.current) : undefined
+    });
+  };
+  const networkRestoreState = useMemo(() => {
+    if (!webglActive) return null;
+    const remembered = viewMemoryRef.current.get('network');
+    return remembered?.network && remembered.nodeKey === filteredNodeKey ? remembered.network : null;
+  }, [webglActive, filteredNodeKey]);
 
   const graphAnalytics = useMemo(
     () => computeGraphAnalytics(filteredNodes, filteredEdges),
@@ -1521,7 +1604,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         n.type === 'class' && !isExternalNode(n) && n.label !== 'Thing'
       );
       
-      const isDark = false;
+      const isDark = isDarkTheme;
       
       if (hasThing) legend.push({ name: 'Thing', type: 'node', nodeType: 'class', color: isDark ? '#374151' : '#ffffff' });
       if (externalClasses.length > 0) legend.push({ name: `External Class (${externalClasses.length})`, type: 'node', nodeType: 'class', color: isDark ? '#60a5fa' : '#36c' });
@@ -1724,6 +1807,18 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     const startTime = performance.now();
 
+    const drawViewKey = svgViewKey;
+    const remembered = viewMemoryRef.current.get(drawViewKey);
+    if (remembered?.transform) {
+      viewMemoryRef.current.delete(drawViewKey);
+      if (remembered.nodeKey === filteredNodeKey) {
+        if (remembered.positions) nodePositionsRef.current = new Map(remembered.positions);
+        viewRestoreRef.current = { key: drawViewKey, transform: remembered.transform, until: Date.now() + 3000 };
+        userInteractedRef.current = true;
+      }
+    }
+    const restoringView = isViewRestoreHeld(drawViewKey);
+
     const vowlGraph = visualizationType === 'vowl'
       ? applyVowlTransform(filteredNodes, filteredEdges, {
           mergeEquivalents: vowlOptions.mergeEquivalents
@@ -1732,7 +1827,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     const renderNodes = vowlGraph ? vowlGraph.nodes : filteredNodes;
     const renderEdges = vowlGraph ? vowlGraph.edges : filteredEdges;
 
-    const effectiveDark = visualizationType === 'vowl' ? false : isDarkTheme;
+    const effectiveDark = isDarkTheme;
 
     const isLargeGraph = renderNodes.length > LARGE_GRAPH_THRESHOLD;
 
@@ -1776,7 +1871,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         setSelectedNodeInfo(null);
         g.selectAll('.node').classed('highlighted', false);
       });
-    svg.style('background', (visualizationType === 'vowl' ? '#ecf0f1' : '') as string);
+    svg.style('background', (visualizationType === 'vowl' ? (isDarkTheme ? '#111827' : '#ecf0f1') : '') as string);
     const g = d3.select(gRef.current);
 
     const width = svgRef.current.clientWidth;
@@ -1815,7 +1910,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     
     const isDark = effectiveDark;
 
-    const vowlArrowFill = isDark ? '#94a3b8' : '#000000';
+    const vowlArrowFill = isDark ? '#cbd5e1' : '#000000';
     (['arrow-vowl-object', 'arrow-vowl-data', 'arrow-vowl-annotation'] as const).forEach(id => {
       defs.append('marker')
         .attr('id', id)
@@ -1827,7 +1922,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         .attr('fill', vowlArrowFill);
     });
 
-    const canvasBg = visualizationType === 'vowl' ? '#ecf0f1' : (isDark ? '#111827' : '#ffffff');
+    const canvasBg = visualizationType === 'vowl' && !isDark ? '#ecf0f1' : (isDark ? '#111827' : '#ffffff');
     const appendArrowMarker = (
       id: string,
       color: string,
@@ -1852,11 +1947,11 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     Object.entries(EDGE_TYPE_COLORS).forEach(([type, color]) => {
       let vowlColor = color;
-      if (type === 'subClassOf') vowlColor = isDark ? '#9ca3af' : '#374151';
+      if (type === 'subClassOf') vowlColor = isDark ? '#cbd5e1' : '#374151';
       else if (type === 'equivalentClass') vowlColor = '#2563eb';
       else if (type === 'disjointWith') vowlColor = '#f97316';
-      else if (type === 'domain') vowlColor = '#666666';
-      else if (type === 'range') vowlColor = '#666666';
+      else if (type === 'domain') vowlColor = isDark ? '#cbd5e1' : '#666666';
+      else if (type === 'range') vowlColor = isDark ? '#cbd5e1' : '#666666';
 
       appendArrowMarker(`arrow-vowl-${type}`, vowlColor, type === 'subClassOf' || type === 'subPropertyOf');
     });
@@ -1866,8 +1961,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       if (type === 'subClassOf') forceColor = isDark ? '#fbbf24' : '#FFA500';
       else if (type === 'instanceOf') forceColor = isDark ? '#cbd5e1' : '#000000';
       else if (type === 'propertyRelation') forceColor = isDark ? '#cbd5e1' : '#000000';
-      else if (type === 'domain') forceColor = '#666666';
-      else if (type === 'range') forceColor = '#666666';
+      else if (type === 'domain') forceColor = isDark ? '#94a3b8' : '#666666';
+      else if (type === 'range') forceColor = isDark ? '#94a3b8' : '#666666';
 
       appendArrowMarker(`arrow-${type}`, forceColor, type === 'subClassOf' || type === 'subPropertyOf');
     });
@@ -1973,14 +2068,14 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       }
       const sizedNode = { ...node, size: baseSize };
       const saved = savedPositions.get(node.id);
-      if (saved) {
+      if (isSaneLayoutPoint(saved)) {
         return { ...sizedNode, x: saved.x, y: saved.y };
       }
 
       if (hasSavedPositions) {
         const parentEdge = allEdges.find(e => e.from === node.id && (e.type === 'subClassOf' || e.type === 'subPropertyOf' || e.type === 'instanceOf'));
         const parentPos = parentEdge ? savedPositions.get(parentEdge.to) : undefined;
-        if (parentPos) {
+        if (isSaneLayoutPoint(parentPos)) {
           const angle = Math.random() * Math.PI * 2;
           const dist = 80 + Math.random() * 60;
           return { ...sizedNode, x: parentPos.x + Math.cos(angle) * dist, y: parentPos.y + Math.sin(angle) * dist };
@@ -2160,7 +2255,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       } else {
         d3Nodes.forEach(node => {
           const saved = nodePositionsRef.current.get(node.id);
-          if (!saved) return;
+          if (!isSaneLayoutPoint(saved)) return;
           node.x = saved.x;
           node.y = saved.y;
         });
@@ -2502,7 +2597,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       : 1;
     const bigExpansion = visualizationType === 'vowl' && hasSavedPositions && newNodeRatio > 0.3;
 
-    const forceRecompress = visualizationType === 'vowl' && !!viewportFitToken;
+    const forceRecompress = visualizationType === 'vowl' && !!viewportFitToken && !restoringView;
 
     if (visualizationType === 'vowl' && usePhysics && (!hasSavedPositions || bigExpansion || forceRecompress)) {
       const placed = simNodes.filter(n => n.x != null && n.y != null);
@@ -2725,7 +2820,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             const dn = dx * dx + dy * dy;
             if ((dw * dw) / theta2 < dn) {
               if (dn && dn < chargeDist2) {
-                const k = quad.charge / dn;
+                const k = quad.charge / Math.max(dn, 1);
                 st.px -= dx * k;
                 st.py -= dy * k;
               }
@@ -2735,7 +2830,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
               let leaf: any = quad;
               do {
                 if (leaf.data !== node) {
-                  const k = (chargeFor(leaf.data) * alpha) / dn;
+                  const k = (chargeFor(leaf.data) * alpha) / Math.max(dn, 1);
                   st.px -= dx * k;
                   st.py -= dy * k;
                 }
@@ -2856,6 +2951,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       .on('click', (event, d) => {
         event.stopPropagation();
         setSelectedEdgeId(d.id);
+        selectEdgePropertyRef.current(d);
         onEdgeClickRef.current?.(d.id);
       })
       .on('mouseover', (event, d) => {
@@ -2877,20 +2973,11 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         const isDark = effectiveDark;
         
         if (visualizationType === 'vowl') {
-          if (d.type === 'subClassOf') {
-            return '#000000';
-          }
-          if (d.type === 'operand') {
-            return '#000000';
-          }
-          if (d.type === 'propertyRelation') {
-            return '#000000';
-          }
-          const vowlEdge = vowlNotationService.edgeToVOWLEdge(d);
+          const vowlInk = isDark ? '#cbd5e1' : '#000000';
           if (d.type === 'disjointWith' || d.type === 'equivalentClass') {
-            return vowlEdge.stroke || '#000000';
+            return vowlNotationService.edgeToVOWLEdge(d).stroke || vowlInk;
           }
-          return '#000000';
+          return vowlInk;
         }
         if (visualizationType === 'ontograph') {
           if (d.type === 'subClassOf') return isDark ? '#60a5fa' : '#3b82f6';
@@ -2987,6 +3074,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       .on('click', (event, d) => {
         event.stopPropagation();
         setSelectedEdgeId(d.id);
+        selectEdgePropertyRef.current(d);
         onEdgeClickRef.current?.(d.id);
       })
       .on('mouseover', (event, d) => {
@@ -3928,11 +4016,12 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             const t = d.type;
             if (t === 'class' || t === 'setOperator') {
               const isThingNode = d.label === 'Thing' || isThingIri(d.id);
-              return isThingNode ? '#111111' : '#ffffff';
+              return isThingNode ? (effectiveDark ? '#f2f4f7' : '#111111') : '#ffffff';
             }
             if (t === 'individual') return '#111111';
             if (t === 'datatype') return '#111111';
           }
+          if (visualizationType === 'force') return effectiveDark ? '#e5e7eb' : '#1f2937';
           return getReadableTextColor(painted);
         }
         if (visualizationType === 'ontograph') {
@@ -3941,7 +4030,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         if (visualizationType === 'spatial3d') {
           return '#ffffff';
         }
-        return '#333';
+        return effectiveDark ? '#e7e9f0' : '#333';
       })
       .attr('stroke', d => {
         if (visualizationType === 'spatial3d') return 'rgba(0,0,0,0.75)';
@@ -4115,7 +4204,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         .attr('dy', d => (d.size || settings.nodeSize) * 2 + 12)
         .attr('text-anchor', 'middle')
         .attr('font-size', 9)
-        .attr('fill', '#374151')
+        .attr('fill', effectiveDark ? '#cbd5e1' : '#374151')
         .attr('font-weight', '500')
         .text(d => {
           const kind = (d as any).metadata?.setOperator;
@@ -4126,6 +4215,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     let rafId: number | null = null;
     let ticking = false;
+    let hitAreaRefreshTimer: ReturnType<typeof setTimeout> | null = null;
     let tickCount = 0;
     const updateInterval = nodeCount > 5000 ? 5 : nodeCount > 2000 ? 4 : nodeCount > 100 ? 3 : 2;
 
@@ -4346,6 +4436,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       edgeHitArea?.style('display', (d: any) => (d.__culled ? 'none' : null));
       linkLabel.style('display', (d: any) => (d.__culled ? 'none' : null));
       linkLabelBg.style('display', (d: any) => (d.__culled ? 'none' : null));
+      updateEdgePaths(true);
+      updateLinkLabelPositions();
     };
     applyViewportCullingRef.current = applyViewportCulling;
     uncullForExportRef.current = () => {
@@ -4382,6 +4474,11 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
 
           updateEdgePaths(false);
+          if (hitAreaRefreshTimer) clearTimeout(hitAreaRefreshTimer);
+          hitAreaRefreshTimer = setTimeout(() => {
+            hitAreaRefreshTimer = null;
+            updateEdgePaths(true);
+          }, 150);
 
           if ((visualizationType !== 'vowl' && settings.showLabels !== false) || vowlChipsAlwaysVisible) {
             updateLinkLabelPositions();
@@ -4403,7 +4500,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
           }
 
           simNodes.forEach(n => {
-            if (n.x != null && n.y != null) {
+            if (isSaneLayoutPoint(n)) {
               nodePositionsRef.current.set(n.id, { x: n.x, y: n.y });
             }
           });
@@ -4481,6 +4578,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         const original = resolveVowlClone(d);
         setSelectedNodes(new Set([d.id]));
         setSelectedNodeInfo(original);
+        setShowPropertyPanel(true);
         if (vowlOptions.isolateOnSelect && visualizationType === 'vowl') {
           enterFocusMode(original.id);
         }
@@ -4522,44 +4620,6 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         x: event.clientX + 12,
         y: event.clientY + 12
       });
-
-      if (settings.tooltips) {
-        d3.selectAll('.graph-tooltip').remove();
-
-        const isDarkTip = effectiveDark;
-        const accent = ACCENT_COLORS[d.type] || '#3b82f6';
-        const tooltip = d3.select('body').append('div')
-          .attr('class', 'graph-tooltip')
-          .style('position', 'absolute')
-          .style('background', isDarkTip ? 'rgba(15,23,42,0.92)' : 'rgba(255,255,255,0.96)')
-          .style('color', isDarkTip ? '#e2e8f0' : '#1e293b')
-          .style('backdrop-filter', 'blur(10px)')
-          .style('-webkit-backdrop-filter', 'blur(10px)')
-          .style('border', `1px solid ${hexToRgba(accent, 0.4)}`)
-          .style('border-left', `3px solid ${accent}`)
-          .style('box-shadow', `0 8px 24px rgba(0,0,0,0.22), 0 0 12px ${hexToRgba(accent, 0.18)}`)
-          .style('padding', '10px 14px')
-          .style('border-radius', '10px')
-          .style('font-size', '12px')
-          .style('line-height', '1.5')
-          .style('max-width', '280px')
-          .style('pointer-events', 'none')
-          .style('z-index', '1000')
-          .style('left', `${event.pageX + 12}px`)
-          .style('top', `${event.pageY + 12}px`)
-          .style('opacity', '0')
-          .style('transform', 'translateY(4px)')
-          .style('transition', 'opacity 160ms ease, transform 160ms ease')
-          .each(function () {
-            renderNodeTooltip(this as HTMLElement, d, {
-              badgeBackground: hexToRgba(accent, 0.15),
-              badgeColor: accent,
-            });
-          });
-        requestAnimationFrame(() => {
-          tooltip.style('opacity', '1').style('transform', 'translateY(0)');
-        });
-      }
     }
 
     function handleNodeMouseOut() {
@@ -4573,7 +4633,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     }
 
     const zoom = d3.zoom<SVGSVGElement, unknown>()
-      .scaleExtent([0.1, 10])
+      .scaleExtent([treeMinZoom, 10])
       .wheelDelta((event: WheelEvent) =>
         -event.deltaY * (event.deltaMode === 1 ? 0.05 : event.deltaMode ? 1 : 0.002) * (event.ctrlKey ? 10 : 1) * 0.75
       )
@@ -4638,7 +4698,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
           -event.deltaY * (event.deltaMode === 1 ? 0.05 : event.deltaMode ? 1 : 0.002) * (event.ctrlKey ? 8 : 1) * 0.75
         );
         const base = kTarget ?? currentTransformRef.current.k;
-        kTarget = Math.max(0.1, Math.min(10, base * factor));
+        kTarget = Math.max(treeMinZoom, Math.min(10, base * factor));
         const pt = d3.pointer(event, svgRef.current);
         px = pt[0];
         py = pt[1];
@@ -4766,6 +4826,25 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     setTimeout(() => {
       if (!svgRef.current || !zoomRef.current) return;
+      const restoreHold = viewRestoreRef.current;
+      if (restoreHold && restoreHold.key === drawViewKey && Date.now() < restoreHold.until) {
+        d3.select(svgRef.current).call(zoomRef.current.transform as any, restoreHold.transform);
+        return;
+      }
+      const treeFrame = treeFrameRef.current;
+      if (treeFrame && visualizationType === 'ontograph' && (ontographLayoutType === 'tree' || ontographLayoutType === 'horizontal')) {
+        if (Date.now() < treeFrame.until) {
+          const frameIds = new Set<string>([treeFrame.nodeId]);
+          filteredEdges.forEach(edge => {
+            if (edge.to === treeFrame.nodeId && (edge.type === 'subClassOf' || edge.type === 'subPropertyOf' || edge.type === 'instanceOf')) {
+              frameIds.add(edge.from);
+            }
+          });
+          glideToNodeIds(frameIds, 1.0);
+          return;
+        }
+        treeFrameRef.current = null;
+      }
       const svgEl = d3.select(svgRef.current);
       const target = computeFitTransform();
       if (!target) return;
@@ -4794,6 +4873,10 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       };
       simulation.on('end.toggleFrame', frameToggled);
       setTimeout(frameToggled, 5000);
+    } else if (visualizationType === 'ontograph' && (ontographLayoutType === 'tree' || ontographLayoutType === 'horizontal') && pendingToggleFrameRef.current) {
+      treeFrameRef.current = { nodeId: pendingToggleFrameRef.current, until: Date.now() + 2500 };
+      pendingToggleFrameRef.current = null;
+      userInteractedRef.current = true;
     }
 
     if (visualizationType === 'vowl' && usePhysics && !isLayoutPaused) {
@@ -4848,6 +4931,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     }
     return () => {
       simulation.stop();
+      if (hitAreaRefreshTimer) clearTimeout(hitAreaRefreshTimer);
       if (entranceTimeout) clearTimeout(entranceTimeout);
       if (smoothWheelRaf != null) cancelAnimationFrame(smoothWheelRaf);
     };
@@ -4858,12 +4942,15 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     const doFit = () => {
       if (!svgRef.current || !gRef.current || !zoomRef.current) return false;
+      const treeFrame = treeFrameRef.current;
+      if (treeFrame && (ontographLayoutType === 'tree' || ontographLayoutType === 'horizontal') && Date.now() < treeFrame.until) return true;
+      if (isViewRestoreHeld(`ontograph:${ontographLayoutType}`)) return true;
       const bounds = (gRef.current as any).getBBox();
       if (!bounds.width || !bounds.height) return false;
       const width = svgRef.current.clientWidth;
       const height = svgRef.current.clientHeight;
       if (!width || !height) return false;
-      const scale = Math.max(0.1, Math.min(0.9, 0.9 / Math.max(bounds.width / width, bounds.height / height)));
+      const scale = Math.max(treeMinZoom, Math.min(0.9, 0.9 / Math.max(bounds.width / width, bounds.height / height)));
       const translate = [
         width / 2 - scale * (bounds.x + bounds.width / 2),
         height / 2 - scale * (bounds.y + bounds.height / 2)
@@ -5062,7 +5149,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         return focusEdgeIds.has(d.id) ? 1 : 0.1;
       });
 
-  }, [selectedNodes, selectedEdgeId, hoveredEdgeId, hoveredNode, visualizationType, settings.showLabels, allEdges, searchQuery, searchFilterMode, searchFocusIds, vowlChipDensityOk, vowlOptions.isolateOnSelect]);
+  }, [selectedNodes, selectedEdgeId, hoveredEdgeId, hoveredNode, visualizationType, settings.showLabels, allEdges, searchQuery, searchFilterMode, searchFocusIds, vowlChipDensityOk, vowlOptions.isolateOnSelect, webglActive]);
 
   useEffect(() => {
     if (!gRef.current) return;
@@ -5096,8 +5183,11 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       .call(zoomRef.current.transform as any, t);
   }, []);
 
+  const lastFocusFitRef = useRef<Set<string> | null>(null);
   useEffect(() => {
     if (!focusedNodeId) return;
+    if (lastFocusFitRef.current === focusedNodeIds) return;
+    lastFocusFitRef.current = focusedNodeIds;
     const ids = focusedNodeIds ?? new Set([focusedNodeId]);
     const timer = window.setTimeout(() => {
       if (webglActive) {
@@ -5110,9 +5200,18 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     return () => clearTimeout(timer);
   }, [focusedNodeId, focusedNodeIds, webglActive, glideToNodeIds, requestViewportFitAfterBulkExpand]);
 
+  const zoomFromTreeRef = useRef(false);
   useEffect(() => {
-    if (visualizationType !== 'vowl' || selectedNodes.size === 0 || !gRef.current) return;
-    if (focusedNodeId || vowlOptions.isolateOnSelect) return;
+    if (selectedNodes.size === 0 || !gRef.current) return;
+    const fromTree = zoomFromTreeRef.current;
+    zoomFromTreeRef.current = false;
+    if (visualizationType === 'ontograph') {
+      if (!fromTree) return;
+      const treeIds = new Set<string>(selectedNodes);
+      const treeTimer = setTimeout(() => glideToNodeIds(treeIds, 1.2), 120);
+      return () => clearTimeout(treeTimer);
+    }
+    if (visualizationType !== 'vowl' || focusedNodeId) return;
     const ids = new Set<string>(selectedNodes);
     d3.select(gRef.current).selectAll('.edge-path').each((d: any) => {
       if (!d) return;
@@ -5231,10 +5330,10 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       };
     });
 
-    if (visualizationType === 'vowl') {
+    if (visualizationType === 'vowl' || (visualizationType === 'ontograph' && (ontographLayoutType === 'tree' || ontographLayoutType === 'horizontal'))) {
       pendingToggleFrameRef.current = nodeId;
     }
-  }, [allNodes, allEdges, expandedNodeIds, visibleNodeIds, updateHierarchyState, fetchMissingChildren, visualizationType]);
+  }, [allNodes, allEdges, expandedNodeIds, visibleNodeIds, updateHierarchyState, fetchMissingChildren, visualizationType, ontographLayoutType]);
 
   const handleExpandParents = useCallback((nodeId: string) => {
     const node = allNodes.find(n => n.id === nodeId);
@@ -5271,13 +5370,13 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       };
     });
     
-    if (showHierarchyDialog && parentIds.length > 0) {
+    if (parentIds.length > 0) {
       const topmostParent = allNodes.find(n => n.id === parentIds[0]);
       if (topmostParent) {
         setHierarchyRootNode(topmostParent);
       }
     }
-  }, [allNodes, allEdges, showHierarchyDialog, updateHierarchyState]);
+  }, [allNodes, allEdges, updateHierarchyState]);
 
   const handleSearch = useCallback((query: string, depth: number = searchFilterDepth, mode: 'dim' | 'hide' = searchFilterMode) => {
     if (!query.trim()) {
@@ -5938,7 +6037,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     }
     const bw = Math.max(1, maxX - minX);
     const bh = Math.max(1, maxY - minY);
-    let scale = Math.max(0.1, Math.min(0.9 / Math.max(bw / w, bh / h), 2));
+    let scale = Math.max(visualizationType === 'ontograph' && (ontographLayoutType === 'tree' || ontographLayoutType === 'horizontal') ? 0.03 : 0.1, Math.min(0.9 / Math.max(bw / w, bh / h), 2));
     const tx = w / 2 - scale * ((minX + maxX) / 2);
     const ty = h / 2 - scale * ((minY + maxY) / 2);
 
@@ -5947,7 +6046,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     }
 
     return d3.zoomIdentity.translate(tx, ty).scale(scale);
-  }, [visualizationType, filteredEdges, settings.nodeSize]);
+  }, [visualizationType, ontographLayoutType, filteredEdges, settings.nodeSize]);
 
   const handleFit = () => {
     if (webglActive) {
@@ -5969,6 +6068,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
   useEffect(() => {
     if (!viewportFitToken || webglActive) return;
+    if (isViewRestoreHeld(svgViewKey)) return;
     userInteractedRef.current = false;
     const t2 = setTimeout(() => handleFitRef.current(), 1800);
     return () => { clearTimeout(t2); };
@@ -5977,8 +6077,11 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   const autoFitKey = `${visualizationType}:${ontographLayoutType}:${webglActive}`;
   useEffect(() => {
     if (webglActive) return;
-    const t1 = setTimeout(() => handleFitRef.current(), 450);
-    const t2 = setTimeout(() => handleFitRef.current(), 1800);
+    const autoFit = () => {
+      if (!isViewRestoreHeld(svgViewKey)) handleFitRef.current();
+    };
+    const t1 = setTimeout(autoFit, 450);
+    const t2 = setTimeout(autoFit, 1800);
     return () => { clearTimeout(t1); clearTimeout(t2); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoFitKey]);
@@ -6378,7 +6481,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     return relations;
   }, [allNodes, allEdges]);
 
-  const renderHierarchyTree = useCallback((node: OntologyNode, level: number = 0): JSX.Element => {
+  const renderHierarchyTree = useCallback((node: OntologyNode, level: number = 0): React.JSX.Element => {
     const relations = nodeRelationsMap.get(node.id) || { children: [], parents: [], hasChildren: false, hasParents: false };
     const children = relations.children.map(id => allNodes.find(n => n.id === id)).filter(Boolean) as OntologyNode[];
     const isExpanded = expandedNodeIds.has(node.id);
@@ -6685,10 +6788,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     );
   }, [nodeRelationsMap, allNodes, allEdges, expandedNodeIds, selectedNodes, handleExpandParents, handleDialogExpand, startCreateClassAction, startDeleteClassAction, canEdit, classActionLoading]);
 
-  const hierarchyNavigatorBody = useMemo(() => {
-    if (!hierarchyRootNode) return null;
-    return (
-      <>
+  const hierarchyNavigatorHeader = hierarchyRootNode ? (
         <div
           style={{
             padding: '8px 12px',
@@ -6703,7 +6803,12 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             {hierarchyRootNode.id}
           </div>
         </div>
+  ) : null;
 
+  const hierarchyNavigatorBody = useMemo(() => {
+    if (!hierarchyRootNode) return null;
+    return (
+      <>
         <div
           style={{
             flex: 1,
@@ -6881,12 +6986,16 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             statsLabel={`${getExpansionStats(headerTotal, headerVisible, expandedNodeIds.size)} · ${zoomLevel.toFixed(1)}x`}
             statsData={{ visible: headerVisible, total: headerTotal, expanded: expandedNodeIds.size }}
             statsWarning={sharedIdWarning}
+            onOptionsOpenChange={handleToolbarOptionsOpenChange}
             lazyLoadingActive={allNodes.length > 1000}
             webglRenderer={webglActive}
             webglSupported={webglSupported}
             vowlDisplayOptions={vowlOptions}
             onChangeVowlOptions={(patch) => setVowlOptions(prev => ({ ...prev, ...patch }))}
-            onToggleWebGL={() => setSettings(prev => ({ ...prev, renderer: prev.renderer === 'webgl' ? 'svg' : 'webgl' }))}
+            onToggleWebGL={() => {
+              rememberCurrentView();
+              setSettings(prev => ({ ...prev, renderer: prev.renderer === 'webgl' ? 'svg' : 'webgl' }));
+            }}
             showOverflowHint={showToolbarHint}
             onRefresh={() => {
               setSelectedNodes(new Set());
@@ -6897,32 +7006,25 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             }}
             onPresetNetwork={() => {
               if (webglActive) return;
+              rememberCurrentView();
               setSettings(prev => prev.renderer === 'webgl' ? prev : { ...prev, renderer: 'webgl' });
-              const { newExpandedIds, newVisibleIds } = smartInitialGraphVisibility(allNodes, allEdges);
-              updateHierarchyState(() => ({ visible: newVisibleIds, expanded: newExpandedIds }));
-              requestViewportFitAfterBulkExpand();
             }}
             onPresetTree={() => {
+              if (!webglActive && visualizationType === 'ontograph' && ontographLayoutType === 'tree') return;
+              rememberCurrentView();
               setSettings(prev => prev.renderer === 'webgl' ? { ...prev, renderer: 'svg' } : prev);
               setVisualizationType('ontograph');
               setOntographLayoutType('tree');
-              const { newExpandedIds, newVisibleIds } = smartInitialGraphVisibility(allNodes, allEdges);
-              updateHierarchyState(() => ({ visible: newVisibleIds, expanded: newExpandedIds }));
-              requestViewportFitAfterBulkExpand();
             }}
-            onSetVisualizationType={(next) => {
-              setSettings(prev => prev.renderer === 'webgl' ? { ...prev, renderer: 'svg' } : prev);
-              setVisualizationType(next);
-              if (next === 'ontograph' && ontographLayoutType === 'spring') {
-                setOntographLayoutType('tree');
-              }
-              if (next === 'vowl') {
-                nodePositionsRef.current.clear();
-                setClassDistance(170);
-                setDatatypeDistance(85);
-              }
+            onPresetVowl={() => {
+              if (!webglActive && visualizationType === 'vowl') return;
+              switchVisualizationType('vowl');
             }}
-            onSetOntographLayout={setOntographLayoutType}
+            onSetVisualizationType={switchVisualizationType}
+            onSetOntographLayout={(next) => {
+              rememberCurrentView();
+              setOntographLayoutType(next);
+            }}
             onSetAssertionView={setAssertionView}
             onToggleRelationship={toggleRelationshipVisibility}
             onShowAllRelations={showAllRelationshipTypes}
@@ -7041,6 +7143,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                 shownClasses={vowlDegreeShownClasses}
                 totalClasses={classDegrees.size}
                 openToken={vowlDegreeOpenToken}
+                closeToken={vowlDegreeCloseToken}
                 onChange={applyVowlDegree}
               />
             )}
@@ -7085,10 +7188,28 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                 onNodeClick={(id) => {
                   const found = allNodes.find(n => n.id === id);
                   setSelectedNodes(new Set([id]));
-                  if (found) setSelectedNodeInfo(found);
+                  if (found) {
+                    setSelectedNodeInfo(found);
+                    setShowPropertyPanel(true);
+                    if (found.type === 'class') {
+                      setHierarchyRootNode(found);
+                    }
+                  }
+                }}
+                onEdgeClick={(edgeId) => {
+                  setSelectedEdgeId(edgeId);
+                  selectEdgePropertyRef.current({ id: edgeId });
+                }}
+                onStageClick={() => {
+                  setSelectedNodes(new Set());
+                  setSelectedEdgeId(null);
+                  setSelectedNodeInfo(null);
                 }}
                 onNodeRightClick={(id, pos) => {
                   setContextMenu({ visible: true, x: pos.x, y: pos.y, nodeId: id });
+                  const found = allNodes.find(n => n.id === id);
+                  setSelectedNodes(new Set([id]));
+                  if (found) setSelectedNodeInfo(found);
                 }}
                 hasNodeChildren={(id) => nodeRelationsMap.get(id)?.hasChildren ?? false}
                 isNodeExpanded={(id) => expandedNodeIds.has(id)}
@@ -7101,6 +7222,9 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                 dimFocusIds={searchFilterMode === 'dim' && searchFocusIds.size > 0 ? searchFocusIds : null}
                 viewportFitToken={viewportFitToken}
                 searchPanelOpen={showSearch}
+                initialViewState={networkRestoreState}
+                initialFocus={networkFocusRef.current}
+                onFocusChange={(next) => { networkFocusRef.current = next; }}
               />
             )}
             {!webglActive && (
@@ -7645,6 +7769,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             selectedNode={selectedNodeInfo}
             onNodeSelect={(node) => {
               if (node) {
+                zoomFromTreeRef.current = true;
                 setSelectedNodes(new Set([node.id]));
                 setSelectedNodeInfo(node);
 
@@ -7699,6 +7824,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             filters={filters}
             onFilterChange={(newFilters) => setFilters(newFilters)}
             projectId={projectId}
+            draftScope={draftScope}
+            isExternalNode={isExternalNode}
             viewMode={visualizationType}
             showFilterSidebar={showFilters}
             showSettings={showSettings}
@@ -7884,6 +8011,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
               </div>
             </div>
 
+            {!isDialogMinimized && hierarchyNavigatorHeader}
             {!isDialogMinimized && hierarchyNavigatorBody}
             {!isDialogMinimized && (
               <div

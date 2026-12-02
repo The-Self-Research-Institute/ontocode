@@ -20,50 +20,9 @@ import {
 } from 'lucide-react';
 import type { TreeNode } from '../types';
 import { withDraftScope } from '../utils/draftScope';
-
-// Types
-interface DLQueryResult {
-  type: 'class' | 'individual';
-  iri: string;
-  label: string;
-  description?: string;
-}
-
-interface DLQueryResponse {
-  success: boolean;
-  async?: boolean;
-  jobId?: string;
-  status?: string;
-  queuePosition?: number;
-  estimatedWaitTimeMs?: number;
-  query?: string;
-  queryType?: string[];
-  results?: {
-    superclasses?: DLQueryResult[];
-    directSuperclasses?: DLQueryResult[];
-    subclasses?: DLQueryResult[];
-    directSubclasses?: DLQueryResult[];
-    equivalentClasses?: DLQueryResult[];
-    instances?: DLQueryResult[];
-    directInstances?: DLQueryResult[];
-  };
-  executionTime?: number;
-  executionTimeMs?: number;
-  error?: string;
-  downgradedWarning?: string;
-}
-
-interface DLQueryJobUpdate {
-  jobId: string;
-  projectId: string;
-  status: string;
-  queuePosition?: number;
-  estimatedWaitTimeMs?: number;
-  message?: string;
-  executionTimeMs?: number;
-  result?: DLQueryResponse['results'];
-  error?: string;
-}
+import { currentManchesterWord, insertManchesterName, quoteManchesterName } from '../utils/manchesterName';
+import { ResizableAside } from './dashboard-parts/ResizableAside';
+import type { DLQueryResult, DLQueryResponse, DLQueryJobUpdate } from './dlQueryTypes';
 
 const formatDlQueryProgress = (detail: DLQueryJobUpdate): string => {
   const waitSec = detail.estimatedWaitTimeMs
@@ -210,20 +169,13 @@ const generateExampleQueries = (
   objectProperties: { id: string; label: string }[],
   dataProperties: { id: string; label: string }[]
 ) => {
-  // Filter to only use names without spaces (to avoid parsing issues)
-  // Names with spaces require special handling that may not work across all backends
-  const safeClasses = classes
-    .filter(c => !c.id.includes('owl#Thing') && !/[\s]/.test(c.label));
-  
-  const safeObjProps = objectProperties
-    .filter(p => !p.id.includes('owl#top') && !/[\s]/.test(p.label));
-  
-  const safeDataProps = dataProperties
-    .filter(p => !p.id.includes('owl#top') && !/[\s]/.test(p.label));
+  const safeClasses = classes.filter(c => !c.id.includes('owl#Thing') && c.label);
+  const safeObjProps = objectProperties.filter(p => !p.id.includes('owl#top') && p.label);
+  const safeDataProps = dataProperties.filter(p => !p.id.includes('owl#top') && p.label);
 
-  const classNames = safeClasses.slice(0, 5).map(c => c.label);
-  const objPropNames = safeObjProps.slice(0, 3).map(p => p.label);
-  const dataPropNames = safeDataProps.slice(0, 3).map(p => p.label);
+  const classNames = safeClasses.slice(0, 5).map(c => quoteManchesterName(c.label));
+  const objPropNames = safeObjProps.slice(0, 3).map(p => quoteManchesterName(p.label));
+  const dataPropNames = safeDataProps.slice(0, 3).map(p => quoteManchesterName(p.label));
 
   const cls1 = classNames[0] || 'Thing';
   const cls2 = classNames[1] || classNames[0] || 'Thing';
@@ -323,7 +275,7 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
   // Set initial query based on first available class
   const initialQuery = useMemo(() => {
     const firstClass = classes.find(c => !c.id.includes('owl#Thing'));
-    return firstClass?.label || 'Thing';
+    return firstClass?.label ? quoteManchesterName(firstClass.label) : 'Thing';
   }, [classes]);
   
   // State
@@ -349,8 +301,7 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
 
   // Autocomplete suggestions based on current input
   const suggestions = useMemo(() => {
-    const words = query.split(/\s+/);
-    const lastWord = words[words.length - 1]?.toLowerCase() || '';
+    const lastWord = currentManchesterWord(query).toLowerCase();
     
     if (lastWord.length < 2) return [];
     
@@ -625,7 +576,7 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
   return (
     <div className="flex h-full bg-gray-50">
       {/* Left Sidebar - Class Hierarchy */}
-      <aside className="w-72 bg-white border-r border-gray-200 flex flex-col overflow-hidden">
+      <ResizableAside storageKey="dl-query-left" defaultWidth={288} className="bg-white border-r border-gray-200 flex flex-col overflow-hidden">
         <div className="p-3 border-b border-gray-100">
           <h3 className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">Class Hierarchy</h3>
           <div className="relative">
@@ -646,7 +597,7 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
             <div className="p-3 text-xs text-gray-500 text-center">No classes found.</div>
           )}
         </div>
-      </aside>
+      </ResizableAside>
 
       {/* Main Query Area */}
       <main className="flex-1 flex flex-col p-3 overflow-hidden">
@@ -744,12 +695,7 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
                       // the textarea so the click actually lands instead of the dropdown
                       // closing itself out from under the cursor.
                       onMouseDown={e => e.preventDefault()}
-                      onClick={() => {
-                        // Replace last word with suggestion
-                        const words = query.split(/\s+/);
-                        words[words.length - 1] = suggestion.value;
-                        setQuery(words.join(' ') + ' ');
-                      }}
+                      onClick={() => setQuery(insertManchesterName(query, suggestion.value, suggestion.type === 'keyword'))}
                       className="w-full px-3 py-2 text-left text-sm hover-overlay flex items-center justify-between transition-colors"
                     >
                       <span className="font-mono text-gray-800">{suggestion.value}</span>
@@ -912,7 +858,7 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
       </main>
       
       {/* Right Sidebar - Query Options & Examples */}
-      <aside className="w-72 bg-white border-l border-gray-200 flex flex-col overflow-hidden">
+      <ResizableAside storageKey="dl-query-right" side="right" defaultWidth={288} className="bg-white border-l border-gray-200 flex flex-col overflow-hidden">
         {/* Query Type Selection */}
         <div className="p-3 border-b border-gray-100">
           <h3 className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">Query For</h3>
@@ -993,7 +939,7 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
             </div>
           </div>
         </div>
-      </aside>
+      </ResizableAside>
       
       {/* Add to Ontology Dialog */}
       {showAddDialog && (

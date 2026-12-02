@@ -1,14 +1,17 @@
 import React, { useState } from 'react';
-import { computeEntityIriPreview } from '../../utils/entityIri';
+import { computeEntityIriPreview, isFullIriString, type EntityIriPreferences } from '../../utils/entityIri';
+import { extractLocalName } from '../../utils/draftChangeHelpers';
 import { IriPreviewField } from './IriPreviewField';
+import { NewEntityAnnotationFields } from './NewEntityAnnotationFields';
 import { CreateButton } from './CreateButton';
 
 interface CreateIndividualModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onCreate: (name: string) => void;
+  onCreate: (name: string, computedIri: string) => void;
   /** Ontology base IRI, used to compute the live IRI preview (matches backend's {ontologyIri}#{name} convention). */
   ontologyIri?: string;
+  iriPreferences?: EntityIriPreferences;
   /** Every existing individual IRI, used to block duplicate creation before it reaches the backend. */
   existingIris?: string[];
 }
@@ -18,6 +21,7 @@ const CreateIndividualModal: React.FC<CreateIndividualModalProps> = ({
   onClose,
   onCreate,
   ontologyIri,
+  iriPreferences,
   existingIris = [],
 }) => {
   const [name, setName] = useState('');
@@ -28,11 +32,12 @@ const CreateIndividualModal: React.FC<CreateIndividualModalProps> = ({
     ontologyIri,
     name,
     existingIris,
+    iriPreferences,
   );
 
   const handleCreate = () => {
     if (canCreate) {
-      onCreate(trimmedName);
+      onCreate(isFullIriString(trimmedName) ? extractLocalName(trimmedName) : trimmedName, computedIri);
       setName('');
       onClose();
     }
@@ -70,6 +75,7 @@ const CreateIndividualModal: React.FC<CreateIndividualModalProps> = ({
             isDuplicate={isDuplicate}
             placeholder="(auto-generated from ontology IRI + name, or paste a full IRI above)"
           />
+          <NewEntityAnnotationFields iri={computedIri} />
           <p className="text-[11px] text-gray-500">
             Tip: You can add types, property assertions, and same/different-individual relationships after creation in the entity editor.
           </p>

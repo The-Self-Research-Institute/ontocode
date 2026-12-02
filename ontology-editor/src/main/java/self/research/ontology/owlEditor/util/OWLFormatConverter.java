@@ -52,6 +52,10 @@ public class OWLFormatConverter {
         return manager;
     }
 
+    public static OWLOntologyManager createManagerWithAllowedImports() {
+        return self.research.ontology.common.owl.OntologyImports.manager();
+    }
+
     public static void blockRemoteImports(OWLOntologyManager manager) {
         manager.addIRIMapper(iri -> {
             String s = iri.toString();
@@ -72,7 +76,7 @@ public class OWLFormatConverter {
             OWLOntologyManager manager = createManagerWithSilentImports();
             
             // Try to load and detect format
-            OWLOntology ontology = manager.loadOntologyFromOntologyDocument(filePath.toFile());
+            OWLOntology ontology = manager.loadOntologyFromOntologyDocument(SharedFileDocumentSource.of(filePath));
             OWLDocumentFormat format = manager.getOntologyFormat(ontology);
             
             if (format == null) {
@@ -143,7 +147,7 @@ public class OWLFormatConverter {
         try {
             ontology = CompletableFuture.supplyAsync(() -> {
                 try {
-                    return manager.loadOntologyFromOntologyDocument(fileToLoad.toFile());
+                    return manager.loadOntologyFromOntologyDocument(SharedFileDocumentSource.of(fileToLoad));
                 } catch (OWLOntologyCreationException e) {
                     throw new java.util.concurrent.CompletionException(e);
                 }
@@ -384,12 +388,12 @@ public class OWLFormatConverter {
         return filePath;
     }
 
-    /**
-     * Sanitize a file on disk by stripping any binary garbage bytes before the actual content.
-     * Overwrites the file in place if garbage is found.
-     * Safe to call on any file - returns immediately if the file is already clean.
-     */
+    /** Strips junk bytes before the content, in place; with keepCleanRdfXml a file the Fuseki parser accepts is left as it is. */
     public static void sanitizeFileOnDisk(Path filePath) throws IOException {
+        sanitizeFileOnDisk(filePath, false);
+    }
+
+    public static void sanitizeFileOnDisk(Path filePath, boolean keepCleanRdfXml) throws IOException {
         long fileSize = Files.size(filePath);
         long fileSizeMB = fileSize / (1024 * 1024);
         boolean isLargeFile = fileSize > 50 * 1024 * 1024; // >50MB
@@ -400,20 +404,18 @@ public class OWLFormatConverter {
 
         Path stripped = stripBinaryPrefix(filePath);
         if (!stripped.equals(filePath)) {
-            // Stripped file was created - replace original with it
-            Files.move(stripped, filePath, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            AtomicFiles.replaceOrDiscard(stripped, filePath);
             log.info("Sanitized file in place: {}", filePath.getFileName());
         }
         
+        if (!isLargeFile && keepCleanRdfXml && RdfXmlStrictCheck.parses(filePath)) {
+            return;
+        }
         if (!isLargeFile) {
-            // Full sanitization for small files (<50MB)
             fixMalformedRdfXml(filePath);
             sanitizeNTriplesIRIs(filePath);
             reserializeWithOwlApi(filePath);
         } else {
-            // Large files: prefix strip only. Whole-file RDF/XML fixup and OWL API
-            // re-serialization load the entire ontology into memory; streaming GraphDB
-            // import handles RDF/XML directly, with OWL API fallback on structural errors.
             log.info("[PERFORMANCE] Large file sanitization complete (prefix check only; skipped RDF/XML fixup and OWL API re-serialization)");
         }
     }
@@ -457,7 +459,7 @@ public class OWLFormatConverter {
 
         if (!content.equals(original)) {
             log.info("Fixed malformed RDF/XML structure in: {}", filePath.getFileName());
-            Files.writeString(filePath, content);
+            AtomicFiles.writeString(filePath, content);
         }
     }
 
@@ -899,7 +901,7 @@ public class OWLFormatConverter {
             try {
                 ontology = CompletableFuture.supplyAsync(() -> {
                     try {
-                        return manager.loadOntologyFromOntologyDocument(filePath.toFile());
+                        return MissingImportStandIns.load(manager, filePath);
                     } catch (OWLOntologyCreationException e) {
                         throw new java.util.concurrent.CompletionException(e);
                     }
@@ -914,14 +916,12 @@ public class OWLFormatConverter {
                 return;
             }
             log.info("OWL API loaded ontology: {} axioms", ontology.getAxiomCount());
-            
-            // Get original format and prefixes
+            if (MissingImportStandIns.hasErrorPlaceholders(ontology)) {
+                log.warn("OWL API could not resolve some class expressions in {} (a skipped import is likely needed) — keeping the original file unchanged", filePath.getFileName());
+                return;
+            }
             OWLDocumentFormat originalFormat = manager.getOntologyFormat(ontology);
-            
-            // Create clean RDF/XML format
             RDFXMLDocumentFormat rdfXmlFormat = new RDFXMLDocumentFormat();
-            
-            // Copy existing prefixes
             if (originalFormat != null && originalFormat.isPrefixOWLDocumentFormat()) {
                 PrefixDocumentFormat prefixFormat = originalFormat.asPrefixOWLDocumentFormat();
                 prefixFormat.getPrefixName2PrefixMap().forEach(rdfXmlFormat::setPrefix);
@@ -935,7 +935,7 @@ public class OWLFormatConverter {
             try (OutputStream out = Files.newOutputStream(tempOut)) {
                 saveOntologyLargeStack(manager, ontology, rdfXmlFormat, out);
             }
-            Files.move(tempOut, filePath, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            AtomicFiles.replace(tempOut, filePath);
 
             log.info("Successfully re-serialized file as clean RDF/XML: {}", filePath.getFileName());
 
@@ -1114,7 +1114,7 @@ public class OWLFormatConverter {
         }
         
         if (fixedCount > 0) {
-            Files.move(tempFile, filePath, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            AtomicFiles.replaceOrDiscard(tempFile, filePath);
             log.info("✓ Sanitized {} IRIs with encoding issues in: {}", fixedCount, filePath.getFileName());
         } else {
             Files.deleteIfExists(tempFile);

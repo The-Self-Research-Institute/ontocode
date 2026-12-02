@@ -1,5 +1,6 @@
 package self.research.ontology.owlEditor.storage;
 
+import self.research.ontology.owlEditor.util.OWLFormatConverter;
 import org.eclipse.rdf4j.query.*;
 import org.eclipse.rdf4j.query.resultio.text.tsv.SPARQLResultsTSVWriter;
 import org.eclipse.rdf4j.repository.Repository;
@@ -8,7 +9,6 @@ import org.eclipse.rdf4j.repository.sparql.SPARQLRepository;
 import org.eclipse.rdf4j.rio.RDFFormat;
 import org.eclipse.rdf4j.rio.RDFWriter;
 import org.eclipse.rdf4j.rio.Rio;
-import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.model.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -99,7 +99,7 @@ public class SparqlStorage implements OntologyStorage {
                 throw new StorageException("Ontology not found: " + ontologyId);
             }
 
-            OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+            OWLOntologyManager manager = OWLFormatConverter.createManagerWithAllowedImports();
             OWLOntology ontology = manager.loadOntologyFromOntologyDocument(
                 new ByteArrayInputStream(baos.toByteArray()));
 
@@ -303,7 +303,7 @@ public class SparqlStorage implements OntologyStorage {
             throws StorageException {
         try {
 
-            OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+            OWLOntologyManager manager = OWLFormatConverter.createManagerWithAllowedImports();
             OWLOntology ontology = manager.loadOntologyFromOntologyDocument(inputStream);
 
             return store(ontology, ontologyId, metadata);

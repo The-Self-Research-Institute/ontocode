@@ -21,6 +21,8 @@ public class ExecutionResponse {
     private boolean truncated;
     private List<self.research.ontology.swrl.model.SkippedRule> skippedRules = new ArrayList<>();
     private String completion = "completed";
+    private List<String> limitations = List.of();
+    private java.util.Map<String, Object> ruleSummary;
 
     public ExecutionResponse() {}
 
@@ -73,6 +75,12 @@ public class ExecutionResponse {
     public void setTruncated(boolean truncated) { this.truncated = truncated; }
     public List<self.research.ontology.swrl.model.SkippedRule> getSkippedRules() { return skippedRules; }
     public void setSkippedRules(List<self.research.ontology.swrl.model.SkippedRule> skippedRules) { this.skippedRules = skippedRules; }
+
+    public List<String> getLimitations() { return limitations; }
+    public void setLimitations(List<String> limitations) { this.limitations = limitations; }
+
+    public java.util.Map<String, Object> getRuleSummary() { return ruleSummary; }
+    public void setRuleSummary(java.util.Map<String, Object> ruleSummary) { this.ruleSummary = ruleSummary; }
 
     public String getCompletion() { return completion; }
     public void setCompletion(String completion) { this.completion = completion; }

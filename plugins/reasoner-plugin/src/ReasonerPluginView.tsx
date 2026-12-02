@@ -370,7 +370,6 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
   const [tooltipPosition, setTooltipPosition] = useState<{ x: number; y: number } | null>(null);
   const [explanations, setExplanations] = useState<Map<string, ExplanationData>>(new Map());
   const [showSettings, setShowSettings] = useState(false);
-  const [showConfigureDialog, setShowConfigureDialog] = useState(false);
   const [showExplainDialog, setShowExplainDialog] = useState(false);
   const [justificationMode, setJustificationMode] = useState<'regular' | 'laconic'>('regular');
   const [justificationLimitMode, setJustificationLimitMode] = useState<'all' | 'limit'>('limit');
@@ -450,9 +449,6 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
   const [stats, setStats] = useState<any>(null);
   const [selectedClassIri, setSelectedClassIri] = useState<string | null>(null);
   
-  const [timeoutSeconds, setTimeoutSeconds] = useState(60);
-  const [incrementalReasoning, setIncrementalReasoning] = useState(false);
-  const [cacheResults, setCacheResults] = useState(true);
   const [showAdvancedSettings, setShowAdvancedSettings] = useState(false);
   const [exportFormat, setExportFormat] = useState<'json' | 'csv'>('json');
   
@@ -499,9 +495,6 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
     if (savedSettings) {
       try {
         const settings = JSON.parse(savedSettings);
-        if (settings.timeoutSeconds !== undefined) setTimeoutSeconds(settings.timeoutSeconds);
-        if (settings.incrementalReasoning !== undefined) setIncrementalReasoning(settings.incrementalReasoning);
-        if (settings.cacheResults !== undefined) setCacheResults(settings.cacheResults);
         if (settings.exportFormat !== undefined) setExportFormat(settings.exportFormat);
       } catch (error) {
         console.error('Failed to load reasoner settings:', error);
@@ -1261,7 +1254,7 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
     stats?.reasoningTime ||
     null;
 
-  const exportToJSON = () => {
+  const buildJsonExport = () => {
     const exportData = {
       projectId,
       reasoner: selectedReasoner,
@@ -1277,8 +1270,11 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
       unsatisfiableClasses,
       equivalentClasses: reasonerResults?.equivalentClasses || []
     };
+    return JSON.stringify(exportData, null, 2);
+  };
 
-    const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+  const exportToJSON = () => {
+    const blob = new Blob([buildJsonExport()], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -1287,7 +1283,7 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  const exportToCSV = () => {
+  const buildCsvExport = () => {
     let csv = 'Type,IRI,Label,Depth,Parent\n';
     
     const addNodes = (nodes: any[], type: string) => {
@@ -1314,8 +1310,11 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
     rows.forEach(row => {
       csv += row.map((field: any) => `"${field}"`).join(',') + '\n';
     });
+    return csv;
+  };
 
-    const blob = new Blob([csv], { type: 'text/csv' });
+  const exportToCSV = () => {
+    const blob = new Blob([buildCsvExport()], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -1325,14 +1324,7 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
   };
 
   const copyToClipboard = async () => {
-    const text = JSON.stringify({
-      isConsistent,
-      classCount: actualClassCount,
-      objectPropertyCount: actualObjectPropertyCount,
-      dataPropertyCount: actualDataPropertyCount,
-      unsatisfiableClasses: unsatisfiableClasses.length,
-      reasoningTime
-    }, null, 2);
+    const text = exportFormat === 'csv' ? buildCsvExport() : buildJsonExport();
 
     try {
       await navigator.clipboard.writeText(text);
@@ -1485,16 +1477,6 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
           </span>
         </div>
 
-        <button
-          className={`px-3 py-1.5 text-xs font-medium border rounded ${
-            isDark ? 'bg-gray-700 border-gray-600 hover:bg-gray-600' : 'bg-white border-gray-300 hover:bg-gray-50'
-          }`}
-          title="Configure reasoner"
-          onClick={() => setShowConfigureDialog(true)}
-        >
-          <Settings size={14} />
-        </button>
-
         <div className="relative group">
           <button
             className={`px-3 py-1.5 text-xs font-medium border rounded flex items-center gap-1.5 ${
@@ -1540,7 +1522,7 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
                 }`}
               >
                 <Copy size={14} />
-                Copy to Clipboard
+                Copy to Clipboard ({exportFormat.toUpperCase()})
               </button>
             </div>
           )}
@@ -1557,18 +1539,16 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
           Advanced
         </button>
 
-        {cacheResults && (
-          <button
-            className={`px-3 py-1.5 text-xs font-medium border rounded flex items-center gap-1.5 ${
-              isDark ? 'bg-gray-700 border-gray-600 hover:bg-red-600' : 'bg-white border-gray-300 hover:bg-red-50'
-            }`}
-            onClick={clearCache}
-            title="Clear reasoner cache"
-          >
-            <Trash2 size={14} />
-            Clear Cache
-          </button>
-        )}
+        <button
+          className={`px-3 py-1.5 text-xs font-medium border rounded flex items-center gap-1.5 ${
+            isDark ? 'bg-gray-700 border-gray-600 hover:bg-red-600' : 'bg-white border-gray-300 hover:bg-red-50'
+          }`}
+          onClick={clearCache}
+          title="Clear reasoner cache"
+        >
+          <Trash2 size={14} />
+          Clear Cache
+        </button>
       </div>
 
       {reasonerAdvice && (
@@ -1600,7 +1580,7 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
               <h3 className={`text-lg font-semibold ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>No Reasoner Running</h3>
               <p className={`text-sm max-w-md ${isDark ? 'text-gray-500' : 'text-gray-500'}`}>
                 Click <strong>Start</strong> to begin reasoning over the ontology.<br />
-                Select a reasoner from the dropdown menu above.
+                Select a reasoner from the dropdown menu above. To run selected SWRL rules or inspect individual rule results, open the SWRL tab.
               </p>
             </div>
             {(consistencyData || displayStats) && (
@@ -2482,66 +2462,6 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
             <div className="px-6 py-4 space-y-4">
               <div>
                 <label className={`block text-sm font-medium mb-2 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>
-                  Reasoning Timeout (seconds): {timeoutSeconds}
-                </label>
-                <input
-                  type="range"
-                  min="5"
-                  max="300"
-                  value={timeoutSeconds}
-                  onChange={(e) => setTimeoutSeconds(Number(e.target.value))}
-                  className="w-full"
-                />
-                <div className="flex justify-between text-xs text-gray-500 mt-1">
-                  <span>5s</span>
-                  <span>300s (5min)</span>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <label className={`text-sm font-medium ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>
-                  Incremental Reasoning
-                </label>
-                <button
-                  onClick={() => setIncrementalReasoning(!incrementalReasoning)}
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                    incrementalReasoning ? 'bg-blue-600' : 'bg-gray-300'
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                      incrementalReasoning ? 'translate-x-6' : 'translate-x-1'
-                    }`}
-                  />
-                </button>
-              </div>
-              <p className={`text-xs ${isDark ? 'text-gray-500' : 'text-gray-600'}`}>
-                Only recompute changed parts of the ontology
-              </p>
-
-              <div className="flex items-center justify-between">
-                <label className={`text-sm font-medium ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>
-                  Cache Results
-                </label>
-                <button
-                  onClick={() => setCacheResults(!cacheResults)}
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                    cacheResults ? 'bg-blue-600' : 'bg-gray-300'
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                      cacheResults ? 'translate-x-6' : 'translate-x-1'
-                    }`}
-                  />
-                </button>
-              </div>
-              <p className={`text-xs ${isDark ? 'text-gray-500' : 'text-gray-600'}`}>
-                Cache reasoning results for faster subsequent queries
-              </p>
-
-              <div>
-                <label className={`block text-sm font-medium mb-2 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>
                   Default Export Format
                 </label>
                 <select
@@ -2569,9 +2489,6 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
               <button 
                 onClick={() => {
                   localStorage.setItem('reasonerSettings', JSON.stringify({
-                    timeoutSeconds,
-                    incrementalReasoning,
-                    cacheResults,
                     exportFormat
                   }));
                   setShowAdvancedSettings(false);

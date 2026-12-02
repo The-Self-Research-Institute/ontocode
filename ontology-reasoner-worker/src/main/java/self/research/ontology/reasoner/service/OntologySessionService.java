@@ -1,6 +1,6 @@
 package self.research.ontology.reasoner.service;
 
-import org.semanticweb.owlapi.apibinding.OWLManager;
+import self.research.ontology.common.owl.OntologyImports;
 import org.semanticweb.owlapi.formats.NTriplesDocumentFormat;
 import org.semanticweb.owlapi.io.StreamDocumentSource;
 import org.semanticweb.owlapi.model.AxiomType;
@@ -153,7 +153,7 @@ public class OntologySessionService {
             }
         }
 
-        OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+        OWLOntologyManager manager = tolerantManager();
         OWLOntology ontology = loadOntology(projectId, userId, manager);
         log.info("Loaded ontology for {} ({} axioms, userId={}, reasoner={})",
                 projectId, ontology.getAxiomCount(), userId, effectiveType);
@@ -204,7 +204,7 @@ public class OntologySessionService {
                     ontologyCache.endUse(cached.get());
                 }
             }
-            OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+            OWLOntologyManager manager = tolerantManager();
             OWLOntology ontology = loadOntology(projectId, null, manager);
             ontologyCache.putAndBeginUse(projectId, revision, tripleCount, manager, ontology);
             try {
@@ -229,6 +229,7 @@ public class OntologySessionService {
                                           String downgradedWarning, boolean fromCache, OntologyCache cache,
                                           long revision, boolean snapshot, long tripleCount,
                                           String projectId, String userId) {
+        downgradedWarning = OntologyImports.withSkippedNote(downgradedWarning, ontology.getOWLOntologyManager());
         PreparedOntology prepared = null;
         if (type == ReasonerType.HERMIT) {
             prepared = prepareRules(ontology, revision, tripleCount);
@@ -287,7 +288,7 @@ public class OntologySessionService {
 
     static OWLOntology propertyHierarchyInput(OWLOntology source) {
         try {
-            OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+            OWLOntologyManager manager = tolerantManager();
             OWLOntology target = manager.createOntology();
             manager.addAxioms(target, source.getAxioms().stream()
                     .filter(axiom -> axiom.isOfType(AxiomType.DECLARATION, AxiomType.OBJECT_PROPERTY_DOMAIN,
@@ -351,7 +352,7 @@ public class OntologySessionService {
     }
 
     public OWLOntology loadForParse(String projectId, String userId) {
-        OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+        OWLOntologyManager manager = tolerantManager();
         return editorClient.loadOntologyStream(projectId, userId, in -> {
             try {
                 StreamDocumentSource source = new StreamDocumentSource(
@@ -451,4 +452,8 @@ public class OntologySessionService {
             }
         }
     }
+    private static OWLOntologyManager tolerantManager() {
+        return OntologyImports.manager();
+    }
+
 }

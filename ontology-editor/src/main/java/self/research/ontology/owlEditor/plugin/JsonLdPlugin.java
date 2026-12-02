@@ -1,6 +1,6 @@
 package self.research.ontology.owlEditor.plugin;
 
-import org.semanticweb.owlapi.apibinding.OWLManager;
+import self.research.ontology.owlEditor.util.OWLFormatConverter;
 import org.semanticweb.owlapi.formats.RDFJsonLDDocumentFormat;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.OWLOntologyManager;
@@ -88,7 +88,7 @@ public class JsonLdPlugin implements ImportExportPlugin {
     @Override
     public OWLOntology importOntology(InputStream input) throws PluginException {
         try {
-            OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+            OWLOntologyManager manager = OWLFormatConverter.createManagerWithAllowedImports();
             OWLOntology ontology = manager.loadOntologyFromOntologyDocument(input);
             log.info("Imported ontology from JSON-LD format");
             return ontology;

@@ -13,6 +13,7 @@ import {
 import { MIN_RESULTS_HEIGHT, nextResultsHeight } from './resultsHeight';
 import type { ResultsMeta, ResultsSort } from './resultsPaging';
 import { buildExportTable, toCsv, toTsv, buildJsonBindings } from './exportColumns';
+import { HostAside } from './hostAside';
 import {
   COMPUTING_TEXT, INCLUDED_ITEMS, NOT_INCLUDED_ITEMS, buildRequestBody, canRefresh, countsText, effectiveMode, infoLine,
   loadMode, mapConflict, needsCompute, partialMessages, saveMode, statusUrl, switchState, usedInferred
@@ -618,7 +619,7 @@ export const SparqlQueryEditor: React.FC<SparqlQueryEditorProps> = ({
       </header>
 
       <div ref={mainAreaRef} className="flex flex-1 overflow-hidden">
-        <aside className="w-72 bg-theme-surface border-r border-default flex flex-col">
+        <HostAside storageKey="sparql-queries" defaultWidth={288} className="bg-theme-surface border-r border-default flex flex-col">
           <div className="p-2 border-b border-default">
             <button
               onClick={handleNewQuery}
@@ -673,7 +674,7 @@ export const SparqlQueryEditor: React.FC<SparqlQueryEditorProps> = ({
               ))
             )}
           </div>
-        </aside>
+        </HostAside>
 
         <main className="flex-1 flex flex-col overflow-hidden min-h-0">
           <div className="flex border-b" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface-1)' }}>

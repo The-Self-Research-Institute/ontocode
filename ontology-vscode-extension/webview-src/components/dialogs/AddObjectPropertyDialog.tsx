@@ -1,17 +1,20 @@
 import React, { useState } from 'react';
-import { computeEntityIriPreview } from '../../utils/entityIri';
+import { computeEntityIriPreview, type EntityIriPreferences } from '../../utils/entityIri';
 import { IriPreviewField } from './IriPreviewField';
+import { NewEntityAnnotationFields } from './NewEntityAnnotationFields';
+import { useEntityPreferenceValues } from '../../contexts/EntityPreferencesContext';
 import { CreateButton } from './CreateButton';
 
 interface AddObjectPropertyDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  onCreate: (name: string) => void;
+  onCreate: (name: string, computedIri: string) => void;
   type: 'subproperty' | 'sibling' | 'root';
   parentLabel: string;
   propertyType?: 'object' | 'data' | 'annotation';
   /** Ontology base IRI, used to compute the live IRI preview (matches backend's {ontologyIri}#{name} convention). */
   ontologyIri?: string;
+  iriPreferences?: EntityIriPreferences;
   /** Every existing IRI for this property type, used to block duplicate creation before it reaches the backend. */
   existingIris?: string[];
 }
@@ -24,9 +27,12 @@ const AddObjectPropertyDialog: React.FC<AddObjectPropertyDialogProps> = ({
   parentLabel,
   propertyType = 'object',
   ontologyIri,
+  iriPreferences,
   existingIris = [],
 }) => {
+  const showParent = useEntityPreferenceValues().showParentInDialog;
   const [name, setName] = useState('');
+  const [iriOverride, setIriOverride] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
@@ -34,13 +40,20 @@ const AddObjectPropertyDialog: React.FC<AddObjectPropertyDialogProps> = ({
     ontologyIri,
     name,
     existingIris,
+    iriPreferences,
+    iriOverride,
   );
+
+  const handleClose = () => {
+    setName('');
+    setIriOverride(null);
+    onClose();
+  };
 
   const handleCreate = () => {
     if (canCreate) {
-      onCreate(trimmedName);
-      setName('');
-      onClose();
+      onCreate(trimmedName, computedIri);
+      handleClose();
     }
   };
 
@@ -48,11 +61,6 @@ const AddObjectPropertyDialog: React.FC<AddObjectPropertyDialogProps> = ({
     if (e.key === 'Enter') {
       handleCreate();
     }
-  };
-
-  const handleClose = () => {
-    setName('');
-    onClose();
   };
 
   const getTitle = () => {
@@ -75,13 +83,13 @@ const AddObjectPropertyDialog: React.FC<AddObjectPropertyDialogProps> = ({
           {getTitle()}
         </h3>
         <div className="space-y-4 text-sm">
-          <div className="bg-blue-50 border border-blue-100 rounded-lg p-3">
+          {showParent && (<div className="bg-blue-50 border border-blue-100 rounded-lg p-3">
             <p className="text-xs uppercase tracking-wide text-blue-700 font-semibold mb-1">Parent property</p>
             <p className="text-sm font-mono text-blue-900">{parentLabel}</p>
             <p className="text-[11px] text-blue-700 mt-1">
               New properties inherit placement from their parent in the hierarchy.
             </p>
-          </div>
+          </div>)}
           <div>
             <label className="font-medium text-black block mb-2">Property Name</label>
             <input
@@ -96,9 +104,11 @@ const AddObjectPropertyDialog: React.FC<AddObjectPropertyDialogProps> = ({
           </div>
           <IriPreviewField
             computedIri={computedIri}
+            onChangeIri={setIriOverride}
             isDuplicate={isDuplicate}
             placeholder="(auto-generated from ontology IRI + property name)"
           />
+          <NewEntityAnnotationFields iri={computedIri} />
           <p className="text-[11px] text-gray-500">
             Tip: Keep names short and descriptive. You can edit domain/range and characteristics after creation.
           </p>

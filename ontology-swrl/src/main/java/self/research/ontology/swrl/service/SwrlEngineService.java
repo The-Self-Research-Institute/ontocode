@@ -683,7 +683,6 @@ public class SwrlEngineService {
         logger.info("Executing {} enabled rules for project: {}", enabledRules.size(), projectId);
         engineLog.info("[EXECUTE] {} rules to execute project={}", enabledRules.size(), projectId);
 
-        // ✅ FIXED: Execute with timeout
         Set<OWLAxiom> assertedBefore = InferredAxiomPresenter.assertionsOf(ontology);
         Inferred inferred = inferKeepingGoodRules(projectId, ontology, engine, enabledRules);
         Set<OWLAxiom> inferredAxioms = inferred.axioms();
@@ -710,7 +709,6 @@ public class SwrlEngineService {
                 "projectId", projectId).increment(inferredAxioms.size());
         }
 
-        // Extract executed rule names
         List<String> executedRuleNames = enabledRules.stream()
             .map(OntologyRules.Entry::name)
             .collect(Collectors.toList());
@@ -728,6 +726,7 @@ public class SwrlEngineService {
         applyPresentation(result, presented);
         result.setCompletion(skipped.isEmpty() ? "completed" : "completed_with_warnings");
         result.setExecutionMode("all");
+        TolerantOntologyLoading.noteSkippedImports(result, ontology);
         result.setStamp(new self.research.ontology.common.preview.PreviewStamp(
                 draftUserId == null ? fetched.ontologyRevision() : null,
                 draftUserId != null ? fetched.draftVersion() : null,
@@ -746,11 +745,16 @@ public class SwrlEngineService {
      */
     @CacheEvict(value = "executionResults", key = "#projectId")
     public ExecutionResult executeSelectedRules(String projectId, List<String> ruleIds) {
+        return executeSelectedRules(projectId, ruleIds, null);
+    }
+
+    @CacheEvict(value = "executionResults", key = "#projectId")
+    public ExecutionResult executeSelectedRules(String projectId, List<String> ruleIds, String draftUserId) {
         Timer.Sample sample = meterRegistry != null ? Timer.start(meterRegistry) : null;
         long startTime = System.currentTimeMillis();
 
         try {
-            return admitted(() -> runSelectedRules(projectId, ruleIds, startTime, sample));
+            return admitted(() -> runSelectedRules(projectId, ruleIds, draftUserId, startTime, sample));
 
         } catch (TimeoutException e) {
             logger.error("Selected rules execution timed out for project: {}", projectId);
@@ -767,9 +771,11 @@ public class SwrlEngineService {
         }
     }
 
-    private ExecutionResult runSelectedRules(String projectId, List<String> ruleIds, long startTime, Timer.Sample sample) throws Exception {
-        OWLOntology ontology = ontologyClient.fetchOntology(projectId);
+    private ExecutionResult runSelectedRules(String projectId, List<String> ruleIds, String draftUserId,
+                                             long startTime, Timer.Sample sample) throws Exception {
+        OWLOntology ontology = fetch(projectId, draftUserId);
         ensureNamespacePrefixes(projectId, ontology);
+        PropertyChainFacts.Outcome chainFacts = PropertyChainFacts.materialize(ontology);
         Set<String> requested = new LinkedHashSet<>(ruleIds);
         List<OntologyRules.Entry> entries = OntologyRules.prepare(ontology,
                 entry -> entry.enabled() && (requested.contains(entry.id()) || requested.contains(entry.name())), true);
@@ -808,7 +814,6 @@ public class SwrlEngineService {
 
         logger.info("Executing {} selected rules for project: {}", selectedRules.size(), projectId);
 
-        // Execute with timeout
         Set<OWLAxiom> assertedBefore = InferredAxiomPresenter.assertionsOf(ontology);
         Inferred inferred = inferKeepingGoodRules(projectId, ontology, engine, selectedRules);
         Set<OWLAxiom> inferredAxioms = inferred.axioms();
@@ -830,7 +835,6 @@ public class SwrlEngineService {
                 .register(meterRegistry));
         }
 
-        // Extract executed rule names
         List<String> executedRuleNames = selectedRules.stream()
             .map(OntologyRules.Entry::name)
             .collect(Collectors.toList());
@@ -848,6 +852,9 @@ public class SwrlEngineService {
         applyPresentation(result, presented);
         result.setCompletion(skipped.isEmpty() ? "completed" : "completed_with_warnings");
         result.setExecutionMode("selected");
+        SelectedRuleAttribution.apply(result, engine, selectedRules, assertedBefore, inferredAxioms, presented.ordered(), presented.conclusions());
+        chainFacts.describe(result);
+        TolerantOntologyLoading.noteSkippedImports(result, ontology);
         return result;
     }
 
@@ -1359,7 +1366,7 @@ public class SwrlEngineService {
     public ExecutionResult testSingleRule(String projectId, String ruleText) {
         long startTime = System.currentTimeMillis();
         try {
-            return admitted(() -> runSingleRule(projectId, ruleText, startTime));
+            return admitted(() -> runSingleRule(projectId, ruleText, null, startTime));
         } catch (SwrlBusyException e) {
             throw e;
         } catch (TimeoutException e) {
@@ -1374,16 +1381,17 @@ public class SwrlEngineService {
         }
     }
 
-    private ExecutionResult runSingleRule(String projectId, String ruleText, long startTime) throws Exception {
+    private ExecutionResult runSingleRule(String projectId, String ruleText, String draftUserId, long startTime) throws Exception {
         Timer.Sample sample = meterRegistry != null ? Timer.start(meterRegistry) : null;
-        ValidationResult validation = validate(projectId, ruleText, null, null, false);
+        ValidationResult validation = validate(projectId, ruleText, draftUserId, null, false);
         if (!validation.isValid()) {
             return new ExecutionResult(false, 0, 0, Collections.emptyList(),
                     validation.getErrorMessage());
         }
 
-        OWLOntology ontology = ontologyClient.fetchOntology(projectId);
+        OWLOntology ontology = fetch(projectId, draftUserId);
         ensureNamespacePrefixes(projectId, ontology);
+        PropertyChainFacts.Outcome chainFacts = PropertyChainFacts.materialize(ontology);
         OntologyRules.removeAll(ontology);
         SWRLRuleEngine engine = BuiltInLibraries.createRuleEngine(ontology);
 
@@ -1415,13 +1423,18 @@ public class SwrlEngineService {
         result.setOmittedTrivialCount(0);
         result.setTruncated(truncated);
         result.setExecutionMode("test");
+        chainFacts.describe(result);
         return result;
     }
 
     public ExecutionResult testSingleRuleById(String projectId, String ruleId) throws Exception {
+        return testSingleRuleById(projectId, ruleId, null);
+    }
+
+    public ExecutionResult testSingleRuleById(String projectId, String ruleId, String draftUserId) throws Exception {
         long startTime = System.currentTimeMillis();
         try {
-            return admitted(() -> runSingleRuleById(projectId, ruleId, startTime));
+            return admitted(() -> runSingleRuleById(projectId, ruleId, draftUserId, startTime));
         } catch (TimeoutException e) {
             return failure("timeout", "Execution timed out after " + taskBudgetSeconds() + " seconds");
         } catch (OntologyTooLargeException e) {
@@ -1429,9 +1442,9 @@ public class SwrlEngineService {
         }
     }
 
-    private ExecutionResult runSingleRuleById(String projectId, String ruleId, long startTime) throws Exception {
+    private ExecutionResult runSingleRuleById(String projectId, String ruleId, String draftUserId, long startTime) throws Exception {
         OntologyRules.Entry found = null;
-        for (OntologyRules.Entry entry : listEntries(projectId, null)) {
+        for (OntologyRules.Entry entry : listEntries(projectId, draftUserId)) {
             if (entry.id().equals(ruleId)) {
                 found = entry;
                 break;
@@ -1440,7 +1453,7 @@ public class SwrlEngineService {
         if (found == null) {
             throw new IllegalArgumentException("Rule not found: " + ruleId);
         }
-        ExecutionResult result = runSingleRule(projectId, found.ruleText(), startTime);
+        ExecutionResult result = runSingleRule(projectId, found.ruleText(), draftUserId, startTime);
         result.setExecutedRuleNames(List.of(found.name()));
         result.setExecutedRuleIds(List.of(found.id()));
         return result;
@@ -1450,6 +1463,11 @@ public class SwrlEngineService {
      * Execute a SQWRL query and return tabular results
      */
     public SqwrlQueryResult executeSqwrlQuery(String projectId, String queryText, String queryName, Integer maxResults) {
+        return executeSqwrlQuery(projectId, queryText, queryName, maxResults, null);
+    }
+
+    public SqwrlQueryResult executeSqwrlQuery(String projectId, String queryText, String queryName, Integer maxResults,
+                                              String draftUserId) {
         long startTime = System.currentTimeMillis();
         
         if (queryName == null || queryName.isBlank()) {
@@ -1463,7 +1481,7 @@ public class SwrlEngineService {
             final String runName = queryName;
             SqwrlRun run;
             try {
-                run = admitted(() -> runSqwrl(projectId, queryText, runName, limit));
+                run = admitted(() -> runSqwrl(projectId, draftUserId, queryText, runName, limit));
             } catch (TimeoutException e) {
                 logger.error("SQWRL query timed out for project: {}", projectId);
                 return new SqwrlQueryResult(false, queryName, queryText, 0, null, null,
@@ -1508,8 +1526,8 @@ public class SwrlEngineService {
     private record SqwrlRun(List<String> columnNames, SqwrlRead read) {
     }
 
-    private SqwrlRun runSqwrl(String projectId, String queryText, String runName, int limit) throws Exception {
-        OWLOntology ontology = ontologyClient.fetchOntology(projectId);
+    private SqwrlRun runSqwrl(String projectId, String draftUserId, String queryText, String runName, int limit) throws Exception {
+        OWLOntology ontology = fetch(projectId, draftUserId);
         ensureNamespacePrefixes(projectId, ontology);
         OntologyRules.prepare(ontology, OntologyRules.Entry::enabled);
         if (PlainLiteralNormalizer.needsDoubleNumbers(queryText)) {
@@ -1976,62 +1994,5 @@ public class SwrlEngineService {
         }
         
         return value.toString();
-    }
-    
-    /**
-     * Inner class for SQWRL query results
-     */
-    public static class SqwrlQueryResult {
-        private boolean success;
-        private String queryName;
-        private String queryText;
-        private long executionTimeMs;
-        private List<String> columnNames;
-        private List<Map<String, String>> rows;
-        private String errorMessage;
-        
-        private int totalRows;
-        private boolean totalRowsExact = true;
-        private boolean truncated;
-        private int rowLimit;
-        private boolean bytesCapped;
-
-        public SqwrlQueryResult(boolean success, String queryName, String queryText,
-                               long executionTimeMs, List<String> columnNames,
-                               List<Map<String, String>> rows, String errorMessage,
-                               int totalRows, boolean totalRowsExact, boolean truncated, int rowLimit, boolean bytesCapped) {
-            this(success, queryName, queryText, executionTimeMs, columnNames, rows, errorMessage);
-            this.totalRows = totalRows;
-            this.totalRowsExact = totalRowsExact;
-            this.truncated = truncated;
-            this.rowLimit = rowLimit;
-            this.bytesCapped = bytesCapped;
-        }
-
-        public SqwrlQueryResult(boolean success, String queryName, String queryText, 
-                               long executionTimeMs, List<String> columnNames, 
-                               List<Map<String, String>> rows, String errorMessage) {
-            this.success = success;
-            this.queryName = queryName;
-            this.queryText = queryText;
-            this.executionTimeMs = executionTimeMs;
-            this.columnNames = columnNames;
-            this.rows = rows;
-            this.errorMessage = errorMessage;
-        }
-        
-        public boolean isSuccess() { return success; }
-        public String getQueryName() { return queryName; }
-        public String getQueryText() { return queryText; }
-        public long getExecutionTimeMs() { return executionTimeMs; }
-        public List<String> getColumnNames() { return columnNames; }
-        public List<Map<String, String>> getRows() { return rows; }
-        public int getRowCount() { return rows != null ? rows.size() : 0; }
-        public String getErrorMessage() { return errorMessage; }
-        public int getTotalRows() { return totalRows; }
-        public boolean isTotalRowsExact() { return totalRowsExact; }
-        public boolean isTruncated() { return truncated; }
-        public int getRowLimit() { return rowLimit; }
-        public boolean isBytesCapped() { return bytesCapped; }
     }
 }

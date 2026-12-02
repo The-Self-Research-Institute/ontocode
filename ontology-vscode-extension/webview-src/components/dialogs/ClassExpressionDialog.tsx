@@ -4,6 +4,7 @@ import EntityHierarchy from '../EntityHierarchy';
 import ontologyMutationService from '../../services/ontologyMutationService';
 import { labelForNewEntity } from '../../utils/entityIri';
 import expressionService from '../../services/expressionService';
+import { ManchesterSuggestion } from './ManchesterSuggestion';
 import { notificationService } from '../../services/notificationService';
 import type { TreeNode, Property } from '../../types';
 
@@ -136,6 +137,7 @@ const ClassExpressionDialog: React.FC<ClassExpressionDialogProps> = ({
   const [manchesterExpression, setManchesterExpression] = useState(initialValue);
   const [manchesterParseError, setManchesterParseError] = useState<string | null>(null);
   const [manchesterParseOk, setManchesterParseOk] = useState(false);
+  const [manchesterSuggestion, setManchesterSuggestion] = useState<string | null>(null);
   const parseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Inline class creation state
@@ -421,14 +423,6 @@ const localName = (iri: string): string => {
     }
   };
 
-  // A blank line (one or more empty/whitespace-only lines) separates multiple
-  // expressions for bulk entry. A single newline stays pure formatting — Manchester
-  // Syntax already ignores whitespace within one expression, so multi-line layout
-  // of a single complex expression (as in the placeholder example below) keeps
-  // working exactly as before. This sidesteps the comma/semicolon-separator
-  // ambiguity that stalled the same feature request upstream in Protégé (issue
-  // #1262): those characters are already meaningful inside Manchester Syntax
-  // itself (e.g. `{a, b}` enumerations), a blank line never is.
   const splitManchesterExpressions = (text: string): string[] =>
     text
       .split(/\n\s*\n+/)
@@ -436,6 +430,7 @@ const localName = (iri: string): string => {
       .filter((block) => block.length > 0);
 
   useEffect(() => {
+    setManchesterSuggestion(null);
     if (!projectId || activeTab !== 'classExpression') {
       setManchesterParseError(null);
       setManchesterParseOk(false);
@@ -460,6 +455,7 @@ const localName = (iri: string): string => {
         } else {
           const prefix = expressions.length > 1 ? `Expression ${firstFailure + 1}: ` : '';
           setManchesterParseError(prefix + (results[firstFailure].error || 'Invalid Manchester expression'));
+          setManchesterSuggestion(expressions.length === 1 ? results[0].suggestion ?? null : null);
           setManchesterParseOk(false);
         }
       } catch (err: unknown) {
@@ -1231,14 +1227,14 @@ const localName = (iri: string): string => {
                   className="flex-1 p-4 border border-gray-300 rounded font-mono text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none bg-white text-black"
                 />
                 {projectId && manchesterExpression.trim() && (
-                  <div className={`mt-2 flex items-center gap-2 text-xs px-2 py-1 rounded ${
+                  <div className={`mt-2 flex flex-wrap items-center gap-2 text-xs px-2 py-1 rounded ${
                     manchesterParseError ? 'bg-red-50 text-red-700' : manchesterParseOk ? 'bg-green-50 text-green-700' : 'text-gray-500'
                   }`}>
                     {(() => {
                       const count = splitManchesterExpressions(manchesterExpression).length;
                       const label = count > 1 ? `${count} expressions` : 'Manchester expression';
                       return manchesterParseError ? (
-                        <><AlertCircle size={14} /> {manchesterParseError}</>
+                        <><AlertCircle size={14} /> {manchesterParseError}<ManchesterSuggestion suggestion={manchesterSuggestion} onUse={setManchesterExpression} /></>
                       ) : manchesterParseOk ? (
                         <><CheckCircle2 size={14} /> Valid {label}</>
                       ) : (
@@ -1333,9 +1329,15 @@ const localName = (iri: string): string => {
                     <div
                       key={dt}
                       onClick={() => setDatatype(dt)}
-                      className={`flex items-center gap-2 px-3 py-1.5 cursor-pointer transition-colors text-sm border-b border-gray-100 ${
-                        datatype === dt ? 'bg-red-50 font-semibold' : 'hover:bg-gray-50'
+                      className={`flex items-center gap-2 px-3 py-1.5 cursor-pointer transition-colors text-sm border-b ${
+                        datatype === dt ? 'font-semibold' : 'hover:bg-[var(--hover-overlay)]'
                       }`}
+                      style={{
+                        borderColor: 'var(--divider)',
+                        color: 'var(--text-primary)',
+                        background: datatype === dt ? 'var(--selected-bg)' : undefined,
+                        boxShadow: datatype === dt ? 'inset 3px 0 0 var(--accent)' : undefined,
+                      }}
                     >
                       <span className={`w-3.5 h-3.5 rounded-sm border flex-shrink-0 ${
                         datatype === dt ? 'bg-red-600 border-red-700' : 'bg-red-400 border-red-600'

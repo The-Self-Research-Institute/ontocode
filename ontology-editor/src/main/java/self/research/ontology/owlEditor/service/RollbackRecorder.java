@@ -109,12 +109,14 @@ final class RollbackRecorder {
         }
         event.put("userId", req.actor().userId());
         event.put("username", req.actor().username());
-        if (req.actor().userId() != null && req.actor().userId().contains("@")) {
-            event.put("userEmail", req.actor().userId());
+        String email = req.actor().userId() != null && req.actor().userId().contains("@") ? req.actor().userId()
+                : req.actor().username() != null && req.actor().username().contains("@") ? req.actor().username() : null;
+        if (email != null) {
+            event.put("userEmail", email);
         }
         event.put("timestamp", System.currentTimeMillis());
         try {
-            messaging.convertAndSend("/topic/ontology/" + req.projectId(), event);
+            messaging.convertAndSend("/topic/ontology/" + req.projectId(), (Object) event);
         } catch (Exception e) {
             log.warn("[ROLLBACK] Could not broadcast rollback event for project {}: {}", req.projectId(), e.getMessage());
         }

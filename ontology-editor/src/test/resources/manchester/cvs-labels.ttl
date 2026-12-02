@@ -1,0 +1,50 @@
+@prefix cvs: <https://w3id.org/sda/cvs#> .
+@prefix obo: <http://purl.obolibrary.org/obo/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://w3id.org/sda/cvs> a owl:Ontology .
+
+obo:OBI_0001937 a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "has specified numeric value"@en ;
+    rdfs:range xsd:decimal .
+cvs:measurementTolerance a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "measurement tolerance"@en ;
+    rdfs:range xsd:decimal .
+cvs:hasActivityContext a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:label "has activity context"@en .
+cvs:note a owl:DatatypeProperty ;
+    rdfs:label "note"@en .
+obo:IAO_0000039 a owl:ObjectProperty ;
+    rdfs:label "has measurement unit label"@en .
+
+obo:UO_0000000 a owl:Class ;
+    rdfs:label "unit"@en .
+cvs:ActivityContext a owl:Class ;
+    rdfs:label "Activity Context"@en .
+cvs:CardiovascularMeasurementDatum a owl:Class ;
+    rdfs:label "Cardiovascular Measurement Datum"@en .
+cvs:CardiovascularDataSource a owl:Class ;
+    rdfs:label "Cardiovascular Data Source"@en ;
+    rdfs:subClassOf [ a owl:Restriction ; owl:onProperty cvs:measurementTolerance ;
+                      owl:cardinality "1"^^xsd:nonNegativeInteger ] .
+cvs:SystolicBloodPressureMeasurementDatum a owl:Class ;
+    rdfs:label "Systolic Blood Pressure Measurement Datum"@en ;
+    rdfs:subClassOf cvs:CardiovascularMeasurementDatum ,
+        [ a owl:Restriction ; owl:onProperty obo:IAO_0000039 ; owl:someValuesFrom obo:UO_0000000 ] ,
+        [ a owl:Restriction ; owl:onProperty obo:OBI_0001937 ; owl:cardinality "1"^^xsd:nonNegativeInteger ] ,
+        [ a owl:Restriction ; owl:onProperty cvs:hasActivityContext ; owl:allValuesFrom cvs:ActivityContext ] .
+cvs:RestingReading a owl:Class ;
+    rdfs:label "Resting Reading"@en , "Mesure au repos"@fr ;
+    owl:equivalentClass [ a owl:Class ; owl:intersectionOf ( cvs:CardiovascularMeasurementDatum
+        [ a owl:Restriction ; owl:onProperty cvs:hasActivityContext ; owl:cardinality "1"^^xsd:nonNegativeInteger ]
+        [ a owl:Restriction ; owl:onProperty obo:OBI_0001937 ; owl:someValuesFrom xsd:decimal ] ) ] .
+cvs:PatientDevice a owl:Class ;
+    rdfs:label "patient's device"@en ;
+    rdfs:subClassOf [ a owl:Restriction ; owl:onProperty cvs:hasActivityContext ;
+                      owl:minQualifiedCardinality "2"^^xsd:nonNegativeInteger ; owl:onClass cvs:ActivityContext ] .
+cvs:Patient a owl:Class ;
+    rdfs:label "Person"@en .
+cvs:Human a owl:Class ;
+    rdfs:label "Person"@en .

@@ -5,7 +5,7 @@ const DEBOUNCE_MS = 250;
 
 export function useCommittedChangeRefresh(
   projectId: string | undefined,
-  refresh: () => void,
+  refresh: (change: CommittedChange) => void,
   directions: ReadonlyArray<CommittedChange['direction']> = ['UNDO', 'REDO'],
 ): void {
   const latest = useRef(refresh);
@@ -24,7 +24,7 @@ export function useCommittedChangeRefresh(
       if (timer) {
         clearTimeout(timer);
       }
-      timer = setTimeout(() => latest.current(), DEBOUNCE_MS);
+      timer = setTimeout(() => latest.current(change), DEBOUNCE_MS);
     });
     return () => {
       unsubscribe();

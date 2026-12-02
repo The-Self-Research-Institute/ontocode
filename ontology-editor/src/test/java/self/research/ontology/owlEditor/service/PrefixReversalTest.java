@@ -101,6 +101,29 @@ class PrefixReversalTest {
     }
 
     @Test
+    void aGroupThatIncludesTheDefaultPrefixCanStillBeUndone() {
+        HistoryChange change = prefix("prefixesChanged", "2 prefixes", null, null, null);
+        change.setSubChanges(new ArrayList<>(List.of(
+                part("prefixAdded", "", null, "http://ex.org/pizza#"),
+                part("prefixAdded", "order", null, "http://ex.org/Order#"))));
+
+        Result result = undo(change);
+
+        assertTrue(result.ok(), String.valueOf(result.skipped()));
+        verify(runner).run(eq(P), eq(RollbackAction.deletePrefix("", "http://ex.org/pizza#")), eq(false), any());
+        verify(runner).run(eq(P), eq(RollbackAction.deletePrefix("order", "http://ex.org/Order#")), eq(false), any());
+    }
+
+    @Test
+    void aChangeToTheDefaultPrefixAloneCanBeUndone() {
+        Result result = undo(prefix("prefixModified", "", null, "http://old/", "http://new/"));
+
+        assertTrue(result.ok(), String.valueOf(result.skipped()));
+        verify(runner).run(eq(P), eq(RollbackAction.setPrefix("", "http://old/", null, "http://new/", false)),
+                eq(false), any());
+    }
+
+    @Test
     void onePrefixOfAGroupSavedTogetherCannotBeUndoneOnItsOwn() {
         when(historySync.getHistoryChange("c1")).thenReturn(aggregate());
 

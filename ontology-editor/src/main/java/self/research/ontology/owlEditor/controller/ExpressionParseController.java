@@ -10,8 +10,11 @@ import org.springframework.web.bind.annotation.*;
 import self.research.ontology.owlEditor.service.DraftRecords;
 import self.research.ontology.owlEditor.service.DraftTrackingService;
 import self.research.ontology.owlEditor.service.ManchesterExpressionService;
+import self.research.ontology.owlEditor.service.ManchesterSyntaxError;
 import self.research.ontology.owlEditor.service.OntologyMutationService;
 import self.research.ontology.owlEditor.service.collaboration.CollaborativeEditService;
+import self.research.ontology.owlEditor.controller.ExpressionRequests.*;
+import self.research.ontology.owlEditor.config.CallerUserId;
 
 import java.util.Map;
 
@@ -39,38 +42,37 @@ public class ExpressionParseController {
 
     @PostMapping("/{projectId}/expression/parse")
     public ResponseEntity<?> parseExpression(@PathVariable String projectId,
-                                             @RequestBody ParseExpressionRequest request) {
+                                             @RequestBody ParseExpressionRequest request,
+                                             @CallerUserId String userId,
+                                             @RequestParam(required = false, defaultValue = "false") boolean draft) {
         if (request == null || request.expression == null || request.expression.isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of(
-                    "success", false,
-                    "error", "expression is required"));
+            return fail(400, "expression is required");
         }
 
         try {
             OWLClassExpression classExpression =
-                    manchesterExpressionService.parseClassExpression(projectId, request.expression.trim());
+                    manchesterExpressionService.parseClassExpression(projectId, request.expression.trim(), draft, userId);
             if (classExpression == null) {
-                return ResponseEntity.badRequest().body(Map.of(
-                        "success", false,
-                        "error", "Could not parse expression"));
+                return fail(400, "Could not parse expression");
             }
             return ResponseEntity.ok(Map.of(
                     "success", true,
                     "manchester", classExpression.toString(),
                     "type", classExpression.getClass().getSimpleName(),
                     "isAnonymous", classExpression.isAnonymous()));
+        } catch (ManchesterSyntaxError e) {
+            return e.suggestion() == null ? fail(400, e.getMessage()) : ResponseEntity.status(400)
+                    .body(Map.of("success", false, "error", e.getMessage(), "suggestion", e.suggestion()));
         } catch (Exception e) {
             log.warn("Expression parse failed for project {}: {}", projectId, e.getMessage());
-            return ResponseEntity.badRequest().body(Map.of(
-                    "success", false,
-                    "error", e.getMessage() != null ? e.getMessage() : "Parse failed"));
+            return fail(400, e.getMessage() != null ? e.getMessage() : "Parse failed");
         }
     }
 
     @PostMapping("/{projectId}/expression/add-property-axiom")
     public ResponseEntity<?> addPropertyExpressionAxiom(@PathVariable String projectId,
                                                         @RequestBody AddPropertyAxiomRequest request,
-                                                        @RequestParam(required = false) String userId,
+                                                        @CallerUserId String userId,
                                                         @RequestParam(required = false) String username,
                                                         @RequestParam(required = false, defaultValue = "false") boolean draft) {
         ResponseEntity<Map<String, Object>> publicEditOff = PublicEditGate.refuse(publicEditGate, projectId, draft);
@@ -80,9 +82,7 @@ public class ExpressionParseController {
         if (request == null || request.propertyIri == null || request.propertyIri.isBlank()
                 || request.expression == null || request.expression.isBlank()
                 || request.relationType == null || request.relationType.isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of(
-                    "success", false,
-                    "error", "propertyIri, relationType, and expression are required"));
+            return fail(400, "propertyIri, relationType, and expression are required");
         }
         try {
             boolean isDataProperty = Boolean.TRUE.equals(request.isDataProperty);
@@ -102,9 +102,7 @@ public class ExpressionParseController {
                             return null;
                         });
             } else {
-                return ResponseEntity.badRequest().body(Map.of(
-                        "success", false,
-                        "error", "relationType must be Domain or Range"));
+                return fail(400, "relationType must be Domain or Range");
             }
             if (!draft) {
                 collaborativeEditService.broadcastMutation(projectId,
@@ -120,16 +118,14 @@ public class ExpressionParseController {
             return ResponseEntity.badRequest().body(Map.of("success", false, "error", e.getMessage()));
         } catch (Exception e) {
             log.error("Failed to add property expression axiom for project {}: {}", projectId, e.getMessage(), e);
-            return ResponseEntity.status(500).body(Map.of(
-                    "success", false,
-                    "error", e.getMessage() != null ? e.getMessage() : "Failed to add property expression"));
+            return fail(500, e.getMessage() != null ? e.getMessage() : "Failed to add property expression");
         }
     }
 
     @PostMapping("/{projectId}/expression/delete-property-axiom")
     public ResponseEntity<?> deletePropertyExpressionAxiom(@PathVariable String projectId,
                                                          @RequestBody AddPropertyAxiomRequest request,
-                                                         @RequestParam(required = false) String userId,
+                                                         @CallerUserId String userId,
                                                          @RequestParam(required = false) String username,
                                                          @RequestParam(required = false, defaultValue = "false") boolean draft) {
         ResponseEntity<Map<String, Object>> publicEditOff = PublicEditGate.refuse(publicEditGate, projectId, draft);
@@ -139,9 +135,7 @@ public class ExpressionParseController {
         if (request == null || request.propertyIri == null || request.propertyIri.isBlank()
                 || request.expression == null || request.expression.isBlank()
                 || request.relationType == null || request.relationType.isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of(
-                    "success", false,
-                    "error", "propertyIri, relationType, and expression are required"));
+            return fail(400, "propertyIri, relationType, and expression are required");
         }
         try {
             boolean isDataProperty = Boolean.TRUE.equals(request.isDataProperty);
@@ -161,9 +155,7 @@ public class ExpressionParseController {
                             return null;
                         });
             } else {
-                return ResponseEntity.badRequest().body(Map.of(
-                        "success", false,
-                        "error", "relationType must be Domain or Range"));
+                return fail(400, "relationType must be Domain or Range");
             }
             if (!draft) {
                 collaborativeEditService.broadcastMutation(projectId,
@@ -179,16 +171,14 @@ public class ExpressionParseController {
             return ResponseEntity.badRequest().body(Map.of("success", false, "error", e.getMessage()));
         } catch (Exception e) {
             log.error("Failed to delete property expression axiom for project {}: {}", projectId, e.getMessage(), e);
-            return ResponseEntity.status(500).body(Map.of(
-                    "success", false,
-                    "error", e.getMessage() != null ? e.getMessage() : "Failed to delete property expression"));
+            return fail(500, e.getMessage() != null ? e.getMessage() : "Failed to delete property expression");
         }
     }
 
     @PostMapping("/{projectId}/expression/add-gca")
     public ResponseEntity<?> addGeneralClassAxiom(@PathVariable String projectId,
                                                   @RequestBody AddGcaRequest request,
-                                                  @RequestParam(required = false) String userId,
+                                                  @CallerUserId String userId,
                                                   @RequestParam(required = false) String username,
                                                   @RequestParam(required = false, defaultValue = "false") boolean draft) {
         ResponseEntity<Map<String, Object>> publicEditOff = PublicEditGate.refuse(publicEditGate, projectId, draft);
@@ -197,9 +187,7 @@ public class ExpressionParseController {
         }
         if (request == null || request.subClassExpression == null || request.subClassExpression.isBlank()
                 || request.superClassExpression == null || request.superClassExpression.isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of(
-                    "success", false,
-                    "error", "subClassExpression and superClassExpression are required"));
+            return fail(400, "subClassExpression and superClassExpression are required");
         }
         try {
             DraftRecords.describe(draftTracking, draft, projectId, userId, username, DraftRecords.ADD_GCI,
@@ -224,16 +212,14 @@ public class ExpressionParseController {
             return ResponseEntity.badRequest().body(Map.of("success", false, "error", e.getMessage()));
         } catch (Exception e) {
             log.error("Failed to add GCA for project {}: {}", projectId, e.getMessage(), e);
-            return ResponseEntity.status(500).body(Map.of(
-                    "success", false,
-                    "error", e.getMessage() != null ? e.getMessage() : "Failed to add GCA"));
+            return fail(500, e.getMessage() != null ? e.getMessage() : "Failed to add GCA");
         }
     }
 
     @PostMapping("/{projectId}/expression/add-class-axiom")
     public ResponseEntity<?> addClassExpressionAxiom(@PathVariable String projectId,
                                                      @RequestBody AddClassAxiomRequest request,
-                                                     @RequestParam(required = false) String userId,
+                                                     @CallerUserId String userId,
                                                      @RequestParam(required = false) String username,
                                                      @RequestParam(required = false, defaultValue = "false") boolean draft) {
         ResponseEntity<Map<String, Object>> publicEditOff = PublicEditGate.refuse(publicEditGate, projectId, draft);
@@ -243,9 +229,7 @@ public class ExpressionParseController {
         if (request == null || request.classIri == null || request.classIri.isBlank()
                 || request.expression == null || request.expression.isBlank()
                 || request.axiomType == null || request.axiomType.isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of(
-                    "success", false,
-                    "error", "classIri, axiomType, and expression are required"));
+            return fail(400, "classIri, axiomType, and expression are required");
         }
         try {
             DraftRecords.describe(draftTracking, draft, projectId, userId, username, "addClassExpression",
@@ -267,31 +251,11 @@ public class ExpressionParseController {
             return ResponseEntity.badRequest().body(Map.of("success", false, "error", e.getMessage()));
         } catch (Exception e) {
             log.error("Failed to add class expression axiom for project {}: {}", projectId, e.getMessage(), e);
-            return ResponseEntity.status(500).body(Map.of(
-                    "success", false,
-                    "error", e.getMessage() != null ? e.getMessage() : "Failed to add class expression"));
+            return fail(500, e.getMessage() != null ? e.getMessage() : "Failed to add class expression");
         }
     }
 
-    public static class ParseExpressionRequest {
-        public String expression;
-    }
-
-    public static class AddGcaRequest {
-        public String subClassExpression;
-        public String superClassExpression;
-    }
-
-    public static class AddClassAxiomRequest {
-        public String classIri;
-        public String axiomType;
-        public String expression;
-    }
-
-    public static class AddPropertyAxiomRequest {
-        public String propertyIri;
-        public String relationType;
-        public String expression;
-        public Boolean isDataProperty;
+    private static ResponseEntity<Map<String, Object>> fail(int status, String error) {
+        return ResponseEntity.status(status).body(Map.of("success", false, "error", error));
     }
 }

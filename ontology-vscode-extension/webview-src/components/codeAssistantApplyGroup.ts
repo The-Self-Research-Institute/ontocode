@@ -4,6 +4,7 @@ import { errorSignalFrom, parseHttpStatus } from "../services/codeAssistantDeadE
 import { toApplySummary } from "../services/codeAssistantApplySummary";
 import { getApiBaseUrl, toFriendlyErrorMessage } from "./codeAssistantPanelHelpers";
 import type { AppliedChanges } from "./codeAssistantChatEntries";
+import { withAppliedLines } from "./codeAssistantAppliedLines";
 import type { CodeAssistantEntries } from "../hooks/useCodeAssistantEntries";
 
 export interface ApplyGroupDeps {
@@ -47,6 +48,7 @@ export async function applyReviewGroup(
     chat.updateReviewEntry(entryId, (e) => ({
       ...e,
       decisions: applyRemapResult(e.decisions, serverGroupId, result.remappedPendingGroups ?? []),
+      groups: e.groups.map((g) => (g.serverGroupId === serverGroupId ? withAppliedLines(g, result.appliedRanges ?? []) : g)),
     }));
     const changes: AppliedChanges = { texts: appliedGroup?.diff.map((d) => d.after) ?? [], ranges: result.appliedRanges ?? [] };
     if (deferredChanges) {
