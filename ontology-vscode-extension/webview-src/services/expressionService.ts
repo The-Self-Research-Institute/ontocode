@@ -42,6 +42,7 @@ export interface ParseExpressionResult {
   type?: string;
   isAnonymous?: boolean;
   error?: string;
+  suggestion?: string;
 }
 
 function unwrap(res: unknown): Record<string, unknown> {
@@ -55,10 +56,19 @@ function unwrap(res: unknown): Record<string, unknown> {
 
 export const expressionService = {
   async parseExpression(projectId: string, expression: string): Promise<ParseExpressionResult> {
-    const res = await apiClient.post<ParseExpressionResult>(
-      `/api/ontology/${encodeURIComponent(projectId)}/expression/parse?${actorParams().toString()}`,
-      { expression },
-    );
+    let res: unknown;
+    try {
+      res = await apiClient.post<ParseExpressionResult>(
+        `/api/ontology/${encodeURIComponent(projectId)}/expression/parse?${actorParams().toString()}`,
+        { expression },
+      );
+    } catch (err: unknown) {
+      const data = (err as { data?: { success?: unknown; error?: unknown } }).data;
+      if (!data || data.success !== false || typeof data.error !== 'string') {
+        throw err;
+      }
+      res = data;
+    }
     const payload = unwrap(res);
     return {
       success: payload.success !== false,
@@ -66,6 +76,7 @@ export const expressionService = {
       type: payload.type as string | undefined,
       isAnonymous: payload.isAnonymous as boolean | undefined,
       error: payload.error as string | undefined,
+      suggestion: typeof payload.suggestion === 'string' ? payload.suggestion : undefined,
     };
   },
 

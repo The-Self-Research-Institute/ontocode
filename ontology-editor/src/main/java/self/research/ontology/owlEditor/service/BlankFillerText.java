@@ -94,7 +94,7 @@ final class BlankFillerText {
     private String render(Value value, Function<String, String> formatIri, int depth) {
         if (value instanceof IRI iri) {
             String label = labels.get(iri);
-            return label != null ? label : formatIri.apply(iri.stringValue());
+            return label != null ? ClassRestrictionDisplay.name(label) : formatIri.apply(iri.stringValue());
         }
         if (value instanceof Literal literal) {
             return literalText(literal);

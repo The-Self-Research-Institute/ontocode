@@ -1110,7 +1110,7 @@ public class OwlApiMutationPatcher {
         if (definition == null || definition.isBlank()) {
             return Optional.empty();
         }
-        String anchorLabel = OwlApiQuerySupport.getLabel(ont, anchor.getIRI());
+        String anchorLabel = OwlApiQuerySupport.classExpressionToManchester(ont, anchor);
         for (OWLSubClassOfAxiom ax : ont.getAxioms(AxiomType.SUBCLASS_OF)) {
             OWLClassExpression sub = ax.getSubClass();
             if (!sub.isAnonymous()) {

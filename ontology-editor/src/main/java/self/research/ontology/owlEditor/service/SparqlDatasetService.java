@@ -1547,7 +1547,7 @@ public class SparqlDatasetService {
         try (HeavyWorkAdmission.Hold hold = heavyWork.admitLoad(userId, kind, tripleCount)) {
             String draftContent = exportDraftGraphContent(projectId, userId, RDFFormat.RDFXML);
             org.semanticweb.owlapi.model.OWLOntologyManager manager =
-                    org.semanticweb.owlapi.apibinding.OWLManager.createOWLOntologyManager();
+                    self.research.ontology.owlEditor.util.OWLFormatConverter.createManagerWithAllowedImports();
             org.semanticweb.owlapi.model.OWLOntology ontology;
             try (InputStream is = new ByteArrayInputStream(draftContent.getBytes(StandardCharsets.UTF_8))) {
                 ontology = manager.loadOntologyFromOntologyDocument(is);

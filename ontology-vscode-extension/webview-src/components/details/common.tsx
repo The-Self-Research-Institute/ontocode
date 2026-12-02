@@ -177,7 +177,7 @@ const ColorizedAxiomDefinition: React.FC<{
               onClick={onNavigate ? () => onNavigate(axiom.propertyIri!, propertyNavType) : undefined}
               title={axiom.propertyIri}
             >
-              '{propertyParts.join(' ')}'
+              '{propertyParts.join(' ').replace(/^'([^']*)'$/, '$1')}'
             </span>
             {' '}
             {/* Keyword in magenta/pink - bold */}
@@ -190,10 +190,10 @@ const ColorizedAxiomDefinition: React.FC<{
                 onClick={(e) => { e.stopPropagation(); onNavigate(fillerEntity.iri, fillerEntity.type); }}
                 title={fillerEntity.iri}
               >
-                '{fillerText}'
+                '{fillerText.replace(/^'([^']*)'$/, '$1')}'
               </span>
             ) : (
-              <span className="text-gray-900">'{fillerText}'</span>
+              <span className="text-gray-900">'{fillerText.replace(/^'([^']*)'$/, '$1')}'</span>
             )}
           </span>
         );

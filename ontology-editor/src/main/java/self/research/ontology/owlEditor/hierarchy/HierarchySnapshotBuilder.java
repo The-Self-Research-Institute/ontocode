@@ -4,6 +4,7 @@ import org.semanticweb.owlapi.model.*;
 import org.semanticweb.owlapi.model.parameters.Imports;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 import org.springframework.stereotype.Component;
+import self.research.ontology.common.owl.ManchesterNames;
 import self.research.ontology.owlEditor.dto.OntologyDto;
 
 import java.util.*;
@@ -472,14 +473,7 @@ public class HierarchySnapshotBuilder {
 
     /** IRI-based rdfs:label lookup usable for any entity kind (class, property, individual). */
     private String getEntityLabel(OWLOntology ont, IRI iri, Imports importsScope) {
-        IRI rdfsLabel = IRI.create("http://www.w3.org/2000/01/rdf-schema#label");
-        Optional<String> label = ont.annotationAssertionAxioms(iri, importsScope)
-                .filter(a -> a.getProperty().getIRI().equals(rdfsLabel))
-                .sorted(Comparator.comparing(a -> langPriority(a.getValue())))
-                .findFirst()
-                .flatMap(a -> a.getValue().asLiteral())
-                .map(OWLLiteral::getLiteral);
-        return label.orElseGet(iri::getShortForm);
+        return ManchesterNames.preferredLabel(ont, iri, importsScope).orElseGet(iri::getShortForm);
     }
 
     private String getAnnotation(OWLOntology ont, OWLClass cls, String propertyIri, Imports importsScope) {
@@ -508,16 +502,6 @@ public class HierarchySnapshotBuilder {
                     return a.getValue().asIRI().map(IRI::toString).orElse(null);
                 })
                 .orElse(null);
-    }
-
-    private int langPriority(OWLAnnotationValue v) {
-        return v.asLiteral()
-                .map(lit -> {
-                    String lang = lit.getLang();
-                    if (lang == null || lang.isEmpty()) return 0;
-                    if (lang.startsWith("en")) return 1;
-                    return 2;
-                }).orElse(3);
     }
 
     private List<Map<String, String>> getEquivalentClasses(OWLOntology ont, OWLClass cls) {
