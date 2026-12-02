@@ -72,8 +72,6 @@ class RuleFactsEquivalenceTest {
                 + "ObjectPropertyAssertion(:livesIn :a :London)\n" + AGENT_RULE_ON.formatted("ClassAtom(:Adult Variable(:x))"),
             "InverseObjectProperties(:hasParent :hasChild)\nObjectPropertyAssertion(:hasChild :a :b)\n"
                 + AGENT_RULE_ON.formatted("ObjectPropertyAtom(:hasParent Variable(:x) Variable(:y))"),
-            "TransitiveObjectProperty(:hasParent)\nObjectPropertyAssertion(:hasParent :a :b)\nObjectPropertyAssertion(:hasParent :b :c)\n"
-                + AGENT_RULE_ON.formatted("ObjectPropertyAtom(:hasParent Variable(:x) :c)"),
             "SubObjectPropertyOf(:hasChild :hasParent)\nObjectPropertyAssertion(:hasChild :a :b)\n"
                 + AGENT_RULE_ON.formatted("ObjectPropertyAtom(:hasParent Variable(:x) Variable(:y))"),
             "SameIndividual(:a :b)\nClassAssertion(:Person :a)\nDataPropertyAssertion(:hasAge :b \"20\"^^xsd:integer)\n"
@@ -90,6 +88,23 @@ class RuleFactsEquivalenceTest {
         for (int i = 0; i < bodies.length; i++) {
             assertSame(head + decl + bodies[i] + ")\n", "tricky shape " + i);
         }
+    }
+
+    @Test
+    void rulesMatchFactsImpliedByATransitivePropertyWhichTheOldImplementationMissed() throws Exception {
+        String text = "Prefix(:=<http://example.org/t#>)\nOntology(<http://example.org/t>\n"
+                + "Declaration(Class(:Agent))\nDeclaration(ObjectProperty(:hasParent))\n"
+                + "Declaration(NamedIndividual(:a))\nDeclaration(NamedIndividual(:b))\nDeclaration(NamedIndividual(:c))\n"
+                + "TransitiveObjectProperty(:hasParent)\nObjectPropertyAssertion(:hasParent :a :b)\nObjectPropertyAssertion(:hasParent :b :c)\n"
+                + AGENT_RULE_ON.formatted("ObjectPropertyAtom(:hasParent Variable(:x) :c)") + ")\n";
+
+        RuleExecutionResult fresh = RuleExecutionTest.execution(new MiniRuleEngine())
+                .run(RuleExecutionTest.load(text), "s", RuleExecutionLimits.defaults());
+
+        assertTrue(RuleExecutionTest.derives(fresh, "ClassAssertion(<http://example.org/t#Agent> <http://example.org/t#a>)"),
+                summary(fresh).toString());
+        assertTrue(RuleExecutionTest.derives(fresh, "ClassAssertion(<http://example.org/t#Agent> <http://example.org/t#b>)"),
+                summary(fresh).toString());
     }
 
     private static String ruleC(String c) {
