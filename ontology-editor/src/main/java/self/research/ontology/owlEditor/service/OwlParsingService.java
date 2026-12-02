@@ -1,6 +1,6 @@
 package self.research.ontology.owlEditor.service;
 
-import org.semanticweb.owlapi.apibinding.OWLManager;
+import self.research.ontology.owlEditor.util.OWLFormatConverter;
 import org.semanticweb.owlapi.formats.PrefixDocumentFormat;
 import org.semanticweb.owlapi.formats.RDFXMLDocumentFormat;
 import org.semanticweb.owlapi.model.*;
@@ -70,7 +70,7 @@ public class OwlParsingService {
             
             try (InputStream inputStream = resource.getInputStream()) {
                 // Parse with OWL API
-                OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+                OWLOntologyManager manager = OWLFormatConverter.createManagerWithAllowedImports();
                 OWLOntology ontology = manager.loadOntologyFromOntologyDocument(inputStream); //
                 
                 log.info("Successfully parsed ontology for project: {}", projectId);

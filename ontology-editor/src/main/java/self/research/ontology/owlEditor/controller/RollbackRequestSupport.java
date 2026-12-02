@@ -47,8 +47,8 @@ public class RollbackRequestSupport {
         String[] claims = JwtClaimUtils.extractPlanAndUserId(authHeader);
         String claimUserId = claims != null ? claims[1] : null;
         if (email != null || claimUserId != null) {
-            String userId = email != null ? email : claimUserId;
-            return new ChangeRollbackService.Actor(userId, userId, opId);
+            String userId = claimUserId != null && !claimUserId.isBlank() ? claimUserId : email;
+            return new ChangeRollbackService.Actor(userId, email != null ? email : userId, opId);
         }
         if (desktopMode) {
             return new ChangeRollbackService.Actor(JwtIdentityExtractor.DESKTOP_USER, "Desktop User", opId);

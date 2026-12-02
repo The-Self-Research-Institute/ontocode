@@ -1,6 +1,6 @@
 package self.research.ontology.reasoner.service;
 
-import org.semanticweb.owlapi.apibinding.OWLManager;
+import self.research.ontology.common.owl.OntologyImports;
 import org.semanticweb.owlapi.formats.NTriplesDocumentFormat;
 import org.semanticweb.owlapi.io.StreamDocumentSource;
 import org.semanticweb.owlapi.model.AxiomType;
@@ -229,6 +229,7 @@ public class OntologySessionService {
                                           String downgradedWarning, boolean fromCache, OntologyCache cache,
                                           long revision, boolean snapshot, long tripleCount,
                                           String projectId, String userId) {
+        downgradedWarning = OntologyImports.withSkippedNote(downgradedWarning, ontology.getOWLOntologyManager());
         PreparedOntology prepared = null;
         if (type == ReasonerType.HERMIT) {
             prepared = prepareRules(ontology, revision, tripleCount);
@@ -452,11 +453,7 @@ public class OntologySessionService {
         }
     }
     private static OWLOntologyManager tolerantManager() {
-        OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
-        manager.setOntologyLoaderConfiguration(manager.getOntologyLoaderConfiguration()
-                .setMissingImportHandlingStrategy(org.semanticweb.owlapi.model.MissingImportHandlingStrategy.SILENT)
-                .setConnectionTimeout(5000));
-        return manager;
+        return OntologyImports.manager();
     }
 
 }

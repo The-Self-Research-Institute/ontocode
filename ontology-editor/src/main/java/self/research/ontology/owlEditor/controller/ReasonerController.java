@@ -1,7 +1,7 @@
 package self.research.ontology.owlEditor.controller;
 
+import self.research.ontology.owlEditor.util.OWLFormatConverter;
 import self.research.ontology.owlEditor.service.Limit;
-import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.model.*;
 import org.semanticweb.owlapi.reasoner.Node;
 import org.semanticweb.owlapi.reasoner.NodeSet;
@@ -220,7 +220,7 @@ public class ReasonerController {
             Optional<OWLOntology> live = owlApiContext.ontology(projectId);
             if (live.isPresent()) {
                 try {
-                    OWLOntologyManager snapshotManager = OWLManager.createOWLOntologyManager();
+                    OWLOntologyManager snapshotManager = OWLFormatConverter.createManagerWithAllowedImports();
                     OWLOntology snapshot = snapshotManager.copyOntology(live.get(), org.semanticweb.owlapi.model.parameters.OntologyCopy.DEEP);
                     log.info("Ontology loaded from OWLAPI in-memory cache for project {}: {} axioms, {} classes",
                             projectId, snapshot.getAxiomCount(), snapshot.getClassesInSignature().size());
@@ -276,7 +276,7 @@ public class ReasonerController {
             long tempBytes = Files.size(tempFile);
             log.info("Streamed ontology to temp file: {} bytes", tempBytes);
             if (tempBytes > 0) {
-                OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+                OWLOntologyManager manager = OWLFormatConverter.createManagerWithAllowedImports();
                 try (InputStream in = Files.newInputStream(tempFile)) {
                     org.semanticweb.owlapi.io.StreamDocumentSource source =
                         new org.semanticweb.owlapi.io.StreamDocumentSource(
@@ -314,7 +314,7 @@ public class ReasonerController {
         log.info("Found ontology file: {}", resource.getFilename());
         
         try (InputStream inputStream = resource.getInputStream()) {
-            OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+            OWLOntologyManager manager = OWLFormatConverter.createManagerWithAllowedImports();
             log.info("Loading ontology from input stream for project: {}", projectId);
             OWLOntology ontology = manager.loadOntologyFromOntologyDocument(inputStream);
             log.info("Ontology loaded successfully for project: {}", projectId);

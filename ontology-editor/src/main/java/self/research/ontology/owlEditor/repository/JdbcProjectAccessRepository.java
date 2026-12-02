@@ -126,11 +126,7 @@ public class JdbcProjectAccessRepository implements ProjectAccessRepository {
 
     @Override
     public Optional<String> findUserIdByEmail(String email) {
-        if (email == null || email.isBlank()) {
-            return Optional.empty();
-        }
-        return EditorSql.first(jdbc.queryForList("select id from app_user where lower(email) = lower(?) limit 1",
-                String.class, email.trim()));
+        return EditorUsers.idForEmail(jdbc, email);
     }
 
     private boolean query(String sql, Object... args) {

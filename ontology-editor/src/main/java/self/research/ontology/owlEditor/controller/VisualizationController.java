@@ -1,6 +1,6 @@
 package self.research.ontology.owlEditor.controller;
 
-import org.semanticweb.owlapi.apibinding.OWLManager;
+import self.research.ontology.owlEditor.util.OWLFormatConverter;
 import org.semanticweb.owlapi.model.*;
 import org.semanticweb.owlapi.search.EntitySearcher;
 import org.slf4j.Logger;
@@ -62,7 +62,7 @@ public class VisualizationController {
             ExportBuffer buffer = new ExportBuffer();
             datasetService.exportDatasetToStream(projectId, RDFFormat.RDFXML, buffer);
             if (buffer.size() > 0) {
-                OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+                OWLOntologyManager manager = OWLFormatConverter.createManagerWithAllowedImports();
                 OWLOntology ontology = manager.loadOntologyFromOntologyDocument(buffer.asInputStream());
                 log.info("Loaded ontology from GraphDB for project: {} ({} axioms)", projectId, ontology.getAxiomCount());
                 return ontology;
@@ -74,7 +74,7 @@ public class VisualizationController {
         BlobResource resource = blobFiles.getFileByProjectId(projectId)
                 .orElseThrow(() -> new RuntimeException("Ontology file not found for project: " + projectId));
         try (InputStream inputStream = resource.getInputStream()) {
-            OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+            OWLOntologyManager manager = OWLFormatConverter.createManagerWithAllowedImports();
             OWLOntology ontology = manager.loadOntologyFromOntologyDocument(inputStream);
             log.info("Loaded ontology from file store for project: {}", projectId);
             return ontology;

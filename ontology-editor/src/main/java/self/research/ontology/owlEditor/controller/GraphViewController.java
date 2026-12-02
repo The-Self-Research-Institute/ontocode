@@ -1,5 +1,6 @@
 package self.research.ontology.owlEditor.controller;
 
+import self.research.ontology.owlEditor.util.OWLFormatConverter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import self.research.ontology.owlEditor.config.CallerIdentity;
@@ -14,7 +15,6 @@ import self.research.ontology.owlEditor.service.GraphGeneratingService;
 import self.research.ontology.owlEditor.service.collaboration.CollaborativeEditService;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.OWLOntologyManager;
-import org.semanticweb.owlapi.apibinding.OWLManager;
 import self.research.ontology.owlEditor.service.BlobResource;
 import self.research.ontology.owlEditor.service.BlobFileService;
 
@@ -76,7 +76,7 @@ public class GraphViewController {
         BlobResource resource = blobFiles.getFileByProjectId(projectId)
                 .orElseThrow(() -> new RuntimeException("Ontology file not found for project: " + projectId));
         try (InputStream inputStream = resource.getInputStream()) {
-            OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+            OWLOntologyManager manager = OWLFormatConverter.createManagerWithAllowedImports();
             return manager.loadOntologyFromOntologyDocument(inputStream);
         }
     }

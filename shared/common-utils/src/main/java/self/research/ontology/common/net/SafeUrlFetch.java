@@ -1,4 +1,4 @@
-package self.research.ontology.owlEditor.util;
+package self.research.ontology.common.net;
 
 import org.apache.hc.client5.http.DnsResolver;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
@@ -18,11 +18,14 @@ import java.io.InputStream;
 import java.net.Inet4Address;
 import java.net.Inet6Address;
 import java.net.InetAddress;
+import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.URL;
 import java.net.UnknownHostException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.function.Predicate;
 
 public final class SafeUrlFetch {
 
@@ -34,17 +37,55 @@ public final class SafeUrlFetch {
     private record Fetched(Path file, URI redirect) {
     }
 
+    public record Limits(int connectTimeoutMs, int readTimeoutMs, Predicate<String> hostAllowed, long totalTimeoutMs) {
+        public static final Limits DEFAULT = new Limits(15_000, 60_000, host -> true, 0);
+
+        public Limits(int connectTimeoutMs, int readTimeoutMs, Predicate<String> hostAllowed) {
+            this(connectTimeoutMs, readTimeoutMs, hostAllowed, 0);
+        }
+    }
+
+    public static final class BlockedAddressException extends UnknownHostException {
+        public BlockedAddressException() {
+            super(INTERNAL_MESSAGE);
+        }
+    }
+
+    public static final class HostNotAllowedException extends IOException {
+        public HostNotAllowedException() {
+            super(NOT_ALLOWED_MESSAGE);
+        }
+    }
+
+    public static final class TooLargeException extends IOException {
+        public TooLargeException(long maxBytes) {
+            super("The download is larger than " + maxBytes + " bytes");
+        }
+    }
+
+    public static final class HttpStatusException extends IOException {
+        private final int status;
+
+        public HttpStatusException(int status) {
+            super("HTTP " + status);
+            this.status = status;
+        }
+
+        public int status() {
+            return status;
+        }
+    }
+
     private static final int MAX_REDIRECTS = 5;
-    private static final int CONNECT_TIMEOUT_MS = 15_000;
-    private static final int READ_TIMEOUT_MS = 60_000;
     private static final String INTERNAL_MESSAGE = "The URL points to an internal address";
+    private static final String NOT_ALLOWED_MESSAGE = "The URL's host is not on the allowed list";
 
     private SafeUrlFetch() {
     }
 
     public static URL requirePublicHttpUrl(String uri) throws IOException {
         URI parsed = requireHttpUri(uri);
-        vet(InetAddress.getAllByName(parsed.getHost()));
+        vet(InetAddress.getAllByName(parsed.getHost()), SafeUrlFetch::isInternal);
         return parsed.toURL();
     }
 
@@ -66,13 +107,14 @@ public final class SafeUrlFetch {
         return parsed;
     }
 
-    private static InetAddress[] vet(InetAddress[] addresses) throws IOException {
+    private static InetAddress[] vet(InetAddress[] addresses, Predicate<InetAddress> internal)
+            throws UnknownHostException {
         if (addresses == null || addresses.length == 0) {
             throw new UnknownHostException("The host could not be found");
         }
         for (InetAddress address : addresses) {
-            if (isInternal(address)) {
-                throw new IOException(INTERNAL_MESSAGE);
+            if (internal.test(address)) {
+                throw new BlockedAddressException();
             }
         }
         return addresses;
@@ -98,6 +140,12 @@ public final class SafeUrlFetch {
                     || first >= 240;
         }
         if (address instanceof Inet6Address) {
+            if (allZero(bytes, 0, 10) && (bytes[10] & 0xff) == 0xff && (bytes[11] & 0xff) == 0xff) {
+                return isInternal(embeddedIpv4(bytes));
+            }
+            if (allZero(bytes, 0, 12)) {
+                return true;
+            }
             int first = bytes[0] & 0xff;
             int second = bytes[1] & 0xff;
             int third = bytes[2] & 0xff;
@@ -112,6 +160,14 @@ public final class SafeUrlFetch {
         return false;
     }
 
+    private static InetAddress embeddedIpv4(byte[] bytes) {
+        try {
+            return InetAddress.getByAddress(Arrays.copyOfRange(bytes, 12, 16));
+        } catch (UnknownHostException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     private static boolean allZero(byte[] bytes, int from, int to) {
         for (int i = from; i < to; i++) {
             if (bytes[i] != 0) {
@@ -122,17 +178,33 @@ public final class SafeUrlFetch {
     }
 
     public static Path downloadToTemp(String uri, long maxBytes, boolean allowInternal) throws IOException {
-        return downloadToTemp(uri, maxBytes, allowInternal, InetAddress::getAllByName);
+        return downloadToTemp(uri, maxBytes, allowInternal, Limits.DEFAULT, InetAddress::getAllByName);
+    }
+
+    public static Path downloadToTemp(String uri, long maxBytes, boolean allowInternal, Limits limits)
+            throws IOException {
+        return downloadToTemp(uri, maxBytes, allowInternal, limits, InetAddress::getAllByName);
     }
 
     static Path downloadToTemp(String uri, long maxBytes, boolean allowInternal, Resolver resolver)
             throws IOException {
+        return downloadToTemp(uri, maxBytes, allowInternal, Limits.DEFAULT, resolver);
+    }
+
+    static Path downloadToTemp(String uri, long maxBytes, boolean allowInternal, Limits limits, Resolver resolver)
+            throws IOException {
+        return downloadToTemp(uri, maxBytes, allowInternal, limits, resolver, SafeUrlFetch::isInternal);
+    }
+
+    static Path downloadToTemp(String uri, long maxBytes, boolean allowInternal, Limits limits, Resolver resolver,
+                               Predicate<InetAddress> internal) throws IOException {
+        long deadline = limits.totalTimeoutMs() > 0 ? System.nanoTime() + limits.totalTimeoutMs() * 1_000_000L : 0;
         DnsResolver dns = new DnsResolver() {
             @Override
             public InetAddress[] resolve(String host) throws UnknownHostException {
                 try {
                     InetAddress[] addresses = resolver.resolve(host);
-                    return allowInternal ? addresses : vet(addresses);
+                    return allowInternal ? addresses : vet(addresses, internal);
                 } catch (UnknownHostException e) {
                     throw e;
                 } catch (IOException e) {
@@ -150,13 +222,13 @@ public final class SafeUrlFetch {
                 .setMaxConnTotal(1)
                 .setMaxConnPerRoute(1)
                 .setDefaultConnectionConfig(ConnectionConfig.custom()
-                        .setConnectTimeout(Timeout.ofMilliseconds(CONNECT_TIMEOUT_MS))
-                        .setSocketTimeout(Timeout.ofMilliseconds(READ_TIMEOUT_MS))
+                        .setConnectTimeout(Timeout.ofMilliseconds(limits.connectTimeoutMs()))
+                        .setSocketTimeout(Timeout.ofMilliseconds(limits.readTimeoutMs()))
                         .build())
                 .build();
         RequestConfig requestConfig = RequestConfig.custom()
                 .setRedirectsEnabled(false)
-                .setResponseTimeout(Timeout.ofMilliseconds(READ_TIMEOUT_MS))
+                .setResponseTimeout(Timeout.ofMilliseconds(limits.readTimeoutMs()))
                 .build();
         try (CloseableHttpClient client = HttpClients.custom()
                 .setConnectionManager(manager)
@@ -167,7 +239,10 @@ public final class SafeUrlFetch {
                 .build()) {
             URI current = requireHttpUri(uri);
             for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
-                Fetched fetched = fetchOnce(client, current, maxBytes);
+                if (!limits.hostAllowed().test(current.getHost().toLowerCase(java.util.Locale.ROOT))) {
+                    throw new HostNotAllowedException();
+                }
+                Fetched fetched = fetchOnce(client, current, maxBytes, deadline);
                 if (fetched.file() != null) {
                     return fetched.file();
                 }
@@ -177,7 +252,8 @@ public final class SafeUrlFetch {
         throw new IOException("Too many redirects");
     }
 
-    private static Fetched fetchOnce(CloseableHttpClient client, URI target, long maxBytes) throws IOException {
+    private static Fetched fetchOnce(CloseableHttpClient client, URI target, long maxBytes, long deadline)
+            throws IOException {
         HttpGet get = new HttpGet(target);
         get.setHeader("Accept", "application/rdf+xml, text/turtle, application/n-triples, */*");
         return client.execute(get, response -> {
@@ -196,21 +272,32 @@ public final class SafeUrlFetch {
             }
             if (code < 200 || code >= 300) {
                 EntityUtils.consumeQuietly(response.getEntity());
-                throw new IOException("HTTP " + code);
+                throw new HttpStatusException(code);
             }
             HttpEntity entity = response.getEntity();
             if (entity == null) {
                 throw new IOException("The server sent no content");
             }
             Path tmp = Files.createTempFile("owl-import-", suffixOf(target));
-            try (InputStream in = entity.getContent()) {
-                copyBounded(in, tmp, maxBytes);
+            InputStream in = entity.getContent();
+            try {
+                copyBounded(in, tmp, maxBytes, deadline);
+                in.close();
             } catch (IOException | RuntimeException e) {
+                get.cancel();
+                closeQuietly(in);
                 Files.deleteIfExists(tmp);
                 throw e;
             }
             return new Fetched(tmp, null);
         });
+    }
+
+    private static void closeQuietly(InputStream in) {
+        try {
+            in.close();
+        } catch (IOException | RuntimeException ignored) {
+        }
     }
 
     private static String suffixOf(URI url) {
@@ -219,7 +306,7 @@ public final class SafeUrlFetch {
         return leaf.contains(".") ? leaf.substring(leaf.lastIndexOf('.')) : ".owl";
     }
 
-    private static void copyBounded(InputStream in, Path target, long maxBytes) throws IOException {
+    private static void copyBounded(InputStream in, Path target, long maxBytes, long deadline) throws IOException {
         try (var out = Files.newOutputStream(target, java.nio.file.StandardOpenOption.TRUNCATE_EXISTING)) {
             byte[] buffer = new byte[64 * 1024];
             long total = 0;
@@ -227,7 +314,10 @@ public final class SafeUrlFetch {
             while ((read = in.read(buffer)) != -1) {
                 total += read;
                 if (total > maxBytes) {
-                    throw new IOException("The download is larger than " + maxBytes + " bytes");
+                    throw new TooLargeException(maxBytes);
+                }
+                if (deadline != 0 && System.nanoTime() > deadline) {
+                    throw new SocketTimeoutException("The download took too long");
                 }
                 out.write(buffer, 0, read);
             }

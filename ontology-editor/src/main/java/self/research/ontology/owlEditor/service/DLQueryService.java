@@ -242,7 +242,7 @@ public class DLQueryService {
                 exportForQuery(projectId, draftUserId, out);
             }
             if (Files.size(tempFile) > 0) {
-                OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+                OWLOntologyManager manager = self.research.ontology.owlEditor.util.OWLFormatConverter.createManagerWithAllowedImports();
                 try (InputStream in = Files.newInputStream(tempFile)) {
                     OWLOntology ontology = manager.loadOntologyFromOntologyDocument(in);
                     log.info("DL Query loaded ontology from Fuseki for {} ({} axioms)", projectId, ontology.getAxiomCount());
@@ -263,7 +263,7 @@ public class DLQueryService {
         BlobResource resource = blobFiles.getFileByProjectId(projectId)
                 .or(() -> blobFiles.getFileByName(projectId + ".owl"))
                 .orElseThrow(() -> new RuntimeException("Ontology file not found for project: " + projectId));
-        OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+        OWLOntologyManager manager = self.research.ontology.owlEditor.util.OWLFormatConverter.createManagerWithAllowedImports();
         try (InputStream inputStream = resource.getInputStream()) {
             OWLOntology ontology = manager.loadOntologyFromOntologyDocument(inputStream);
             return new LoadedOntology(manager, ontology);

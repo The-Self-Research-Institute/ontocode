@@ -1,5 +1,6 @@
 package self.research.ontology.owlEditor.controller;
 
+import self.research.ontology.owlEditor.util.OWLFormatConverter;
 import self.research.ontology.owlEditor.service.PublicEditGate;
 import self.research.ontology.owlEditor.config.CallerEmail;
 import self.research.ontology.owlEditor.config.CallerIdentity;
@@ -59,7 +60,6 @@ import self.research.ontology.owlEditor.service.StorageManager;
 import self.research.ontology.owlEditor.service.CodeViewReimportPipeline;
 import self.research.ontology.owlEditor.service.ProjectWriteLockRegistry;
 import self.research.ontology.owlEditor.service.ReasonerType;
-import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.OWLOntologyManager;
 import java.io.IOException;
@@ -1717,7 +1717,7 @@ public class ProjectLoadController {
                 return live.get();
             }
         }
-        OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+        OWLOntologyManager manager = OWLFormatConverter.createManagerWithSilentImports();
         Path exportPath = storageManager.exportOntology(projectId, "rdfxml");
         try (InputStream is = Files.newInputStream(exportPath)) {
             return manager.loadOntologyFromOntologyDocument(is);

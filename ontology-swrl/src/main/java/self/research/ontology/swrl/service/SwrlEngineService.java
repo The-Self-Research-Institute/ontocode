@@ -683,7 +683,6 @@ public class SwrlEngineService {
         logger.info("Executing {} enabled rules for project: {}", enabledRules.size(), projectId);
         engineLog.info("[EXECUTE] {} rules to execute project={}", enabledRules.size(), projectId);
 
-        // ✅ FIXED: Execute with timeout
         Set<OWLAxiom> assertedBefore = InferredAxiomPresenter.assertionsOf(ontology);
         Inferred inferred = inferKeepingGoodRules(projectId, ontology, engine, enabledRules);
         Set<OWLAxiom> inferredAxioms = inferred.axioms();
@@ -710,7 +709,6 @@ public class SwrlEngineService {
                 "projectId", projectId).increment(inferredAxioms.size());
         }
 
-        // Extract executed rule names
         List<String> executedRuleNames = enabledRules.stream()
             .map(OntologyRules.Entry::name)
             .collect(Collectors.toList());
@@ -728,6 +726,7 @@ public class SwrlEngineService {
         applyPresentation(result, presented);
         result.setCompletion(skipped.isEmpty() ? "completed" : "completed_with_warnings");
         result.setExecutionMode("all");
+        TolerantOntologyLoading.noteSkippedImports(result, ontology);
         result.setStamp(new self.research.ontology.common.preview.PreviewStamp(
                 draftUserId == null ? fetched.ontologyRevision() : null,
                 draftUserId != null ? fetched.draftVersion() : null,
@@ -855,6 +854,7 @@ public class SwrlEngineService {
         result.setExecutionMode("selected");
         SelectedRuleAttribution.apply(result, engine, selectedRules, assertedBefore, inferredAxioms, presented.ordered(), presented.conclusions());
         chainFacts.describe(result);
+        TolerantOntologyLoading.noteSkippedImports(result, ontology);
         return result;
     }
 

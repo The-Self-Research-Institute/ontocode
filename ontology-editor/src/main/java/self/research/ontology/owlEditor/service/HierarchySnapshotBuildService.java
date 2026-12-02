@@ -1,6 +1,5 @@
 package self.research.ontology.owlEditor.service;
 
-import org.semanticweb.owlapi.apibinding.OWLManager;
 import self.research.ontology.owlEditor.util.OWLFormatConverter;
 import org.semanticweb.owlapi.model.*;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
@@ -84,7 +83,7 @@ public class HierarchySnapshotBuildService {
             }
 
             long start = System.currentTimeMillis();
-            manager = OWLManager.createOWLOntologyManager();
+            manager = OWLFormatConverter.createManagerWithSilentImports();
             manager.setOntologyLoaderConfiguration(
                     new OWLOntologyLoaderConfiguration()
                             .setMissingImportHandlingStrategy(MissingImportHandlingStrategy.SILENT)
