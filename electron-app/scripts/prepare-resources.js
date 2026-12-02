@@ -292,20 +292,21 @@ function unzipInto(zipPath, destDir) {
     }
 }
 
-async function copyPostgresWinArm64(destDir) {
-    const pin = pgArm64.loadPin();
+async function copyPostgresWinArm64(destDir, { pinFile, fileEnv }) {
+    const pin = pgArm64.loadPin(pinFile);
+    const where = path.relative(RESOURCES, destDir).replace(/\\/g, '/');
     const exe = path.join(destDir, 'bin', 'postgres.exe');
     const marker = path.join(destDir, '.arm64-sha256');
-    const prepared = fs.existsSync(exe) && peArch.peMachine(exe) === 'arm64'
+    const prepared = Boolean(pin.sha256) && fs.existsSync(exe) && peArch.peMachine(exe) === 'arm64'
         && fs.existsSync(marker) && fs.readFileSync(marker, 'utf8').trim() === pin.sha256;
     if (prepared) {
-        console.log('  ✓  postgres/win32 (ARM64) already prepared');
+        console.log(`  ✓  ${where} (PostgreSQL ${pin.version}, ARM64) already prepared`);
         return true;
     }
-    const source = pgArm64.resolveSource();
+    const source = pgArm64.resolveSource({ pinFile, fileEnv });
     if (!source) {
-        console.error('  ✗  No ARM64 PostgreSQL available. Set ONTOCODE_PG_ARM64_FILE to postgres-<version>-windows-arm64.zip,');
-        console.error('     or put its download link in scripts/postgres-win-arm64.json');
+        console.error(`  ✗  No ARM64 PostgreSQL ${pin.version} available. Set ${fileEnv} to postgres-${pin.version}-windows-arm64.zip,`);
+        console.error(`     or put its download link and sha256 in scripts/${path.basename(pinFile)}`);
         return false;
     }
     const downloaded = path.join(RESOURCES, 'pg-arm64-download.zip');
@@ -326,8 +327,9 @@ async function copyPostgresWinArm64(destDir) {
         ensureDir(destDir);
         unzipInto(zipPath, destDir);
         if (peArch.peMachine(exe) !== 'arm64') throw new Error('postgres.exe in that zip is not an ARM64 program');
+        fs.writeFileSync(path.join(destDir, 'PG_MAJOR'), pgArm64.major(pin), 'utf8');
         fs.writeFileSync(marker, pin.sha256);
-        console.log(`  ✓  Installed PostgreSQL ${pin.version} (ARM64) into postgres/win32`);
+        console.log(`  ✓  Installed PostgreSQL ${pin.version} (ARM64) into ${where}`);
         return true;
     } catch (err) {
         console.error(`  ✗  ARM64 PostgreSQL preparation failed: ${err.message}`);
@@ -344,10 +346,9 @@ async function copyPostgres() {
     const destDir = path.join(RESOURCES, 'postgres', TARGET_PLATFORM);
     const exe = TARGET_PLATFORM === 'win32' ? 'postgres.exe' : 'postgres';
     if (key === 'win32-arm64') {
-        if (!(await copyPostgresWinArm64(destDir))) return false;
+        if (!(await copyPostgresWinArm64(destDir, { pinFile: pgArm64.PIN_FILE, fileEnv: pgArm64.FILE_ENV }))) return false;
         await buildPostgresClusterTemplate(destDir);
-        removeDir(legacyPostgresDir());
-        return true;
+        return copyPostgresWinArm64(legacyPostgresDir(), { pinFile: pgArm64.LEGACY_PIN_FILE, fileEnv: pgArm64.LEGACY_FILE_ENV });
     }
     const source = POSTGRES_BUILDS[key];
     if (!source) {
@@ -950,7 +951,7 @@ function requiredResourcesPresent() {
         console.log(`  ${ok ? '✓' : '✗'}  ${label}`);
         if (!ok) allOk = false;
     }
-    const legacyExpected = Boolean(POSTGRES_LEGACY_BUILDS[`${TARGET_PLATFORM}-${TARGET_ARCH}`]);
+    const legacyExpected = Boolean(POSTGRES_LEGACY_BUILDS[`${TARGET_PLATFORM}-${TARGET_ARCH}`]) || `${TARGET_PLATFORM}-${TARGET_ARCH}` === 'win32-arm64';
     const legacyOk = fs.existsSync(path.join(legacyPostgresDir(), 'bin', `postgres${TARGET_PLATFORM === 'win32' ? '.exe' : ''}`));
     if (legacyExpected) {
         console.log(`  ${legacyOk ? '✓' : '✗'}  PostgreSQL ${POSTGRES_LEGACY_MAJOR} for upgrading existing databases`);
