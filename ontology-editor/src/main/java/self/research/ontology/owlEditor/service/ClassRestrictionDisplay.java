@@ -5,8 +5,11 @@ import org.eclipse.rdf4j.model.Literal;
 import org.eclipse.rdf4j.query.BindingSet;
 import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.vocab.OWLFacet;
+import self.research.ontology.common.owl.ManchesterNames;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Function;
 
 final class ClassRestrictionDisplay {
@@ -14,9 +17,11 @@ final class ClassRestrictionDisplay {
 
     static String format(List<BindingSet> rows, Function<String, String> formatIri) {
         BindingSet first = rows.getFirst();
-        String property = first.hasBinding("propLabel") ? value(first, "propLabel") : formatIri.apply(value(first, "prop"));
+        String property = label(rows, "propLabel");
+        property = property != null ? property : formatIri.apply(value(first, "prop"));
         String type = first.hasBinding("restrictionType") ? value(first, "restrictionType") : "some";
-        String filler = first.hasBinding("fillerLabel") ? value(first, "fillerLabel") : formatIri.apply(value(first, "filler"));
+        String filler = label(rows, "fillerLabel");
+        filler = filler != null ? filler : formatIri.apply(value(first, "filler"));
         if (first.getValue("filler") instanceof BNode node) {
             filler = BlankFillerText.of(rows).render(node, formatIri);
         }
@@ -30,6 +35,19 @@ final class ClassRestrictionDisplay {
         if ("Self".equals(filler)) return property + " some Self";
         if (cardinality.isEmpty()) return property + " " + type + " " + filler;
         return property + " " + type + " " + cardinality + (first.hasBinding("unqualified") ? "" : " " + filler);
+    }
+
+    static String name(String label) {
+        return ManchesterNames.quote(label);
+    }
+
+    private static String label(List<BindingSet> rows, String variable) {
+        return rows.stream()
+                .map(row -> row.getValue(variable) instanceof Literal literal ? literal : null)
+                .filter(Objects::nonNull)
+                .min(Comparator.comparingInt(literal -> ManchesterNames.languageRank(literal.getLanguage().orElse(""))))
+                .map(literal -> name(literal.getLabel()))
+                .orElse(null);
     }
 
     private static String formatFacet(BindingSet row) {

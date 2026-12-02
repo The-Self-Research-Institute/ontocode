@@ -1,22 +1,15 @@
 package self.research.ontology.owlEditor.service;
 
 import org.eclipse.rdf4j.rio.RDFFormat;
-import org.semanticweb.owlapi.apibinding.OWLManager;
-import org.semanticweb.owlapi.expression.OWLEntityChecker;
-import org.semanticweb.owlapi.expression.ShortFormEntityChecker;
 import org.semanticweb.owlapi.model.*;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 import org.semanticweb.owlapi.reasoner.OWLReasonerFactory;
 import org.semanticweb.owlapi.search.EntitySearcher;
-import org.semanticweb.owlapi.util.BidirectionalShortFormProvider;
-import org.semanticweb.owlapi.util.BidirectionalShortFormProviderAdapter;
-import org.semanticweb.owlapi.util.ShortFormProvider;
-import org.semanticweb.owlapi.util.SimpleShortFormProvider;
-import org.semanticweb.owlapi.util.mansyntax.ManchesterOWLSyntaxParser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import self.research.ontology.common.owl.ManchesterNames;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -152,18 +145,7 @@ public class DLQueryService {
 
     public OWLClassExpression parseClassExpression(OWLOntology ontology, String expression) {
         try {
-            OWLOntologyManager manager = ontology.getOWLOntologyManager();
-            ShortFormProvider shortFormProvider = new SimpleShortFormProvider();
-            Set<OWLOntology> importsClosure = ontology.getImportsClosure();
-            BidirectionalShortFormProvider bidiProvider = new BidirectionalShortFormProviderAdapter(
-                    manager, importsClosure, shortFormProvider);
-            OWLEntityChecker entityChecker = new ShortFormEntityChecker(bidiProvider);
-
-            ManchesterOWLSyntaxParser parser = OWLManager.createManchesterParser();
-            parser.setOWLEntityChecker(entityChecker);
-            parser.setDefaultOntology(ontology);
-            parser.setStringToParse(expression);
-            return parser.parseClassExpression();
+            return ManchesterNames.of(ontology).parser(expression).parseClassExpression();
         } catch (Exception e) {
             log.error("Failed to parse Manchester expression '{}': {}", expression, e.getMessage());
             try {

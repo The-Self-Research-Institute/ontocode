@@ -88,7 +88,8 @@ class ManchesterDraftParseTest {
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
                 () -> service.parseClassExpression("p", "hasdelivery some Delivery", false, "user-1"));
 
-        assertTrue(error.getMessage().endsWith("Did you mean 'hasDelivery'?"), error.getMessage());
+        assertEquals("'hasdelivery' isn't a name in this ontology. Names are case-sensitive: did you mean hasDelivery?",
+                error.getMessage());
     }
 
     @Test

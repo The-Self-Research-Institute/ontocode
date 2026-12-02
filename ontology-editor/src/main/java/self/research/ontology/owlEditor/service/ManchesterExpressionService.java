@@ -1,15 +1,10 @@
 package self.research.ontology.owlEditor.service;
 
 import lombok.extern.slf4j.Slf4j;
-import org.semanticweb.owlapi.apibinding.OWLManager;
+import self.research.ontology.common.owl.ManchesterNames;
 import self.research.ontology.owlEditor.util.OWLFormatConverter;
-import org.semanticweb.owlapi.expression.ShortFormEntityChecker;
 import org.semanticweb.owlapi.model.*;
 import org.semanticweb.owlapi.manchestersyntax.renderer.ParserException;
-import org.semanticweb.owlapi.util.BidirectionalShortFormProvider;
-import org.semanticweb.owlapi.util.BidirectionalShortFormProviderAdapter;
-import org.semanticweb.owlapi.util.SimpleShortFormProvider;
-import org.semanticweb.owlapi.util.mansyntax.ManchesterOWLSyntaxParser;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -318,33 +313,33 @@ private void deleteAxioms(String projectId, Set<? extends OWLAxiom> axioms, bool
     }
 
     private OWLClassExpression parseClassExpression(OWLOntology ontology, String expression, boolean draft) {
-        BidirectionalShortFormProvider names = names(ontology);
+        ManchesterNames names = ManchesterNames.of(ontology);
+        String text = wrapBareIris(expression);
         try {
-            return parser(ontology, names, expression).parseClassExpression();
-        } catch (ParserException e) {
-            throw ManchesterParseErrors.explain(e, names, draft);
+            return names.parser(text).parseClassExpression();
+        } catch (ParserException | IllegalArgumentException e) {
+            throw ManchesterParseErrors.explain(e, names, text, draft,
+                    fixed -> failure(() -> names.parser(fixed).parseClassExpression()));
         }
     }
 
     private OWLDataRange parseDataRange(OWLOntology ontology, String expression, boolean draft) {
-        BidirectionalShortFormProvider names = names(ontology);
+        ManchesterNames names = ManchesterNames.of(ontology);
+        String text = wrapBareIris(expression);
         try {
-            return parser(ontology, names, expression).parseDataRange();
-        } catch (ParserException e) {
-            throw ManchesterParseErrors.explain(e, names, draft);
+            return names.parser(text).parseDataRange();
+        } catch (ParserException | IllegalArgumentException e) {
+            throw ManchesterParseErrors.explain(e, names, text, draft,
+                    fixed -> failure(() -> names.parser(fixed).parseDataRange()));
         }
     }
 
-    private static BidirectionalShortFormProvider names(OWLOntology ontology) {
-        return new BidirectionalShortFormProviderAdapter(ontology.getOWLOntologyManager(), ontology.getImportsClosure(),
-                new SimpleShortFormProvider());
-    }
-
-    private ManchesterOWLSyntaxParser parser(OWLOntology ontology, BidirectionalShortFormProvider names, String expression) {
-        ManchesterOWLSyntaxParser parser = OWLManager.createManchesterParser();
-        parser.setOWLEntityChecker(new ShortFormEntityChecker(names));
-        parser.setDefaultOntology(ontology);
-        parser.setStringToParse(wrapBareIris(expression));
-        return parser;
+    private static RuntimeException failure(Runnable attempt) {
+        try {
+            attempt.run();
+            return null;
+        } catch (RuntimeException e) {
+            return e;
+        }
     }
 }

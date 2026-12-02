@@ -16,8 +16,6 @@ import org.semanticweb.owl.explanation.impl.blackbox.checker.InconsistentOntolog
 import org.semanticweb.owl.explanation.impl.blackbox.checker.SatisfiabilityEntailmentCheckerFactory;
 import org.semanticweb.owl.explanation.impl.laconic.LaconicExplanationGeneratorFactory;
 import org.semanticweb.owlapi.apibinding.OWLManager;
-import org.semanticweb.owlapi.expression.OWLEntityChecker;
-import org.semanticweb.owlapi.expression.ShortFormEntityChecker;
 import org.semanticweb.owlapi.model.*;
 import org.semanticweb.owlapi.reasoner.InconsistentOntologyException;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
@@ -25,17 +23,13 @@ import org.semanticweb.owlapi.reasoner.OWLReasonerFactory;
 import org.semanticweb.owlapi.reasoner.ReasonerInterruptedException;
 import org.semanticweb.owlapi.reasoner.TimeOutException;
 import org.semanticweb.owlapi.search.EntitySearcher;
-import org.semanticweb.owlapi.util.BidirectionalShortFormProvider;
-import org.semanticweb.owlapi.util.BidirectionalShortFormProviderAdapter;
-import org.semanticweb.owlapi.util.ShortFormProvider;
-import org.semanticweb.owlapi.util.SimpleShortFormProvider;
-import org.semanticweb.owlapi.util.mansyntax.ManchesterOWLSyntaxParser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import self.research.ontology.common.EntailmentAxiomBuilder;
 import self.research.ontology.common.JustificationRendering;
+import self.research.ontology.common.owl.ManchesterNames;
 import self.research.ontology.common.rules.DisabledRules;
 import self.research.ontology.reasoner.model.ReasoningJob;
 
@@ -1022,16 +1016,7 @@ public class ReasoningJobExecutor {
 
     private OWLClassExpression parseClassExpression(OWLOntology ontology, String expression) {
         try {
-            OWLOntologyManager manager = ontology.getOWLOntologyManager();
-            ShortFormProvider shortFormProvider = new SimpleShortFormProvider();
-            BidirectionalShortFormProvider bidi = new BidirectionalShortFormProviderAdapter(
-                    manager, ontology.getImportsClosure(), shortFormProvider);
-            OWLEntityChecker checker = new ShortFormEntityChecker(bidi);
-            ManchesterOWLSyntaxParser parser = org.semanticweb.owlapi.apibinding.OWLManager.createManchesterParser();
-            parser.setOWLEntityChecker(checker);
-            parser.setDefaultOntology(ontology);
-            parser.setStringToParse(expression);
-            return parser.parseClassExpression();
+            return ManchesterNames.of(ontology).parser(expression).parseClassExpression();
         } catch (Exception e) {
             return findClassByName(ontology, expression);
         }

@@ -453,7 +453,7 @@ const EntityHierarchy = ({
             {loadingNodes.has(item.id) ? (
               <Loader2 size={14} className="animate-spin text-blue-500" />
             ) : !hasChildren ? (
-              <span className="w-5" />
+              <span className="inline-block w-3.5" />
             ) : (
               isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />
             )}

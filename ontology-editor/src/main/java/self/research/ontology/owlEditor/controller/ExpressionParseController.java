@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.*;
 import self.research.ontology.owlEditor.service.DraftRecords;
 import self.research.ontology.owlEditor.service.DraftTrackingService;
 import self.research.ontology.owlEditor.service.ManchesterExpressionService;
+import self.research.ontology.owlEditor.service.ManchesterSyntaxError;
 import self.research.ontology.owlEditor.service.OntologyMutationService;
 import self.research.ontology.owlEditor.service.collaboration.CollaborativeEditService;
 import self.research.ontology.owlEditor.controller.ExpressionRequests.*;
@@ -59,6 +60,9 @@ public class ExpressionParseController {
                     "manchester", classExpression.toString(),
                     "type", classExpression.getClass().getSimpleName(),
                     "isAnonymous", classExpression.isAnonymous()));
+        } catch (ManchesterSyntaxError e) {
+            return e.suggestion() == null ? fail(400, e.getMessage()) : ResponseEntity.status(400)
+                    .body(Map.of("success", false, "error", e.getMessage(), "suggestion", e.suggestion()));
         } catch (Exception e) {
             log.warn("Expression parse failed for project {}: {}", projectId, e.getMessage());
             return fail(400, e.getMessage() != null ? e.getMessage() : "Parse failed");

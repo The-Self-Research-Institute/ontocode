@@ -2041,13 +2041,13 @@ public class OntologyQueryService {
                 if (sol.hasBinding("memberProp") && sol.hasBinding("memberType") && sol.hasBinding("memberFiller")) {
                     String prop = sol.getValue("memberProp").stringValue();
                     String filler = sol.getValue("memberFiller").stringValue();
-                    String propText = sol.hasBinding("memberPropLabel") ? literal(sol, "memberPropLabel") : formatIriWithPrefix(prop);
-                    String fillerText = sol.hasBinding("memberFillerLabel") ? literal(sol, "memberFillerLabel") : formatIriWithPrefix(filler);
+                    String propText = sol.hasBinding("memberPropLabel") ? ClassRestrictionDisplay.name(literal(sol, "memberPropLabel")) : formatIriWithPrefix(prop);
+                    String fillerText = sol.hasBinding("memberFillerLabel") ? ClassRestrictionDisplay.name(literal(sol, "memberFillerLabel")) : formatIriWithPrefix(filler);
                     String restriction = propText + " " + literal(sol, "memberType") + " " + fillerText;
                     if (!labels.contains(restriction)) labels.add(restriction);
                     continue;
                 }
-                String label = sol.hasBinding("memberLabel") ? literal(sol, "memberLabel") : localName(member);
+                String label = ClassRestrictionDisplay.name(sol.hasBinding("memberLabel") ? literal(sol, "memberLabel") : localName(member));
                 labels.add(label.isBlank() ? member : label);
             }
         } catch (Exception e) {
@@ -2073,7 +2073,7 @@ public class OntologyQueryService {
                 if (!blankNodeBindingMatches(sol, "bnode", normalizedBlankId)) continue;
                 String complement = resourceOrBlank(sol, "complement");
                 if (complement == null) return null;
-                String label = sol.hasBinding("complementLabel") ? literal(sol, "complementLabel") : localName(complement);
+                String label = ClassRestrictionDisplay.name(sol.hasBinding("complementLabel") ? literal(sol, "complementLabel") : localName(complement));
                 return label.isBlank() ? complement : label;
             }
         } catch (Exception e) {
@@ -2175,7 +2175,7 @@ public class OntologyQueryService {
             return "xsd:" + iri.substring("http://www.w3.org/2001/XMLSchema#".length());
         }
         // Default to local name for custom ontology entities
-        return localName(iri);
+        return iri.indexOf(':') > 0 ? ClassRestrictionDisplay.name(localName(iri)) : localName(iri);
     }
 
     private String normalize(String value) {
@@ -3247,7 +3247,7 @@ WHERE {
             if (targetIri == null) continue;
             Map<String, String> axiom = new LinkedHashMap<>();
             axiom.put("id", targetIri);
-            axiom.put("definition", sol.hasBinding("label") ? literal(sol, "label") : localName(targetIri));
+            axiom.put("definition", ClassRestrictionDisplay.name(sol.hasBinding("label") ? literal(sol, "label") : localName(targetIri)));
             switch (kind) {
                 case "sub" -> {
                     axiom.put("type", "SubClassOf");
@@ -3324,12 +3324,12 @@ WHERE {
                 // multiple rdfs:label rows on its filler collapses to one entry, not one per
                 // label.
                 memberIdentity = resourceOrBlank(sol, "member");
-                String propLabel = sol.hasBinding("memberPropLabel") ? literal(sol, "memberPropLabel")
+                String propLabel = sol.hasBinding("memberPropLabel") ? ClassRestrictionDisplay.name(literal(sol, "memberPropLabel"))
                         : formatIriWithPrefix(onProp);
                 String restrictionType = sol.hasBinding("memberRestrictionType") ? literal(sol, "memberRestrictionType")
                         : "some";
                 String fillerIri = sol.hasBinding("memberFiller") ? sol.getValue("memberFiller").stringValue() : "";
-                String fillerLabel = sol.hasBinding("memberFillerLabel") ? literal(sol, "memberFillerLabel")
+                String fillerLabel = sol.hasBinding("memberFillerLabel") ? ClassRestrictionDisplay.name(literal(sol, "memberFillerLabel"))
                         : anonFillers.token(sol.getValue("memberFiller"), this::formatIriWithPrefix);
                 String cardinality = sol.hasBinding("memberCard") ? literal(sol, "memberCard") : "";
                 memberText = cardinality.isEmpty()
@@ -3340,7 +3340,7 @@ WHERE {
                 if (memberIri == null)
                     continue;
                 memberIdentity = memberIri;
-                memberText = sol.hasBinding("memberLabel") ? literal(sol, "memberLabel") : localName(memberIri);
+                memberText = ClassRestrictionDisplay.name(sol.hasBinding("memberLabel") ? literal(sol, "memberLabel") : localName(memberIri));
             }
 
             Map<String, String> byIdentity = anonMemberByIdentity.computeIfAbsent(groupKey, k -> new LinkedHashMap<>());
@@ -3496,10 +3496,10 @@ while (gciRs.hasNext()) {
         String memberText;
         if (onProp != null) {
             memberIdentity = resourceOrBlank(sol, "member");
-            String propLabel = sol.hasBinding("memberPropLabel") ? literal(sol, "memberPropLabel") : formatIriWithPrefix(onProp);
+            String propLabel = sol.hasBinding("memberPropLabel") ? ClassRestrictionDisplay.name(literal(sol, "memberPropLabel")) : formatIriWithPrefix(onProp);
             String restrictionType = sol.hasBinding("memberRestrictionType") ? literal(sol, "memberRestrictionType") : "some";
             String fillerIri = sol.hasBinding("memberFiller") ? sol.getValue("memberFiller").stringValue() : "";
-            String fillerLabel = sol.hasBinding("memberFillerLabel") ? literal(sol, "memberFillerLabel") : gciFillers.token(sol.getValue("memberFiller"), this::formatIriWithPrefix);
+            String fillerLabel = sol.hasBinding("memberFillerLabel") ? ClassRestrictionDisplay.name(literal(sol, "memberFillerLabel")) : gciFillers.token(sol.getValue("memberFiller"), this::formatIriWithPrefix);
             String cardinality = sol.hasBinding("memberCard") ? literal(sol, "memberCard") : "";
             memberText = cardinality.isEmpty()
                     ? propLabel + " " + restrictionType + " " + fillerLabel
@@ -3507,8 +3507,8 @@ while (gciRs.hasNext()) {
         } else if (sol.hasBinding("member")) {
             String memberIri = resource(sol, "member");
             memberIdentity = memberIri;
-            memberText = sol.hasBinding("memberLabel") ? literal(sol, "memberLabel")
-                    : (memberIri != null ? localName(memberIri) : null);
+            memberText = sol.hasBinding("memberLabel") ? ClassRestrictionDisplay.name(literal(sol, "memberLabel"))
+                    : (memberIri != null ? ClassRestrictionDisplay.name(localName(memberIri)) : null);
         } else {
             memberIdentity = null;
             memberText = null;
@@ -3593,10 +3593,10 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
                     // isn't a restriction (e.g. a plain intersection/union), not a failed lookup.
                     String onProp = resource(sol, "onProp");
                     if (onProp != null) {
-                        String propLabel = sol.hasBinding("propLabel") ? literal(sol, "propLabel") : formatIriWithPrefix(onProp);
+                        String propLabel = sol.hasBinding("propLabel") ? ClassRestrictionDisplay.name(literal(sol, "propLabel")) : formatIriWithPrefix(onProp);
                         String restrictionType = sol.hasBinding("restrictionType") ? literal(sol, "restrictionType") : "some";
                         String fillerIri = sol.hasBinding("filler") ? sol.getValue("filler").stringValue() : "";
-                        String fillerLabel = sol.hasBinding("fillerLabel") ? literal(sol, "fillerLabel") : formatIriWithPrefix(fillerIri);
+                        String fillerLabel = sol.hasBinding("fillerLabel") ? ClassRestrictionDisplay.name(literal(sol, "fillerLabel")) : formatIriWithPrefix(fillerIri);
                         String cardinality = sol.hasBinding("card") ? literal(sol, "card") : "";
                         axiom.put("isRestriction", "true");
                         axiom.put("propertyIri", onProp);
@@ -4018,10 +4018,10 @@ while (gciRs.hasNext()) {
         String memberText;
         if (onProp != null) {
             memberIdentity = resourceOrBlank(sol, "member");
-            String propLabel = sol.hasBinding("memberPropLabel") ? literal(sol, "memberPropLabel") : formatIriWithPrefix(onProp);
+            String propLabel = sol.hasBinding("memberPropLabel") ? ClassRestrictionDisplay.name(literal(sol, "memberPropLabel")) : formatIriWithPrefix(onProp);
             String restrictionType = sol.hasBinding("memberRestrictionType") ? literal(sol, "memberRestrictionType") : "some";
             String fillerIri = sol.hasBinding("memberFiller") ? sol.getValue("memberFiller").stringValue() : "";
-            String fillerLabel = sol.hasBinding("memberFillerLabel") ? literal(sol, "memberFillerLabel") : gciFillers.token(sol.getValue("memberFiller"), this::formatIriWithPrefix);
+            String fillerLabel = sol.hasBinding("memberFillerLabel") ? ClassRestrictionDisplay.name(literal(sol, "memberFillerLabel")) : gciFillers.token(sol.getValue("memberFiller"), this::formatIriWithPrefix);
             String cardinality = sol.hasBinding("memberCard") ? literal(sol, "memberCard") : "";
             memberText = cardinality.isEmpty()
                     ? propLabel + " " + restrictionType + " " + fillerLabel
@@ -4029,8 +4029,8 @@ while (gciRs.hasNext()) {
         } else if (sol.hasBinding("member")) {
             String memberIri = resource(sol, "member");
             memberIdentity = memberIri;
-            memberText = sol.hasBinding("memberLabel") ? literal(sol, "memberLabel")
-                    : (memberIri != null ? localName(memberIri) : null);
+            memberText = sol.hasBinding("memberLabel") ? ClassRestrictionDisplay.name(literal(sol, "memberLabel"))
+                    : (memberIri != null ? ClassRestrictionDisplay.name(localName(memberIri)) : null);
         } else {
             memberIdentity = null;
             memberText = null;
