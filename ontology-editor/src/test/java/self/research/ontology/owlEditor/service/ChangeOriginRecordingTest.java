@@ -19,6 +19,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -113,9 +114,16 @@ class ChangeOriginRecordingTest {
 
         recorder.record("p", "u@x.com", "u@x.com", new LinkedHashModel(), added, false, origin);
 
+        ArgumentCaptor<ChangeOrigin> first = ArgumentCaptor.forClass(ChangeOrigin.class);
+        ArgumentCaptor<ChangeOrigin> second = ArgumentCaptor.forClass(ChangeOrigin.class);
         verify(history).recordEdit(eq("p"), eq("u@x.com"), eq("u@x.com"), eq("createClass"), eq("http://example.org/A"),
-                any(), any(), any(), anyString(), any(), any(), anyBoolean(), eq(origin));
+                any(), any(), any(), anyString(), any(), any(), anyBoolean(), first.capture());
         verify(history).recordEdit(eq("p"), eq("u@x.com"), eq("u@x.com"), eq("addStatement"), eq("http://example.org/B"),
-                any(), any(), any(), anyString(), any(), any(), anyBoolean(), eq(origin));
+                any(), any(), any(), anyString(), any(), any(), anyBoolean(), second.capture());
+        assertSame(first.getValue(), second.getValue());
+        assertEquals("group-7", first.getValue().changeSetId());
+        assertEquals(origin.source(), first.getValue().source());
+        assertEquals(origin.ai(), first.getValue().ai());
+        assertNotNull(first.getValue().exact());
     }
 }

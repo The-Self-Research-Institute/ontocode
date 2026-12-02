@@ -253,7 +253,9 @@ const RuleListItem: React.FC<RuleListItemProps> = ({
         type="checkbox"
         checked={isChecked}
         onChange={onToggle}
-        className="w-4 h-4 rounded border-gray-300 text-green-600 focus:ring-green-500 cursor-pointer"
+        disabled={!rule.enabled && !isChecked}
+        title={rule.enabled ? undefined : 'Turn this rule on to run it'}
+        className="w-4 h-4 rounded border-gray-300 text-green-600 focus:ring-green-500 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
       />
     </div>
 
@@ -2418,6 +2420,7 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
       ));
       rulesVersionRef.current++;
       setRules(prev => prev.map(r => r.id === rule.id ? res : r));
+      if (!res.enabled) setSelectedRuleIds(prev => new Set([...prev].filter(id => id !== rule.id)));
       if (selectedRule?.id === rule.id) {
         setSelectedRule(res);
         setEditForm(prev => ({ ...prev, enabled: res.enabled }));
@@ -2762,13 +2765,7 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
             </div>
             {rules.length > 0 && (
               <div className="flex items-center gap-1 text-xs">
-                <button 
-                  onClick={() => setSelectedRuleIds(new Set(rules.map(r => r.id)))}
-                  className="px-2 py-1 text-purple-600 hover:bg-purple-50 rounded"
-                >
-                  All
-                </button>
-                <button 
+                <button
                   onClick={() => setSelectedRuleIds(new Set(rules.filter(r => r.enabled).map(r => r.id)))}
                   className="px-2 py-1 text-purple-600 hover:bg-purple-50 rounded"
                 >

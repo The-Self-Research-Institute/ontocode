@@ -60,6 +60,20 @@ class RuleProjectIsolationTest {
     }
 
     @Test
+    void executeSelectedWithOnlyDisabledRulesRunsNothingAndSaysToTurnThemOn() throws Exception {
+        SwrlRule off = rule("off", "Senior age", SENIOR);
+        off.setEnabled(false);
+        TriageHarness harness = new TriageHarness(rule("mine", "Age under 18", CHILD), off);
+
+        ExecutionResult result = harness.service.executeSelectedRules(TriageHarness.PROJECT, List.of("off"));
+
+        assertEquals(false, result.isSuccess());
+        assertEquals("The selected rules are turned off. Turn a rule on to run it.", result.getErrorMessage());
+        assertEquals("This rule is disabled.", result.getSkippedRules().get(0).reason());
+        assertTrue(result.getInferredAxioms() == null || result.getInferredAxioms().isEmpty());
+    }
+
+    @Test
     void legacyRowsAreReadOnlyFromTheOldStoreAndOnlyThoseNotYetMigrated() throws Exception {
         TriageHarness harness = new TriageHarness();
         Mockito.when(harness.repository.findByProjectIdAndMigratedAtIsNull(TriageHarness.PROJECT))
