@@ -21,7 +21,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     version: "1.2.11",
     webVersion: "1.2.11",
     date: "December 2, 2026",
-    title: "Easier expressions, reliable imports and SWRL fixes",
+    title: "Features and bug fixes",
     highlights: [
       "Expressions — Class expressions and DL queries accept labels in single quotes ('has specified numeric value' exactly 1), prefixed names such as owl:Thing and xsd:integer, and full IRIs.",
       "Expressions — Mistakes are explained in plain words, with a one-click \"Use this\" fix when OntoCode can tell what you meant: a label without quotes, a misspelled name, wrong capitalisation, or a class after a data property.",
