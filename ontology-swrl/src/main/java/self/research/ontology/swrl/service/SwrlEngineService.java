@@ -794,7 +794,7 @@ public class SwrlEngineService {
             if (entry.query()) {
                 skipped.add(new SkippedRule(entry.name(), "This is a SQWRL query. It is not run as a rule."));
             } else if (!entry.enabled()) {
-                skipped.add(new SkippedRule(entry.name(), "This rule is disabled."));
+                skipped.add(new SkippedRule(entry.name(), SkippedRule.DISABLED));
             } else if (entry.ruleText() == null) {
                 skipped.add(new SkippedRule(entry.name(), "The rule could not be loaded by the rule engine."));
             } else {
@@ -807,7 +807,7 @@ public class SwrlEngineService {
             }
         }
         if (selectedRules.isEmpty()) {
-            ExecutionResult none = failure("failed", "No valid rules found for the given IDs");
+            ExecutionResult none = failure("failed", SkippedRule.noneRunnableMessage(skipped));
             none.setSkippedRules(skipped);
             return none;
         }

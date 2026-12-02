@@ -251,3 +251,29 @@ describe('result group accordions', () => {
     expect(labelled('Collapse all').disabled).toBe(true);
   });
 });
+
+describe('choosing rules to run', () => {
+  const OFF = { ...RULE2, enabled: false };
+  const boxes = () => Array.from(container.querySelectorAll('input[type="checkbox"]')) as HTMLInputElement[];
+  const boxFor = (name: string) => boxes().find(b => (b.closest('.group')?.textContent || '').includes(name))!;
+
+  it('does not let a turned-off rule be ticked and has no select-all that would include it', async () => {
+    api.get.mockResolvedValue({ rules: [RULE, OFF] });
+    await mount();
+    expect(boxFor('Adult').disabled).toBe(true);
+    expect(boxFor('Adult').title).toBe('Turn this rule on to run it');
+    expect(boxFor('Senior').disabled).toBe(false);
+    expect(Array.from(container.querySelectorAll('button')).some(b => (b.textContent || '').trim() === 'All')).toBe(false);
+    await click(button('Enabled'));
+    expect(text()).toContain('Run 1 Selected');
+  });
+
+  it('drops a rule from the selection when it is turned off', async () => {
+    api.put.mockResolvedValue({ rule: { ...RULE, enabled: false } });
+    await mount();
+    await click(boxFor('Senior'));
+    expect(text()).toContain('Run 1 Selected');
+    await click(container.querySelector('button[title="Enabled - Click to disable"]') as HTMLButtonElement);
+    expect(text()).not.toContain('Run 1 Selected');
+  });
+});
