@@ -1,13 +1,13 @@
 import React from 'react';
 import { Wrench } from 'lucide-react';
+import { useMaintenanceWatch } from '../hooks/useMaintenanceWatch';
 
 interface MaintenancePageProps {
     message?: string;
 }
 
 const MaintenancePage: React.FC<MaintenancePageProps> = ({ message }) => {
-    const defaultMessage =
-        "We're performing scheduled maintenance. Please check back shortly.";
+    const { message: shownMessage, unreachable } = useMaintenanceWatch(message);
 
     return (
         <div
@@ -32,14 +32,14 @@ const MaintenancePage: React.FC<MaintenancePageProps> = ({ message }) => {
                     className="text-2xl font-bold mb-3"
                     style={{ color: 'var(--color-text)' }}
                 >
-                    Under Maintenance
+                    {unreachable ? "Can't reach OntoCode" : 'Under Maintenance'}
                 </h1>
 
                 <p
                     className="text-sm leading-relaxed mb-8"
                     style={{ color: 'var(--color-text-secondary)' }}
                 >
-                    {message && message.trim() ? message : defaultMessage}
+                    {shownMessage}
                 </p>
 
                 <button

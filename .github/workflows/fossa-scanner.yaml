@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: ['postgres:17']
+        image: ['postgres:19']
     steps:
       - uses: actions/checkout@v4
 

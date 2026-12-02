@@ -188,6 +188,7 @@ flatpak:
 publish:
   provider: generic
   url: https://${env.ONTOCODE_UPDATE_HOST}/api/downloads/updates/${os}
+beforePack: ./scripts/requireUpdateHost.js
 
 # ── Build meta ────────────────────────────────────────────────────────────────
 # electronVersion intentionally omitted — electron-builder auto-detects it from
