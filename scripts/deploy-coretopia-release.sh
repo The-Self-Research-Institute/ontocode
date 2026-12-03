@@ -1021,7 +1021,7 @@ upload_latest() {
 FAIL=0
 if [[ "$UPLOAD_ONLY" -eq 0 ]]; then
   cd "$REMOTE_DIR" || exit 1
-  export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+  export JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64
   export PATH="$JAVA_HOME/bin:$PATH"
   echo "[progress] building shared backend (commit $GIT_COMMIT)"
   if ! mvn -pl ontology-editor,ontology-auth,ontology-plugin-service -am clean install -DskipTests -q -Dgit.commit="$GIT_COMMIT"; then
@@ -1032,13 +1032,10 @@ if [[ "$UPLOAD_ONLY" -eq 0 ]]; then
     echo "ERROR: ontology-desktop jar build failed — no target can be built" >&2
     exit 1
   fi
-  J17_HOME=$(ls -d /usr/lib/jvm/*17* 2>/dev/null | head -1)
-  if [ -n "$J17_HOME" ]; then
-    echo "[progress] building the SWRL jar with Java 17"
-    if ! JAVA_HOME="$J17_HOME" mvn -pl ontology-swrl -am clean package -DskipTests -q -Djava.version=17 -Dmaven.compiler.release=17 -Dmaven.compiler.source=17 -Dmaven.compiler.target=17; then
-      echo "ERROR: SWRL jar build failed — no target can be built" >&2
-      exit 1
-    fi
+  echo "[progress] building the SWRL jar"
+  if ! mvn -pl ontology-swrl -am clean package -DskipTests -q; then
+    echo "ERROR: SWRL jar build failed — no target can be built" >&2
+    exit 1
   fi
   npm_ci_if_lock_changed ontology-vscode-extension/webview-src || { echo "ERROR: webview npm ci failed" >&2; exit 1; }
   npm_ci_if_lock_changed electron-app || { echo "ERROR: electron-app npm ci failed" >&2; exit 1; }
@@ -1274,9 +1271,9 @@ rebuild_desktop_backend() {
   done
   [[ $needs_desktop -eq 1 ]] || return 0
 
-  local java_home="${JDK21_HOME:-${JAVA_HOME:-}}"
+  local java_home="${JDK25_HOME:-${JAVA_HOME:-}}"
   if [[ -z "$java_home" || ! -x "$java_home/bin/java" ]]; then
-    echo "ERROR: JDK 21 not found (checked \$JDK21_HOME/\$JAVA_HOME) — can't rebuild the desktop backend jar" >&2
+    echo "ERROR: JDK 25 not found (checked \$JDK25_HOME/\$JAVA_HOME) — can't rebuild the desktop backend jar" >&2
     return 1
   fi
   local git_commit
