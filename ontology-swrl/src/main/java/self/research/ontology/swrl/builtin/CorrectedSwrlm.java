@@ -1,26 +1,43 @@
 package self.research.ontology.swrl.builtin;
 
-import org.nfunk.jep.JEP;
+import ch.obermuhlner.math.big.BigDecimalMath;
+import org.swrlapi.builtins.AbstractSWRLBuiltInLibrary;
 import org.swrlapi.builtins.arguments.SWRLBuiltInArgument;
 import org.swrlapi.exceptions.SWRLBuiltInException;
 
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
-public class CorrectedSwrlm extends org.swrlapi.builtins.swrlm.SWRLBuiltInLibraryImpl {
+public class CorrectedSwrlm extends AbstractSWRLBuiltInLibrary {
 
-    private JEP jep;
+    private static final String PREFIX = "swrlm";
+    private static final String NAMESPACE = "http://swrl.stanford.edu/ontologies/built-ins/3.4/swrlm.owl#";
+    private static final MathContext PRECISION = new MathContext(100);
 
-    @Override
-    public void reset() {
-        super.reset();
-        jep = null;
+    public CorrectedSwrlm() {
+        super(PREFIX, NAMESPACE, Set.of("sqrt", "eval", "log"));
     }
 
     @Override
+    public void reset() {
+    }
+
+    public boolean sqrt(List<SWRLBuiltInArgument> a) throws SWRLBuiltInException {
+        checkNumberOfArgumentsAtLeast(2, a.size());
+        checkForUnboundNonFirstArguments(a);
+        return decimalResult(a, BigDecimalMath.sqrt(getArgumentAsADecimal(1, a), PRECISION));
+    }
+
     public boolean log(List<SWRLBuiltInArgument> a) throws SWRLBuiltInException {
         if (a.size() != 3) {
-            return super.log(a);
+            checkNumberOfArgumentsAtLeast(2, a.size());
+            checkForUnboundNonFirstArguments(a);
+            return decimalResult(a, BigDecimalMath.log10(getArgumentAsADecimal(1, a), PRECISION));
         }
         checkForUnboundNonFirstArguments(a);
         checkThatArgumentIsNumeric(1, a);
@@ -37,45 +54,40 @@ public class CorrectedSwrlm extends org.swrlapi.builtins.swrlm.SWRLBuiltInLibrar
         return processResultArgument(a, 0, result);
     }
 
-    @Override
     public boolean eval(List<SWRLBuiltInArgument> a) throws SWRLBuiltInException {
         checkNumberOfArgumentsAtLeast(2, a.size());
         checkForUnboundNonFirstArguments(a);
         String formula = getArgumentAsAString(1, a);
-        JEP engine = engine();
+        Map<String, Double> variables = new HashMap<>();
         if (a.size() > 2) {
             checkForUnboundArguments(a.subList(2, a.size()), "2nd and subsequent arguments cannot be unbound");
             checkThatAllArgumentsAreBoundVariables(a.subList(2, a.size()), "2nd and subsequent arguments should be variables");
             for (int i = 2; i < a.size(); i++) {
                 Optional<String> name = a.get(i).getBoundVariableName();
                 if (name.isPresent()) {
-                    engine.addVariable(name.get(), number(i, a));
+                    variables.put(name.get(), number(i, a));
                 }
             }
         }
-        engine.parseExpression(formula);
-        if (engine.hasError()) {
-            throw new SWRLBuiltInException("the formula is not valid: " + engine.getErrorInfo());
-        }
-        double value = engine.getValue();
-        if (engine.hasError()) {
-            throw new SWRLBuiltInException("the formula could not be calculated: " + engine.getErrorInfo());
+        double value;
+        try {
+            value = FormulaEvaluator.evaluate(formula, variables);
+        } catch (IllegalArgumentException e) {
+            throw new SWRLBuiltInException("the formula is not valid: " + e.getMessage());
         }
         return processResultArgument(a, 0, value);
+    }
+
+    private boolean decimalResult(List<SWRLBuiltInArgument> a, BigDecimal result) throws SWRLBuiltInException {
+        if (isUnboundArgument(0, a)) {
+            a.get(0).asVariable().setBuiltInResult(createLiteralBuiltInArgument(result));
+            return true;
+        }
+        return getArgumentAsADecimal(0, a).equals(result);
     }
 
     private double number(int i, List<SWRLBuiltInArgument> a) throws SWRLBuiltInException {
         checkThatArgumentIsNumeric(i, a);
         return Double.parseDouble(getArgumentAsAnOWLLiteral(i, a).getLiteral().trim());
-    }
-
-    private JEP engine() {
-        if (jep == null) {
-            jep = new JEP();
-            jep.addStandardFunctions();
-            jep.addStandardConstants();
-            jep.setImplicitMul(true);
-        }
-        return jep;
     }
 }

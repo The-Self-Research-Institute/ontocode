@@ -24,6 +24,7 @@
         <module>shared/common-models</module>
         <module>shared/common-utils</module>
         <module>shared/common-db</module>
+        <module>shared/swrlapi-clean</module>
         <module>ontology-gateway</module>
         <module>ontology-editor</module>
         <module>ontology-auth</module>

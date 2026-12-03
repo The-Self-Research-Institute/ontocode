@@ -11,7 +11,7 @@ on:
         description: Which GitHub machine builds the Apple silicon app (switch if one is queued for a long time)
         type: choice
         options: [macos-14, macos-15, macos-latest]
-        default: macos-14
+        default: macos-15
       notarize:
         description: Send the app to Apple for notarization (slower, run after signing works)
         type: boolean
@@ -59,7 +59,7 @@ jobs:
       - name: Build backend jars
         run: |
           JAVA_HOME="${{ steps.j17.outputs.path }}" mvn -q -N install -DskipTests
-          JAVA_HOME="${{ steps.j17.outputs.path }}" mvn -q clean install -pl shared/common-models,shared/common-utils,shared/common-db -DskipTests -Djava.version=17 -Dmaven.compiler.source=17 -Dmaven.compiler.target=17 -Dmaven.compiler.release=17
+          JAVA_HOME="${{ steps.j17.outputs.path }}" mvn -q clean install -pl shared/common-models,shared/common-utils,shared/common-db,shared/swrlapi-clean -DskipTests -Djava.version=17 -Dmaven.compiler.source=17 -Dmaven.compiler.target=17 -Dmaven.compiler.release=17
           JAVA_HOME="${{ steps.j17.outputs.path }}" mvn -q clean package -pl ontology-swrl -DskipTests -Djava.version=17 -Dmaven.compiler.source=17 -Dmaven.compiler.target=17 -Dmaven.compiler.release=17
           JAVA_HOME="${{ steps.j21.outputs.path }}" mvn -q -pl ontology-editor,ontology-auth,ontology-plugin-service -am clean install -DskipTests -Dgit.commit="$GITHUB_SHA"
           (cd ontology-desktop && JAVA_HOME="${{ steps.j21.outputs.path }}" mvn -q clean package -DskipTests -Dgit.commit="$GITHUB_SHA")

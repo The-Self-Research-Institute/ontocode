@@ -44,7 +44,7 @@ modules:
       - >-
         export JAVA_HOME="$JAVA17_HOME" &&
         export PATH="$JAVA_HOME/bin:$PATH" &&
-        mvn package -pl ontology-swrl -DskipTests -q -o -Dmaven.repo.local="$PWD/m2-offline"
+        mvn package -pl shared/swrlapi-clean,ontology-swrl -DskipTests -q -o -Dmaven.repo.local="$PWD/m2-offline"
       - mkdir -p electron-app/resources/backend/jars
       - cp ontology-desktop/target/ontology-desktop-1.0.0.jar electron-app/resources/backend/jars/desktop.jar
       - cp ontology-swrl/target/ontology-swrl-1.0.0.jar electron-app/resources/backend/jars/swrl.jar
