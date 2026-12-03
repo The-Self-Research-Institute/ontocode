@@ -11,7 +11,7 @@
 # syntax=docker/dockerfile:1
 
 # ── Fuseki 6.1.0 (same as fuseki-docker/ + docker-compose.dev.yml ontocode-fuseki:6.1.0) ──
-FROM eclipse-temurin:21-jre-alpine AS fuseki
+FROM eclipse-temurin:25-jre-alpine AS fuseki
 
 ENV FUSEKI_VERSION=6.1.0
 ENV FUSEKI_SHA512=75457f45d14397876a41ed51abe7ae5d2f1e708dfe1315765f858158bc5c6813bc036ec1539ddc4dffd26201f5cc31fadec299ca5c3dc2548b723513ed31d326
@@ -45,12 +45,12 @@ FROM electronuserland/builder:22-wine AS builder
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends \
     maven \
-    openjdk-21-jdk-headless \
+    openjdk-25-jdk-headless \
     unzip \
     && rm -rf /var/lib/apt/lists/*
 
-ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 \
-    PATH="/usr/lib/jvm/java-21-openjdk-amd64/bin:${PATH}" \
+ENV JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 \
+    PATH="/usr/lib/jvm/java-25-openjdk-amd64/bin:${PATH}" \
     TARGET_PLATFORM=win32 \
     CI=true
 

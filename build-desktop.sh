@@ -12,11 +12,8 @@ SWRL_VERSION="1.0.0"
 
 # shellcheck disable=SC1091
 source "$SCRIPT_DIR/scripts/check-jdk-prereqs.sh"
-require_jdk_prereqs   # sets JDK17_HOME / JDK21_HOME, or exits with a clear message
+require_jdk_prereqs   # sets JDK25_HOME, or exits with a clear message
 
-# desktop.jar (auth+editor+plugin) needs 21; swrl.jar needs 17 (Drools/MVEL vs newer JDKs).
-# Switching JAVA_HOME per phase below means one command builds both correctly regardless
-# of whatever JDK happens to be active in the calling shell.
 use_jdk() {
     export JAVA_HOME="$1"
     export PATH="$JAVA_HOME/bin:$PATH"
@@ -101,7 +98,7 @@ echo ""
 mkdir -p "$JARS_DIR"
 
 if $run_desktop; then
-    use_jdk "$JDK21_HOME"
+    use_jdk "$JDK25_HOME"
     step "Maven — install shared modules"
     cd "$SCRIPT_DIR"
     mvn install -pl shared/common-models,shared/common-utils -DskipTests -q
@@ -128,7 +125,7 @@ if $run_desktop; then
 fi
 
 if $run_swrl; then
-    use_jdk "$JDK17_HOME"
+    use_jdk "$JDK25_HOME"
     step "Maven — ontology-swrl (separate JVM, owlapi 4.x)"
     cd "$SCRIPT_DIR"
     mvn package -pl shared/swrlapi-clean,ontology-swrl -DskipTests -q

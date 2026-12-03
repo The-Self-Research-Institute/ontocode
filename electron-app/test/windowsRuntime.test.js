@@ -22,12 +22,12 @@ test('the runtime files are copied next to postgres.exe from the first folder th
     const root = tempDir();
     const bin = path.join(root, 'pg', 'bin');
     const jre = path.join(root, 'jre', 'bin');
-    const jre17 = path.join(root, 'jre17', 'bin');
+    const other = path.join(root, 'other', 'bin');
     fs.mkdirSync(bin, { recursive: true });
     vcRuntime.VC_RUNTIME_DLLS.forEach((n) => touch(jre, n));
-    touch(jre17, 'vcruntime140.dll');
+    touch(other, 'vcruntime140.dll');
 
-    const result = vcRuntime.bundleVcRuntime(bin, [jre, jre17]);
+    const result = vcRuntime.bundleVcRuntime(bin, [jre, other]);
 
     assert.deepEqual(result.copied.sort(), [...vcRuntime.VC_RUNTIME_DLLS].sort());
     assert.deepEqual(result.missing, []);

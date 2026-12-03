@@ -67,37 +67,37 @@ function fatJar(libraries) {
     return file;
 }
 
-test('a shared library built for Java 21 inside the rule service jar is reported', () => {
-    const jar = fatJar([{ name: 'common-utils-1.0.0.jar', java: 21 }, { name: 'common-models-1.0.0.jar', java: 17 }]);
-    assert.deepEqual(swrlJar.findTooNew(jar, 17), [{ library: 'common-utils-1.0.0.jar', java: 21 }]);
+test('a shared library built for a newer Java inside the rule service jar is reported', () => {
+    const jar = fatJar([{ name: 'common-utils-1.0.0.jar', java: 26 }, { name: 'common-models-1.0.0.jar', java: 25 }]);
+    assert.deepEqual(swrlJar.findTooNew(jar, 25), [{ library: 'common-utils-1.0.0.jar', java: 26 }]);
 });
 
-test('a jar whose shared libraries are built for Java 17 passes', () => {
-    const jar = fatJar([{ name: 'common-utils-1.0.0.jar', java: 17 }, { name: 'common-models-1.0.0.jar', java: 17 }]);
-    assert.deepEqual(swrlJar.findTooNew(jar, 17), []);
-    assert.equal(swrlJar.describeProblem(jar, 17), null);
+test('a jar whose shared libraries are built for Java 25 passes', () => {
+    const jar = fatJar([{ name: 'common-utils-1.0.0.jar', java: 25 }, { name: 'common-models-1.0.0.jar', java: 25 }]);
+    assert.deepEqual(swrlJar.findTooNew(jar, 25), []);
+    assert.equal(swrlJar.describeProblem(jar, 25), null);
 });
 
 test('libraries from other projects are not checked, only our own shared ones', () => {
-    const jar = fatJar([{ name: 'spring-core-6.2.15.jar', java: 21 }, { name: 'common-utils-1.0.0.jar', java: 17 }]);
-    assert.deepEqual(swrlJar.findTooNew(jar, 17), []);
+    const jar = fatJar([{ name: 'spring-core-6.2.15.jar', java: 26 }, { name: 'common-utils-1.0.0.jar', java: 25 }]);
+    assert.deepEqual(swrlJar.findTooNew(jar, 25), []);
 });
 
 test('compressed class files are read as well as stored ones', () => {
-    const jar = fatJar([{ name: 'common-utils-1.0.0.jar', java: 21, deflateClass: true }]);
-    assert.deepEqual(swrlJar.findTooNew(jar, 17), [{ library: 'common-utils-1.0.0.jar', java: 21 }]);
+    const jar = fatJar([{ name: 'common-utils-1.0.0.jar', java: 26, deflateClass: true }]);
+    assert.deepEqual(swrlJar.findTooNew(jar, 25), [{ library: 'common-utils-1.0.0.jar', java: 26 }]);
 });
 
 test('the message names the library, the Java versions and how to rebuild', () => {
-    const jar = fatJar([{ name: 'common-utils-1.0.0.jar', java: 21 }]);
-    const message = swrlJar.describeProblem(jar, 17);
-    assert.match(message, /common-utils-1\.0\.0\.jar \(Java 21\)/);
-    assert.match(message, /Java 17/);
-    assert.match(message, /-Djava\.version=17/);
+    const jar = fatJar([{ name: 'common-utils-1.0.0.jar', java: 26 }]);
+    const message = swrlJar.describeProblem(jar, 25);
+    assert.match(message, /common-utils-1\.0\.0\.jar \(Java 26\)/);
+    assert.match(message, /Java 25/);
+    assert.match(message, /-Djava\.version=25/);
 });
 
 test('a file that is not a jar is refused with a clear error', () => {
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'onto-swrl-jar-')), 'broken.jar');
     fs.writeFileSync(file, 'this is not a zip');
-    assert.throws(() => swrlJar.findTooNew(file, 17), /not a zip/);
+    assert.throws(() => swrlJar.findTooNew(file, 25), /not a zip/);
 });

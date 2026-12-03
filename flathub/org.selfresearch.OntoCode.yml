@@ -5,8 +5,7 @@ sdk: org.freedesktop.Sdk
 base: org.electronjs.Electron2.BaseApp
 base-version: '25.08'
 sdk-extensions:
-  - org.freedesktop.Sdk.Extension.openjdk21
-  - org.freedesktop.Sdk.Extension.openjdk17
+  - org.freedesktop.Sdk.Extension.openjdk25
   - org.freedesktop.Sdk.Extension.node24
 command: ontocode-desktop
 separate-locales: false
@@ -22,18 +21,17 @@ modules:
   - name: ontocode-desktop
     buildsystem: simple
     build-options:
-      append-path: /usr/lib/sdk/openjdk21/bin:/usr/lib/sdk/node24/bin
+      append-path: /usr/lib/sdk/openjdk25/bin:/usr/lib/sdk/node24/bin
       env:
-        JAVA21_HOME: /usr/lib/sdk/openjdk21/jvm/openjdk-21
-        JAVA17_HOME: /usr/lib/sdk/openjdk17/jvm/openjdk-17
-        JAVA_HOME: /usr/lib/sdk/openjdk21/jvm/openjdk-21
+        JAVA25_HOME: /usr/lib/sdk/openjdk25/jvm/openjdk-25
+        JAVA_HOME: /usr/lib/sdk/openjdk25/jvm/openjdk-25
         XDG_CACHE_HOME: /run/build/ontocode-desktop/flatpak-node/cache
         npm_config_cache: /run/build/ontocode-desktop/flatpak-node/npm-cache
         npm_config_nodedir: /usr/lib/sdk/node24
         npm_config_offline: 'true'
     build-commands:
       - >-
-        export JAVA_HOME="$JAVA21_HOME" &&
+        export JAVA_HOME="$JAVA25_HOME" &&
         export PATH="$JAVA_HOME/bin:$PATH" &&
         M2="$PWD/m2-offline" &&
         mvn install -N -DskipTests -q -o -Dmaven.repo.local="$M2" &&
@@ -42,14 +40,14 @@ modules:
         (cd ontology-plugin-service && mvn install -DskipTests -q -o -Dmaven.repo.local="$M2") &&
         (cd ontology-desktop && mvn package -DskipTests -q -o -Dmaven.repo.local="$M2")
       - >-
-        export JAVA_HOME="$JAVA17_HOME" &&
+        export JAVA_HOME="$JAVA25_HOME" &&
         export PATH="$JAVA_HOME/bin:$PATH" &&
         mvn package -pl shared/swrlapi-clean,ontology-swrl -DskipTests -q -o -Dmaven.repo.local="$PWD/m2-offline"
       - mkdir -p electron-app/resources/backend/jars
       - cp ontology-desktop/target/ontology-desktop-1.0.0.jar electron-app/resources/backend/jars/desktop.jar
       - cp ontology-swrl/target/ontology-swrl-1.0.0.jar electron-app/resources/backend/jars/swrl.jar
       - mkdir -p fuseki-docker
-      - (cd jena-src && export JAVA_HOME="$JAVA21_HOME" && export PATH="$JAVA_HOME/bin:$PATH" && mvn install -pl 'jena-fuseki2/jena-fuseki-server,!jena-fuseki2/jena-fuseki-ui' -am -DskipTests -q -o -Dmaven.javadoc.skip=true -Dsource.skip=true -Dmaven.source.skip=true -Dmaven.repo.local="$PWD/../m2-offline")
+      - (cd jena-src && export JAVA_HOME="$JAVA25_HOME" && export PATH="$JAVA_HOME/bin:$PATH" && mvn install -pl 'jena-fuseki2/jena-fuseki-server,!jena-fuseki2/jena-fuseki-ui' -am -DskipTests -q -o -Dmaven.javadoc.skip=true -Dsource.skip=true -Dmaven.source.skip=true -Dmaven.repo.local="$PWD/../m2-offline")
       - cp jena-src/jena-fuseki2/jena-fuseki-server/target/jena-fuseki-server-6.1.0.jar fuseki-docker/fuseki-server.jar
       - >-
         mkdir -p data/mongodb/bin/linux-x64 data/mongodb/bin/linux-arm64 &&

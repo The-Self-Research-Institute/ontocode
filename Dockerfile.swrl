@@ -1,7 +1,5 @@
 # Multi-stage build for SWRL Rules Engine Service
-# NOTE: SWRL service MUST use Java 17 due to SWRLAPI/Drools/MVEL incompatibility with Java 21
-# See ontology-swrl/JAVA_COMPATIBILITY.md for details
-FROM maven:3.9-eclipse-temurin-17 AS build
+FROM maven:3.9-eclipse-temurin-25 AS build
 
 WORKDIR /build
 
@@ -22,27 +20,17 @@ COPY ontology-data-migrator/pom.xml ./ontology-data-migrator/pom.xml
 COPY shared/ ./shared/
 COPY ontology-swrl/ ./ontology-swrl/
 
-# Parent POM defaults to Java 21, but this image is JDK 17 (required for SWRLAPI).
-# Build the shared modules inside this reactor with Java 17 bytecode instead of reading a
-# common-utils jar from the shared Maven cache, which other service images overwrite with Java 21.
 RUN --mount=type=cache,target=/root/.m2 \
     sh -c 'for attempt in 1 2 3; do \
         mvn -Dhttp.keepAlive=false \
             -Dmaven.wagon.http.retryHandler.count=10 \
             -Dmaven.wagon.httpconnectionManager.ttlSeconds=120 \
-            clean package -pl ontology-swrl -am -DskipTests -B -ntp \
-            -Djava.version=17 \
-            -Dmaven.compiler.source=17 \
-            -Dmaven.compiler.target=17 \
-            -Dmaven.compiler.release=17 && exit 0; \
+            clean package -pl ontology-swrl -am -DskipTests -B -ntp && exit 0; \
         echo "SWRL build failed, retrying ($$attempt/3)..."; \
     done; \
     exit 1'
 
-# Runtime stage - MUST use Java 17 JDK (NOT JRE) so Drools can compile
-# generated Java rule classes at runtime via the JavaDialect compiler.
-# Using a JRE causes: "Unable to wire compiled classes ... Unable to wire up JavaDialect".
-FROM eclipse-temurin:17-jdk
+FROM eclipse-temurin:25-jre
 
 WORKDIR /app
 
