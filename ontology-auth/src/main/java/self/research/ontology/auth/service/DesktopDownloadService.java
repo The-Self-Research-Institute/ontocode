@@ -95,7 +95,7 @@ public class DesktopDownloadService {
         }
 
         Map<String, Object> requirements = new LinkedHashMap<>();
-        requirements.put("os", "Windows 10+, Ubuntu 20.04+ (or equivalent), macOS 12+");
+        requirements.put("os", "Windows 10+, Ubuntu 20.04+ (or equivalent), macOS 14+");
         requirements.put("ram", "8 GB minimum · 16 GB recommended");
         requirements.put("disk", "2 GB free disk space for app and local data");
         requirements.put("display", "1280×720 minimum resolution");

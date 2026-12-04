@@ -36,6 +36,7 @@ jobs:
     env:
       PREFIX: /tmp/pgmas-build
       OUT: ${{ github.workspace }}/pgmas
+      MACOSX_DEPLOYMENT_TARGET: "14.0"
     steps:
       - uses: actions/checkout@v4
 
@@ -145,6 +146,9 @@ jobs:
           grep -aq 'ocdb/pg%d' "$OUT/bin/postgres" || { echo "::error::postgres was not built with the sandbox semaphore names"; exit 1; }
           lipo -archs "$OUT/bin/postgres"
 
+      - name: Runs on the oldest macOS the app supports
+        run: bash scripts/check-macos-minimum.sh "$MACOSX_DEPLOYMENT_TARGET" "$OUT/bin" "$OUT/lib"
+
       - name: initdb chooses file-based dynamic shared memory
         run: |
           set -euo pipefail
@@ -252,7 +256,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="postgres-$PG_VERSION-macos-mas-${{ matrix.arch }}-run$GITHUB_RUN_NUMBER"
-          notes="Built from the official PostgreSQL $PG_VERSION source (checksum verified) with $PATCH_FILE (sha256 $PATCH_SHA256): named POSIX semaphores under the team app group, a file lock for the data folder, file-based dynamic shared memory. No ICU, OpenSSL, lz4 or zstd. Regression tests, the lock test and the sandbox test passed. SHA-256: $ARCHIVE_SHA"
+          notes="Built from the official PostgreSQL $PG_VERSION source (checksum verified) with $PATCH_FILE (sha256 $PATCH_SHA256): named POSIX semaphores under the team app group, a file lock for the data folder, file-based dynamic shared memory. No ICU, OpenSSL, lz4 or zstd. Runs on macOS $MACOSX_DEPLOYMENT_TARGET or later. Regression tests, the lock test and the sandbox test passed. SHA-256: $ARCHIVE_SHA"
           gh release create "$tag" "$ARCHIVE" "$ARCHIVE.sha256" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "PostgreSQL $PG_VERSION for the Mac App Store, ${{ matrix.arch }} (run $GITHUB_RUN_NUMBER)" --notes "$notes"
 
       - name: Logs

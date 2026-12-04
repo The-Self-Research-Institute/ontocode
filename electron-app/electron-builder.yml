@@ -114,7 +114,7 @@ mac:
         - arm64
   icon: build-assets/icon.icns
   category: public.app-category.developer-tools
-  minimumSystemVersion: "13.0"
+  minimumSystemVersion: "14.0"
   signIgnore:
     - '\.jsa$'
   # Notarisation (set APPLE_ID + APPLE_APP_SPECIFIC_PASSWORD in CI)
@@ -127,6 +127,8 @@ mas:
   entitlementsInherit: build-assets/entitlements.mas.inherit.plist
   provisioningProfile: build-assets/embedded.provisionprofile
   category: public.app-category.developer-tools
+  extendInfo:
+    ITSAppUsesNonExemptEncryption: false
 
 dmg:
   window:
