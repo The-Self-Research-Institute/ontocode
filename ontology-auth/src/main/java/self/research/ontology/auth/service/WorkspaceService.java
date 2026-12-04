@@ -329,13 +329,6 @@ public class WorkspaceService {
     }
     
     /**
-     * Get all workspaces for a user including soft-deleted ones
-     */
-    public List<Workspace> getAllUserWorkspaces(String userId) {
-        return workspaceRepository.findAllUserWorkspaces(userId);
-    }
-    
-    /**
      * Get only soft-deleted workspaces for a user
      */
     public List<Workspace> getDeletedUserWorkspaces(String userId) {

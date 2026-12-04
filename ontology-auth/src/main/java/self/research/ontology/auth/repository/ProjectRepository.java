@@ -22,8 +22,6 @@ public interface ProjectRepository {
 
     List<Project> findAllByProjectId(String projectId);
 
-    Optional<Project> findActiveByProjectId(String projectId);
-
     List<Project> findAllActiveByProjectId(String projectId);
 
     List<Project> findByWorkspaceId(String workspaceId);

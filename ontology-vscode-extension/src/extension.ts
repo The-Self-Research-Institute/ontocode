@@ -4,7 +4,6 @@ import * as vscode from 'vscode';
 import axios, { AxiosError } from 'axios';
 import * as path from 'path';
 import { insertCitationCommand } from './features/citationInsertion';
-import { CitationPickerPanel } from './webview/citationPicker';
 import { sci2CodeService } from './services/sci2CodeService';
 import { zoteroApiService } from './services/zoteroApiService';
 import { initZoteroKeyStore } from './services/zoteroKeyStoreHost';
@@ -529,8 +528,6 @@ export async function activate(context: vscode.ExtensionContext) {
         }),
         ...registerUndoRouting((message) => OntoCodePanel.currentPanel?.postMessage(message as WebviewMessage)),
         vscode.commands.registerCommand('ontocode.insertCitation', () => insertCitationCommand(context, GATEWAY_URL)),
-        // Fix: Use context.extensionUri to get the extension's URI.
-        vscode.commands.registerCommand('ontocode.openCitationPicker', () => CitationPickerPanel.createOrShow(context.extensionUri)),
         vscode.commands.registerCommand('ontocode.configureZotero', async () => {
             await zoteroApiService.showConfigInstructions();
             sidebarProvider.refresh();

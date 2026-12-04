@@ -59,8 +59,4 @@ public class MergeOptions {
     public void setConflictResolutions(Map<String, ConflictResolution> conflictResolutions) {
         this.conflictResolutions = conflictResolutions;
     }
-
-    public void addConflictResolution(String entityIRI, ConflictResolution resolution) {
-        this.conflictResolutions.put(entityIRI, resolution);
-    }
 }

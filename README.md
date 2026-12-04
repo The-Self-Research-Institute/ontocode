@@ -233,12 +233,7 @@ Scripts auto-detect whether Node.js is available and choose the best mode.
 
 ### Desktop App
 
-Native desktop launchers are available:
-
-- **Windows**: `OntoCodeLauncher.exe` — auto-detects Docker, pulls images, creates desktop shortcuts
-- **macOS**: `OntoCode.app` bundle with native launcher script
-
-See [LAUNCHER_README.md](LAUNCHER_README.md) for details.
+The desktop app for Windows, macOS and Linux lives in `electron-app/`. It bundles the editor, its services and a local PostgreSQL database, so it needs no Docker.
 
 ---
 
@@ -247,8 +242,6 @@ See [LAUNCHER_README.md](LAUNCHER_README.md) for details.
 ```bash
 docker compose up -d
 ```
-
-See [INSTALLATION_GUIDE.md](INSTALLATION_GUIDE.md) for detailed comparison of all installation modes.
 
 ---
 

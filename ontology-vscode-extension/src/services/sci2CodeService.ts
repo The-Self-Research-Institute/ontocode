@@ -333,19 +333,3 @@ class Sci2CodeService {
 }
 
 export const sci2CodeService = new Sci2CodeService();
-
-// Export helper to find extension
-export async function detectSci2CodeExtension(): Promise<void> {
-  const extensionId = await Sci2CodeService.findSci2CodeExtension();
-  
-  if (extensionId) {
-    vscode.window.showInformationMessage(
-      `Found Sci2Code extension: ${extensionId}. Please update your configuration with this ID.`
-    );
-    console.log('Sci2Code Extension ID:', extensionId);
-  } else {
-    vscode.window.showWarningMessage(
-      'Sci2Code extension not found. Please install it from the marketplace.'
-    );
-  }
-}

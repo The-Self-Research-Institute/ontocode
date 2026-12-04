@@ -2,7 +2,7 @@
 # Container limits (MiB): postgres 768, fuseki 3072, auth 1024, gateway 1024, owl-editor 3072,
 # swrl-service 1536, reasoner-worker 3072, plugin-service 512, webapp 256 = 14,336 MiB (89.7%)
 # Leaves about 1,651 MiB for dockerd (~340), page cache, sshd and the kernel.
-# A 4 GiB swap file is recommended on this host; see docs/ops-memory-settings.html.
+# A 4 GiB swap file is recommended on this host; see local-docs/ops-memory-settings.html.
 #
 # This is docker-compose.production.yml with four memory fixes applied:
 #   - fuseki: 6g → 3g (JVM_ARGS -Xmx5g → -Xmx2560m)

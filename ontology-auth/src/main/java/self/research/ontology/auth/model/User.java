@@ -107,10 +107,6 @@ public class User {
         this.lockoutEndTime = LocalDateTime.now().plusMinutes(minutes);
     }
 
-    public void incrementFailedAttempts() {
-        this.failedLoginAttempts++;
-    }
-
     public void resetFailedAttempts() {
         this.failedLoginAttempts = 0;
         this.lockoutEndTime = null;

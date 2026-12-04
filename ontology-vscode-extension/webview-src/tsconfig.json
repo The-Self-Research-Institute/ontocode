@@ -30,7 +30,6 @@
   },
   "exclude": [
     "node_modules",
-    "components/Login.tsx",
     "test/pluginDraftScope.test.tsx"
   ]
 }

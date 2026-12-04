@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import ClassUsageTab from './ClassUsageTab';
 import { Plus, Trash2, ExternalLink, AlertCircle, Edit3, User } from 'lucide-react';
-import { Panel, AnnotationsDisplay, AxiomSubsection, CollaboratorPresenceBar } from './common';
+import { AnnotationsDisplay, AxiomSubsection, CollaboratorPresenceBar } from './common';
 import { annotationLiteralsOf } from '../../utils/annotationLiterals';
 import { ClassExpressionDialog, MultiClassSelectorDialog, MultiPropertySelectorDialog, IRIEditorDialog, IndividualSelectorDialog, RestrictionData } from '../dialogs';
 import GCIEditorDialog from '../dialogs/GCIEditorDialog';
@@ -15,7 +15,7 @@ import { withDraftScope, withDraftAndUser, draftBodyFields } from '../../utils/d
 import { useCommittedChangeRefresh } from '../../hooks/useCommittedChangeRefresh';
 import { useAuth } from '../../custom-hook/useAuth';
 import { useCollaboration } from '../../contexts/CollaborationContext';
-import type { TreeNode, Axiom, ClassUsage, AxiomUsage, Individual, SelectableItem } from '../../types';
+import type { TreeNode, Axiom, Individual, SelectableItem } from '../../types';
 import { dispatchCollaborationNavigate } from '../../utils/collaborationNavigation';
 import { readerUserId } from '../../utils/mutationActor';
 import { buildLabelLookup, describeInheritance, type AncestorEntry } from '../../utils/ancestorInheritance';

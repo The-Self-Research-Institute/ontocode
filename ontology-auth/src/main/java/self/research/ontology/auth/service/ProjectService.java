@@ -340,18 +340,6 @@ public class ProjectService {
     }
 
     /**
-     * Get all projects for a user in a specific workspace
-     */
-    public List<Project> getUserProjectsInWorkspace(String userId, String workspaceId) {
-        getWorkspaceForUsage(workspaceId);
-        return projectRepository.findByMembers_UserId(userId)
-            .stream()
-            .filter(p -> "ACTIVE".equals(p.getStatus()))
-            .filter(p -> workspaceId.equals(p.getWorkspaceId()))
-            .collect(Collectors.toList());
-    }
-
-    /**
      * Get a specific project
      */
     public Optional<Project> getProject(String projectId) {
@@ -1049,13 +1037,5 @@ public class ProjectService {
         
         project.setUpdatedAt(LocalDateTime.now());
         return projectRepository.save(project);
-    }
-    
-    /**
-     * Get file metadata from project
-     */
-    public Project.FileMetadataInfo getFileMetadata(String projectId, String userId, String fileId) {
-        Project project = getProjectById(projectId, userId);
-        return project.getFile(fileId);
     }
 }

@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const args = new Set(process.argv.slice(2));
 const CHECK = args.has('--check');
-const OUT_MD = path.join(ROOT, 'docs', 'postgres-migration-ledger.md');
-const OUT_JSON = path.join(ROOT, 'docs', 'postgres-migration-ledger.json');
+const OUT_MD = path.join(ROOT, 'local-docs', 'postgres-migration-ledger.md');
+const OUT_JSON = path.join(ROOT, 'local-docs', 'postgres-migration-ledger.json');
 
 const SKIP_DIRS = new Set(['.git', '.claude', 'node_modules', 'target', 'dist', 'out', 'build', '.flatpak-builder', '.idea', '.vscode', '.mvn', 'coverage', 'win-unpacked']);
 const SKIP_FILES = new Set(['package-lock.json', 'yarn.lock', 'pnpm-lock.yaml', 'postgres-migration-ledger.md', 'postgres-migration-ledger.json']);

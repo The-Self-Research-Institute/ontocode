@@ -34,21 +34,6 @@ public final class Estimates {
                 estimatedSparqlRowBytes, sparqlRowsBytesCap);
     }
 
-    public Estimates withEstimatedBytesPerTripleRuleExecute(long value) {
-        return new Estimates(estimatedBytesPerTripleLoad, value, estimatedImportParseMultiplier,
-                estimatedSparqlRowBytes, sparqlRowsBytesCap);
-    }
-
-    public Estimates withEstimatedImportParseMultiplier(long value) {
-        return new Estimates(estimatedBytesPerTripleLoad, estimatedBytesPerTripleRuleExecute, value,
-                estimatedSparqlRowBytes, sparqlRowsBytesCap);
-    }
-
-    public Estimates withEstimatedSparqlRowBytes(long value) {
-        return new Estimates(estimatedBytesPerTripleLoad, estimatedBytesPerTripleRuleExecute,
-                estimatedImportParseMultiplier, value, sparqlRowsBytesCap);
-    }
-
     public Estimates withSparqlRowsBytesCap(long value) {
         return new Estimates(estimatedBytesPerTripleLoad, estimatedBytesPerTripleRuleExecute,
                 estimatedImportParseMultiplier, estimatedSparqlRowBytes, value);

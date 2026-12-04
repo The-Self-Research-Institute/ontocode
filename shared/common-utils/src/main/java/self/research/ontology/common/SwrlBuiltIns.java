@@ -40,10 +40,6 @@ public final class SwrlBuiltIns {
         return prepareForHermit(ontology, stage).forHermit();
     }
 
-    public static String noteFor(OWLOntology ontology, RuleStage stage) {
-        return prepareForHermit(ontology, stage).note();
-    }
-
     public static PreparedOntology prepareChained(OWLOntology ontology, RuleStage stage,
                                                   Function<OWLOntology, OWLReasoner> reasonerFactory, String reasonerName,
                                                   String snapshotId) {

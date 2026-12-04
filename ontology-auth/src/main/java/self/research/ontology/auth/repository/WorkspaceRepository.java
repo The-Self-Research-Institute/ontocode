@@ -32,8 +32,6 @@ public interface WorkspaceRepository {
 
     List<Workspace> findActiveByMemberEmail(String email);
 
-    List<Workspace> findAllUserWorkspaces(String userId);
-
     List<Workspace> findAllActiveUserWorkspaces(String userId);
 
     List<Workspace> findDeletedUserWorkspaces(String userId);

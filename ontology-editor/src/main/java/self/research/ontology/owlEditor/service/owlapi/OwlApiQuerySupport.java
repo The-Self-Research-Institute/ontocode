@@ -63,10 +63,6 @@ public final class OwlApiQuerySupport {
         return usage;
     }
 
-    public static String entityIriString(OWLEntity entity) {
-        return entity.getIRI().toString();
-    }
-
     public static List<String> standardDatatypeIris() {
         Set<String> iris = new LinkedHashSet<>();
         iris.add("http://www.w3.org/2002/07/owl#rational");

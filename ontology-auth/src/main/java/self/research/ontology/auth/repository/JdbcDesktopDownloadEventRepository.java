@@ -31,12 +31,4 @@ public class JdbcDesktopDownloadEventRepository implements DesktopDownloadEventR
                 Instants.toDb(e.getRecordedAt()));
         return e;
     }
-
-    @Override
-    public long countByPlatformAndEventType(String platform, String eventType) {
-        Long count = jdbc.queryForObject(
-                "select count(*) from desktop_download_event where platform = ? and event_type = ?", Long.class,
-                platform, eventType);
-        return count == null ? 0 : count;
-    }
 }
