@@ -5,7 +5,7 @@ import path from 'node:path';
 
 const root = process.cwd();
 const cli = path.join(root, 'node_modules', 'tailwindcss', 'lib', 'cli.js');
-const pluginOnlyClass = String.raw`.bg-\[\#252525\]`;
+const pluginOnlyClass = String.raw`.max-w-\[200px\]`;
 
 function build(extraArgs: string[]) {
   return execFileSync(process.execPath, [cli, '-i', 'index.css', ...extraArgs], {

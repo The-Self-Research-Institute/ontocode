@@ -25,7 +25,7 @@ Program | Version | Licence | Where it is used
 ### Notes
 
 - **OWL API** can be used under LGPL-3.0 or Apache-2.0. We use it under Apache-2.0.
-- **SWRLAPI 2.1.3** is BSD-2-Clause. The scan below also lists GPL-2.0-only for it. We found no GPL text in the SWRLAPI source jar from Maven Central, so we treat that entry as a scanner mistake (details in `docs/licences/licence-decisions.md`). The licence text (Stanford University, BSD-2-Clause) is in `licenses/swrlapi/LICENSE.txt`. One file in it, `NaturalOrderComparator.java`, has its own BSD-style and zlib-style notices, which stay with the file.
+- **SWRLAPI 2.1.3** is BSD-2-Clause. The scan below also lists GPL-2.0-only for it. We found no GPL text in the SWRLAPI source jar from Maven Central, so we treat that entry as a scanner mistake (details in `licenses/licence-decisions.md`). The licence text (Stanford University, BSD-2-Clause) is in `licenses/swrlapi/LICENSE.txt`. One file in it, `NaturalOrderComparator.java`, has its own BSD-style and zlib-style notices, which stay with the file.
 - **LGPL libraries:** HermiT, JFact, owlexplanation, trove4j and OWL API telemetry are shipped unmodified as separate jar files. Licence texts, source links and how to swap them are in `licenses/lgpl/`. The reasoner once labelled "FaCT++" in the interface is JFact.
 - **Openllet and Pellet** are not shipped, and the build rejects them.
 

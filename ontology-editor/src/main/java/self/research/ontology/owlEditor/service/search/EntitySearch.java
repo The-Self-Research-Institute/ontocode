@@ -244,10 +244,6 @@ public final class EntitySearch {
             return truncated;
         }
 
-        public int totalHits() {
-            return groups.values().stream().mapToInt(List::size).sum();
-        }
-
         public Map<String, Object> toResponse(List<Map<String, Object>> classAncestors) {
             Map<String, Object> jsonGroups = new LinkedHashMap<>();
             for (EntityType type : EntityType.values()) {

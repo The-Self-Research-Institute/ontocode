@@ -1893,10 +1893,6 @@ public class OntologyMergeService {
         }
     }
 
-    public void removeEntityFromOntology(OWLOntology ontology, IRI entityIRI) {
-        removeDefiningAxioms(ontology, entityIRI, ontology.getOWLOntologyManager());
-    }
-
     /**
      * Three-way merge for draft publish: start from {@code theirs} (current main),
      * apply the user's deltas from {@code ours} relative to {@code baseline},

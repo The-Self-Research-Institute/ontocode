@@ -20,16 +20,6 @@ public final class AnnotationValueCollector {
         annotations.computeIfAbsent(propertyIri, ignored -> new ArrayList<>()).add(value);
     }
 
-    public static void addFromBinding(Map<String, List<String>> annotations,
-                                      String propertyIri,
-                                      Value valueNode) {
-        if (propertyIri == null || valueNode == null) {
-            return;
-        }
-        String value = valueNode.isLiteral() ? valueNode.stringValue() : valueNode.toString();
-        add(annotations, propertyIri, value);
-    }
-
     public static void addLiteral(List<Map<String, String>> literals, String propertyIri, Value valueNode) {
         if (propertyIri == null || !(valueNode instanceof Literal literal) || literal.stringValue().isBlank()) {
             return;
@@ -41,18 +31,5 @@ public final class AnnotationValueCollector {
         entry.put("language", language);
         entry.put("datatype", language.isEmpty() && literal.getDatatype() != null ? literal.getDatatype().stringValue() : null);
         literals.add(entry);
-    }
-
-    public static Map<String, String> toSingleValueMap(Map<String, List<String>> multi) {
-        Map<String, String> single = new LinkedHashMap<>();
-        if (multi == null) {
-            return single;
-        }
-        multi.forEach((key, values) -> {
-            if (values != null && !values.isEmpty()) {
-                single.put(key, values.get(0));
-            }
-        });
-        return single;
     }
 }

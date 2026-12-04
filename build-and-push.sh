@@ -11,7 +11,7 @@
 #   ./build-and-push.sh ontocode latest gateway web  # build gateway + web
 #
 # Available service names:
-#   fuseki  graphdb  auth  gateway  editor  reasoner-worker  swrl  plugin  plugin-init  web
+#   fuseki  auth  gateway  editor  reasoner-worker  swrl  plugin  plugin-init  web
 #
 # On EC2 (pull & restart after pushing):
 #   ./build-and-push.sh ontocode latest editor && \
@@ -61,7 +61,7 @@ should_build() {
 ts() { date '+%H:%M:%S'; }
 
 # Ordered catalog so progress [i/n] is stable and predictable.
-ALL_BUILD_SERVICES=(fuseki graphdb auth gateway editor reasoner-worker swrl plugin plugin-init web)
+ALL_BUILD_SERVICES=(fuseki auth gateway editor reasoner-worker swrl plugin plugin-init web)
 TO_BUILD=()
 for _svc in "${ALL_BUILD_SERVICES[@]}"; do
     should_build "$_svc" && TO_BUILD+=("$_svc")
@@ -250,7 +250,6 @@ should_build fuseki && {
         fuseki-docker
     echo " [$(ts)] DONE  ontocode-fuseki:6.1.0 pushed  (${BUILD_INDEX}/${BUILD_TOTAL})"
 }
-should_build graphdb    && build "graphdb"      ontocode-graphdb     Dockerfile.graphdb
 should_build auth       && build "auth"         ontocode-auth        Dockerfile.auth
 should_build gateway    && build "gateway"      ontocode-gateway     Dockerfile.gateway
 should_build editor     && build "editor"       ontocode-editor      Dockerfile.editor

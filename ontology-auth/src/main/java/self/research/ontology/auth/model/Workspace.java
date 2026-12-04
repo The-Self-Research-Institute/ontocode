@@ -237,12 +237,6 @@ public class Workspace {
         this.updatedAt = java.time.LocalDateTime.now();
     }
     
-    // Remove member by email (works for both active and pending members)
-    public void removeMemberByEmail(String email) {
-        members.removeIf(m -> m.getEmail() != null && m.getEmail().equalsIgnoreCase(email));
-        this.updatedAt = java.time.LocalDateTime.now();
-    }
-    
     // Remove member by userId or email (tries both)
     public boolean removeMemberByIdOrEmail(String identifier) {
         // First try to remove by userId

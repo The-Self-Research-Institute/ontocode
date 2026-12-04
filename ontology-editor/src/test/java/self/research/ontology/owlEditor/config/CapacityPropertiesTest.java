@@ -98,7 +98,7 @@ class CapacityPropertiesTest {
 
     @Test
     void theTuningGuideDocumentsEveryLimit() throws Exception {
-        Path doc = Path.of("..", "docs", "capacity-tuning.md");
+        Path doc = Path.of("..", "local-docs", "capacity-tuning.md");
         Assumptions.assumeTrue(Files.exists(doc));
         String text = Files.readString(doc);
         for (Limit limit : Limit.values()) {

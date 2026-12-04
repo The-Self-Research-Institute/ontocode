@@ -564,40 +564,6 @@ export async function ensurePrefixes(document: vscode.TextDocument, format: Cita
   }
 }
 
-export async function insertCitationAtClass(classIRI: string, context: vscode.ExtensionContext, gatewayUrl: string): Promise<void> {
-  const editor = findOntologyEditor();
-  if (!editor) {
-    vscode.window.showWarningMessage('No ontology file is open.');
-    return;
-  }
-
-  const document = editor.document;
-  const text = document.getText();
-  
-  const patterns = [
-    new RegExp(`<${classIRI}>`, 'g'),
-    new RegExp(`:${classIRI.split(/[#/]/).pop()}\\s+a\\s+owl:Class`, 'g')
-  ];
-  
-  let position: vscode.Position | null = null;
-  
-  for (const pattern of patterns) {
-    const match = pattern.exec(text);
-    if (match && match.index !== undefined) {
-      position = document.positionAt(match.index + match[0].length);
-      break;
-    }
-  }
-  
-  if (position) {
-    await vscode.window.showTextDocument(editor.document, editor.viewColumn);
-    editor.selection = new vscode.Selection(position, position);
-    await insertCitationCommand(context, gatewayUrl);
-  } else {
-    vscode.window.showWarningMessage(`Could not find class ${classIRI} in document.`);
-  }
-}
-
 async function showManualCitationDialog(
   context: vscode.ExtensionContext,
   gatewayUrl: string

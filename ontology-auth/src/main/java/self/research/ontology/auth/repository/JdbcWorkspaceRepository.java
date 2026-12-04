@@ -197,11 +197,6 @@ public class JdbcWorkspaceRepository implements WorkspaceRepository {
             + "where m.workspace_row_id = w.id and m.user_id = ?))";
 
     @Override
-    public List<Workspace> findAllUserWorkspaces(String userId) {
-        return query(OWNER_OR_MEMBER, userId, userId);
-    }
-
-    @Override
     public List<Workspace> findAllActiveUserWorkspaces(String userId) {
         return query(OWNER_OR_MEMBER + " and " + NOT_DELETED, userId, userId);
     }

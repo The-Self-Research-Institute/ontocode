@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React from 'react';
 import apiClient from './apiClient';
 import { getApiBaseUrl } from '../config/deploymentConfig';
 import { isDesktop } from '../utils/desktop';
@@ -568,47 +568,3 @@ class PluginLoaderService {
 
 // Singleton instance
 export const pluginLoader = new PluginLoaderService();
-
-/**
- * React Hook for using plugins
- */
-export function usePluginLoader() {
-  const [installedPlugins, setInstalledPlugins] = useState<InstalledPlugin[]>([]);
-
-  useEffect(() => {
-    // Load from storage on mount
-    pluginLoader.loadFromStorage();
-    setInstalledPlugins(pluginLoader.getInstalledPlugins());
-
-    // Subscribe to changes
-    const unsubscribe = pluginLoader.subscribe(() => {
-      setInstalledPlugins(pluginLoader.getInstalledPlugins());
-    });
-
-    return unsubscribe;
-  }, []);
-
-  const installPlugin = useCallback(async (pluginId: string) => {
-    await pluginLoader.installPlugin(pluginId);
-  }, []);
-
-  const uninstallPlugin = useCallback(async (pluginId: string) => {
-    await pluginLoader.uninstallPlugin(pluginId);
-  }, []);
-
-  const loadPlugin = useCallback(async (pluginId: string) => {
-    return await pluginLoader.loadPlugin(pluginId);
-  }, []);
-
-  const isInstalled = useCallback((pluginId: string) => {
-    return pluginLoader.isPluginInstalled(pluginId);
-  }, []);
-
-  return {
-    installedPlugins,
-    installPlugin,
-    uninstallPlugin,
-    loadPlugin,
-    isInstalled
-  };
-}

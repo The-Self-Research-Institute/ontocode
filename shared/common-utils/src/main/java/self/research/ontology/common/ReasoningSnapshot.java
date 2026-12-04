@@ -52,10 +52,6 @@ public final class ReasoningSnapshot {
                 .compute(treeDepth, maxMappedClasses, inferredAxiomLimit);
     }
 
-    public static Map<String, Object> analyzeInconsistency(OWLOntology ontology) {
-        return new ReasoningSnapshot(ontology, null, null).inconsistencyReport();
-    }
-
     public static String label(OWLEntity entity, OWLOntology ontology) {
         OWLDataFactory factory = ontology.getOWLOntologyManager().getOWLDataFactory();
         for (OWLAnnotation ann : EntitySearcher.getAnnotations(entity, ontology, factory.getRDFSLabel())

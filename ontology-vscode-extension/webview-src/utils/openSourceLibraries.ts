@@ -16,8 +16,6 @@ export const OPEN_SOURCE_LIBRARIES: OpenSourceLibrary[] = [
   { name: "SockJS Client", license: "MIT", url: "https://github.com/sockjs/sockjs-client", usedIn: "WebSocket transport" },
   { name: "ws", license: "MIT", url: "https://github.com/websockets/ws", usedIn: "VSCode extension WebSocket" },
   { name: "form-data", license: "MIT", url: "https://github.com/form-data/form-data", usedIn: "Multipart HTTP requests" },
-  { name: "dotenv", license: "BSD-2-Clause", url: "https://github.com/motdotla/dotenv", usedIn: "VSCode extension config" },
-  { name: "fs-extra", license: "MIT", url: "https://github.com/jprichardson/node-fs-extra", usedIn: "VSCode extension file I/O" },
   { name: "crypto-browserify", license: "MIT", url: "https://github.com/browserify/crypto-browserify", usedIn: "VSCode extension web bundle" },
   { name: "path-browserify", license: "MIT", url: "https://github.com/browserify/path-browserify", usedIn: "VSCode extension web bundle" },
 

@@ -12,11 +12,7 @@ const isLocalhost = typeof window !== 'undefined' &&
 
 const DEFAULTS = {
     CLOUD_GATEWAY_URL: 'https://ontocodeapi.selfresearch.org',
-    CLOUD_EDITOR_URL: 'https://ontocodeapi.selfresearch.org',
-    CLOUD_PLUGIN_URL: 'https://ontocodeapi.selfresearch.org:8087',
     SELF_HOSTED_GATEWAY_URL: 'http://localhost:80',
-    SELF_HOSTED_EDITOR_URL: 'http://localhost:80',
-    SELF_HOSTED_PLUGIN_URL: 'http://localhost:8087',
     DEFAULT_DEPLOYMENT_TYPE: 'cloud' as DeploymentType,
 } as const;
 
@@ -75,24 +71,6 @@ export function getRemoteApiBaseUrl(): string {
     return getConfig()?.CLOUD_GATEWAY_URL || DEFAULTS.CLOUD_GATEWAY_URL;
 }
 
-export function getEditorUrl(type?: DeploymentType): string {
-    const deploymentType = type ?? getStoredDeploymentType();
-    const config = getConfig();
-    if (deploymentType === 'cloud') {
-        return config?.CLOUD_EDITOR_URL || DEFAULTS.CLOUD_EDITOR_URL;
-    }
-    return config?.SELF_HOSTED_EDITOR_URL || DEFAULTS.SELF_HOSTED_EDITOR_URL;
-}
-
-export function getPluginUrl(type?: DeploymentType): string {
-    const deploymentType = type ?? getStoredDeploymentType();
-    const config = getConfig();
-    if (deploymentType === 'cloud') {
-        return config?.CLOUD_PLUGIN_URL || DEFAULTS.CLOUD_PLUGIN_URL;
-    }
-    return config?.SELF_HOSTED_PLUGIN_URL || DEFAULTS.SELF_HOSTED_PLUGIN_URL;
-}
-
 export function getApiBaseUrl(): string {
     return getGatewayUrl();
 }
@@ -100,9 +78,3 @@ export function getApiBaseUrl(): string {
 export function isCloudDeployment(type?: DeploymentType): boolean {
     return (type ?? getStoredDeploymentType()) === 'cloud';
 }
-
-export function isSelfHostedDeployment(type?: DeploymentType): boolean {
-    return (type ?? getStoredDeploymentType()) === 'self-hosted';
-}
-
-export { DEFAULTS as DEPLOYMENT_DEFAULTS };

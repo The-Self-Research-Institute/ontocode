@@ -157,12 +157,7 @@ import { useTheme } from "../contexts/ThemeContext";
 import { useSubscription } from "../hooks/useSubscription";
 import { useProjectDraftSettings } from "../hooks/useProjectDraftSettings";
 import EntityHierarchy from "./EntityHierarchy";
-import ClassEditor from "./details/ClassEditor";
-import PropertyEditor from "./details/PropertyEditor";
-import IndividualEditor from "./details/IndividualEditor";
-import DatatypeEditor from "./details/DatatypeEditor";
-import AnnotationPropertyEditor from "./details/AnnotationPropertyEditor";
-import { Panel, AnnotationsDisplay, AxiomRow } from "./details/common";
+import { Panel, AxiomRow } from "./details/common";
 import { ProjectSelector } from "./ProjectSelector";
 import CollaborationPanel, { CollaborationPanelRef } from "./CollaborationPanel";
 import HistoryPanel from "./HistoryPanel";
@@ -199,9 +194,7 @@ import {
   AddImportDialog,
   EditOntologyIRIDialog,
   EditEntityIRIDialog,
-  PrefixDialog,
 } from "./dialogs";
-import { useKeyboardShortcuts, DEFAULT_SHORTCUTS, KeyboardShortcut } from "../hooks/useKeyboardShortcuts";
 import { useDebouncedVisible } from "../hooks/useDebouncedVisible";
 import { usePullPending } from "../hooks/usePullPending";
 import { TabCountBadge } from "./dashboard-parts/TabCountBadge";
@@ -266,14 +259,10 @@ import {
   type FileInfo,
   findParentNode,
   DATATYPE_IRI_MAP,
-  REASONER_ID_MAP,
-  REASONER_OPTIONS,
   normalizeReasonerType,
   pollErrorMessage,
-  buildHierarchyTree,
   extractResponseData,
   normalizePrefixMappings,
-  normalizeOntologyAnnotation,
   normalizeOntologyAnnotations,
   mapAnnotationProperty,
   buildAnnotationPropertyHierarchy,

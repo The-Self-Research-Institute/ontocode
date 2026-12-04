@@ -118,8 +118,6 @@ class WorkspaceAndProjectServicesDbTest extends EmbeddedDatabaseSpringTest {
         workspaceService.createWorkspace(outsider.getId(), "Other", null);
         workspaceService.addMember(w.getWorkspaceId(), member.getId(), WorkspaceRole.VIEWER);
 
-        assertEquals(1, workspaceService.getAllUserWorkspaces(owner.getId()).size());
-        assertEquals(1, workspaceService.getAllUserWorkspaces(member.getId()).size());
         assertTrue(workspaceService.hasAccess(w.getWorkspaceId(), owner.getId()));
         assertTrue(workspaceService.hasAccess(w.getWorkspaceId(), member.getId()));
         assertFalse(workspaceService.hasAccess(w.getWorkspaceId(), outsider.getId()));
@@ -237,7 +235,6 @@ class WorkspaceAndProjectServicesDbTest extends EmbeddedDatabaseSpringTest {
         Project deleted = projects.findByProjectId(p.getProjectId()).orElseThrow();
         assertTrue(deleted.getIsDeleted());
         assertEquals("DELETED", deleted.getStatus());
-        assertTrue(projects.findActiveByProjectId(p.getProjectId()).isEmpty());
         assertTrue(projectService.getWorkspaceProjects(w.getWorkspaceId()).isEmpty());
     }
 

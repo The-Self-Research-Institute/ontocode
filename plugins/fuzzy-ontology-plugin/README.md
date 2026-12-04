@@ -245,9 +245,7 @@ fuzzy-ontology-plugin/
 │   │   └── FuzzyReasoner.ts       # Subsumption, consistency, alpha-cuts
 │   ├── query/
 │   │   └── FuzzyQueryDSL.ts       # Query parser and builder
-│   ├── visualization/
-│   │   └── MembershipVisualizer.ts # Charts, plots, matrices
-│   └── extension.ts                # Main entry point
+│   └── index.ts                    # Main entry point
 ├── package.json
 └── README.md
 ```

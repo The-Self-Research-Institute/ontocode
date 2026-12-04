@@ -2182,26 +2182,6 @@ public class OntologyQueryService {
         return value == null ? "" : value.toLowerCase(Locale.ROOT);
     }
 
-    public List<String> ontologyImports(String projectId) {
-        String query = PREFIXES + """
-            SELECT DISTINCT ?import WHERE {
-              ?ont a owl:Ontology .
-              ?ont owl:imports ?import .
-            }
-            ORDER BY ?import
-            """;
-        TupleQueryResult rs = datasetService.execSelect(projectId, query);
-        List<String> imports = new ArrayList<>();
-        while (rs.hasNext()) {
-            BindingSet sol = rs.next();
-            Value importVal = sol.getValue("import");
-            if (importVal != null) {
-                imports.add(importVal.stringValue());
-            }
-        }
-        return imports;
-    }
-
     @Cacheable(value = "debugInfo", key = "#projectId + '_' + T(self.research.ontology.owlEditor.service.SparqlQueryContext).cacheKeyComponent()",
                condition = "!T(self.research.ontology.owlEditor.service.SparqlQueryContext).wantsDraft()")
     public Map<String, Object> debugInfo(String projectId) {

@@ -318,7 +318,7 @@ public class ReasonerController {
 
     /**
      * Map an endpoint failure to a response: a missing ontology becomes a 404
-     * with a diagnose hint, anything else a 500. Shared by every reasoning
+     * with an upload hint, anything else a 500. Shared by every reasoning
      * endpoint so the mapping cannot drift between them.
      */
     private ResponseEntity<Map<String, Object>> reasoningFailure(Throwable e, String projectId, String action) {
@@ -336,7 +336,7 @@ public class ReasonerController {
                 "errorType", "ONTOLOGY_NOT_FOUND",
                 "projectId", projectId,
                 "technicalDetail", technicalDetail,
-                "suggestion", "Please upload an ontology file for this project. Use /api/reasoner/diagnose/" + projectId + " to investigate."
+                "suggestion", "Please upload an ontology file for this project."
             ));
         }
         if (e instanceof OntologyImportInProgressException) {
@@ -1525,139 +1525,6 @@ public ResponseEntity<Map<String, Object>> explainInconsistency(
             return ResponseEntity.status(500).body(Map.of(
                 "success", false,
                 "error", e.getMessage()
-            ));
-        }
-    }
-
-    /**
-     * Diagnostic endpoint to check file storage status
-     * GET /api/reasoner/diagnose/{projectId}
-     */
-    @GetMapping("/diagnose/{projectId}")
-    public ResponseEntity<Map<String, Object>> diagnoseFileStorage(@PathVariable String projectId) {
-        try {
-            Map<String, Object> diagnosis = new HashMap<>();
-            diagnosis.put("projectId", projectId);
-            diagnosis.put("timestamp", new java.util.Date());
-            diagnosis.put("editorServiceUrl", editorServiceUrl);
-
-            // Check editor service for full ID and parent prefix (if applicable)
-            List<String> idsToTry = new ArrayList<>();
-            idsToTry.add(projectId);
-            if (projectId != null && projectId.contains("--")) {
-                String baseId = extractBaseProjectId(projectId);
-                if (!baseId.equals(projectId)) {
-                    idsToTry.add(baseId);
-                }
-            }
-            Map<String, Object> editorChecks = new LinkedHashMap<>();
-            for (String id : idsToTry) {
-                Map<String, Object> check = new HashMap<>();
-                try {
-                    String url = editorOntologyFileUrl(id);
-                    check.put("url", url);
-                    ResponseEntity<byte[]> response = restTemplate.exchange(
-                        url, org.springframework.http.HttpMethod.GET, editorAuthEntity(), byte[].class);
-                    check.put("httpStatus", response.getStatusCode().value());
-                    byte[] body = response.getBody();
-                    check.put("bytes", body != null ? body.length : 0);
-                    check.put("available", response.getStatusCode() == HttpStatus.OK && body != null && body.length > 0);
-                } catch (Exception e) {
-                    check.put("available", false);
-                    check.put("error", e.getMessage());
-                }
-                editorChecks.put(id, check);
-            }
-            diagnosis.put("editorService", editorChecks);
-            
-            // Check the file store by metadata.projectId
-            Optional<StoredFile> fileByMetadata = blobs.findLatest("fs", null, Map.of("projectId", projectId));
-            if (fileByMetadata.isPresent()) {
-                StoredFile found = fileByMetadata.get();
-                diagnosis.put("foundInGridFS", true);
-                diagnosis.put("searchMethod", "metadata.projectId");
-                diagnosis.put("gridfsFileId", found.id());
-                diagnosis.put("filename", found.filename());
-                diagnosis.put("uploadDate", found.uploadDate());
-                diagnosis.put("length", found.length());
-                diagnosis.put("metadata", found.metadata());
-                diagnosis.put("status", "OK - File found in the file store");
-            } else {
-                // Try by filename
-                Optional<StoredFile> fileByFilename = blobs.findLatest("fs", projectId + ".owl", null);
-                if (fileByFilename.isPresent()) {
-                    StoredFile found = fileByFilename.get();
-                    diagnosis.put("foundInGridFS", true);
-                    diagnosis.put("searchMethod", "filename");
-                    diagnosis.put("gridfsFileId", found.id());
-                    diagnosis.put("filename", found.filename());
-                    diagnosis.put("uploadDate", found.uploadDate());
-                    diagnosis.put("length", found.length());
-                    diagnosis.put("metadata", found.metadata());
-                    diagnosis.put("warning", "File found by filename only, not by metadata.projectId");
-                } else {
-                    diagnosis.put("foundInGridFS", false);
-                    diagnosis.put("status", "ERROR - File not found in the file store");
-                }
-            }
-            
-            // Check filesystem fallback locations
-            List<Map<String, Object>> filesystemChecks = new ArrayList<>();
-            List<Path> candidateFiles = Arrays.asList(
-                Paths.get("..", "ontology-editor", "data", "projects", projectId, "ontology.current.owl"),
-                Paths.get("..", "ontology-editor", "data", "projects", projectId, "ontology.original.owl"),
-                Paths.get("ontology-editor", "data", "projects", projectId, "ontology.current.owl"),
-                Paths.get(projectId + ".owl")
-            );
-            
-            for (Path candidate : candidateFiles) {
-                Path absolute = candidate.toAbsolutePath().normalize();
-                Map<String, Object> fileCheck = new HashMap<>();
-                fileCheck.put("path", absolute.toString());
-                fileCheck.put("exists", Files.exists(absolute));
-                if (Files.exists(absolute)) {
-                    fileCheck.put("size", Files.size(absolute));
-                    fileCheck.put("lastModified", Files.getLastModifiedTime(absolute).toString());
-                }
-                filesystemChecks.add(fileCheck);
-            }
-            diagnosis.put("filesystemFallback", filesystemChecks);
-            
-            // Check if cached
-            diagnosis.put("cachedInMemory", ontologyCache.containsKey(projectId));
-            
-            // List recent stored files for reference
-            List<Map<String, Object>> recentFiles = new ArrayList<>();
-            blobs.recent("fs", 10).forEach(file -> {
-                Map<String, Object> fileInfo = new HashMap<>();
-                fileInfo.put("filename", file.filename());
-                fileInfo.put("uploadDate", file.uploadDate());
-                fileInfo.put("fileId", file.id());
-                if (file.metadata() != null && !file.metadata().isEmpty()) {
-                    fileInfo.put("metadata", file.metadata());
-                }
-                recentFiles.add(fileInfo);
-            });
-            diagnosis.put("recentGridFSFiles", recentFiles);
-            
-            // Provide suggestions
-            List<String> suggestions = new ArrayList<>();
-            if (!diagnosis.containsKey("foundInGridFS") || !(Boolean) diagnosis.get("foundInGridFS")) {
-                suggestions.add("File not found in the file store - the upload may have failed or the file was deleted");
-                suggestions.add("Check if the project was copied without copying the ontology file");
-                suggestions.add("Try re-uploading the ontology file or copying from the original project");
-                suggestions.add("Check the stored_file table (bucket 'fs') and the blob folder on disk");
-            }
-            diagnosis.put("suggestions", suggestions);
-            
-            return ResponseEntity.ok(diagnosis);
-            
-        } catch (Exception e) {
-            log.error("Error diagnosing file storage for project: {}", projectId, e);
-            return ResponseEntity.status(500).body(Map.of(
-                "success", false,
-                "error", e.getMessage(),
-                "projectId", projectId
             ));
         }
     }
