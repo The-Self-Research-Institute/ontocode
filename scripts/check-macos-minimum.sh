@@ -24,7 +24,7 @@ newer() {
 while IFS= read -r -d '' f; do
   desc=$(file -b "$f")
   [[ "$desc" == *Mach-O* ]] || continue
-  mins=$(otool -arch all -l "$f" 2>/dev/null | awk '
+  mins=$( { otool -arch all -l "$f" 2>/dev/null || true; } | awk '
     /cmd LC_BUILD_VERSION/ { s = 1; next }
     /cmd LC_VERSION_MIN_MACOSX/ { s = 2; next }
     /cmd / { s = 0 }
