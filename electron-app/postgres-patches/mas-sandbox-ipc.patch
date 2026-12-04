@@ -1,7 +1,7 @@
 diff -ru a/meson.build b/meson.build
 --- a/meson.build
 +++ b/meson.build
-@@ -3301,6 +3301,18 @@
+@@ -3301,6 +3301,15 @@
    sema_kind = 'sysv'
  endif
  
@@ -9,9 +9,6 @@ diff -ru a/meson.build b/meson.build
 +if sandbox_ipc_prefix != ''
 +  if sandbox_ipc_prefix.contains('%') or sandbox_ipc_prefix.contains('"') or sandbox_ipc_prefix.contains('\\')
 +    error('sandbox_ipc_prefix must not contain %, " or \\')
-+  endif
-+  if sandbox_ipc_prefix.length() > 18
-+    error('sandbox_ipc_prefix must be at most 18 characters, so semaphore names stay within the 31 characters macOS allows')
 +  endif
 +  sema_kind = 'named_posix'
 +  cdata.set_quoted('PG_SANDBOX_IPC_PREFIX', sandbox_ipc_prefix)
