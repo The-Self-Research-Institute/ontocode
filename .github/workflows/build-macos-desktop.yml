@@ -96,8 +96,16 @@ jobs:
               echo "Add the MAS_CSC_LINK, MAS_CSC_KEY_PASSWORD and MAS_PROVISIONING_PROFILE secrets before building the sandbox test app"
               exit 1
             fi
+            if ! [[ "${APPLE_TEAM_ID:-}" =~ ^[A-Z0-9]{10}$ ]]; then
+              echo "Add the APPLE_TEAM_ID secret: the database's locks are named after the team's app group"
+              exit 1
+            fi
             echo "Building the sandboxed Mac App Store test app"
             echo "$MAS_PROVISIONING_PROFILE" | base64 --decode > build-assets/embedded.provisionprofile
+            plist=build-assets/entitlements.mas.plist
+            /usr/libexec/PlistBuddy -c "Delete :com.apple.security.application-groups" "$plist" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Add :com.apple.security.application-groups array" -c "Add :com.apple.security.application-groups:0 string ${APPLE_TEAM_ID}.ocdb" "$plist"
+            export ONTOCODE_MAS=1
             export CSC_LINK="$MAS_CSC_LINK" CSC_KEY_PASSWORD="$MAS_CSC_KEY_PASSWORD"
             script=dist:mac:mas-dev
             targets=""

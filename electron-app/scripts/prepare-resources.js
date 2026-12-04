@@ -28,6 +28,9 @@ const CROSS_BUILDING = TARGET_PLATFORM !== process.platform;
 
 const archArg = process.argv.find((a) => a.startsWith('--arch='));
 const TARGET_ARCH = archArg ? archArg.slice('--arch='.length) : (process.env.TARGET_ARCH || process.arch);
+const MAS_POSTGRES = process.env.ONTOCODE_MAS === '1' && TARGET_PLATFORM === 'darwin';
+const MAS_PIN_FILE = path.join(__dirname, `postgres-macos-mas-${TARGET_ARCH}.json`);
+const MAS_FILE_ENV = 'ONTOCODE_PG_MAS_FILE';
 
 const FUSEKI_VERSION = '6.1.0';
 const FUSEKI_SHA512 = '75457f45d14397876a41ed51abe7ae5d2f1e708dfe1315765f858158bc5c6813bc036ec1539ddc4dffd26201f5cc31fadec299ca5c3dc2548b723513ed31d326';
@@ -284,47 +287,64 @@ function unzipInto(zipPath, destDir) {
     }
 }
 
-async function copyPostgresWinArm64(destDir, { pinFile, fileEnv }) {
+function untarInto(archive, destDir) {
+    execFileSync('tar', ['-xzf', archive, '-C', destDir], { stdio: 'inherit', timeout: 300_000 });
+}
+
+const PINNED_POSTGRES = {
+    winArm64: {
+        label: 'ARM64', exe: 'postgres.exe', marker: '.arm64-sha256', download: 'pg-arm64-download.zip',
+        archive: (version) => `postgres-${version}-windows-arm64.zip`,
+        unpack: unzipInto, archOk: (exe) => peArch.peMachine(exe) === 'arm64',
+    },
+    mas: {
+        label: 'Mac App Store', exe: 'postgres', marker: '.mas-sha256', download: 'pg-mas-download.tar.gz',
+        archive: (version) => `postgres-${version}-macos-mas-${TARGET_ARCH}.tar.gz`,
+        unpack: untarInto, archOk: () => true,
+    },
+};
+
+async function copyPinnedPostgres(destDir, kind, { pinFile, fileEnv }) {
     const pin = pgArm64.loadPin(pinFile);
     const where = path.relative(RESOURCES, destDir).replace(/\\/g, '/');
-    const exe = path.join(destDir, 'bin', 'postgres.exe');
-    const marker = path.join(destDir, '.arm64-sha256');
-    const prepared = Boolean(pin.sha256) && fs.existsSync(exe) && peArch.peMachine(exe) === 'arm64'
+    const exe = path.join(destDir, 'bin', kind.exe);
+    const marker = path.join(destDir, kind.marker);
+    const prepared = Boolean(pin.sha256) && fs.existsSync(exe) && kind.archOk(exe)
         && fs.existsSync(marker) && fs.readFileSync(marker, 'utf8').trim() === pin.sha256;
     if (prepared) {
-        console.log(`  ✓  ${where} (PostgreSQL ${pin.version}, ARM64) already prepared`);
+        console.log(`  ✓  ${where} (PostgreSQL ${pin.version}, ${kind.label}) already prepared`);
         return true;
     }
     const source = pgArm64.resolveSource({ pinFile, fileEnv });
     if (!source) {
-        console.error(`  ✗  No ARM64 PostgreSQL ${pin.version} available. Set ${fileEnv} to postgres-${pin.version}-windows-arm64.zip,`);
+        console.error(`  ✗  No ${kind.label} PostgreSQL ${pin.version} available. Set ${fileEnv} to ${kind.archive(pin.version)},`);
         console.error(`     or put its download link and sha256 in scripts/${path.basename(pinFile)}`);
         return false;
     }
-    const downloaded = path.join(RESOURCES, 'pg-arm64-download.zip');
+    const downloaded = path.join(RESOURCES, kind.download);
     try {
-        let zipPath = source.file;
+        let archivePath = source.file;
         if (source.kind === 'url') {
-            console.log(`  → Downloading PostgreSQL ${pin.version} for ARM64…`);
+            console.log(`  → Downloading PostgreSQL ${pin.version} for ${kind.label}…`);
             ensureDir(RESOURCES);
             await downloadFile(source.url, downloaded);
-            zipPath = downloaded;
+            archivePath = downloaded;
         }
-        const check = pgArm64.verify(zipPath, pin.sha256);
+        const check = pgArm64.verify(archivePath, pin.sha256);
         if (!check.ok) {
-            throw new Error(`Checksum mismatch for ${zipPath}\n       expected: ${pin.sha256}\n       got:      ${check.actual}`);
+            throw new Error(`Checksum mismatch for ${archivePath}\n       expected: ${pin.sha256}\n       got:      ${check.actual}`);
         }
         console.log('  ✓  Checksum verified');
         removeDir(destDir);
         ensureDir(destDir);
-        unzipInto(zipPath, destDir);
-        if (peArch.peMachine(exe) !== 'arm64') throw new Error('postgres.exe in that zip is not an ARM64 program');
+        kind.unpack(archivePath, destDir);
+        if (!fs.existsSync(exe) || !kind.archOk(exe)) throw new Error(`${kind.exe} in that archive is missing or not built for ${kind.label}`);
         fs.writeFileSync(path.join(destDir, 'PG_MAJOR'), pgArm64.major(pin), 'utf8');
         fs.writeFileSync(marker, pin.sha256);
-        console.log(`  ✓  Installed PostgreSQL ${pin.version} (ARM64) into ${where}`);
+        console.log(`  ✓  Installed PostgreSQL ${pin.version} (${kind.label}) into ${where}`);
         return true;
     } catch (err) {
-        console.error(`  ✗  ARM64 PostgreSQL preparation failed: ${err.message}`);
+        console.error(`  ✗  ${kind.label} PostgreSQL preparation failed: ${err.message}`);
         removeDir(destDir);
         return false;
     } finally {
@@ -337,10 +357,17 @@ async function copyPostgres() {
     const key = `${TARGET_PLATFORM}-${TARGET_ARCH}`;
     const destDir = path.join(RESOURCES, 'postgres', TARGET_PLATFORM);
     const exe = TARGET_PLATFORM === 'win32' ? 'postgres.exe' : 'postgres';
-    if (key === 'win32-arm64') {
-        if (!(await copyPostgresWinArm64(destDir, { pinFile: pgArm64.PIN_FILE, fileEnv: pgArm64.FILE_ENV }))) return false;
+    if (MAS_POSTGRES) {
+        if (!(await copyPinnedPostgres(destDir, PINNED_POSTGRES.mas, { pinFile: MAS_PIN_FILE, fileEnv: MAS_FILE_ENV }))) return false;
         await buildPostgresClusterTemplate(destDir);
-        return copyPostgresWinArm64(legacyPostgresDir(), { pinFile: pgArm64.LEGACY_PIN_FILE, fileEnv: pgArm64.LEGACY_FILE_ENV });
+        removeDir(legacyPostgresDir());
+        console.log('  ℹ  Mac App Store build: no previous PostgreSQL, a new app sandbox has no old databases to upgrade');
+        return true;
+    }
+    if (key === 'win32-arm64') {
+        if (!(await copyPinnedPostgres(destDir, PINNED_POSTGRES.winArm64, { pinFile: pgArm64.PIN_FILE, fileEnv: pgArm64.FILE_ENV }))) return false;
+        await buildPostgresClusterTemplate(destDir);
+        return copyPinnedPostgres(legacyPostgresDir(), PINNED_POSTGRES.winArm64, { pinFile: pgArm64.LEGACY_PIN_FILE, fileEnv: pgArm64.LEGACY_FILE_ENV });
     }
     const source = POSTGRES_BUILDS[key];
     if (!source) {
@@ -834,7 +861,7 @@ function requiredResourcesPresent() {
         console.log(`  ${ok ? '✓' : '✗'}  ${label}`);
         if (!ok) allOk = false;
     }
-    const legacyExpected = Boolean(POSTGRES_LEGACY_BUILDS[`${TARGET_PLATFORM}-${TARGET_ARCH}`]) || `${TARGET_PLATFORM}-${TARGET_ARCH}` === 'win32-arm64';
+    const legacyExpected = !MAS_POSTGRES && (Boolean(POSTGRES_LEGACY_BUILDS[`${TARGET_PLATFORM}-${TARGET_ARCH}`]) || `${TARGET_PLATFORM}-${TARGET_ARCH}` === 'win32-arm64');
     const legacyOk = fs.existsSync(path.join(legacyPostgresDir(), 'bin', `postgres${TARGET_PLATFORM === 'win32' ? '.exe' : ''}`));
     if (legacyExpected) {
         console.log(`  ${legacyOk ? '✓' : '✗'}  PostgreSQL ${POSTGRES_LEGACY_MAJOR} for upgrading existing databases`);

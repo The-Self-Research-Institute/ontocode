@@ -1,0 +1,209 @@
+diff -ru a/meson.build b/meson.build
+--- a/meson.build
++++ b/meson.build
+@@ -3301,6 +3301,18 @@
+   sema_kind = 'sysv'
+ endif
+ 
++sandbox_ipc_prefix = get_option('sandbox_ipc_prefix')
++if sandbox_ipc_prefix != ''
++  if sandbox_ipc_prefix.contains('%') or sandbox_ipc_prefix.contains('"') or sandbox_ipc_prefix.contains('\\')
++    error('sandbox_ipc_prefix must not contain %, " or \\')
++  endif
++  if sandbox_ipc_prefix.length() > 18
++    error('sandbox_ipc_prefix must be at most 18 characters, so semaphore names stay within the 31 characters macOS allows')
++  endif
++  sema_kind = 'named_posix'
++  cdata.set_quoted('PG_SANDBOX_IPC_PREFIX', sandbox_ipc_prefix)
++endif
++
+ cdata.set('USE_@0@_SHARED_MEMORY'.format(shmem_kind.to_upper()), 1)
+ cdata.set('USE_@0@_SEMAPHORES'.format(sema_kind.to_upper()), 1)
+ 
+diff -ru a/meson_options.txt b/meson_options.txt
+--- a/meson_options.txt
++++ b/meson_options.txt
+@@ -70,6 +70,9 @@
+ option('rpath', type: 'boolean', value: true,
+   description: 'Embed shared library search path in executables')
+ 
++option('sandbox_ipc_prefix', type: 'string', value: '',
++  description: 'Use named POSIX semaphores whose names start with this prefix, a file lock as the data directory interlock and mmap dynamic shared memory, so no System V IPC is used (for sandboxed macOS apps)')
++
+ 
+ # External dependencies
+ 
+diff -ru a/src/backend/port/posix_sema.c b/src/backend/port/posix_sema.c
+--- a/src/backend/port/posix_sema.c
++++ b/src/backend/port/posix_sema.c
+@@ -96,7 +96,11 @@
+ 	{
+ 		semKey = nextSemKey++;
+ 
++#ifdef PG_SANDBOX_IPC_PREFIX
++		snprintf(semname, sizeof(semname), PG_SANDBOX_IPC_PREFIX "pg%d", semKey);
++#else
+ 		snprintf(semname, sizeof(semname), "/pgsql-%d", semKey);
++#endif
+ 
+ 		mySem = sem_open(semname, O_CREAT | O_EXCL,
+ 						 (mode_t) IPCProtection, (unsigned) 1);
+diff -ru a/src/backend/port/sysv_shmem.c b/src/backend/port/sysv_shmem.c
+--- a/src/backend/port/sysv_shmem.c
++++ b/src/backend/port/sysv_shmem.c
+@@ -98,6 +98,57 @@
+ static Size AnonymousShmemSize;
+ static void *AnonymousShmem = NULL;
+ 
++#ifdef PG_SANDBOX_IPC_PREFIX
++#include <fcntl.h>
++
++#define SANDBOX_INTERLOCK_FILE "postmaster.interlock"
++
++static int	sandboxInterlockFd = -1;
++
++static int
++SandboxInterlockOpen(void)
++{
++	char		path[MAXPGPATH];
++
++	snprintf(path, sizeof(path), "%s/%s", DataDir, SANDBOX_INTERLOCK_FILE);
++	return open(path, O_RDWR | O_CREAT | O_CLOEXEC, S_IRUSR | S_IWUSR);
++}
++
++static bool
++SandboxInterlockInUse(void)
++{
++	int			fd = SandboxInterlockOpen();
++	bool		inUse;
++
++	if (fd < 0)
++		return true;
++	inUse = flock(fd, LOCK_EX | LOCK_NB) < 0;
++	close(fd);
++	return inUse;
++}
++
++static void
++SandboxInterlockAcquire(void)
++{
++	int			fd;
++
++	if (sandboxInterlockFd >= 0)
++		return;
++	fd = SandboxInterlockOpen();
++	if (fd < 0)
++		ereport(FATAL,
++				(errcode_for_file_access(),
++				 errmsg("could not open file \"%s/%s\": %m", DataDir, SANDBOX_INTERLOCK_FILE)));
++	if (flock(fd, LOCK_EX | LOCK_NB) < 0)
++		ereport(FATAL,
++				(errcode(ERRCODE_LOCK_FILE_EXISTS),
++				 errmsg("data directory \"%s\" is still in use by an old server process", DataDir),
++				 errhint("Terminate any old server processes associated with data directory \"%s\".",
++						 DataDir)));
++	sandboxInterlockFd = fd;
++}
++#endif
++
+ static void *InternalIpcMemoryCreate(IpcMemoryKey memKey, Size size);
+ static void IpcMemoryDetach(int status, Datum shmaddr);
+ static void IpcMemoryDelete(int status, Datum shmId);
+@@ -317,6 +368,9 @@
+ bool
+ PGSharedMemoryIsInUse(unsigned long id1, unsigned long id2)
+ {
++#ifdef PG_SANDBOX_IPC_PREFIX
++	return SandboxInterlockInUse();
++#else
+ 	PGShmemHeader *memAddress;
+ 	IpcMemoryState state;
+ 
+@@ -334,6 +388,7 @@
+ 			return true;
+ 	}
+ 	return true;
++#endif
+ }
+ 
+ /*
+@@ -756,6 +811,31 @@
+ 						PGC_INTERNAL, PGC_S_DYNAMIC_DEFAULT);
+ 	}
+ 
++#ifdef PG_SANDBOX_IPC_PREFIX
++	if (AnonymousShmem == NULL)
++		ereport(FATAL,
++				(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
++				 errmsg("\"shared_memory_type\" must be \"mmap\" in this build")));
++
++	SandboxInterlockAcquire();
++
++	hdr = (PGShmemHeader *) AnonymousShmem;
++	hdr->creatorPID = getpid();
++	hdr->magic = PGShmemMagic;
++	hdr->dsm_control = 0;
++	hdr->device = statbuf.st_dev;
++	hdr->inode = statbuf.st_ino;
++	hdr->totalsize = size;
++	hdr->content_offset = MAXALIGN(sizeof(PGShmemHeader));
++	*shim = hdr;
++
++	UsedShmemSegAddr = NULL;
++	UsedShmemSegID = 0;
++	AddToDataDirLockFile(LOCK_FILE_LINE_SHMEM_KEY, "        0         0");
++
++	(void) sysvsize;
++	return hdr;
++#else
+ 	/*
+ 	 * Loop till we find a free IPC key.  Trust CreateDataDirLockFile() to
+ 	 * ensure no more than one postmaster per data directory can enter this
+@@ -872,6 +952,7 @@
+ 		return hdr;
+ 	memcpy(AnonymousShmem, hdr, sizeof(PGShmemHeader));
+ 	return (PGShmemHeader *) AnonymousShmem;
++#endif
+ }
+ 
+ #ifdef EXEC_BACKEND
+@@ -990,4 +1071,11 @@
+ 				 AnonymousShmem, AnonymousShmemSize);
+ 		AnonymousShmem = NULL;
+ 	}
++#ifdef PG_SANDBOX_IPC_PREFIX
++	if (sandboxInterlockFd >= 0)
++	{
++		close(sandboxInterlockFd);
++		sandboxInterlockFd = -1;
++	}
++#endif
+ }
+diff -ru a/src/bin/initdb/initdb.c b/src/bin/initdb/initdb.c
+--- a/src/bin/initdb/initdb.c
++++ b/src/bin/initdb/initdb.c
+@@ -1070,7 +1070,9 @@
+ static const char *
+ choose_dsm_implementation(void)
+ {
+-#if defined(HAVE_SHM_OPEN) && !defined(__sun__)
++#if defined(PG_SANDBOX_IPC_PREFIX)
++	return "mmap";
++#elif defined(HAVE_SHM_OPEN) && !defined(__sun__)
+ 	int			ntries = 10;
+ 	pg_prng_state prng_state;
+ 
+diff -ru a/src/include/storage/dsm_impl.h b/src/include/storage/dsm_impl.h
+--- a/src/include/storage/dsm_impl.h
++++ b/src/include/storage/dsm_impl.h
+@@ -29,6 +29,10 @@
+ #else
+ #ifdef HAVE_SHM_OPEN
+ #define USE_DSM_POSIX
++#endif
++#if defined(PG_SANDBOX_IPC_PREFIX)
++#define DEFAULT_DYNAMIC_SHARED_MEMORY_TYPE		DSM_IMPL_MMAP
++#elif defined(HAVE_SHM_OPEN)
+ #define DEFAULT_DYNAMIC_SHARED_MEMORY_TYPE		DSM_IMPL_POSIX
+ #endif
+ #define USE_DSM_SYSV

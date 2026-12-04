@@ -1,0 +1,6 @@
+{
+  "version": "19.0",
+  "sha256": null,
+  "url": null,
+  "built": "Not built yet. Run the workflow 'Build PostgreSQL for the Mac App Store' (arch arm64), then put the release file link in url and its sha256 here. Source: official postgresql-19.0.tar.bz2 (sha256 a89fd70efbad6a08c7dbed8d4872e3af30170d9e5ca9dc7906523be95b4e692d) with electron-app/postgres-patches/mas-sandbox-ipc.patch."
+}
