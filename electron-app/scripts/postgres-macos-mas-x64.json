@@ -1,0 +1,6 @@
+{
+  "version": "19.0",
+  "sha256": "ba43c38f6b1976ac314503ea572c89ab0de4d8d6681a6fda5ac452326ffc155f",
+  "url": "https://ontocodeapi.selfresearch.org/api/downloads/postgres-19.0-macos-mas-x64-1",
+  "built": "Workflow 'Build PostgreSQL for the Mac App Store' (.github/workflows/build-postgres-macos-mas.yml): official postgresql-19.0.tar.bz2 (sha256 a89fd70efbad6a08c7dbed8d4872e3af30170d9e5ca9dc7906523be95b4e692d) with electron-app/postgres-patches/mas-sandbox-ipc.patch (sha256 13c9b3debf73145140b1b6ad67d5c9d9ba81e608a29dfa3def54d1e960b0316d), built for macOS 14.0. Regression tests, the macOS 14 check, the lock test and the sandbox test passed; the unpatched build failed the sandbox test as expected."
+}

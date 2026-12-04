@@ -13,10 +13,6 @@
     <name>Common Database</name>
     <packaging>jar</packaging>
 
-    <properties>
-        <java.version>17</java.version>
-    </properties>
-
     <dependencyManagement>
         <dependencies>
             <dependency>

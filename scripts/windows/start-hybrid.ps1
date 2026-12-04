@@ -15,7 +15,7 @@ param(
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 
-$env:JAVA_HOME = if ($env:JAVA_HOME) { $env:JAVA_HOME } else { "C:\Program Files\Microsoft\jdk-21.0.9.10-hotspot" }
+$env:JAVA_HOME = if ($env:JAVA_HOME) { $env:JAVA_HOME } else { (Get-ChildItem "C:\Program Files\Microsoft" -Directory -Filter "jdk-25*" -ErrorAction SilentlyContinue | Select-Object -First 1).FullName }
 $env:JWT_SECRET = if ($env:JWT_SECRET) { $env:JWT_SECRET } else { "ZGV2ZWxvcG1lbnQtb250b2NvZGUtand0LXNlY3JldC1mb3ItbG9jYWwtZGV2ZWxvcG1lbnQ=" }
 $env:SPRING_PROFILES_ACTIVE = "dev"
 $env:MONGODB_URI = "mongodb://admin:changeme123@localhost:27017/ontocode?authSource=admin"

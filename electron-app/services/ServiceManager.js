@@ -497,18 +497,6 @@ function javaBin() {
     return 'java';
 }
 
-function swrlJavaBin() {
-    const exe = process.platform === 'win32' ? 'java.exe' : 'java';
-    const bundled17 = path.join(RESOURCES_DIR, 'jre17', 'bin', exe);
-    if (fs.existsSync(bundled17)) return bundled17;
-    if (process.env.JAVA17_HOME) {
-        const jh = path.join(process.env.JAVA17_HOME, 'bin', exe);
-        if (fs.existsSync(jh)) return jh;
-    }
-
-    return javaBin();
-}
-
 function requiredJarPath(name) {
     return path.join(RESOURCES_DIR, 'jars', name);
 }
@@ -1183,7 +1171,7 @@ async function startSwrl() {
         ...databaseEnv(),
     };
 
-    const swrlJava = swrlJavaBin();
+    const swrlJava = javaBin();
     log('info', `[SWRL] Java:   ${swrlJava}`);
 
     const { launchJar, cdsFlags } = await prepareCds(

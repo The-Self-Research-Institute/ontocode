@@ -56,6 +56,24 @@ test('the server is started on the loopback address only, without a unix socket'
     assert.ok(args.includes('unix_socket_directories='));
     assert.ok(args.includes('shared_buffers=192MB'));
     assert.equal(args[args.indexOf('-p') + 1], '15432');
+    assert.ok(!args.includes('dynamic_shared_memory_type=mmap'));
+});
+
+test('the App Store build always starts the server with file-based dynamic shared memory', (t) => {
+    const before = Object.getOwnPropertyDescriptor(process, 'mas');
+    t.after(() => {
+        if (before) Object.defineProperty(process, 'mas', before);
+        else delete process.mas;
+    });
+    Object.defineProperty(process, 'mas', { value: true, configurable: true, writable: true });
+    const args = rt.serverArgs('/data', 15432, '192MB');
+    assert.equal(args[args.indexOf('dynamic_shared_memory_type=mmap') - 1], '-c');
+});
+
+test('only the App Store build gets the sandbox flags', () => {
+    assert.deepEqual(rt.sandboxArgs(true), ['-c', 'dynamic_shared_memory_type=mmap']);
+    assert.deepEqual(rt.sandboxArgs(false), []);
+    assert.deepEqual(rt.sandboxArgs(undefined), []);
 });
 
 function fakeServer(reply) {

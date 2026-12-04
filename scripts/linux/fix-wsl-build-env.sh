@@ -84,8 +84,8 @@ pull_retry() {
   return 1
 }
 
-pull_retry maven:3.9-eclipse-temurin-21-alpine || true
-pull_retry eclipse-temurin:21-jre || true
+pull_retry maven:3.9-eclipse-temurin-25-alpine || true
+pull_retry eclipse-temurin:25-jre || true
 
 echo "== Fix webview-src Rollup Linux optional deps =="
 WEB="$ROOT/ontology-vscode-extension/webview-src"

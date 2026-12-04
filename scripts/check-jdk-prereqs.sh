@@ -102,33 +102,22 @@ _jdk_version_line() {
 }
 
 check_jdk_prereqs() {
-  JDK17_HOME="$(find_jdk_home 17 || true)"
-  JDK21_HOME="$(find_jdk_home 21 || true)"
-  export JDK17_HOME JDK21_HOME
+  JDK25_HOME="$(find_jdk_home 25 || true)"
+  export JDK25_HOME
 
-  echo "JDK prerequisites (SWRL needs 17; most services need 21):"
-  if [[ -n "${JDK17_HOME}" ]]; then
-    echo "  OK JDK 17 → $JDK17_HOME"
-    echo "     $(_jdk_version_line "$JDK17_HOME")"
+  echo "JDK prerequisites (all services need 25):"
+  if [[ -n "${JDK25_HOME}" ]]; then
+    echo "  OK JDK 25 → $JDK25_HOME"
+    echo "     $(_jdk_version_line "$JDK25_HOME")"
   else
-    echo "  MISSING JDK 17"
-  fi
-  if [[ -n "${JDK21_HOME}" ]]; then
-    echo "  OK JDK 21 → $JDK21_HOME"
-    echo "     $(_jdk_version_line "$JDK21_HOME")"
-  else
-    echo "  MISSING JDK 21"
-  fi
-
-  if [[ -z "${JDK17_HOME}" || -z "${JDK21_HOME}" ]]; then
+    echo "  MISSING JDK 25"
     echo ""
-    echo "  Install both, then re-run. Examples:"
+    echo "  Install it, then re-run. Examples:"
     echo "    # WSL/Ubuntu"
-    echo "    sudo apt-get install -y openjdk-17-jdk openjdk-21-jdk"
-    echo "    # or set explicit homes:"
-    echo "    export JAVA_HOME_17=/usr/lib/jvm/java-17-openjdk-amd64"
-    echo "    export JAVA_HOME_21=/usr/lib/jvm/java-21-openjdk-amd64"
-    echo "    # Windows: install Temurin/Microsoft JDK 17 + 21, or set JAVA_HOME_17 / JAVA_HOME_21"
+    echo "    sudo apt-get install -y openjdk-25-jdk"
+    echo "    # or set an explicit home:"
+    echo "    export JAVA_HOME_25=/usr/lib/jvm/java-25-openjdk-amd64"
+    echo "    # Windows: install Temurin/Microsoft JDK 25, or set JAVA_HOME_25"
     return 1
   fi
   return 0
@@ -136,15 +125,15 @@ check_jdk_prereqs() {
 
 require_jdk_prereqs() {
   if ! check_jdk_prereqs; then
-    echo "ERROR: JDK 17 and JDK 21 are both required prerequisites." >&2
+    echo "ERROR: JDK 25 is a required prerequisite." >&2
     exit 1
   fi
 }
 
 require_jdk_prereqs_soft() {
   if ! check_jdk_prereqs; then
-    echo "WARNING: Host JDK 17/21 missing. Docker image builds still embed their own JDKs;"
-    echo "         desktop / local Maven builds will fail until both are installed."
+    echo "WARNING: Host JDK 25 missing. Docker image builds still embed their own JDKs;"
+    echo "         desktop / local Maven builds will fail until it is installed."
     return 1
   fi
   return 0

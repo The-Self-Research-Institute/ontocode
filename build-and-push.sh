@@ -196,7 +196,7 @@ if ! docker buildx version >/dev/null 2>&1; then
 fi
 echo "OK: docker + buildx ($(command -v docker))"
 
-# Host JDKs (SWRL=17, other Java modules=21). Soft for pure Docker pushes.
+# Host JDK 25. Soft for pure Docker pushes.
 # Optional on EC2 when only Docker builds run (image already has JDK).
 if [[ -f "$ROOT/scripts/check-jdk-prereqs.sh" ]]; then
   # shellcheck disable=SC1091

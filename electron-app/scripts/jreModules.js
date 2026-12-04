@@ -19,4 +19,13 @@ function missingModules(jreDir, required) {
     return required.filter((name) => !have.includes(name));
 }
 
-module.exports = { installedModules, missingModules };
+function javaMajor(jreDir) {
+    try {
+        const match = fs.readFileSync(path.join(jreDir, 'release'), 'utf8').match(/^JAVA_VERSION="(\d+)/m);
+        return match ? parseInt(match[1], 10) : null;
+    } catch {
+        return null;
+    }
+}
+
+module.exports = { installedModules, missingModules, javaMajor };

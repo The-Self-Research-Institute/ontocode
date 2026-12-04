@@ -19,8 +19,7 @@ const REPO_ROOT  = path.resolve(__dirname, '..', '..');
 const RESOURCES  = path.resolve(__dirname, '..', 'resources', 'backend');
 const JARS_DIR   = path.join(RESOURCES, 'jars');
 const JRE_DIR    = path.join(RESOURCES, 'jre');
-
-const JRE17_DIR  = path.join(RESOURCES, 'jre17');
+const LEGACY_JRE17_DIR = path.join(RESOURCES, 'jre17');
 
 const JRE_CACHE_ROOT = path.join(RESOURCES, '.jre-cache');
 
@@ -29,6 +28,9 @@ const CROSS_BUILDING = TARGET_PLATFORM !== process.platform;
 
 const archArg = process.argv.find((a) => a.startsWith('--arch='));
 const TARGET_ARCH = archArg ? archArg.slice('--arch='.length) : (process.env.TARGET_ARCH || process.arch);
+const MAS_POSTGRES = process.env.ONTOCODE_MAS === '1' && TARGET_PLATFORM === 'darwin';
+const MAS_PIN_FILE = path.join(__dirname, `postgres-macos-mas-${TARGET_ARCH}.json`);
+const MAS_FILE_ENV = 'ONTOCODE_PG_MAS_FILE';
 
 const FUSEKI_VERSION = '6.1.0';
 const FUSEKI_SHA512 = '75457f45d14397876a41ed51abe7ae5d2f1e708dfe1315765f858158bc5c6813bc036ec1539ddc4dffd26201f5cc31fadec299ca5c3dc2548b723513ed31d326';
@@ -83,24 +85,16 @@ const JLINK_MODULES = [
 ].join(',');
 
 const TEMURIN_URLS = {
-    win32:  'https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jre/hotspot/normal/eclipse',
-    darwin: 'https://api.adoptium.net/v3/binary/latest/21/ga/mac/x64/jre/hotspot/normal/eclipse',
-    linux:  'https://api.adoptium.net/v3/binary/latest/21/ga/linux/x64/jre/hotspot/normal/eclipse',
+    win32:  'https://api.adoptium.net/v3/binary/latest/25/ga/windows/x64/jre/hotspot/normal/eclipse',
+    darwin: 'https://api.adoptium.net/v3/binary/latest/25/ga/mac/x64/jre/hotspot/normal/eclipse',
+    linux:  'https://api.adoptium.net/v3/binary/latest/25/ga/linux/x64/jre/hotspot/normal/eclipse',
 };
 
-const TEMURIN_LINUX_ARM64_URL = 'https://api.adoptium.net/v3/binary/latest/21/ga/linux/aarch64/jre/hotspot/normal/eclipse';
-const TEMURIN_WIN_ARM64_URL = 'https://api.adoptium.net/v3/binary/latest/21/ga/windows/aarch64/jre/hotspot/normal/eclipse';
-const MS_JDK17_ARM64_URL = 'https://aka.ms/download-jdk/microsoft-jdk-17-windows-aarch64.zip';
+const TEMURIN_LINUX_ARM64_URL = 'https://api.adoptium.net/v3/binary/latest/25/ga/linux/aarch64/jre/hotspot/normal/eclipse';
+const TEMURIN_MAC_ARM64_URL = 'https://api.adoptium.net/v3/binary/latest/25/ga/mac/aarch64/jre/hotspot/normal/eclipse';
+const MS_JDK_WIN_ARM64_URL = 'https://aka.ms/download-jdk/microsoft-jdk-25-windows-aarch64.zip';
 
-const TEMURIN_17_URLS = {
-    win32:  'https://api.adoptium.net/v3/binary/latest/17/ga/windows/x64/jre/hotspot/normal/eclipse',
-    darwin: 'https://api.adoptium.net/v3/binary/latest/17/ga/mac/x64/jre/hotspot/normal/eclipse',
-    linux:  'https://api.adoptium.net/v3/binary/latest/17/ga/linux/x64/jre/hotspot/normal/eclipse',
-};
-
-const TEMURIN_17_LINUX_ARM64_URL = 'https://api.adoptium.net/v3/binary/latest/17/ga/linux/aarch64/jre/hotspot/normal/eclipse';
-
-const REQUIRED_JRE_MAJOR = 21;
+const REQUIRED_JRE_MAJOR = 25;
 
 function javaMajorVersion(javaBin) {
     try {
@@ -141,6 +135,7 @@ function restoreJreFromCache(marker, destDir, javaBinRelPath) {
     const cacheDir = jreCacheDir(marker);
     const cachedJavaBin = path.join(cacheDir, javaBinRelPath);
     if (!fs.existsSync(cachedJavaBin)) return false;
+    if (jreModules.javaMajor(cacheDir) !== REQUIRED_JRE_MAJOR) return false;
     if (jreModules.missingModules(cacheDir, JLINK_MODULES.split(',')).length > 0) return false;
 
     removeDir(destDir);
@@ -205,7 +200,7 @@ function copyOwlEditorJar() {
 
 function copySwrlJar() {
     const src = path.join(REPO_ROOT, 'ontology-swrl', 'target', 'ontology-swrl-1.0.0.jar');
-    const problem = fs.existsSync(src) ? swrlJar.describeProblem(src, 17) : null;
+    const problem = fs.existsSync(src) ? swrlJar.describeProblem(src, REQUIRED_JRE_MAJOR) : null;
     if (problem) {
         console.error(`  ✗  ${problem}`);
         process.exit(1);
@@ -292,47 +287,64 @@ function unzipInto(zipPath, destDir) {
     }
 }
 
-async function copyPostgresWinArm64(destDir, { pinFile, fileEnv }) {
+function untarInto(archive, destDir) {
+    execFileSync('tar', ['-xzf', archive, '-C', destDir], { stdio: 'inherit', timeout: 300_000 });
+}
+
+const PINNED_POSTGRES = {
+    winArm64: {
+        label: 'ARM64', exe: 'postgres.exe', marker: '.arm64-sha256', download: 'pg-arm64-download.zip',
+        archive: (version) => `postgres-${version}-windows-arm64.zip`,
+        unpack: unzipInto, archOk: (exe) => peArch.peMachine(exe) === 'arm64',
+    },
+    mas: {
+        label: 'Mac App Store', exe: 'postgres', marker: '.mas-sha256', download: 'pg-mas-download.tar.gz',
+        archive: (version) => `postgres-${version}-macos-mas-${TARGET_ARCH}.tar.gz`,
+        unpack: untarInto, archOk: () => true,
+    },
+};
+
+async function copyPinnedPostgres(destDir, kind, { pinFile, fileEnv }) {
     const pin = pgArm64.loadPin(pinFile);
     const where = path.relative(RESOURCES, destDir).replace(/\\/g, '/');
-    const exe = path.join(destDir, 'bin', 'postgres.exe');
-    const marker = path.join(destDir, '.arm64-sha256');
-    const prepared = Boolean(pin.sha256) && fs.existsSync(exe) && peArch.peMachine(exe) === 'arm64'
+    const exe = path.join(destDir, 'bin', kind.exe);
+    const marker = path.join(destDir, kind.marker);
+    const prepared = Boolean(pin.sha256) && fs.existsSync(exe) && kind.archOk(exe)
         && fs.existsSync(marker) && fs.readFileSync(marker, 'utf8').trim() === pin.sha256;
     if (prepared) {
-        console.log(`  ✓  ${where} (PostgreSQL ${pin.version}, ARM64) already prepared`);
+        console.log(`  ✓  ${where} (PostgreSQL ${pin.version}, ${kind.label}) already prepared`);
         return true;
     }
     const source = pgArm64.resolveSource({ pinFile, fileEnv });
     if (!source) {
-        console.error(`  ✗  No ARM64 PostgreSQL ${pin.version} available. Set ${fileEnv} to postgres-${pin.version}-windows-arm64.zip,`);
+        console.error(`  ✗  No ${kind.label} PostgreSQL ${pin.version} available. Set ${fileEnv} to ${kind.archive(pin.version)},`);
         console.error(`     or put its download link and sha256 in scripts/${path.basename(pinFile)}`);
         return false;
     }
-    const downloaded = path.join(RESOURCES, 'pg-arm64-download.zip');
+    const downloaded = path.join(RESOURCES, kind.download);
     try {
-        let zipPath = source.file;
+        let archivePath = source.file;
         if (source.kind === 'url') {
-            console.log(`  → Downloading PostgreSQL ${pin.version} for ARM64…`);
+            console.log(`  → Downloading PostgreSQL ${pin.version} for ${kind.label}…`);
             ensureDir(RESOURCES);
             await downloadFile(source.url, downloaded);
-            zipPath = downloaded;
+            archivePath = downloaded;
         }
-        const check = pgArm64.verify(zipPath, pin.sha256);
+        const check = pgArm64.verify(archivePath, pin.sha256);
         if (!check.ok) {
-            throw new Error(`Checksum mismatch for ${zipPath}\n       expected: ${pin.sha256}\n       got:      ${check.actual}`);
+            throw new Error(`Checksum mismatch for ${archivePath}\n       expected: ${pin.sha256}\n       got:      ${check.actual}`);
         }
         console.log('  ✓  Checksum verified');
         removeDir(destDir);
         ensureDir(destDir);
-        unzipInto(zipPath, destDir);
-        if (peArch.peMachine(exe) !== 'arm64') throw new Error('postgres.exe in that zip is not an ARM64 program');
+        kind.unpack(archivePath, destDir);
+        if (!fs.existsSync(exe) || !kind.archOk(exe)) throw new Error(`${kind.exe} in that archive is missing or not built for ${kind.label}`);
         fs.writeFileSync(path.join(destDir, 'PG_MAJOR'), pgArm64.major(pin), 'utf8');
         fs.writeFileSync(marker, pin.sha256);
-        console.log(`  ✓  Installed PostgreSQL ${pin.version} (ARM64) into ${where}`);
+        console.log(`  ✓  Installed PostgreSQL ${pin.version} (${kind.label}) into ${where}`);
         return true;
     } catch (err) {
-        console.error(`  ✗  ARM64 PostgreSQL preparation failed: ${err.message}`);
+        console.error(`  ✗  ${kind.label} PostgreSQL preparation failed: ${err.message}`);
         removeDir(destDir);
         return false;
     } finally {
@@ -345,10 +357,17 @@ async function copyPostgres() {
     const key = `${TARGET_PLATFORM}-${TARGET_ARCH}`;
     const destDir = path.join(RESOURCES, 'postgres', TARGET_PLATFORM);
     const exe = TARGET_PLATFORM === 'win32' ? 'postgres.exe' : 'postgres';
-    if (key === 'win32-arm64') {
-        if (!(await copyPostgresWinArm64(destDir, { pinFile: pgArm64.PIN_FILE, fileEnv: pgArm64.FILE_ENV }))) return false;
+    if (MAS_POSTGRES) {
+        if (!(await copyPinnedPostgres(destDir, PINNED_POSTGRES.mas, { pinFile: MAS_PIN_FILE, fileEnv: MAS_FILE_ENV }))) return false;
         await buildPostgresClusterTemplate(destDir);
-        return copyPostgresWinArm64(legacyPostgresDir(), { pinFile: pgArm64.LEGACY_PIN_FILE, fileEnv: pgArm64.LEGACY_FILE_ENV });
+        removeDir(legacyPostgresDir());
+        console.log('  ℹ  Mac App Store build: no previous PostgreSQL, a new app sandbox has no old databases to upgrade');
+        return true;
+    }
+    if (key === 'win32-arm64') {
+        if (!(await copyPinnedPostgres(destDir, PINNED_POSTGRES.winArm64, { pinFile: pgArm64.PIN_FILE, fileEnv: pgArm64.FILE_ENV }))) return false;
+        await buildPostgresClusterTemplate(destDir);
+        return copyPinnedPostgres(legacyPostgresDir(), PINNED_POSTGRES.winArm64, { pinFile: pgArm64.LEGACY_PIN_FILE, fileEnv: pgArm64.LEGACY_FILE_ENV });
     }
     const source = POSTGRES_BUILDS[key];
     if (!source) {
@@ -487,6 +506,7 @@ const JRE_ARCH_MARKER = path.join(JRE_DIR, '.prepared-for');
 
 async function bundleJre() {
     console.log('\n[4/5] JRE (bundled — no system Java required at runtime)');
+    if (TARGET_PLATFORM === 'win32' && TARGET_ARCH === 'arm64') return buildJreWinArm64();
 
     const javaBin = path.join(JRE_DIR, 'bin', TARGET_PLATFORM === 'win32' ? 'java.exe' : 'java');
     const expectedMarker = `${TARGET_PLATFORM}-${TARGET_ARCH}`;
@@ -507,7 +527,8 @@ async function bundleJre() {
             console.log(`  ✓  Bundled JRE already present: Java ${major}`);
             return;
         }
-    } else if (SKIP_JLINK && fs.existsSync(javaBin) && actualMarker === expectedMarker) {
+    } else if (SKIP_JLINK && fs.existsSync(javaBin) && actualMarker === expectedMarker
+        && jreModules.javaMajor(JRE_DIR) === REQUIRED_JRE_MAJOR) {
 
         console.log(`  ✓  Bundled JRE for ${expectedMarker} already present (existence check only — can't exec-verify a foreign binary)`);
         return;
@@ -579,7 +600,7 @@ async function tryJlink() {
     removeDir(JRE_DIR);
     try {
         execSync(
-            `"${jlinkBin}" --add-modules ${JLINK_MODULES} --output "${JRE_DIR}" --strip-debug --no-man-pages --no-header-files --compress=2 --generate-cds-archive`,
+            `"${jlinkBin}" --add-modules ${JLINK_MODULES} --output "${JRE_DIR}" --strip-debug --no-man-pages --no-header-files --compress=zip-6 --generate-cds-archive`,
             { stdio: 'inherit', timeout: 120_000 },
         );
         console.log('  ✓  Minimal JRE created via jlink (~60-80 MB)');
@@ -591,158 +612,51 @@ async function tryJlink() {
     }
 }
 
-const JRE17_ARCH_MARKER = path.join(JRE17_DIR, '.prepared-for');
-
-async function buildSwrlJreWinArm64() {
-    const javaExe = path.join(JRE17_DIR, 'bin', 'java.exe');
+async function buildJreWinArm64() {
+    const javaExe = path.join(JRE_DIR, 'bin', 'java.exe');
     const expectedMarker = 'win32-arm64';
-    const actualMarker = fs.existsSync(JRE17_ARCH_MARKER) ? fs.readFileSync(JRE17_ARCH_MARKER, 'utf8').trim() : null;
-    if (fs.existsSync(javaExe) && actualMarker === expectedMarker && peArch.peMachine(javaExe) === 'arm64') {
-        console.log('  ✓  Bundled SWRL JRE (Java 17, ARM64) already present');
+    const actualMarker = fs.existsSync(JRE_ARCH_MARKER) ? fs.readFileSync(JRE_ARCH_MARKER, 'utf8').trim() : null;
+    if (fs.existsSync(javaExe) && actualMarker === expectedMarker && peArch.peMachine(javaExe) === 'arm64'
+        && jreModules.javaMajor(JRE_DIR) === REQUIRED_JRE_MAJOR) {
+        console.log(`  ✓  Bundled JRE (Java ${REQUIRED_JRE_MAJOR}, ARM64) already present`);
         return;
     }
-    const cacheKey = `swrl-${expectedMarker}`;
-    if (restoreJreFromCache(cacheKey, JRE17_DIR, path.relative(JRE17_DIR, javaExe))) {
-        fs.writeFileSync(JRE17_ARCH_MARKER, expectedMarker);
+    if (restoreJreFromCache(expectedMarker, JRE_DIR, path.relative(JRE_DIR, javaExe))) {
+        fs.writeFileSync(JRE_ARCH_MARKER, expectedMarker);
         return;
     }
-    removeDir(JRE17_DIR);
-    const hostJdk = findJdkHome(17);
+    removeDir(JRE_DIR);
+    const hostJdk = findJdkHome(REQUIRED_JRE_MAJOR);
     const jlinkBin = hostJdk ? path.join(hostJdk, 'bin', process.platform === 'win32' ? 'jlink.exe' : 'jlink') : null;
     if (!jlinkBin || !fs.existsSync(jlinkBin)) {
-        console.error('  ✗  A JDK 17 with jlink is needed on this PC to cut the ARM64 Java 17 (set JAVA17_HOME)');
+        console.error(`  ✗  A JDK ${REQUIRED_JRE_MAJOR} with jlink is needed on this PC to cut the ARM64 Java (set JAVA${REQUIRED_JRE_MAJOR}_HOME)`);
         return;
     }
-    const jdkZip = path.join(RESOURCES, 'msjdk17-arm64.zip');
-    const jdkDir = path.join(RESOURCES, '_msjdk17-arm64');
+    const jdkZip = path.join(RESOURCES, 'msjdk-arm64.zip');
+    const jdkDir = path.join(RESOURCES, '_msjdk-arm64');
     try {
-        console.log('  → Downloading Microsoft Build of OpenJDK 17 for Windows ARM64…');
+        console.log(`  → Downloading Microsoft Build of OpenJDK ${REQUIRED_JRE_MAJOR} for Windows ARM64…`);
         ensureDir(RESOURCES);
-        await downloadFile(MS_JDK17_ARM64_URL, jdkZip);
+        await downloadFile(MS_JDK_WIN_ARM64_URL, jdkZip);
         removeDir(jdkDir);
         extractJreArchive(jdkZip, jdkDir, 'win32');
         const jmods = path.join(jdkDir, 'jmods');
         if (!fs.existsSync(jmods)) throw new Error('the ARM64 JDK has no jmods folder');
-        console.log('  → Cutting a small Java 17 for ARM64 with jlink…');
+        console.log(`  → Cutting a small Java ${REQUIRED_JRE_MAJOR} for ARM64 with jlink…`);
         execSync(
-            `"${jlinkBin}" --module-path "${jmods}" --add-modules ${JLINK_MODULES} --output "${JRE17_DIR}" --strip-debug --no-man-pages --no-header-files --compress=2`,
+            `"${jlinkBin}" --module-path "${jmods}" --add-modules ${JLINK_MODULES} --output "${JRE_DIR}" --strip-debug --no-man-pages --no-header-files --compress=zip-6`,
             { stdio: 'inherit', timeout: 300_000 },
         );
-        if (peArch.peMachine(javaExe) !== 'arm64') throw new Error('the Java 17 that jlink produced is not ARM64');
-        fs.writeFileSync(JRE17_ARCH_MARKER, expectedMarker);
-        saveJreToCache(cacheKey, JRE17_DIR);
-        console.log('  ✓  SWRL JRE (Java 17, ARM64) ready');
+        if (peArch.peMachine(javaExe) !== 'arm64') throw new Error('the Java that jlink produced is not ARM64');
+        fs.writeFileSync(JRE_ARCH_MARKER, expectedMarker);
+        saveJreToCache(expectedMarker, JRE_DIR);
+        console.log(`  ✓  JRE (Java ${REQUIRED_JRE_MAJOR}, ARM64) ready`);
     } catch (err) {
-        console.error(`  ✗  ARM64 Java 17 failed: ${err.message}`);
-        removeDir(JRE17_DIR);
+        console.error(`  ✗  ARM64 Java ${REQUIRED_JRE_MAJOR} failed: ${err.message}`);
+        removeDir(JRE_DIR);
     } finally {
         fs.rmSync(jdkZip, { force: true });
         removeDir(jdkDir);
-    }
-}
-
-async function bundleSwrlJre() {
-    if (TARGET_PLATFORM === 'win32' && TARGET_ARCH === 'arm64') return buildSwrlJreWinArm64();
-    const javaBin = path.join(JRE17_DIR, 'bin', TARGET_PLATFORM === 'win32' ? 'java.exe' : 'java');
-    const expectedMarker = `${TARGET_PLATFORM}-${TARGET_ARCH}`;
-    const actualMarker = fs.existsSync(JRE17_ARCH_MARKER) ? fs.readFileSync(JRE17_ARCH_MARKER, 'utf8').trim() : null;
-
-    if (!SKIP_JLINK && fs.existsSync(javaBin) && actualMarker === expectedMarker) {
-        const major = javaMajorVersion(javaBin);
-        if (major === null) {
-            console.warn('  ⚠  Existing SWRL JRE unreadable — re-creating');
-            removeDir(JRE17_DIR);
-        } else if (major !== 17) {
-            console.warn(`  ⚠  Existing bundled SWRL JRE is Java ${major}, need exactly 17 — re-creating`);
-            removeDir(JRE17_DIR);
-        } else if (jreModules.missingModules(JRE17_DIR, JLINK_MODULES.split(',')).length > 0) {
-            console.warn(`  ⚠  Existing bundled SWRL JRE lacks ${jreModules.missingModules(JRE17_DIR, JLINK_MODULES.split(',')).join(', ')} — re-creating`);
-            removeDir(JRE17_DIR);
-        } else {
-            console.log(`  ✓  Bundled SWRL JRE already present: Java ${major}`);
-            return;
-        }
-    } else if (SKIP_JLINK && fs.existsSync(javaBin) && actualMarker === expectedMarker) {
-        console.log(`  ✓  Bundled SWRL JRE for ${expectedMarker} already present (existence check only — can't exec-verify a foreign binary)`);
-        return;
-    } else if (fs.existsSync(JRE17_DIR) && actualMarker !== expectedMarker) {
-        console.log(`  ℹ  Bundled SWRL JRE was prepared for ${actualMarker || 'an untracked build'}, need ${expectedMarker}`);
-    }
-
-    const javaBinRelPath = path.relative(JRE17_DIR, javaBin);
-    if (restoreJreFromCache(`swrl-${expectedMarker}`, JRE17_DIR, javaBinRelPath)) {
-        fs.writeFileSync(JRE17_ARCH_MARKER, expectedMarker);
-        return;
-    }
-    removeDir(JRE17_DIR);
-
-    if (!SKIP_JLINK) {
-        const jdk17Home = findJdkHome(17);
-        if (jdk17Home) {
-            const jlinkBin = path.join(jdk17Home, 'bin', process.platform === 'win32' ? 'jlink.exe' : 'jlink');
-            const jdkJavaBin = path.join(jdk17Home, 'bin', process.platform === 'win32' ? 'java.exe' : 'java');
-            const jdkMajor = javaMajorVersion(jdkJavaBin);
-            if (jdkMajor !== 17) {
-                console.warn(`  ⚠  ${jdk17Home} is Java ${jdkMajor || '?'}, not 17 — ignoring`);
-            } else if (fs.existsSync(jlinkBin)) {
-                console.log(`  → Creating SWRL's dedicated JDK 17 JRE with jlink from ${jdk17Home} (this takes ~30 s)…`);
-                try {
-                    execSync(
-                        `"${jlinkBin}" --add-modules ${JLINK_MODULES} --output "${JRE17_DIR}" --strip-debug --no-man-pages --no-header-files --compress=2 --generate-cds-archive`,
-                        { stdio: 'inherit', timeout: 120_000 },
-                    );
-                    console.log('  ✓  SWRL JDK 17 JRE created via jlink (~60-80 MB)');
-                    fs.writeFileSync(JRE17_ARCH_MARKER, expectedMarker);
-                    return;
-                } catch (err) {
-                    console.warn(`  ⚠  jlink failed for SWRL JRE: ${err.message}`);
-                    if (fs.existsSync(JRE17_DIR)) removeDir(JRE17_DIR);
-                }
-            } else {
-                console.warn(`  ⚠  jlink not found under ${jdk17Home}`);
-            }
-        } else {
-            console.log('  ℹ  No local JDK 17 found — downloading a pre-built Temurin 17 JRE instead');
-        }
-    }
-
-    await downloadTemurin17();
-    if (fs.existsSync(javaBin)) {
-        fs.writeFileSync(JRE17_ARCH_MARKER, expectedMarker);
-        saveJreToCache(`swrl-${expectedMarker}`, JRE17_DIR);
-    }
-}
-
-async function downloadTemurin17() {
-    const platform = TARGET_PLATFORM;
-    const url = (platform === 'linux' && TARGET_ARCH === 'arm64')
-        ? TEMURIN_17_LINUX_ARM64_URL
-        : TEMURIN_17_URLS[platform];
-    if (!url) {
-        console.error(`  ✗  No Temurin 17 URL configured for platform "${platform}" arch "${TARGET_ARCH}"`);
-        console.error('     Add the URL to TEMURIN_17_URLS in prepare-resources.js');
-        return;
-    }
-
-    console.log(`  → Downloading Temurin 17 JRE for ${platform}/${TARGET_ARCH}…`);
-    console.log(`     ${url}`);
-
-    ensureDir(JRE17_DIR);
-
-    const archiveExt = platform === 'win32' ? '.zip' : '.tar.gz';
-    const archivePath = path.join(RESOURCES, `temurin17-jre${archiveExt}`);
-
-    try {
-        await downloadFile(url, archivePath);
-        console.log('  → Extracting JRE…');
-        extractJreArchive(archivePath, JRE17_DIR, platform);
-        fs.rmSync(archivePath, { force: true });
-        console.log('  ✓  Temurin 17 JRE extracted to resources/backend/jre17/');
-    } catch (err) {
-        console.error(`  ✗  Download/extract failed: ${err.message}`);
-        console.error('     Manual option: download from https://adoptium.net/temurin/releases/?version=17');
-        console.error('     Extract to: electron-app/resources/backend/jre17/');
-        console.error('     The jre17/ folder must contain bin/java (or bin/java.exe on Windows)');
     }
 }
 
@@ -750,8 +664,8 @@ async function downloadTemurin() {
     const platform = TARGET_PLATFORM;
     const url = (platform === 'linux' && TARGET_ARCH === 'arm64')
         ? TEMURIN_LINUX_ARM64_URL
-        : (platform === 'win32' && TARGET_ARCH === 'arm64')
-            ? TEMURIN_WIN_ARM64_URL
+        : (platform === 'darwin' && TARGET_ARCH === 'arm64')
+            ? TEMURIN_MAC_ARM64_URL
             : TEMURIN_URLS[platform];
     if (!url) {
         console.error(`  ✗  No Temurin URL configured for platform "${platform}" arch "${TARGET_ARCH}"`);
@@ -759,7 +673,7 @@ async function downloadTemurin() {
         return;
     }
 
-    console.log(`  → Downloading Temurin 21 JRE for ${platform}/${TARGET_ARCH}…`);
+    console.log(`  → Downloading Temurin ${REQUIRED_JRE_MAJOR} JRE for ${platform}/${TARGET_ARCH}…`);
     console.log(`     ${url}`);
 
     ensureDir(JRE_DIR);
@@ -772,10 +686,10 @@ async function downloadTemurin() {
         console.log('  → Extracting JRE…');
         extractJreArchive(archivePath, JRE_DIR, platform);
         fs.rmSync(archivePath, { force: true });
-        console.log('  ✓  Temurin 21 JRE extracted to resources/backend/jre/');
+        console.log(`  ✓  Temurin ${REQUIRED_JRE_MAJOR} JRE extracted to resources/backend/jre/`);
     } catch (err) {
         console.error(`  ✗  Download/extract failed: ${err.message}`);
-        console.error('     Manual option: download from https://adoptium.net/temurin/releases/?version=21');
+        console.error(`     Manual option: download from https://adoptium.net/temurin/releases/?version=${REQUIRED_JRE_MAJOR}`);
         console.error(`     Extract to: electron-app/resources/backend/jre/`);
         console.error('     The jre/ folder must contain bin/java (or bin/java.exe on Windows)');
     }
@@ -879,17 +793,14 @@ function generateJreBaseCdsArchives() {
         console.log('  -  Skipped: the target JRE cannot run on this host');
         return;
     }
-    const exe = process.platform === 'win32' ? 'java.exe' : 'java';
-    for (const dir of ['jre', 'jre17']) {
-        const javaBin = path.join(RESOURCES, dir, 'bin', exe);
-        if (!fs.existsSync(javaBin)) continue;
-        try {
-            execFileSync(javaBin, ['-Xshare:dump'], { stdio: 'ignore', timeout: 120_000 });
-            const archive = path.join(RESOURCES, dir, 'bin', 'server', 'classes.jsa');
-            console.log(fs.existsSync(archive) ? `  ✓  ${dir}: classes.jsa generated` : `  ⚠  ${dir}: dump ran but no classes.jsa found`);
-        } catch (err) {
-            console.warn(`  ⚠  ${dir}: could not generate classes.jsa (${err.message})`);
-        }
+    const javaBin = path.join(JRE_DIR, 'bin', process.platform === 'win32' ? 'java.exe' : 'java');
+    if (!fs.existsSync(javaBin)) return;
+    try {
+        execFileSync(javaBin, ['-Xshare:dump'], { stdio: 'ignore', timeout: 120_000 });
+        const archive = path.join(JRE_DIR, 'bin', 'server', 'classes.jsa');
+        console.log(fs.existsSync(archive) ? '  ✓  jre: classes.jsa generated' : '  ⚠  jre: dump ran but no classes.jsa found');
+    } catch (err) {
+        console.warn(`  ⚠  jre: could not generate classes.jsa (${err.message})`);
     }
 }
 
@@ -904,8 +815,7 @@ async function main() {
     await copyFusekiJar();
     await copyPostgres();
     await bundleJre();
-    console.log('\n[5/5] SWRL JRE (dedicated JDK 17 — Drools/MVEL incompatible with JDK 21+)');
-    await bundleSwrlJre();
+    removeDir(LEGACY_JRE17_DIR);
     copyVcRuntimeForPostgres();
     copySwrlJar();
     generateJreBaseCdsArchives();
@@ -930,7 +840,7 @@ function copyVcRuntimeForPostgres() {
     if (TARGET_PLATFORM !== 'win32') return;
     console.log('\n[PostgreSQL] Visual C++ runtime next to postgres.exe (a clean Windows does not have it)');
     for (const binDir of postgresBinDirs()) {
-        const result = vcRuntime.bundleVcRuntime(binDir, [path.join(JRE_DIR, 'bin'), path.join(JRE17_DIR, 'bin')], vcRuntime.requiredFor(TARGET_ARCH));
+        const result = vcRuntime.bundleVcRuntime(binDir, [path.join(JRE_DIR, 'bin')], vcRuntime.requiredFor(TARGET_ARCH));
         result.copied.forEach((name) => console.log(`  ✓  copied ${name}`));
         result.present.forEach((name) => console.log(`  ✓  ${name} already there`));
         result.missing.forEach((name) => console.error(`  ✗  ${name} not found in the bundled JREs`));
@@ -951,7 +861,7 @@ function requiredResourcesPresent() {
         console.log(`  ${ok ? '✓' : '✗'}  ${label}`);
         if (!ok) allOk = false;
     }
-    const legacyExpected = Boolean(POSTGRES_LEGACY_BUILDS[`${TARGET_PLATFORM}-${TARGET_ARCH}`]) || `${TARGET_PLATFORM}-${TARGET_ARCH}` === 'win32-arm64';
+    const legacyExpected = !MAS_POSTGRES && (Boolean(POSTGRES_LEGACY_BUILDS[`${TARGET_PLATFORM}-${TARGET_ARCH}`]) || `${TARGET_PLATFORM}-${TARGET_ARCH}` === 'win32-arm64');
     const legacyOk = fs.existsSync(path.join(legacyPostgresDir(), 'bin', `postgres${TARGET_PLATFORM === 'win32' ? '.exe' : ''}`));
     if (legacyExpected) {
         console.log(`  ${legacyOk ? '✓' : '✗'}  PostgreSQL ${POSTGRES_LEGACY_MAJOR} for upgrading existing databases`);
@@ -961,7 +871,7 @@ function requiredResourcesPresent() {
         const lacking = postgresBinDirs().flatMap((dir) => vcRuntime.missingVcRuntime(dir, vcRuntime.requiredFor(TARGET_ARCH)));
         console.log(`  ${lacking.length ? '✗' : '✓'}  Visual C++ runtime next to postgres.exe${lacking.length ? ` — missing ${lacking.join(', ')}` : ''}`);
         if (lacking.length) allOk = false;
-        const wrongArch = peArch.findArchMismatches([...postgresBinDirs(), path.join(JRE_DIR, 'bin'), path.join(JRE17_DIR, 'bin')], TARGET_ARCH);
+        const wrongArch = peArch.findArchMismatches([...postgresBinDirs(), path.join(JRE_DIR, 'bin')], TARGET_ARCH);
         if (wrongArch.length) {
             wrongArch.slice(0, 5).forEach((w) => console.log(`  ${TARGET_ARCH === 'arm64' ? '✗' : '⚠'}  ${path.basename(w.file)} is ${w.arch}, not ${TARGET_ARCH}`));
             if (TARGET_ARCH === 'arm64') allOk = false;
@@ -972,10 +882,8 @@ function requiredResourcesPresent() {
     const templateOk = fs.existsSync(path.join(RESOURCES, 'postgres', TARGET_PLATFORM, 'cluster-template', 'PG_VERSION'));
     console.log(`  ${templateOk ? '✓' : '⚠'}  empty database template${templateOk ? '' : ' — missing, the first start will take about 35 seconds longer'}`);
 
-    const swrlJreOk = fs.existsSync(path.join(JRE17_DIR, 'bin', TARGET_PLATFORM === 'win32' ? 'java.exe' : 'java'));
-    console.log(`  ${swrlJreOk ? '✓' : '⚠'}  SWRL JRE (JDK 17)${swrlJreOk ? '' : ' — missing, SWRL reasoning will fail at runtime'}`);
     const swrlJarOk = fs.existsSync(path.join(JARS_DIR, 'swrl.jar'));
-    console.log(`  ${swrlJarOk ? '✓' : '⚠'}  swrl.jar${swrlJarOk ? '' : ' — missing, build it with: mvn package -pl ontology-swrl -DskipTests (JDK 17)'}`);
+    console.log(`  ${swrlJarOk ? '✓' : '⚠'}  swrl.jar${swrlJarOk ? '' : ' — missing, build it with: mvn package -pl ontology-swrl -am -DskipTests'}`);
     return allOk;
 }
 
