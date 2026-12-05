@@ -3,6 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ToastNotification, { type Toast } from "../components/ToastNotification";
 import { notificationService, readingTimeMs } from "../services/notificationService";
+import { sendNativeNotification } from "../utils/nativeNotification";
 
 const FIVE_LINES = "The export finished, but 12 SWRL rules could not be written because they use built-ins "
   + "that this format cannot express. They are listed in the export report. Rules that use only standard "
@@ -92,6 +93,55 @@ describe("ToastNotification", () => {
 
     expect(dismissed).toHaveBeenCalledTimes(1);
     expect(dismissed).toHaveBeenCalledWith("a");
+  });
+});
+
+describe("reading a notification", () => {
+  let root: Root;
+  let host: HTMLDivElement;
+
+  beforeEach(() => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    vi.useFakeTimers();
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    host.remove();
+    vi.useRealTimers();
+  });
+
+  const render = (dismiss: (id: string) => void) => act(() => {
+    root.render(<ToastNotification toasts={[{ id: "e", type: "error", message: "Import failed", duration: 1_000 }]} onDismiss={dismiss} />);
+  });
+
+  it("keeps a notification up while the pointer is over it", () => {
+    const dismiss = vi.fn();
+    render(dismiss);
+    const toast = host.querySelector(".toast")!;
+    act(() => { toast.dispatchEvent(new MouseEvent("mouseover", { bubbles: true, relatedTarget: document.body })); });
+    act(() => { vi.advanceTimersByTime(10_000); });
+    expect(dismiss).not.toHaveBeenCalled();
+    act(() => { toast.dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: document.body })); });
+    act(() => { vi.advanceTimersByTime(1_999); });
+    expect(dismiss).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(dismiss).toHaveBeenCalledWith("e");
+  });
+
+  it("keeps a notification up while keyboard focus is inside it", () => {
+    const dismiss = vi.fn();
+    render(dismiss);
+    const close = host.querySelector<HTMLButtonElement>(".toast-close")!;
+    act(() => close.focus());
+    act(() => { vi.advanceTimersByTime(10_000); });
+    expect(dismiss).not.toHaveBeenCalled();
+    act(() => close.blur());
+    act(() => { vi.advanceTimersByTime(2_000); });
+    expect(dismiss).toHaveBeenCalledWith("e");
   });
 });
 

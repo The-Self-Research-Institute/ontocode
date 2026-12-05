@@ -22,7 +22,6 @@ import {
   summarizeRemoteOps,
 } from "../utils/collabSocketPolicy";
 import { isTrustedMessage } from '../utils/trustedMessage';
-import { readingTimeMs } from "../services/notificationService";
 
 export interface ActiveUser {
   userId: string;
@@ -556,10 +555,6 @@ export const CollaborationProvider: React.FC<{ children: ReactNode }> = ({ child
         notifications: capNotifications([...prev.notifications, { ...notification, id, userColor }]),
       };
     });
-
-    setTimeout(() => {
-      removeNotification(id);
-    }, notification.durationMs ?? readingTimeMs(notification.message, notification.type));
   }, []);
 
   addNotificationRef.current = addNotification;

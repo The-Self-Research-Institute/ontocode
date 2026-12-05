@@ -283,6 +283,8 @@ import {
 } from "../utils/annotationLiterals";
 import PRsModal from "./PRsModal";
 import DraftPRPanel from "./DraftPRPanel";
+import HealthReport from "./healthReport/HealthReport";
+import { sendNativeNotification } from "../utils/nativeNotification";
 import RevertPrDialog from "./RevertPrDialog";
 import PullPreviewDialog from "./PullPreviewDialog";
 
@@ -1252,16 +1254,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         timestamp: Date.now(),
       });
 
-      if (window.vscode) {
-        window.vscode.postMessage({
-          type: "showNotification",
-          notification: {
-            type,
-            title: "OntoCode Studio",
-            message,
-          },
-        });
-      }
+      sendNativeNotification({ type, title: "OntoCode Studio", message }, true);
     },
     [user?.email, user?.username],
   );
@@ -11640,6 +11633,11 @@ const updateItemInState = useCallback(
     setGlobalSearchOpen(true);
   }, []);
 
+  const openOntologyImports = useCallback(() => {
+    setMainTab("ActiveOntology");
+    setActiveOntologySubTab("imports");
+  }, []);
+
   const navigateToSearchHit = useCallback(
     async (hit: FlatHit, ancestors: EntitySearchAncestor[]) => {
       setSearchQuery("");
@@ -17858,6 +17856,17 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                   <Trash2 size={12} />
                   <span className="hidden sm:inline">Discard</span>
                 </button>
+              )}
+              {projectId && (
+                <HealthReport
+                  projectId={projectId}
+                  ready={!isInitialLoading && !showLoadingChoice && !isExpectingFileReady}
+                  draftMode={draftControlsVisible(syncMode, isDesktop())}
+                  canEdit={!isViewOnlyMember}
+                  userId={resolveMutationActor(user?.userId || user?.email, user?.username).userId}
+                  onOpenEntity={navigateToSearchHit}
+                  onOpenImports={openOntologyImports} onShapesSaved={() => void refreshOntologyAnnotations()}
+                />
               )}
               {showPRButton && (
                 <button

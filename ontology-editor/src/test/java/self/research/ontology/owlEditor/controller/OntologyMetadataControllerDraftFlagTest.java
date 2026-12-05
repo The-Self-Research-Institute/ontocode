@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.mock.web.MockHttpServletRequest;
+import self.research.ontology.owlEditor.service.HealthShapesWriteGuard;
 import self.research.ontology.owlEditor.service.OntologyMetadataService;
 import self.research.ontology.owlEditor.service.OntologyMutationService;
 import self.research.ontology.owlEditor.service.OwlApiFastPathSupport;
@@ -59,6 +60,26 @@ class OntologyMetadataControllerDraftFlagTest {
                 any(), any(), any(), eq(true), eq("u1"), any());
         verify(metadata, never()).addOntologyAnnotation(anyString(), anyString(), anyString(), any(), any(), eq(false),
                 any(), any());
+        verifyNoInteractions(messaging);
+    }
+
+    @Test
+    void aStaleShapeRuleSaveAnswersConflictAndTellsNobody() {
+        String shapes = "urn:ontocode:health:shacl-shapes";
+        org.mockito.Mockito.doThrow(new HealthShapesWriteGuard.ShapesChanged()).when(metadata).addOntologyAnnotation(
+                anyString(), anyString(), anyString(), any(), any(), anyBoolean(), any(), any());
+        org.mockito.Mockito.doThrow(new HealthShapesWriteGuard.ShapesChanged()).when(metadata).updateOntologyAnnotation(
+                anyString(), anyString(), any(), anyString(), any(), any(), any(), anyBoolean(), any(), any());
+
+        Object added = controller.addAnnotation("p1", Map.of("propertyIri", shapes, "value", "v2"),
+                new MockHttpServletRequest());
+        Object updated = controller.updateAnnotation("p1",
+                Map.of("propertyIri", shapes, "oldValue", "v1", "newValue", "v2"), new MockHttpServletRequest());
+
+        assertEquals(409, status(added));
+        assertEquals(409, status(updated));
+        assertEquals("SHAPES_CHANGED",
+                ((Map<?, ?>) ((org.springframework.http.ResponseEntity<?>) updated).getBody()).get("error"));
         verifyNoInteractions(messaging);
     }
 

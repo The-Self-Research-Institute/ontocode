@@ -1,5 +1,7 @@
 
 
+import { sendNativeNotification } from "../utils/nativeNotification";
+
 declare global {
   interface Window {
     vscode?: {
@@ -46,24 +48,16 @@ class NotificationService {
     const readable = readingTimeMs(`${requested.title} ${requested.message}`, requested.type);
     const options = { ...requested, duration: Math.max(requested.duration ?? 0, readable) };
     if (this.isVSCode) {
-      this.showVSCodeNotification(options);
-
+      sendNativeNotification({
+        type: options.type,
+        title: options.title,
+        message: options.message,
+        actions: options.actions?.map(a => a.label),
+      }, this.toastCallbacks.length > 0);
       this.toastCallbacks.forEach(cb => cb(options));
     } else {
       this.showWebNotification(options);
     }
-  }
-
-  private showVSCodeNotification(options: NotificationOptions): void {
-    window.vscode?.postMessage({
-      type: 'showNotification',
-      notification: {
-        type: options.type,
-        title: options.title,
-        message: options.message,
-        actions: options.actions?.map(a => a.label)
-      }
-    });
   }
 
   private showWebNotification(options: NotificationOptions): void {

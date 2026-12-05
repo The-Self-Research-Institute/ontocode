@@ -42,7 +42,26 @@ public class ProjectMetadataService {
 
     public Optional<Map<String, Object>> readMeta(String projectId) {
         return projectRepository.findById(projectId)
-                .map(ProjectDocument::getMetadata);
+                .map(ProjectDocument::getMetadata)
+                .map(meta -> {
+                    if (!meta.containsKey(HealthImportEvidence.METADATA_KEY)) return meta;
+                    var visible = new HashMap<>(meta);
+                    visible.remove(HealthImportEvidence.METADATA_KEY);
+                    return visible;
+                });
+    }
+
+    record HealthSavedState(String status, long revision, HealthImportEvidence imports) {}
+
+    Optional<HealthSavedState> readHealthSavedState(String projectId) {
+        return projectRepository.findById(projectId).map(document -> {
+            long revision = java.util.Objects.requireNonNullElse(document.getMainGraphRevision(), 0L);
+            return new HealthSavedState(document.getStatus(), revision, HealthImportEvidence.read(document.getMetadata(), revision));
+        });
+    }
+
+    boolean storeHealthImportResolution(String projectId, long revision, Map<String, Object> evidence) {
+        return projectRepository.storeHealthImportResolution(projectId, revision, evidence);
     }
 
     public void writeMeta(String projectId, Map<String, Object> meta) {

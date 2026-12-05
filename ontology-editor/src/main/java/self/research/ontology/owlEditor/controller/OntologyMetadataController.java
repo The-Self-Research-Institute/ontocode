@@ -1,6 +1,7 @@
 package self.research.ontology.owlEditor.controller;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import self.research.ontology.owlEditor.service.HealthShapesWriteGuard;
 import self.research.ontology.owlEditor.service.PublicEditGate;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -126,21 +127,20 @@ public class OntologyMetadataController {
                                           HttpServletRequest httpRequest) {
         try {
             String propertyIri = request.get("propertyIri");
-            String value = request.get("value");
-            String language = request.get("language");
-            String datatype = request.get("datatype");
             boolean draft = RequestActor.draftRequested(httpRequest, request.get("draft"));
             ResponseEntity<Map<String, Object>> publicEditOff = PublicEditGate.refuse(publicEditGate, projectId, draft);
             if (publicEditOff != null) {
                 return publicEditOff;
             }
             String userId = RequestActor.userIdOr(httpRequest, request.get("userId"));
-            String username = request.get("username");
-            metadataService.addOntologyAnnotation(projectId, propertyIri, value, language, datatype, draft, userId, username);
+            metadataService.addOntologyAnnotation(projectId, propertyIri, request.get("value"), request.get("language"),
+                    request.get("datatype"), draft, userId, request.get("username"));
             if (!draft) {
                 broadcastMetadataChange(projectId, EditOperation.OperationType.ONTOLOGY_ANNOTATION_ADDED, propertyIri, httpRequest);
             }
             return ResponseEntity.ok(Map.of("success", true));
+        } catch (HealthShapesWriteGuard.ShapesChanged e) {
+            return e.response();
         } catch (Exception e) {
             log.error("Error adding annotation", e);
             return ResponseEntity.ok(Map.of("success", false, "error", e.getMessage()));
@@ -154,23 +154,21 @@ public class OntologyMetadataController {
         try {
             String propertyIri = request.get("propertyIri");
             String originalPropertyIri = request.getOrDefault("originalPropertyIri", propertyIri);
-            String oldValue = request.get("oldValue");
-            String newValue = request.get("newValue");
-            String language = request.get("language");
-            String datatype = request.get("datatype");
             boolean draft = RequestActor.draftRequested(httpRequest, request.get("draft"));
             ResponseEntity<Map<String, Object>> publicEditOff = PublicEditGate.refuse(publicEditGate, projectId, draft);
             if (publicEditOff != null) {
                 return publicEditOff;
             }
             String userId = RequestActor.userIdOr(httpRequest, request.get("userId"));
-            String username = request.get("username");
-            metadataService.updateOntologyAnnotation(projectId, propertyIri, oldValue, newValue, language, datatype,
-                    originalPropertyIri, draft, userId, username);
+            metadataService.updateOntologyAnnotation(projectId, propertyIri, request.get("oldValue"), request.get("newValue"),
+                    request.get("language"), request.get("datatype"), originalPropertyIri, draft, userId,
+                    request.get("username"));
             if (!draft) {
                 broadcastMetadataChange(projectId, EditOperation.OperationType.ONTOLOGY_ANNOTATION_MODIFIED, propertyIri, httpRequest);
             }
             return ResponseEntity.ok(Map.of("success", true));
+        } catch (HealthShapesWriteGuard.ShapesChanged e) {
+            return e.response();
         } catch (Exception e) {
             log.error("Error updating annotation", e);
             return ResponseEntity.ok(Map.of("success", false, "error", e.getMessage()));

@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Bell, CheckCircle, AlertCircle, Info, X } from 'lucide-react';
-import { readingTimeMs } from '../services/notificationService';
+import { useToastTimers } from '../hooks/useToastTimers';
 import './ToastNotification.css';
 
 export interface Toast {
@@ -28,9 +28,6 @@ function previewMessage(message: string): string {
 }
 
 export const ToastNotification: React.FC<ToastNotificationProps> = ({ toasts, onDismiss, showHistory = false }) => {
-    const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-    const dismiss = useRef(onDismiss);
-    dismiss.current = onDismiss;
     const [history, setHistory] = useState<Toast[]>([]);
     const previousToastIds = useRef(new Set<string>());
     const dialog = useRef<HTMLDialogElement>(null);
@@ -58,32 +55,7 @@ export const ToastNotification: React.FC<ToastNotificationProps> = ({ toasts, on
         }
     };
 
-    useEffect(() => {
-        const showing = new Set(toasts.map(toast => toast.id));
-        toasts.forEach(toast => {
-            if (!timers.current.has(toast.id)) {
-                const duration = toast.duration || readingTimeMs(toast.message, toast.type);
-                timers.current.set(toast.id, setTimeout(() => {
-                    timers.current.delete(toast.id);
-                    dismiss.current(toast.id);
-                }, duration));
-            }
-        });
-        timers.current.forEach((timer, id) => {
-            if (!showing.has(id)) {
-                clearTimeout(timer);
-                timers.current.delete(id);
-            }
-        });
-    }, [toasts]);
-
-    useEffect(() => {
-        const running = timers.current;
-        return () => {
-            running.forEach(timer => clearTimeout(timer));
-            running.clear();
-        };
-    }, []);
+    const { hold, release } = useToastTimers(toasts, onDismiss);
 
     const getIcon = (type: Toast['type']) => {
         switch (type) {
@@ -132,7 +104,14 @@ export const ToastNotification: React.FC<ToastNotificationProps> = ({ toasts, on
         )}
         {toasts.length > 0 && <div className="toast-container" role="log" aria-label="Recent notifications">
             {toasts.map(toast => (
-                <div key={toast.id} className={`toast toast-${toast.type}`}>
+                <div key={toast.id} className={`toast toast-${toast.type}`}
+                     onMouseEnter={() => hold(toast.id, 'hover')} onMouseLeave={() => release(toast.id, 'hover')}
+                     onFocus={() => hold(toast.id, 'focus')}
+                     onBlur={(event) => {
+                         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                             release(toast.id, 'focus');
+                         }
+                     }}>
                     {toast.username && toast.color && (
                         <div
                             className="toast-avatar"

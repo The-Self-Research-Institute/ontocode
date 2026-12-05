@@ -1,0 +1,116 @@
+import React from "react";
+import type { HealthScope } from "../../services/healthReportTypes";
+import { unfinishedSummary } from "../../utils/healthReportLabels";
+import {
+  finishedChecks,
+  formatCheckedAgo,
+  isClean,
+  isRunning,
+  secondsUntil,
+  totalFound,
+  type HealthView,
+} from "../../utils/healthReportState";
+
+type Tone = "neutral" | "warn" | "ok" | "err" | "info";
+
+const TONE_STYLES: Record<Tone, React.CSSProperties> = {
+  neutral: { background: "var(--surface-2)", color: "var(--text-primary)" },
+  warn: { background: "var(--hr-warn-bg)", color: "var(--text-primary)" },
+  ok: { background: "var(--hr-ok-bg)", color: "var(--text-primary)" },
+  err: { background: "var(--hr-err-bg)", color: "var(--text-primary)" },
+  info: { background: "var(--hr-info-bg)", color: "var(--text-primary)" },
+};
+
+const STRONG_COLORS: Record<Tone, string> = {
+  neutral: "var(--text-primary)",
+  warn: "var(--hr-warn-text)",
+  ok: "var(--hr-ok-text)",
+  err: "var(--hr-err-text)",
+  info: "var(--hr-info-text)",
+};
+
+const WAITING_TITLES = {
+  IMPORT: "Waiting for the import to finish.",
+  SAVED_COPY: "The saved copy of this ontology is not ready yet.",
+  DRAFT: "Your draft is not ready to check yet.",
+};
+
+interface Message {
+  tone: Tone;
+  title: string;
+  detail?: string;
+}
+
+const nextAttempt = (retryAt: number | null, now: number): string | undefined => {
+  const seconds = secondsUntil(retryAt, now);
+  return seconds === null ? undefined : `Next attempt in ${seconds} ${seconds === 1 ? "second" : "seconds"}.`;
+};
+
+export function healthMessage(view: HealthView, now: number, scope: HealthScope = "SAVED"): Message | null {
+  const target = scope === "PR" ? "this pull request" : scope === "DRAFT" ? "your draft" : "the saved version";
+  switch (view.kind) {
+    case "idle":
+      return { tone: "neutral", title: "Looking for the latest report…" };
+    case "notChecked":
+      return { tone: "neutral", title: "Not checked yet.", detail: `Check now runs the checks on ${target}.` };
+    case "starting":
+      return { tone: "info", title: `Checking ${target}…` };
+    case "waiting":
+      return {
+        tone: "neutral",
+        title: WAITING_TITLES[view.reason],
+        detail: nextAttempt(view.retryAt, now) ?? "Use Check again when it is ready.",
+      };
+    case "busy":
+      return { tone: "neutral", title: "The server is busy.", detail: nextAttempt(view.retryAt, now) ?? "Use Check again in a moment." };
+    case "error":
+      return { tone: "err", title: "Couldn't check this ontology.", detail: "Your ontology is not affected." };
+    case "expired":
+      return { tone: "neutral", title: "This report is no longer available.", detail: `Check again to run the checks on ${target}.` };
+    case "unavailable":
+      return { tone: "neutral", title: "This pull request's snapshot is no longer available." };
+    case "noAccess":
+      return { tone: "err", title: "You no longer have access to this project's report." };
+    case "report": {
+      const page = view.report;
+      if (view.stale) {
+        return { tone: "warn", title: `${scope === "PR" ? "This pull request" : scope === "DRAFT" ? "Your draft" : "The saved ontology"} changed after this check.`, detail: "The findings below are from the earlier check. Check again to update them." };
+      }
+      if (isRunning(page)) {
+        return { tone: "info", title: `Checking ${target}…` };
+      }
+      if (page.status === "INCOMPLETE") {
+        const unfinished = unfinishedSummary(page.checks);
+        return {
+          tone: "warn",
+          title: `Incomplete: ${finishedChecks(page)} of ${page.checks.length} checks finished.`,
+          detail: `Numbers are what was found so far.${unfinished ? ` Not finished: ${unfinished}.` : ""}`,
+        };
+      }
+      if (view.upToDate) {
+        const ago = formatCheckedAgo(page.checkedAt, now);
+        return { tone: "neutral", title: ago ? `Already up to date · ${ago}` : "Already up to date" };
+      }
+      if (isClean(page)) {
+        return { tone: "ok", title: "No problems found.", detail: `All ${page.checks.length} checks finished on ${target}.` };
+      }
+      const total = totalFound(page);
+      return total > 0 ? { tone: "neutral", title: `${total} ${total === 1 ? "problem" : "problems"} found on ${target}.` } : null;
+    }
+    default:
+      return null;
+  }
+}
+
+export default function HealthStatusMessage({ view, now, scope }: { view: HealthView; now: number; scope?: HealthScope }) {
+  const message = healthMessage(view, now, scope);
+  if (!message) {
+    return null;
+  }
+  return (
+    <div role="status" className="rounded-lg px-3 py-2 text-[13px]" style={TONE_STYLES[message.tone]}>
+      <strong style={{ color: STRONG_COLORS[message.tone] }}>{message.title}</strong>
+      {message.detail && <div className="mt-0.5">{message.detail}</div>}
+    </div>
+  );
+}

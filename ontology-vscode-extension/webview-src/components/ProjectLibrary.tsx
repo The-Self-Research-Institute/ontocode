@@ -33,6 +33,9 @@ import { openFeedbackPage } from "../utils/feedback";
 import { PromptDialog } from "./dashboard-parts/DashboardDialogs";
 import InlineRenameInput from "./InlineRenameInput";
 import { isTrustedMessage } from '../utils/trustedMessage';
+import { markHealthImportCompleted } from "../utils/healthImportMarker";
+import { useLibraryHealthSummaries } from "../hooks/useLibraryHealthSummaries";
+import LibraryHealthBadge from "./healthReport/LibraryHealthBadge";
 
 interface ProjectLibraryProps {
   projectId: string;
@@ -151,6 +154,7 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
 }) => {
   const isMountedRef = useRef(true);
   const [files, setFiles] = useState<FileItem[]>([]);
+  const healthSummaries = useLibraryHealthSummaries(files.map((file) => `${projectId}--${file.id}`));
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
@@ -278,6 +282,7 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
         if (status === "COMPLETED") {
           clearInterval(importPollingRefs.current[file.id]);
           delete importPollingRefs.current[file.id];
+          markHealthImportCompleted(ontologyProjectId);
           const doneMsg = graphSize && graphSize > 0
             ? `${formatTriples(graphSize)} — ready to browse`
             : "Ready to browse";
@@ -500,20 +505,10 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
 
       // Refetch files when import completes or file is ready
       if (message.type === "fileReady" || message.type === "importStatusUpdate") {
-        console.log(
-          "[ProjectLibrary] 📋 Received import completion message:",
-          "projectId:",
-          message.projectId,
-          "uploadedFileId:",
-          message.uploadedFileId,
-          "uploadedFileName:",
-          message.uploadedFileName,
-        );
 
         // Check if the message is for this project
         if (message.projectId === projectId || message.status?.status === "COMPLETED") {
           console.log("[ProjectLibrary] 📋 Refetching files after import completion");
-          console.log("[ProjectLibrary] 📋 Current files count before refresh:", files.length);
 
           // Retry mechanism to ensure newly uploaded file appears in list
           const fetchWithRetry = async (retries = 3, delay = 1000) => {
@@ -603,7 +598,6 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
 
       // Handle both response.data and response.data.files structures
       const fileList = response?.files || response?.data || [];
-      console.log("[ProjectLibrary] Parsed file list:", fileList);
 
       if (response?.userProjectRole) {
         setUserProjectRole(response.userProjectRole);
@@ -1385,6 +1379,7 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
                     </span>
                   </div>
 
+                  <LibraryHealthBadge summary={healthSummaries[`${projectId}--${file.id}`]} onOpen={() => onFileSelect(file.id, file.name)} />
                   {isImportDone ? (
                     <button
                       data-testid="import-open-btn"

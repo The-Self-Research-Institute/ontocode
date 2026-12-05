@@ -145,6 +145,27 @@ class JdbcProjectRepositoryTest {
     }
 
     @Test
+    void healthImportEvidenceIsRevisionCheckedAndCannotBeOverwrittenByGeneralMetadata() {
+        Instant now = Instant.now();
+        String id = "health-ontology";
+        repository.upsertStatus(id, "COMPLETED", "Ready", "ontology.ttl", now);
+        var evidence = Map.<String, Object>of("revision", 0, "loaded", List.of("urn:fixture:dependency"), "failed", List.of());
+        assertTrue(repository.storeHealthImportResolution(id, 0, evidence));
+
+        repository.upsertMetadata(id, Map.of("note", "metadata refresh", "healthImportResolution", Map.of("revision", 999)),
+                "UPLOADED", now);
+        var persisted = repository.findById(id).orElseThrow().getMetadata();
+        assertEquals(evidence, persisted.get("healthImportResolution"));
+        assertEquals("metadata refresh", persisted.get("note"));
+
+        assertEquals(1L, repository.incrementMainGraphRevision(id, now));
+        assertFalse(repository.storeHealthImportResolution(id, 0, Map.of("revision", 0)));
+        repository.upsertStatus(id, "PROCESSING", "Re-importing", "ontology.ttl", now);
+        assertFalse(repository.storeHealthImportResolution(id, 1, Map.of("revision", 1)));
+        assertEquals(evidence, repository.findById(id).orElseThrow().getMetadata().get("healthImportResolution"));
+    }
+
+    @Test
     void metadataWriteReplacesTheMetadataAndSetsUploadedOnlyForNewRows() {
         Instant now = Instant.now();
         repository.upsertMetadata("p--f", Map.of("a", 1), "UPLOADED", now);
