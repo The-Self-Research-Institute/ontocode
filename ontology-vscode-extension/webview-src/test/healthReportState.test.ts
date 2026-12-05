@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { classifyHealthError } from "../services/healthReportService";
-import { checkStatusText, issueTitle, openLabel, unfinishedSummary } from "../utils/healthReportLabels";
+import { checkStatusText, issueName, issueTitle, openLabel, unfinishedSummary } from "../utils/healthReportLabels";
 import {
   buttonLabel,
   buttonTone,
@@ -36,25 +36,41 @@ describe("health report button and message per state", () => {
     expect(buttonLabel(view)).toBe(label);
   });
 
-  it("an incomplete report counts what was found so far and is never clean", () => {
+  it("a partial report names the time limit, the unfinished and unpicked checks, and is never clean", () => {
     const incomplete = page({
       status: "INCOMPLETE",
       totalIssues: null,
       totalsBySeverity: { WARNING: { count: 0, exact: false }, INFO: { count: 0, exact: false } },
       checks: [
-        { code: "SUBCLASS_CYCLE", status: "TIMED_OUT", reason: "DEADLINE" },
+        { code: "SUBCLASS_CYCLE", status: "NOT_RUN", reason: "TIME_LIMIT" },
         { code: "MISSING_LABEL", status: "COMPLETE", reason: null },
-        { code: "ISOLATED_CLASS", status: "SKIPPED", reason: null },
+        { code: "ISOLATED_CLASS", status: "NOT_RUN", reason: null },
+        { code: "UNUSED_PROPERTY", status: "FAILED", reason: "TOO_MANY" },
       ],
     });
     const view = pageToView(incomplete, null);
-    expect(buttonLabel(view)).toBe("Health · 0 so far");
+    expect(buttonLabel(view)).toBe("Health · 0 (partial)");
     expect(buttonTone(view)).not.toBe("ok");
     const message = healthMessage(view, NOW);
-    expect(message?.title).toBe("Incomplete: 1 of 3 checks finished.");
-    expect(message?.detail).toContain("Numbers are what was found so far.");
-    expect(message?.detail).toContain("Subclass loops (stopped at the time limit)");
-    expect(message?.detail).toContain("Isolated classes (not run)");
+    expect(message?.title).toBe("Time limit reached: 1 of 4 checks finished.");
+    expect(message?.detail).toContain("Each finished check lists everything it found.");
+    expect(message?.detail).toContain("Subclass loops (time limit reached)");
+    expect(message?.detail).toContain("Unused properties (too many issues to list)");
+    expect(message?.detail).not.toContain("Isolated classes");
+    expect(message?.detail).toContain("1 not picked.");
+    expect(message?.detail).toContain("Use Retry on a check");
+  });
+
+  it("a run without the time limit is called partial", () => {
+    const view = pageToView(page({
+      status: "INCOMPLETE",
+      checks: [
+        { code: "MISSING_LABEL", status: "COMPLETE", reason: null },
+        { code: "ISOLATED_CLASS", status: "NOT_RUN", reason: "STOPPED" },
+      ],
+    }), null);
+    expect(healthMessage(view, NOW)?.title).toBe("Partial: 1 of 2 checks finished.");
+    expect(healthMessage(view, NOW)?.detail).toContain("Isolated classes (stopped)");
   });
 
   it("uses severity totals for incomplete counts, not the page length", () => {
@@ -64,7 +80,7 @@ describe("health report button and message per state", () => {
       totalIssues: null,
       totalsBySeverity: { WARNING: { count: 6, exact: false }, INFO: { count: 3, exact: false } },
     }), null);
-    expect(buttonLabel(view)).toBe("Health · 9 so far");
+    expect(buttonLabel(view)).toBe("Health · 9 (partial)");
   });
 
   it("an out-of-date report says so and stops showing counts on the button", () => {
@@ -116,6 +132,14 @@ describe("health report helpers", () => {
     });
     expect(issueTitle(broken)).toEqual({ name: "ro.owl", kind: "Import" });
     expect(openLabel(broken)).toBe("Open Active Ontology › Imports");
+    const unchecked = issue("u", {
+      code: "IMPORT_NOT_CHECKED",
+      severity: "INFO",
+      navigationTarget: { type: "ONTOLOGY_IMPORTS", importIri: "http://purl.obolibrary.org/obo/doid/obo/ext.owl" },
+    });
+    expect(issueName(unchecked.code)).toBe("Import not checked");
+    expect(issueTitle(unchecked)).toEqual({ name: "ext.owl", kind: "Import" });
+    expect(openLabel(unchecked)).toBe("Open Active Ontology › Imports");
     const property = issue("p", {
       navigationTarget: { type: "ENTITY", entityIri: "http://ex.org/hasCode", entityType: "DATA_PROPERTY", entityLabel: "has serial code" },
     });
@@ -125,7 +149,6 @@ describe("health report helpers", () => {
 
   it("describes check outcomes in plain words", () => {
     expect(checkStatusText({ code: "IMPORT_RESOLUTION", status: "UNAVAILABLE", reason: "IMPORT_RESOLUTION_UNVERIFIED" })).toBe("Could not be verified");
-    expect(checkStatusText({ code: "UNUSED_PROPERTY", status: "INCOMPLETE", reason: "ROW_LIMIT" })).toBe("Stopped at the result limit");
     expect(unfinishedSummary([{ code: "MISSING_LABEL", status: "COMPLETE", reason: null }])).toBe("");
   });
 

@@ -4,65 +4,65 @@ import self.research.ontology.owlEditor.service.HealthReportService.*;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 
 record HealthReportEvaluation(OntologyValidationService validator, DesktopSavedHealthGraph desktopGraph,
                               HealthReportGraphs graphs, HealthShaclTrial shacl) {
 
-    Evaluation evaluate(Key key) {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+    Evaluation evaluate(Key key, HealthScanOptions options) {
+        boolean shapes = shacl != null && shacl.enabled();
         HealthReportGraphs.ReadScope scope = null;
         if (key.file() == null && graphs != null) {
             try {
-                scope = graphs.scope(key.projectId(), key.graphUser());
+                int seconds = (int) Math.max(1, Math.min(Integer.MAX_VALUE, options.remainingNanos() / 1_000_000_000L));
+                scope = graphs.scope(key.projectId(), key.graphUser(), seconds);
             } catch (HealthReportGraphs.ScopeUnavailable e) {
-                var codes = new ArrayList<>(HealthReportService.CHECK_CODES);
-                if (shacl != null && shacl.enabled()) codes.add("SHACL_SHAPES");
-                var unavailable = codes.stream()
-                        .map(code -> new CheckResult(code, "UNAVAILABLE", HealthReportGraphs.SCOPE_UNVERIFIED)).toList();
-                return new Evaluation(Status.INCOMPLETE, List.of(), unavailable, false);
+                var unavailable = HealthRunResults.codes(shapes).stream()
+                        .map(code -> options.picked(code)
+                                ? new CheckResult(code, "FAILED", HealthReportGraphs.SCOPE_UNVERIFIED)
+                                : new CheckResult(code, "NOT_RUN", null)).toList();
+                return new Evaluation(List.of(), unavailable, false);
             }
         }
-        var scan = inspect(key, deadline, scope);
+        var scan = inspect(key, scope, options);
         var checks = new ArrayList<>(scan.checks());
-        var issues = new ArrayList<>(scan.findings().stream()
-                .map(finding -> issue(finding, key.scope() != Scope.PR)).toList());
-        if (shacl != null && shacl.enabled()) {
-            var trial = shacl.inspect(scope, key.file() == null ? null : key.file().path());
-            checks.add(trial.check());
-            issues.addAll(trial.findings());
+        var issues = new ArrayList<>(scan.findings().stream().map(finding -> issue(finding, key.scope() != Scope.PR)).toList());
+        if (shapes) {
+            var skipped = options.skip(HealthShaclTrial.CODE);
+            if (skipped != null) {
+                checks.add(skipped);
+            } else {
+                options.listener().started(HealthShaclTrial.CODE);
+                var trial = shacl.inspect(scope, key.file() == null ? null : key.file().path(), options);
+                checks.add(trial.check());
+                issues.addAll(trial.findings());
+                options.listener().finished(trial.check(), List.of());
+            }
         }
-        boolean complete = checks.stream().allMatch(check -> check.status().equals("COMPLETE")
-                || "NO_SHAPES".equals(check.reason()));
-        boolean failed = checks.stream().allMatch(check -> check.status().equals("FAILED"));
-        Status status = complete ? Status.COMPLETE : failed ? Status.FAILED : Status.INCOMPLETE;
-        issues.sort(Comparator.comparing(Issue::severity).thenComparing(Issue::code)
-                .thenComparing(item -> item.navigationTarget().targetIri()).thenComparing(Issue::id));
-        return new Evaluation(status, List.copyOf(issues), List.copyOf(checks), scan.checkedAtAvailable());
+        return new Evaluation(issues, List.copyOf(checks), scan.checkedAtAvailable());
     }
 
-    record Evaluation(Status status, List<Issue> issues, List<CheckResult> checks, boolean checkedAtAvailable) {}
+    record Evaluation(List<Issue> issues, List<CheckResult> checks, boolean checkedAtAvailable) {}
 
-    private OntologyValidationService.HealthFindings inspect(Key key, long deadline, HealthReportGraphs.ReadScope scope) {
+    private OntologyValidationService.HealthFindings inspect(Key key, HealthReportGraphs.ReadScope scope,
+                                                             HealthScanOptions options) {
         if (key.file() != null && key.scope() == Scope.SAVED) {
-            return desktopGraph.inspect(key.file(), 2_000, 512 * 1024, 20);
+            return desktopGraph.inspect(key.file(), options);
         }
         if (key.file() != null) {
-            return DesktopSavedHealthGraph.inspectFile(validator, key.file(), 2_000, 512 * 1024, 20);
+            return DesktopSavedHealthGraph.inspectFile(validator, key.file(), options);
         }
         if (scope != null) {
-            return validator.inspectGraph(2_000, 512 * 1024, deadline, scope::select, key.importEvidence());
+            return validator.inspectGraph(options, scope::select, key.importEvidence());
         }
-        return validator.inspectSavedGraph(key.projectId(), 2_000, 512 * 1024, 20);
+        return validator.inspectSavedGraph(key.projectId(), options);
     }
 
-    private static Issue issue(OntologyValidationService.Finding finding, boolean editable) {
-        boolean importIssue = finding.code().equals("BROKEN_IMPORT");
+    static Issue issue(OntologyValidationService.Finding finding, boolean editable) {
+        boolean importIssue = finding.code().equals("BROKEN_IMPORT") || finding.code().equals(HealthGraphScan.IMPORT_NOT_CHECKED);
         Severity severity = switch (finding.code()) {
-            case "ISOLATED_CLASS", "UNUSED_PROPERTY" -> Severity.INFO;
+            case "ISOLATED_CLASS", "UNUSED_PROPERTY", "LABEL_LANGUAGE", HealthGraphScan.IMPORT_NOT_CHECKED -> Severity.INFO;
             default -> Severity.WARNING;
         };
         var target = importIssue
@@ -73,5 +73,4 @@ record HealthReportEvaluation(OntologyValidationService validator, DesktopSavedH
         return new Issue(UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)).toString(),
                 finding.code(), severity, finding.message(), target, finding.propertyIri(), editable && finding.code().equals("MISSING_LABEL"));
     }
-
 }

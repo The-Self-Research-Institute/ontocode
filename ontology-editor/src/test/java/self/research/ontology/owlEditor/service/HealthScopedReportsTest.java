@@ -72,41 +72,67 @@ class HealthScopedReportsTest {
 
     @Test
     void draftReadsOnlyItsOwnGraphAndIdsCannotBeReadByOthers() {
-        var ref = reports.startScoped("project", "alice", HealthReportService.Scope.DRAFT, null, false);
+        var ref = reports.startScoped("project", "alice", HealthReportService.Scope.DRAFT, null, false, null);
         work.remove().run();
         var current = reports.latestScoped("project", "alice", HealthReportService.Scope.DRAFT, null);
         assertTrue(current.issues().stream().allMatch(i -> i.navigationTarget().entityIri().endsWith("PrivateClass")));
         assertEquals(2, current.issues().size());
         assertTrue(reports.ids("project", "alice", HealthReportService.Scope.DRAFT, null, ref.reportId()).complete());
         assertCode("REPORT_NOT_FOUND", () -> reports.ids("project", "bob", HealthReportService.Scope.DRAFT, null, ref.reportId()));
-        assertCode("REPORT_NOT_FOUND", () -> reports.read("project", ref.reportId(), null, 50, null));
-        assertCode("DRAFT_NOT_READY", () -> reports.startScoped("project", "bob", HealthReportService.Scope.DRAFT, null, false));
+        assertCode("REPORT_NOT_FOUND", () -> reports.read("project", ref.reportId(), null, 50, null, null));
+        assertCode("DRAFT_NOT_READY", () -> reports.startScoped("project", "bob", HealthReportService.Scope.DRAFT, null, false, null));
         when(stamps.draftVersion("project", "alice")).thenReturn("v2");
         assertCode("STALE_REPORT", () -> reports.readScoped("project", "alice", HealthReportService.Scope.DRAFT,
-                null, ref.reportId(), null, 50, null));
+                null, ref.reportId(), null, 50, null, null));
+    }
+
+    @Test
+    void draftAndReviewReadsFilterByProblemType() {
+        var draft = reports.startScoped("project", "alice", HealthReportService.Scope.DRAFT, null, false, null);
+        work.remove().run();
+        var draftPage = reports.latestScoped("project", "alice", HealthReportService.Scope.DRAFT, null);
+        assertEquals(2, draftPage.groups().stream().mapToInt(HealthIssueOrder.Group::count).sum());
+        for (var group : draftPage.groups()) {
+            var only = reports.readScoped("project", "alice", HealthReportService.Scope.DRAFT, null,
+                    draft.reportId(), null, 50, null, group.code());
+            assertEquals(group.count(), only.issues().size());
+            assertTrue(only.issues().stream().allMatch(i -> i.code().equals(group.code())));
+        }
+
+        var review = reports.startScoped("project", "reviewer", HealthReportService.Scope.PR, "first", false, null);
+        work.remove().run();
+        work.remove().run();
+        var reviewPage = reports.readScoped("project", "reviewer", HealthReportService.Scope.PR, "first",
+                review.reportId(), null, 50, null, null);
+        var code = reviewPage.groups().getFirst().code();
+        var filtered = reports.readScoped("project", "reviewer", HealthReportService.Scope.PR, "first",
+                review.reportId(), null, 50, null, code);
+        assertEquals(reviewPage.groups().getFirst().count(), filtered.issues().size());
+        assertTrue(filtered.issues().stream().allMatch(i -> i.code().equals(code)));
+        assertEquals(reviewPage.comparisonBaselineReportId(), filtered.comparisonBaselineReportId());
     }
 
     @Test
     void frozenReviewUsesDistinctBaselineAndDoesNotReadAuthorsLiveDraft() {
-        var ref = reports.startScoped("project", "reviewer", HealthReportService.Scope.PR, "first", false);
+        var ref = reports.startScoped("project", "reviewer", HealthReportService.Scope.PR, "first", false, null);
         work.remove().run();
         work.remove().run();
         var snapshot = reports.readScoped("project", "reviewer", HealthReportService.Scope.PR, "first",
-                ref.reportId(), null, 50, null);
+                ref.reportId(), null, 50, null, null);
         assertEquals(2, snapshot.issues().size());
         assertTrue(snapshot.issues().stream().allMatch(i -> !i.fixAvailable()
                 && i.navigationTarget().entityIri().endsWith("FrozenClass")));
         var baseline = reports.readScoped("project", "reviewer", HealthReportService.Scope.PR, "first",
-                snapshot.comparisonBaselineReportId(), null, 50, null);
+                snapshot.comparisonBaselineReportId(), null, 50, null, null);
         assertEquals(2, baseline.issues().size());
         assertTrue(baseline.issues().stream().allMatch(i -> i.navigationTarget().entityIri().endsWith("BaselineClass")));
         assertCode("REPORT_NOT_FOUND", () -> reports.readScoped("project", "reviewer", HealthReportService.Scope.PR,
-                "other", ref.reportId(), null, 50, null));
+                "other", ref.reportId(), null, 50, null, null));
         assertCode("PR_SNAPSHOT_UNAVAILABLE", () -> reports.startScoped("project", "reviewer",
-                HealthReportService.Scope.PR, "missing", false));
+                HealthReportService.Scope.PR, "missing", false, null));
         when(stamps.draftVersion("project", "pr-snapshot-first")).thenReturn("v2");
         assertCode("STALE_REPORT", () -> reports.readScoped("project", "reviewer", HealthReportService.Scope.PR,
-                "first", ref.reportId(), null, 50, null));
+                "first", ref.reportId(), null, 50, null, null));
     }
 
     @Test
@@ -127,7 +153,7 @@ class HealthScopedReportsTest {
     }
 
     @Test
-    void unavailableSavedScopeIsIncompleteAndCanBeRetried() {
+    void unreadableSavedScopeFailsEveryCheckAndCanBeRetried() {
         var broken = mock(org.eclipse.rdf4j.repository.Repository.class);
         when(broken.getConnection()).thenThrow(new org.eclipse.rdf4j.repository.RepositoryException("Unavailable"));
         when(dataset.graphTarget("project")).thenReturn(new SparqlDatasetService.ProjectGraphTarget(broken, "urn:public"));
@@ -135,8 +161,9 @@ class HealthScopedReportsTest {
         work.remove().run();
 
         var page = reports.latest("project");
-        assertEquals(HealthReportService.Status.INCOMPLETE, page.status());
+        assertEquals(HealthReportService.Status.FAILED, page.status());
         assertNull(page.totalIssues());
+        assertTrue(page.checks().stream().allMatch(check -> check.status().equals("FAILED")));
         assertEquals(java.util.List.of(HealthReportGraphs.SCOPE_UNVERIFIED), page.incompleteReasons());
         assertFalse(reports.ids("project", "reviewer", HealthReportService.Scope.SAVED, null, old.reportId()).complete());
 
@@ -154,7 +181,7 @@ class HealthScopedReportsTest {
         work.remove().run();
 
         var page = reports.latest("project");
-        assertEquals(HealthReportService.Status.INCOMPLETE, page.status());
+        assertEquals(HealthReportService.Status.FAILED, page.status());
         assertEquals(java.util.List.of(HealthReportGraphs.SCOPE_UNVERIFIED), page.incompleteReasons());
     }
 
@@ -169,25 +196,32 @@ class HealthScopedReportsTest {
         }
         var pending = reports.start("project", "reviewer", false);
         work.remove().run();
-        assertEquals(HealthReportService.Status.INCOMPLETE, reports.latest("project").status());
+        var unchecked = reports.latest("project");
+        assertEquals(HealthReportService.Status.COMPLETE, unchecked.status());
+        assertEquals(java.util.Set.of("urn:example:Loaded", "urn:example:Failed"), unchecked.issues().stream()
+                .filter(row -> "IMPORT_NOT_CHECKED".equals(row.code()))
+                .map(row -> row.navigationTarget().importIri()).collect(java.util.stream.Collectors.toSet()));
+        assertTrue(unchecked.issues().stream().filter(row -> "IMPORT_NOT_CHECKED".equals(row.code()))
+                .allMatch(row -> row.severity() == HealthReportService.Severity.INFO));
 
         var evidence = new HealthImportEvidence(java.util.Set.of("urn:example:Loaded"),
                 java.util.Set.of("urn:example:Failed", "urn:example:Undeclared"));
         when(metadata.readHealthSavedState("project"))
                 .thenReturn(Optional.of(new ProjectMetadataService.HealthSavedState("COMPLETED", 0L, evidence)));
-        assertCode("STALE_REPORT", () -> reports.read("project", pending.reportId(), null, 50, null));
+        assertCode("STALE_REPORT", () -> reports.read("project", pending.reportId(), null, 50, null, null));
         var latest = reports.start("project", "reviewer", false);
         work.remove().run();
 
-        var page = reports.read("project", latest.reportId(), null, 50, null);
+        var page = reports.read("project", latest.reportId(), null, 50, null, null);
         assertEquals(HealthReportService.Status.COMPLETE, page.status(), page.checks().toString());
         assertEquals(java.util.List.of("urn:example:Failed"), page.issues().stream()
                 .filter(row -> "BROKEN_IMPORT".equals(row.code())).map(row -> row.navigationTarget().importIri()).toList());
+        assertTrue(page.issues().stream().noneMatch(row -> "IMPORT_NOT_CHECKED".equals(row.code())));
         assertTrue(reports.ids("project", "reviewer", HealthReportService.Scope.SAVED, null, latest.reportId()).complete());
 
         when(metadata.readHealthSavedState("project"))
                 .thenReturn(Optional.of(new ProjectMetadataService.HealthSavedState("UPDATED", 1L, null)));
-        assertCode("STALE_REPORT", () -> reports.read("project", latest.reportId(), null, 50, null));
+        assertCode("STALE_REPORT", () -> reports.read("project", latest.reportId(), null, 50, null, null));
     }
 
     private void ready(String user, String path) {

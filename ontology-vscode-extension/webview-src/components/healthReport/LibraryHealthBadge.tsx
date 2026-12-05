@@ -17,7 +17,7 @@ export function summaryText(summary: HealthSummary): { label: string; title: str
   }
   const tone = errors > 0 ? "var(--error)" : summary.warnings > 0 ? "var(--warning)" : total > 0 ? "var(--info)" : "var(--success)";
   if (summary.status === "INCOMPLETE") {
-    return { label: `Health · ${total} so far`, title: `Incomplete check. Found so far: ${parts || "nothing"}`, tone };
+    return { label: `Health · ${total} (partial)`, title: `Not every check ran or finished. Found: ${parts || "nothing"}`, tone };
   }
   return total === 0
     ? { label: "Health · no problems", title: "All checks finished on the saved version", tone }

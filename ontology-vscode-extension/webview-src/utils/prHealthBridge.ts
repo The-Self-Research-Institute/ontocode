@@ -28,17 +28,24 @@ export function subscribeOpenPrHealth(listener: (request: PrHealthRequest) => vo
   return () => window.removeEventListener(OPEN_PR_HEALTH, handler);
 }
 
-const newErrors = new Map<string, number>();
+export interface PrNewProblems {
+  total: number;
+  errors: number;
+}
+
+const NONE: PrNewProblems = { total: 0, errors: 0 };
+const newProblems = new Map<string, PrNewProblems>();
 const listeners = new Set<() => void>();
 
-export function setPrNewErrors(prId: string, count: number | null): void {
-  if ((newErrors.get(prId) ?? null) === count) {
+export function setPrNewProblems(prId: string, problems: PrNewProblems | null): void {
+  const current = newProblems.get(prId) ?? null;
+  if (current === problems || (current && problems && current.total === problems.total && current.errors === problems.errors)) {
     return;
   }
-  if (count === null) {
-    newErrors.delete(prId);
+  if (problems === null) {
+    newProblems.delete(prId);
   } else {
-    newErrors.set(prId, count);
+    newProblems.set(prId, problems);
   }
   listeners.forEach((listener) => listener());
 }
@@ -50,6 +57,6 @@ const subscribe = (listener: () => void) => {
   };
 };
 
-export function usePrNewErrors(prId: string): number {
-  return useSyncExternalStore(subscribe, () => newErrors.get(prId) ?? 0, () => 0);
+export function usePrNewProblems(prId: string): PrNewProblems {
+  return useSyncExternalStore(subscribe, () => newProblems.get(prId) ?? NONE, () => NONE);
 }

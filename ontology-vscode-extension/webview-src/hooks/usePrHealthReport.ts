@@ -1,29 +1,32 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { classifyHealthError, healthReportIds, type HealthIssueIds } from "../services/healthReportService";
+import { subscribeHealthProgress } from "../services/healthReportTopic";
 import type { HealthReportStatus, HealthTarget } from "../services/healthReportTypes";
 import { compareReports, type HealthComparison } from "../utils/healthReportCompare";
 import { createHealthMachine, type HealthMachine } from "../utils/healthReportMachine";
+import type { PrNewProblems } from "../utils/prHealthBridge";
 import { isRunning, type HealthView } from "../utils/healthReportState";
 
 export interface PrHealthReportState {
   view: HealthView;
   machine: HealthMachine;
   comparison: HealthComparison | null;
-  newErrors: number | null;
+  newProblems: PrNewProblems | null;
 }
 
 interface PrComparison {
   comparison: HealthComparison;
-  newErrors: number | null;
+  newProblems: PrNewProblems | null;
 }
 
 function comparePr(baselineId: string, baseIds: HealthIssueIds, reportId: string, status: HealthReportStatus, prIds: HealthIssueIds): PrComparison {
   const baseline = { reportId: baselineId, status: baseIds.complete ? ("COMPLETE" as const) : ("INCOMPLETE" as const) };
   const comparison = compareReports(baseline, baseIds, { reportId, status }, prIds, "PR");
-  const newErrors = comparison.fixedIds
-    ? prIds.ids.filter((entry) => entry.severity === "ERROR" && comparison.newIds.has(entry.id)).length
+  const added = prIds.ids.filter((entry) => comparison.newIds.has(entry.id));
+  const newProblems = comparison.fixedIds
+    ? { total: added.length, errors: added.filter((entry) => entry.severity === "ERROR").length }
     : null;
-  return { comparison, newErrors };
+  return { comparison, newProblems };
 }
 
 export function usePrHealthReport(projectId: string | null, prId: string | null, enabled: boolean, version = ""): PrHealthReportState {
@@ -44,7 +47,11 @@ export function usePrHealthReport(projectId: string | null, prId: string | null,
     lookedUp.current = null;
     idsCache.current.clear();
     machine.setProject(target ? projectId : null);
-    return () => machine.dispose();
+    const offProgress = projectId && target ? subscribeHealthProgress(projectId, (event) => machine.refresh(event.reportId)) : null;
+    return () => {
+      offProgress?.();
+      machine.dispose();
+    };
   }, [machine, projectId, target]);
 
   useEffect(() => {
@@ -93,5 +100,5 @@ export function usePrHealthReport(projectId: string | null, prId: string | null,
     };
   }, [machine, projectId, target, reportId, status, baselineId]);
 
-  return { view, machine, comparison: compared?.comparison ?? null, newErrors: compared?.newErrors ?? null };
+  return { view, machine, comparison: compared?.comparison ?? null, newProblems: compared?.newProblems ?? null };
 }

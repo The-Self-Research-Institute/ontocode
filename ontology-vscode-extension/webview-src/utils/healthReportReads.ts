@@ -1,5 +1,5 @@
 import { classifyHealthError, readHealthReport } from "../services/healthReportService";
-import type { HealthSeverity, HealthTarget } from "../services/healthReportTypes";
+import type { HealthTarget } from "../services/healthReportTypes";
 import { isRunning, mergeIssues, type HealthReportView, type HealthView } from "./healthReportState";
 
 export const VERIFY_GAP_MS = 15000;
@@ -17,7 +17,7 @@ export interface HealthReadContext {
 }
 
 export interface HealthReads {
-  readPage(cursor: string | null, severity: HealthSeverity | null, append: boolean): void;
+  readPage(cursor: string | null, code: string | null, append: boolean): void;
   verify(): void;
   stop(): void;
   reset(): void;
@@ -43,26 +43,26 @@ export function createHealthReads(ctx: HealthReadContext): HealthReads {
     verifyTimer = null;
   };
 
-  const readPage = (cursor: string | null, severity: HealthSeverity | null, append: boolean) => {
+  const readPage = (cursor: string | null, code: string | null, append: boolean) => {
     const view = ctx.view();
     const projectId = ctx.projectId();
     if (!readable(view) || !projectId) {
       return;
     }
     const { reportId, revision } = view.report;
-    const key = `${reportId}|${severity ?? ""}|${cursor ?? ""}`;
+    const key = `${reportId}|${code ?? ""}|${cursor ?? ""}`;
     if (inFlight === key) {
       return;
     }
     inFlight = key;
     const g = ctx.gen();
     if (!append) {
-      ctx.set({ ...view, severity, issues: [], nextCursor: null, loadingRows: true, upToDate: false });
+      ctx.set({ ...view, code, issues: [], nextCursor: null, loadingRows: true, upToDate: false });
     }
-    readHealthReport(projectId, reportId, { cursor, severity, scope: ctx.scope })
+    readHealthReport(projectId, reportId, { cursor, code, scope: ctx.scope })
       .then((page) => {
         const shown = current(reportId);
-        if (!ctx.live(g) || !shown || shown.stale || shown.severity !== severity) {
+        if (!ctx.live(g) || !shown || shown.stale || shown.code !== code) {
           return;
         }
         if (page.revision !== revision) {
@@ -99,7 +99,7 @@ export function createHealthReads(ctx: HealthReadContext): HealthReads {
     lastVerify = ctx.now();
     const g = ctx.gen();
     const { reportId, revision } = view.report;
-    readHealthReport(projectId, reportId, { severity: view.severity, scope: ctx.scope })
+    readHealthReport(projectId, reportId, { code: view.code, scope: ctx.scope })
       .then((page) => {
         if (ctx.live(g) && current(reportId) && page.revision !== revision) {
           ctx.markStale();

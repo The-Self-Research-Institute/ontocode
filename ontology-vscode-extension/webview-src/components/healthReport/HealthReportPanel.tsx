@@ -1,12 +1,14 @@
 import React, { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { HEALTH_SEVERITIES, type HealthIssue, type HealthNavigationTarget, type HealthScope, type HealthSeverity } from "../../services/healthReportTypes";
-import { comparisonSummary, groupLabel, GROUP_LABELS, PR_GROUP_LABELS, type HealthComparison } from "../../utils/healthReportCompare";
-import { severityWord } from "../../utils/healthReportLabels";
-import { formatCheckedAgo, isRunning, severityCount, totalFound, type HealthView } from "../../utils/healthReportState";
+import type { HealthCheckChoice } from "../../hooks/useHealthCheckChoice";
+import type { HealthPanelResize } from "../../hooks/useHealthPanelWidth";
+import type { HealthIssue, HealthNavigationTarget, HealthScope } from "../../services/healthReportTypes";
+import { comparisonSummary, GROUP_LABELS, PR_GROUP_LABELS, type HealthComparison } from "../../utils/healthReportCompare";
+import { formatCheckedAgo, isRunning, totalFound, type HealthView } from "../../utils/healthReportState";
 import HealthChecksList from "./HealthChecksList";
 import HealthFindingRow from "./HealthFindingRow";
-import HealthReportHeader, { chipStyle } from "./HealthReportHeader";
+import HealthFindingsList from "./HealthFindingsList";
+import HealthReportHeader from "./HealthReportHeader";
 import HealthStatusMessage from "./HealthStatusMessage";
 
 interface HealthReportPanelProps {
@@ -15,8 +17,11 @@ interface HealthReportPanelProps {
   draftMode: boolean;
   onClose: () => void;
   onCheck: () => void;
+  onRetry: (code: string) => void;
+  onStop: () => void;
+  choice: HealthCheckChoice;
   onShowMore: () => void;
-  onSeverity: (severity: HealthSeverity | null) => void;
+  onCode: (code: string | null) => void;
   onOpenTarget?: (target: HealthNavigationTarget) => Promise<boolean>;
   scope: HealthScope;
   onScope: (scope: HealthScope) => void;
@@ -24,28 +29,42 @@ interface HealthReportPanelProps {
   fixedIssues: HealthIssue[];
   onAddLabel?: (issue: HealthIssue, label: string, language: string) => Promise<void>;
   top?: number;
+  resize?: HealthPanelResize;
   footer?: React.ReactNode;
 }
 
 
 export default function HealthReportPanel(props: HealthReportPanelProps) {
-  const { view, now, draftMode, onClose, onCheck, onShowMore, onSeverity, onOpenTarget, scope, onScope, comparison, fixedIssues, onAddLabel, top = 0, footer } = props;
+  const { view, now, draftMode, onClose, onCheck, onRetry, onStop, choice, onShowMore, onCode, onOpenTarget, scope, onScope, comparison, fixedIssues, onAddLabel, top = 0, resize, footer } = props;
   const compared = scope !== "SAVED" && comparison && comparison.draftReportId === (view.kind === "report" ? view.report.reportId : null) ? comparison : null;
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const full = resize?.layout.full ?? false;
+  const layout = full ? "full" : resize?.layout.docked ? "docked" : "drawer";
   const fixedLabel = scope === "PR" ? PR_GROUP_LABELS.FIXED : GROUP_LABELS.FIXED;
   const report = view.kind === "report" ? view : null;
   const page = report?.report ?? null;
   const terminal = !!page && !isRunning(page);
   const incomplete = page?.status === "INCOMPLETE";
-  const soFar = incomplete ? " so far" : "";
+  const soFar = incomplete ? " (partial)" : "";
+  const running = !!page && isRunning(page) && !report?.stale;
   const total = page ? totalFound(page) : 0;
-  const shownTotal = page && report?.severity ? severityCount(page, report.severity) : total;
   const checkedAgo = page && terminal ? formatCheckedAgo(page.checkedAt, now) : null;
   const checks = view.kind === "error" ? view.checks : page?.checks ?? [];
+  const openTarget = onOpenTarget && (async (target: HealthNavigationTarget) => {
+    const panel = panelRef.current;
+    const opened = await onOpenTarget(target);
+    if (opened && panel?.isConnected && panel.dataset.layout === "full") {
+      onClose();
+    }
+    return opened;
+  });
 
   useEffect(() => {
-    headingRef.current?.focus();
-  }, []);
+    if (!panelRef.current?.contains(document.activeElement)) {
+      headingRef.current?.focus({ preventScroll: true });
+    }
+  }, [full]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -57,25 +76,50 @@ export default function HealthReportPanel(props: HealthReportPanelProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const chips: Array<{ severity: HealthSeverity | null; label: string }> = page && terminal && !report?.stale && total > 0
-    ? [
-        { severity: null, label: `All ${total}${soFar}` },
-        ...HEALTH_SEVERITIES.filter((severity) => severityCount(page, severity) > 0).map((severity) => {
-          const count = severityCount(page, severity);
-          return { severity, label: `${count} ${severityWord(severity, count)}` };
-        }),
-      ]
-    : [];
-
   return createPortal(
     <div
       id="health-report-panel"
+      ref={panelRef}
+      data-layout={layout}
       role="dialog"
-      aria-modal="false"
+      aria-modal={full}
       aria-labelledby="health-report-title"
-      className="health-report fixed right-0 z-50 flex w-full sm:w-[420px] flex-col border-l shadow-xl text-sm"
-      style={{ top, height: `calc(100% - ${top}px)`, background: "var(--surface-1)", color: "var(--text-primary)", borderColor: "var(--border)" }}
+      className={`health-report health-report-panel fixed right-0 z-50 flex flex-col border-l text-sm ${resize ? "" : "w-full sm:w-[420px]"}`}
+      style={{
+        top: full ? 0 : top,
+        height: full ? "100%" : `calc(100% - ${top}px)`,
+        width: resize ? (full ? "100%" : "var(--health-panel-width)") : undefined,
+      }}
+      onKeyDown={(event) => {
+        if (!full || event.key !== "Tab") {
+          return;
+        }
+        const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+          "button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex='0']",
+        )).filter((control) => control.getClientRects().length > 0);
+        const first = controls[0];
+        const last = controls.at(-1);
+        const active = document.activeElement;
+        if (event.shiftKey ? active === first || active === headingRef.current : active === last) {
+          event.preventDefault();
+          (event.shiftKey ? last : first)?.focus();
+        }
+      }}
     >
+      {resize && !resize.layout.full && (
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize health report"
+          aria-valuemin={resize.layout.min}
+          aria-valuemax={resize.layout.max}
+          aria-valuenow={resize.layout.width}
+          tabIndex={0}
+          title="Drag to resize. Double-click to reset."
+          className="health-resize-handle"
+          {...resize.handle}
+        />
+      )}
       <HealthReportHeader
         view={view}
         draftMode={draftMode}
@@ -84,9 +128,12 @@ export default function HealthReportPanel(props: HealthReportPanelProps) {
         headingRef={headingRef}
         onScope={onScope}
         onCheck={onCheck}
+        onStop={onStop}
+        canCheck={choice.picked.length > 0}
         onClose={onClose}
+        full={full}
       />
-      <div className="flex-1 overflow-y-auto px-3.5 py-3 flex flex-col gap-2.5">
+      <div className="health-report-scroll flex-1 min-h-0 overflow-y-auto px-3.5 py-3 flex flex-col gap-2.5">
         {draftMode && scope !== "PR" && (
           <div className="rounded-lg px-3 py-2 text-[13px]" style={{ background: "var(--hr-info-bg)" }}>
             {scope === "DRAFT"
@@ -100,66 +147,32 @@ export default function HealthReportPanel(props: HealthReportPanelProps) {
           </div>
         )}
         <HealthStatusMessage view={view} now={now} scope={scope} />
-        {chips.length > 1 && (
-          <div role="group" aria-label="Filter by severity" className="flex flex-wrap gap-1.5">
-            {chips.map((chip) => {
-              const pressed = (report?.severity ?? null) === chip.severity;
-              return (
-                <button
-                  key={chip.severity ?? "ALL"}
-                  type="button"
-                  aria-pressed={pressed}
-                  onClick={() => onSeverity(chip.severity)}
-                  className="rounded-full border px-2.5 py-1.5 text-[13px] font-semibold min-h-[44px] sm:min-h-0"
-                  style={chipStyle(pressed)}
-                >
-                  {chip.label}
-                </button>
-              );
-            })}
-          </div>
-        )}
         {report?.stale && report.issues.length > 0 && (
           <div className="text-xs font-semibold" style={{ color: "var(--text-tertiary)" }}>
             From the earlier check
           </div>
         )}
-        {report && report.issues.length > 0 && (
-          <ul className="m-0 p-0 list-none flex flex-col gap-2" aria-label="Findings">
-            {report.issues.map((issue) => (
-              <HealthFindingRow
-                key={issue.id}
-                issue={issue}
-                dimmed={report.stale}
-                draftMode={draftMode}
-                group={groupLabel(compared, issue)}
-                onOpenTarget={onOpenTarget}
-                onAddLabel={onAddLabel}
-              />
-            ))}
-          </ul>
+        {report && page && (
+          <HealthFindingsList
+            issues={report.issues}
+            groups={page.groups ?? []}
+            code={report.code}
+            total={total}
+            stale={report.stale}
+            settled={terminal}
+            soFar={soFar}
+            draftMode={draftMode}
+            compared={compared}
+            nextCursor={report.nextCursor}
+            onShowMore={onShowMore}
+            onCode={onCode}
+            onOpenTarget={openTarget}
+            onAddLabel={onAddLabel}
+          />
         )}
         {report?.loadingRows && (
           <div role="status" className="text-[13px]" style={{ color: "var(--text-tertiary)" }}>
             Loading findings…
-          </div>
-        )}
-        {report && terminal && !report.stale && report.issues.length > 0 && (
-          <div className="flex items-center gap-2 text-[13px]" style={{ color: "var(--text-tertiary)" }}>
-            <span>
-              Showing {report.issues.length} of {shownTotal}
-              {soFar}
-            </span>
-            {report.nextCursor && (
-              <button
-                type="button"
-                onClick={onShowMore}
-                className="ml-auto rounded-md border px-2.5 py-1.5 min-h-[44px] sm:min-h-[32px]"
-                style={{ borderColor: "var(--border)", background: "var(--surface-1)", color: "var(--hr-link)" }}
-              >
-                Show more
-              </button>
-            )}
           </div>
         )}
         {compared?.fixedIds && compared.fixedIds.size > 0 && (
@@ -169,7 +182,7 @@ export default function HealthReportPanel(props: HealthReportPanelProps) {
             </h3>
             <ul className="m-0 p-0 list-none flex flex-col gap-2">
               {fixedIssues.map((issue) => (
-                <HealthFindingRow key={issue.id} issue={issue} dimmed draftMode={draftMode} group={fixedLabel} onOpenTarget={onOpenTarget} />
+                <HealthFindingRow key={issue.id} issue={issue} dimmed draftMode={draftMode} group={fixedLabel} onOpenTarget={openTarget} />
               ))}
             </ul>
             {fixedIssues.length < compared.fixedIds.size && (
@@ -181,7 +194,9 @@ export default function HealthReportPanel(props: HealthReportPanelProps) {
             )}
           </section>
         )}
-        <HealthChecksList checks={checks} defaultOpen={incomplete || (!!page && isRunning(page))} />
+        <HealthChecksList checks={checks} codes={choice.codes} picked={choice.picked} durations={choice.durations}
+          running={running || view.kind === "starting"} defaultOpen={incomplete || running || view.kind === "notChecked"}
+          onPick={choice.pick} onRetry={onRetry} />
         {footer}
       </div>
     </div>,

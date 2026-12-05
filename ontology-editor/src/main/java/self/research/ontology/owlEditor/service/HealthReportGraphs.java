@@ -1,8 +1,11 @@
 package self.research.ontology.owlEditor.service;
 
 import org.eclipse.rdf4j.model.IRI;
+import org.eclipse.rdf4j.model.Value;
 import org.eclipse.rdf4j.model.impl.SimpleValueFactory;
 import org.eclipse.rdf4j.repository.Repository;
+import org.eclipse.rdf4j.repository.RepositoryConnection;
+import org.eclipse.rdf4j.repository.sparql.SPARQLRepository;
 import org.springframework.stereotype.Component;
 import self.research.ontology.owlEditor.model.DraftCopyStatus;
 import self.research.ontology.owlEditor.repository.DraftPullRequestRepository;
@@ -18,8 +21,8 @@ class HealthReportGraphs {
     static final String SCOPE_UNVERIFIED = "SAVED_GRAPH_SCOPE_UNVERIFIED";
     private static final int PARTITION_CAP = 128;
     private static final String FIND_PARTITIONS = """
-            SELECT DISTINCT ?graph WHERE {
-                GRAPH ?graph { ?subject ?predicate ?object }
+            SELECT ?graph WHERE {
+                { SELECT DISTINCT ?graph WHERE { GRAPH ?graph { } } }
                 FILTER(STRSTARTS(STR(?graph), ?partitionPrefix))
             }
             LIMIT
@@ -91,11 +94,15 @@ class HealthReportGraphs {
         }
     }
 
-    ReadScope scope(String projectId, String graphUser) {
-        return scope(dataset, projectId, graphUser);
+    ReadScope scope(String projectId, String graphUser, int timeoutSeconds) {
+        return scope(dataset, projectId, graphUser, timeoutSeconds);
     }
 
     static ReadScope scope(SparqlDatasetService dataset, String projectId, String graphUser) {
+        return scope(dataset, projectId, graphUser, 3);
+    }
+
+    static ReadScope scope(SparqlDatasetService dataset, String projectId, String graphUser, int timeoutSeconds) {
         var target = dataset.graphTarget(projectId);
         if (graphUser != null) {
             return new ReadScope(target.repository(), List.of(dataset.getDraftGraphUri(projectId, graphUser)));
@@ -104,17 +111,10 @@ class HealthReportGraphs {
         var graphs = new ArrayList<String>();
         graphs.add(target.graphUri());
         try (var conn = target.repository().getConnection()) {
-            var query = conn.prepareTupleQuery(FIND_PARTITIONS);
-            query.setBinding("partitionPrefix", SimpleValueFactory.getInstance().createLiteral(prefix));
-            query.setIncludeInferred(false);
-            query.setMaxExecutionTime(3);
-            try (var rows = query.evaluate()) {
-                while (rows.hasNext()) {
-                    var value = rows.next().getValue("graph");
-                    if (!(value instanceof IRI iri) || !iri.stringValue().startsWith(prefix)
-                            || graphs.size() > PARTITION_CAP) throw new ScopeUnavailable();
-                    graphs.add(iri.stringValue());
-                }
+            for (var value : partitionNames(target.repository(), conn, prefix, timeoutSeconds)) {
+                if (!(value instanceof IRI iri) || !iri.stringValue().startsWith(prefix)
+                        || graphs.size() > PARTITION_CAP) throw new ScopeUnavailable();
+                graphs.add(iri.stringValue());
             }
         } catch (ScopeUnavailable e) {
             throw e;
@@ -122,6 +122,23 @@ class HealthReportGraphs {
             throw new ScopeUnavailable(e);
         }
         return new ReadScope(target.repository(), List.copyOf(graphs));
+    }
+
+    private static List<Value> partitionNames(Repository repository, RepositoryConnection conn, String prefix,
+                                              int timeoutSeconds) {
+        if (!(repository instanceof SPARQLRepository)) {
+            try (var contexts = conn.getContextIDs()) {
+                return contexts.stream().filter(value -> value.stringValue().startsWith(prefix))
+                        .limit(PARTITION_CAP + 1).map(Value.class::cast).toList();
+            }
+        }
+        var query = conn.prepareTupleQuery(FIND_PARTITIONS);
+        query.setBinding("partitionPrefix", SimpleValueFactory.getInstance().createLiteral(prefix));
+        query.setIncludeInferred(false);
+        query.setMaxExecutionTime(Math.max(1, timeoutSeconds));
+        try (var rows = query.evaluate()) {
+            return rows.stream().map(row -> row.getValue("graph")).toList();
+        }
     }
 
     record ReadScope(Repository repository, List<String> graphs) {

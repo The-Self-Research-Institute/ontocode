@@ -27,6 +27,7 @@ export function page(overrides: Partial<HealthReportPage> = {}): HealthReportPag
     checks: CHECK_CODES.map((code) => ({ code, status: "COMPLETE", reason: null })),
     checkedAt: "2026-12-05T10:00:00Z",
     incompleteReasons: [],
+    groups: [],
     ...overrides,
   };
 }

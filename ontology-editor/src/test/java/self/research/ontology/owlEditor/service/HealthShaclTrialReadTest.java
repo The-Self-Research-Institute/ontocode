@@ -118,75 +118,76 @@ class HealthShaclTrialReadTest {
 
     @Test
     void savedGraphRulesAreReadAndCheckedOnlyAgainstTheProjectsGraphs() {
-        assertAliceFindings(trial.inspect(load(fixture(VF.createLiteral(SHAPES))), null));
+        assertAliceFindings(trial.inspect(load(fixture(VF.createLiteral(SHAPES))), null, HealthScanOptions.all()));
         assertTrue(trial.enabled());
     }
 
     @Test
     void savedGraphWithoutExactlyOneRuleTextIsSkippedOrRefused() {
-        assertEquals("NO_SHAPES", trial.inspect(load(fixture()), null).check().reason());
+        assertEquals("NO_SHAPES", trial.inspect(load(fixture()), null, HealthScanOptions.all()).check().reason());
         try (RepositoryConnection c = repository.getConnection()) {
             c.clear();
         }
-        var twoTexts = trial.inspect(load(fixture(VF.createLiteral(SHAPES), VF.createLiteral("second"))), null);
+        var twoTexts = trial.inspect(load(fixture(VF.createLiteral(SHAPES), VF.createLiteral("second"))), null, HealthScanOptions.all());
         assertEquals("FAILED", twoTexts.check().status());
         assertEquals("SHAPES_INVALID", twoTexts.check().reason());
         try (RepositoryConnection c = repository.getConnection()) {
             c.clear();
         }
-        assertEquals("SHAPES_INVALID", trial.inspect(load(fixture(VF.createIRI(EX + "notText"))), null).check().reason());
+        assertEquals("SHAPES_INVALID", trial.inspect(load(fixture(VF.createIRI(EX + "notText"))), null, HealthScanOptions.all()).check().reason());
     }
 
     @Test
-    void tooMuchSavedDataStopsAsIncompleteAndAClosedStoreIsUnavailable() {
+    void tooMuchSavedDataFailsTheShapeCheckAndAClosedStoreIsUnavailable() {
         Model big = fixture(VF.createLiteral(SHAPES));
         for (int i = 0; i <= 20_000; i++) {
             big.add(VF.createIRI(EX + "n" + i), VF.createIRI(EX + "p"), VF.createLiteral(i));
         }
-        var limited = trial.inspect(load(big), null);
-        assertEquals("INCOMPLETE", limited.check().status());
+        var limited = trial.inspect(load(big), null, HealthScanOptions.all());
+        assertEquals("FAILED", limited.check().status());
         assertEquals("SHACL_DATA_LIMIT", limited.check().reason());
+        assertTrue(limited.findings().isEmpty());
 
         var broken = org.mockito.Mockito.mock(org.eclipse.rdf4j.repository.Repository.class);
         org.mockito.Mockito.when(broken.getConnection())
                 .thenThrow(new org.eclipse.rdf4j.repository.RepositoryException("store down"));
-        var unavailable = trial.inspect(new HealthReportGraphs.ReadScope(broken, List.of("urn:g1")), null);
+        var unavailable = trial.inspect(new HealthReportGraphs.ReadScope(broken, List.of("urn:g1")), null, HealthScanOptions.all());
         assertEquals("UNAVAILABLE", unavailable.check().status());
         assertEquals("SHACL_DATA_UNAVAILABLE", unavailable.check().reason());
     }
 
     @Test
     void desktopFilesAreReadWithTheirOwnRuleText() throws Exception {
-        assertAliceFindings(trial.inspect(null, write("saved.ttl", fixture(VF.createLiteral(SHAPES)), RDFFormat.TURTLE)));
-        assertAliceFindings(trial.inspect(null, write("saved.owl", fixture(VF.createLiteral(SHAPES)), RDFFormat.RDFXML)));
-        assertEquals("NO_SHAPES", trial.inspect(null, write("plain.nt", fixture(), RDFFormat.NTRIPLES)).check().reason());
+        assertAliceFindings(trial.inspect(null, write("saved.ttl", fixture(VF.createLiteral(SHAPES)), RDFFormat.TURTLE), HealthScanOptions.all()));
+        assertAliceFindings(trial.inspect(null, write("saved.owl", fixture(VF.createLiteral(SHAPES)), RDFFormat.RDFXML), HealthScanOptions.all()));
+        assertEquals("NO_SHAPES", trial.inspect(null, write("plain.nt", fixture(), RDFFormat.NTRIPLES), HealthScanOptions.all()).check().reason());
 
         Model elsewhere = fixture();
         elsewhere.add(VF.createIRI(EX + "Alice"), VF.createIRI(HealthShaclTrial.SHAPES_PROPERTY), VF.createLiteral(SHAPES));
-        assertEquals("NO_SHAPES", trial.inspect(null, write("elsewhere.ttl", elsewhere, RDFFormat.TURTLE)).check().reason());
+        assertEquals("NO_SHAPES", trial.inspect(null, write("elsewhere.ttl", elsewhere, RDFFormat.TURTLE), HealthScanOptions.all()).check().reason());
         var twoTexts = trial.inspect(null, write("two.ttl", fixture(VF.createLiteral(SHAPES), VF.createLiteral("x")),
-                RDFFormat.TURTLE));
+                RDFFormat.TURTLE), HealthScanOptions.all());
         assertEquals("SHAPES_INVALID", twoTexts.check().reason());
         assertEquals("SHAPES_INVALID", trial.inspect(null, write("iri.ttl", fixture(VF.createIRI(EX + "x")),
-                RDFFormat.TURTLE)).check().reason());
+                RDFFormat.TURTLE), HealthScanOptions.all()).check().reason());
     }
 
     @Test
     void desktopFilesOutsideTheLimitsOrFormatsAreNotChecked() throws Exception {
         Path jsonLd = write("saved.jsonld", fixture(VF.createLiteral(SHAPES)), RDFFormat.JSONLD);
-        assertEquals("SHACL_DATA_FORMAT", trial.inspect(null, jsonLd).check().reason());
+        assertEquals("SHACL_DATA_FORMAT", trial.inspect(null, jsonLd, HealthScanOptions.all()).check().reason());
 
         Model many = fixture(VF.createLiteral(SHAPES));
         for (int i = 0; i <= 20_000; i++) {
             many.add(VF.createIRI(EX + "n" + i), VF.createIRI(EX + "p"), VF.createLiteral(i));
         }
-        assertEquals("SHACL_DATA_LIMIT", trial.inspect(null, write("many.nt", many, RDFFormat.NTRIPLES)).check().reason());
+        assertEquals("SHACL_DATA_LIMIT", trial.inspect(null, write("many.nt", many, RDFFormat.NTRIPLES), HealthScanOptions.all()).check().reason());
 
         Path huge = dir.resolve("huge.ttl");
         Files.write(huge, new byte[4 * 1024 * 1024 + 1]);
-        assertEquals("SHACL_DATA_LIMIT", trial.inspect(null, huge).check().reason());
+        assertEquals("SHACL_DATA_LIMIT", trial.inspect(null, huge, HealthScanOptions.all()).check().reason());
 
-        var missing = trial.inspect(null, dir.resolve("missing.ttl"));
+        var missing = trial.inspect(null, dir.resolve("missing.ttl"), HealthScanOptions.all());
         assertEquals("UNAVAILABLE", missing.check().status());
     }
 
@@ -199,13 +200,14 @@ class HealthShaclTrialReadTest {
                 people.append("ex:p").append(i).append(" a ex:Person .\n");
             }
             RDFParser.fromString(people.toString(), Lang.TURTLE).parse(data);
-            var late = HealthShaclTrial.validate(SHAPES, data.getGraph(), System.nanoTime() - 1);
-            assertEquals("DEADLINE", late.check().reason());
+            var late = HealthShaclTrial.validate(SHAPES, data.getGraph(), System.nanoTime() - 1, 1_000);
+            assertEquals("NOT_RUN", late.check().status());
+            assertEquals("TIME_LIMIT", late.check().reason());
             var many = HealthShaclTrial.validate(SHAPES, data.getGraph(),
-                    System.nanoTime() + TimeUnit.SECONDS.toNanos(30));
-            assertEquals("INCOMPLETE", many.check().status());
-            assertEquals("SHACL_RESULT_LIMIT", many.check().reason());
-            assertEquals(200, many.findings().size());
+                    System.nanoTime() + TimeUnit.SECONDS.toNanos(30), 200);
+            assertEquals("FAILED", many.check().status());
+            assertEquals("TOO_MANY", many.check().reason());
+            assertTrue(many.findings().isEmpty());
         } finally {
             data.close();
         }

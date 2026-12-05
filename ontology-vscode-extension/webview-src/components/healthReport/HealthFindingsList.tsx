@@ -1,0 +1,104 @@
+import React from "react";
+import type { HealthGroup, HealthIssue, HealthNavigationTarget } from "../../services/healthReportTypes";
+import { groupLabel, type HealthComparison } from "../../utils/healthReportCompare";
+import { issueName } from "../../utils/healthReportLabels";
+import HealthFindingRow from "./HealthFindingRow";
+import { chipStyle } from "./HealthReportHeader";
+
+interface HealthFindingsListProps {
+  issues: HealthIssue[];
+  groups: HealthGroup[];
+  code: string | null;
+  total: number;
+  stale: boolean;
+  settled: boolean;
+  soFar: string;
+  draftMode: boolean;
+  compared: HealthComparison | null;
+  nextCursor: string | null;
+  onShowMore: () => void;
+  onCode: (code: string | null) => void;
+  onOpenTarget?: (target: HealthNavigationTarget) => Promise<boolean>;
+  onAddLabel?: (issue: HealthIssue, label: string, language: string) => Promise<void>;
+}
+
+const moreStyle: React.CSSProperties = { borderColor: "var(--border)", background: "var(--surface-1)", color: "var(--hr-link)" };
+
+export default function HealthFindingsList(props: HealthFindingsListProps) {
+  const { issues, groups, code, total, stale, settled, soFar, draftMode, compared, nextCursor, onShowMore, onCode, onOpenTarget, onAddLabel } = props;
+  const active = code ? groups.find((group) => group.code === code) ?? null : null;
+  const pressed = active?.code ?? null;
+  const of = active ? active.count : Math.max(total, issues.length);
+  const chips = settled && !stale && groups.length > 1
+    ? [{ code: null as string | null, label: `All ${total}${soFar}` },
+      ...groups.map((group) => ({ code: group.code as string | null, label: `${issueName(group.code)} ${group.count}` }))]
+    : [];
+  const headed = !active && groups.length > 1;
+
+  if (issues.length === 0 && chips.length === 0) {
+    return null;
+  }
+
+  return (
+    <>
+      {chips.length > 0 && (
+        <div role="group" aria-label="Filter by problem" className="flex flex-wrap gap-1.5">
+          {chips.map((chip) => (
+            <button
+              key={chip.code ?? "ALL"}
+              type="button"
+              aria-pressed={pressed === chip.code}
+              onClick={() => onCode(chip.code)}
+              className="rounded-full border px-2.5 py-1.5 text-[13px] font-semibold min-h-[44px] sm:min-h-0"
+              style={chipStyle(pressed === chip.code)}
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
+      )}
+      <ul className="health-findings m-0 p-0 list-none grid gap-2" aria-label="Findings">
+        {issues.map((issue, index) => {
+          const group = headed && (index === 0 || issues[index - 1].code !== issue.code)
+            ? groups.find((item) => item.code === issue.code)
+            : undefined;
+          return (
+            <React.Fragment key={issue.id}>
+              {group && (
+                <li role="presentation" className="col-span-full mt-1 text-xs font-semibold" style={{ color: "var(--text-secondary)" }}>
+                  {issueName(group.code)} · {group.count}
+                </li>
+              )}
+              <HealthFindingRow
+                issue={issue}
+                dimmed={stale}
+                draftMode={draftMode}
+                group={groupLabel(compared, issue)}
+                onOpenTarget={onOpenTarget}
+                onAddLabel={onAddLabel}
+              />
+            </React.Fragment>
+          );
+        })}
+      </ul>
+      {settled && !stale && issues.length > 0 && (
+        <div className="flex items-center gap-2 text-[13px]" style={{ color: "var(--text-tertiary)" }}>
+          <span>
+            Showing {issues.length} of {of}
+            {soFar}
+          </span>
+          {nextCursor && (
+            <button
+              type="button"
+              onClick={onShowMore}
+              className="ml-auto rounded-md border px-2.5 py-1.5 min-h-[44px] sm:min-h-[32px]"
+              style={moreStyle}
+            >
+              Show more
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  );
+}

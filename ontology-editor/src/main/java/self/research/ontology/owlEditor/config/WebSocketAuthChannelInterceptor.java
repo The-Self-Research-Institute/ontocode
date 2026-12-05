@@ -34,7 +34,7 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
     public static final String EMAIL_ATTRIBUTE = "email";
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
-    private static final String PROJECT_TOPICS = "|ontology|presence|locks|graph|import|queue|cursor|";
+    private static final String PROJECT_TOPICS = "|ontology|presence|locks|graph|import|queue|cursor|health|";
     private static final String JOB_TOPICS = "|reasoning|dlquery|";
 
     public record WsPrincipal(String name) implements Principal {

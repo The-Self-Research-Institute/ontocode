@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import apiClient from "../services/apiClient";
 import { formatQueueWait, sanitizeImportMessage } from "../utils/importStatusText";
-import { FILE_UPLOAD_GUIDANCE, fileImportEtaHint, formatFileSize } from "../utils/fileSizeHints";
+import { formatFileSize } from "../utils/fileSizeHints";
 import { useAuth } from "../custom-hook/useAuth";
 import { isDesktop } from "../utils/desktop";
 import { isAppOnline } from "../utils/connectivity";
@@ -36,6 +36,7 @@ import { isTrustedMessage } from '../utils/trustedMessage';
 import { markHealthImportCompleted } from "../utils/healthImportMarker";
 import { useLibraryHealthSummaries } from "../hooks/useLibraryHealthSummaries";
 import LibraryHealthBadge from "./healthReport/LibraryHealthBadge";
+import LibraryHealthCheckAll from "./healthReport/LibraryHealthCheckAll";
 
 interface ProjectLibraryProps {
   projectId: string;
@@ -772,13 +773,6 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
       return;
     }
 
-    if (file.size > 50 * 1024 * 1024) {
-      showToast(
-        `${formatFileSize(file.size)} file — ${fileImportEtaHint(file.size, isDesktop())}`,
-        "success",
-      );
-    }
-
     // Check if file already exists in project
     try {
       console.log("[ProjectLibrary] Checking for duplicate file:", file.name);
@@ -1088,12 +1082,12 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
                 </label>
               </div>
               <p className="text-xs text-gray-500 max-w-xl text-left sm:text-right w-full sm:w-auto">
-                {FILE_UPLOAD_GUIDANCE}
+                Import time varies by file. Check the file list for progress.
               </p>
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 sm:gap-4">
             <div className="flex-1 relative">
               <Search size={18} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
               <input
@@ -1105,6 +1099,7 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
               />
             </div>
 
+            <LibraryHealthCheckAll projectId={projectId} userId={user?.userId ?? ""} fileIds={files.map((file) => file.id)} />
             <div className="flex items-center gap-2 border border-gray-300 rounded-lg p-1 flex-shrink-0">
               <button
                 onClick={() => setViewMode("grid")}

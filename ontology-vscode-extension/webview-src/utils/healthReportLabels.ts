@@ -6,15 +6,20 @@ const CHECK_NAMES: Record<string, string> = {
   MISSING_LABEL: "Missing labels",
   ISOLATED_CLASS: "Isolated classes",
   UNUSED_PROPERTY: "Unused properties",
+  DEPRECATED_IN_USE: "Deprecated but used",
+  LABEL_LANGUAGE: "Label languages",
   SHACL_SHAPES: "Shape rules",
 };
 
 const ISSUE_NAMES: Record<string, string> = {
   BROKEN_IMPORT: "Broken import",
+  IMPORT_NOT_CHECKED: "Import not checked",
   SUBCLASS_CYCLE: "Subclass loop",
   MISSING_LABEL: "Missing label",
   ISOLATED_CLASS: "Isolated class",
   UNUSED_PROPERTY: "Unused property",
+  DEPRECATED_IN_USE: "Deprecated but used",
+  LABEL_LANGUAGE: "Label languages",
   SHACL_RESULT: "Shape rule",
 };
 
@@ -42,12 +47,27 @@ export function isSettledCheck(check: HealthCheckResult): boolean {
   return check.status === "COMPLETE" || (check.status === "SKIPPED" && check.reason === "NO_SHAPES");
 }
 
+const REASON_TEXT: Record<string, string> = {
+  TIME_LIMIT: "Time limit reached",
+  STOPPED: "Stopped",
+  TOO_MANY: "Too many issues to list",
+  TOO_BIG: "Too big to check",
+  CHECK_FAILED: "Failed",
+  SAVED_GRAPH_SCOPE_UNVERIFIED: "Couldn't read this file's graphs",
+  REPORT_FAILED: "Failed",
+};
+
+export const isNotPicked = (check: HealthCheckResult): boolean => check.status === "NOT_RUN" && !check.reason;
+
+export const canRetryCheck = (check: HealthCheckResult): boolean =>
+  !isSettledCheck(check) && !isNotPicked(check) && check.status !== "PENDING" && check.status !== "RUNNING";
+
 export function checkStatusText(check: HealthCheckResult): string {
-  if (check.reason === "DEADLINE" || check.status === "TIMED_OUT") {
-    return "Stopped at the time limit";
+  if (check.reason && REASON_TEXT[check.reason]) {
+    return REASON_TEXT[check.reason];
   }
-  if (check.reason === "ROW_LIMIT") {
-    return "Stopped at the result limit";
+  if (isNotPicked(check)) {
+    return "Not picked";
   }
   if (check.reason === "NO_SHAPES") {
     return "No shape rules yet";
@@ -68,6 +88,7 @@ export function checkStatusText(check: HealthCheckResult): string {
     case "INCOMPLETE":
       return "Stopped early";
     case "SKIPPED":
+    case "NOT_RUN":
       return "Not run";
     case "NOT_READY":
       return "Not ready";
@@ -80,7 +101,7 @@ export function checkStatusText(check: HealthCheckResult): string {
 
 export function unfinishedSummary(checks: HealthCheckResult[]): string {
   return checks
-    .filter((check) => !isSettledCheck(check))
+    .filter((check) => !isSettledCheck(check) && !isNotPicked(check))
     .map((check) => `${checkName(check.code)} (${checkStatusText(check).toLowerCase()})`)
     .join(", ");
 }

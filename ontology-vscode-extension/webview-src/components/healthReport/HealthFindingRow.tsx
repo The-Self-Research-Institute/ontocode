@@ -42,8 +42,12 @@ export default function HealthFindingRow({ issue, dimmed, draftMode, group, onOp
       return;
     }
     setState("opening");
-    const ok = await onOpenTarget(target);
-    setState(ok ? "idle" : "unavailable");
+    try {
+      const ok = await onOpenTarget(target);
+      setState(ok ? "idle" : "unavailable");
+    } catch {
+      setState("unavailable");
+    }
   };
 
   const save = async (label: string, language: string) => {
@@ -56,7 +60,7 @@ export default function HealthFindingRow({ issue, dimmed, draftMode, group, onOp
   };
 
   return (
-    <li className="rounded-lg border px-3 py-2.5" style={{ borderColor: "var(--border)", opacity: dimmed ? 0.6 : 1 }}>
+    <li className="health-finding rounded-lg border px-3 py-2.5" style={{ opacity: dimmed ? 0.6 : 1 }}>
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-xs font-bold px-2 py-px rounded-full" style={PILL[issue.severity] ?? PILL.INFO}>
           {severityWord(issue.severity)}
@@ -70,7 +74,7 @@ export default function HealthFindingRow({ issue, dimmed, draftMode, group, onOp
           </span>
         )}
       </div>
-      <div className="mt-1.5 font-semibold break-words" style={{ color: "var(--text-primary)" }}>
+      <div className="mt-1.5 font-semibold" style={{ color: "var(--text-primary)", overflowWrap: "anywhere" }}>
         {title.name}{" "}
         <span className="font-normal text-xs" style={{ color: "var(--text-tertiary)" }}>
           {title.kind}
@@ -93,7 +97,7 @@ export default function HealthFindingRow({ issue, dimmed, draftMode, group, onOp
               type="button"
               onClick={() => void open()}
               disabled={state === "opening"}
-              className="rounded-md border px-2.5 py-1.5 text-[13px] min-h-[44px] sm:min-h-0 disabled:cursor-not-allowed disabled:opacity-60"
+              className="health-report-action rounded-md border px-2.5 py-1.5 text-[13px] min-h-[44px] sm:min-h-0 disabled:cursor-not-allowed disabled:opacity-60"
               style={actionStyle}
             >
               {state === "opening" ? "Opening…" : openLabel(issue)}
@@ -103,7 +107,7 @@ export default function HealthFindingRow({ issue, dimmed, draftMode, group, onOp
             <button
               type="button"
               onClick={() => setFixing(true)}
-              className="rounded-md border px-2.5 py-1.5 text-[13px] min-h-[44px] sm:min-h-0"
+              className="health-report-action rounded-md border px-2.5 py-1.5 text-[13px] min-h-[44px] sm:min-h-0"
               style={actionStyle}
             >
               Add label

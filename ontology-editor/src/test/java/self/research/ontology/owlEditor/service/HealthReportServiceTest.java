@@ -33,7 +33,7 @@ class HealthReportServiceTest {
         when(metadata.readHealthSavedState(anyString()))
                 .thenReturn(Optional.of(new ProjectMetadataService.HealthSavedState("COMPLETED", 7L, null)));
         when(admission.admit(anyString(), eq(WorkKind.SPARQL_QUERY), anyLong())).thenReturn(HeavyWorkAdmission.Hold.NONE);
-        when(validator.inspectSavedGraph(anyString(), anyInt(), anyLong(), anyInt())).thenReturn(scan(List.of(), "COMPLETE"));
+        when(validator.inspectSavedGraph(anyString(), any())).thenReturn(scan(List.of(), "COMPLETE"));
     }
 
     @Test
@@ -45,7 +45,7 @@ class HealthReportServiceTest {
         assertEquals("SAVED", first.scope());
         assertEquals(first.reportId(), reports.latest("one").reportId());
         assertEquals(first.reportId(), reports.start("one", "another", false).reportId());
-        assertCode("REPORT_NOT_FOUND", () -> reports.read("two", first.reportId(), null, 50, null));
+        assertCode("REPORT_NOT_FOUND", () -> reports.read("two", first.reportId(), null, 50, null, null));
 
         tasks.remove().run();
         var complete = reports.latest("one");
@@ -55,7 +55,7 @@ class HealthReportServiceTest {
         assertEquals(first.reportId(), reports.start("one", "viewer", false).reportId());
         verify(admission).admit("viewer", WorkKind.SPARQL_QUERY, 8L * 1024 * 1024);
         verifyNoMoreInteractions(admission);
-        verify(validator).inspectSavedGraph(eq("one"), anyInt(), anyLong(), anyInt());
+        verify(validator).inspectSavedGraph(eq("one"), any());
     }
 
     @Test
@@ -64,25 +64,64 @@ class HealthReportServiceTest {
                 .mapToObj(i -> new OntologyValidationService.Finding(i < 121 ? "MISSING_LABEL" : "ISOLATED_CLASS",
                         "urn:entity:" + i, "CLASS", null, null, "Finding"))
                 .toList();
-        when(validator.inspectSavedGraph(anyString(), anyInt(), anyLong(), anyInt())).thenReturn(scan(findings, "COMPLETE"));
+        when(validator.inspectSavedGraph(anyString(), any())).thenReturn(scan(findings, "COMPLETE"));
         var start = reports.start("one", "viewer", false);
         tasks.remove().run();
 
-        var warnings = reports.read("one", start.reportId(), null, 100, HealthReportService.Severity.WARNING);
+        var warnings = reports.read("one", start.reportId(), null, 100, HealthReportService.Severity.WARNING, null);
         assertEquals(100, warnings.issues().size());
         assertEquals(151, warnings.totalIssues());
         assertEquals(121, warnings.totalsBySeverity().get(HealthReportService.Severity.WARNING).count());
         assertEquals(30, warnings.totalsBySeverity().get(HealthReportService.Severity.INFO).count());
-        assertCode("INVALID_CURSOR", () -> reports.read("one", start.reportId(), warnings.nextCursor(), 100, null));
-        var tail = reports.read("one", start.reportId(), warnings.nextCursor(), 100, HealthReportService.Severity.WARNING);
+        assertCode("INVALID_CURSOR", () -> reports.read("one", start.reportId(), warnings.nextCursor(), 100, null, null));
+        var tail = reports.read("one", start.reportId(), warnings.nextCursor(), 100, HealthReportService.Severity.WARNING, null);
         assertEquals(21, tail.issues().size());
         assertNull(tail.nextCursor());
         assertEquals(HealthReportService.Severity.WARNING, reports.latest("one").issues().getFirst().severity());
     }
 
     @Test
+    void filtersByProblemTypeWithItsOwnCursorAndCountsEveryType() {
+        var findings = IntStream.range(0, 151)
+                .mapToObj(i -> new OntologyValidationService.Finding(i < 121 ? "MISSING_LABEL" : "ISOLATED_CLASS",
+                        "urn:entity:" + i, "CLASS", null, null, "Finding"))
+                .toList();
+        when(validator.inspectSavedGraph(anyString(), any())).thenReturn(scan(findings, "COMPLETE"));
+        var start = reports.start("one", "viewer", false);
+        assertEquals(List.of(), reports.read("one", start.reportId(), null, 50, null, null).groups());
+        tasks.remove().run();
+
+        var first = reports.latest("one");
+        assertEquals(List.of(new HealthIssueOrder.Group("MISSING_LABEL", HealthReportService.Severity.WARNING, 121),
+                new HealthIssueOrder.Group("ISOLATED_CLASS", HealthReportService.Severity.INFO, 30)), first.groups());
+        assertEquals(List.of("urn:entity:0", "urn:entity:1", "urn:entity:2", "urn:entity:3"),
+                first.issues().stream().limit(4).map(i -> i.navigationTarget().entityIri()).toList());
+        assertEquals("urn:entity:10", first.issues().get(10).navigationTarget().entityIri());
+
+        var isolated = reports.read("one", start.reportId(), null, 20, null, "ISOLATED_CLASS");
+        assertEquals(20, isolated.issues().size());
+        assertTrue(isolated.issues().stream().allMatch(i -> i.code().equals("ISOLATED_CLASS")));
+        assertEquals("urn:entity:121", isolated.issues().getFirst().navigationTarget().entityIri());
+        assertEquals(first.groups(), isolated.groups());
+        assertCode("INVALID_CURSOR", () -> reports.read("one", start.reportId(), isolated.nextCursor(), 20, null, null));
+        assertCode("INVALID_CURSOR", () -> reports.read("one", start.reportId(), isolated.nextCursor(), 20, null, "MISSING_LABEL"));
+        assertCode("INVALID_CURSOR", () -> reports.read("one", start.reportId(), isolated.nextCursor(), 20,
+                HealthReportService.Severity.INFO, "ISOLATED_CLASS"));
+        var rest = reports.read("one", start.reportId(), isolated.nextCursor(), 20, null, "ISOLATED_CLASS");
+        assertEquals(10, rest.issues().size());
+        assertNull(rest.nextCursor());
+        assertTrue(isolated.nextCursor().length() <= 128);
+
+        assertEquals(0, reports.read("one", start.reportId(), null, 50, HealthReportService.Severity.INFO, "MISSING_LABEL").issues().size());
+        assertEquals(0, reports.read("one", start.reportId(), null, 50, null, "SUBCLASS_CYCLE").issues().size());
+        assertCode("INVALID_CODE", () -> reports.read("one", start.reportId(), null, 50, null, "missing label"));
+        assertCode("INVALID_CODE", () -> reports.read("one", start.reportId(), null, 50, null, "A".repeat(41)));
+        assertCode("INVALID_PAGE_SIZE", () -> reports.read("one", start.reportId(), null, 101, null, "ISOLATED_CLASS"));
+    }
+
+    @Test
     void incompleteEmptyIsNotCleanAndReadsDoNotExtendRetention() {
-        when(validator.inspectSavedGraph(anyString(), anyInt(), anyLong(), anyInt())).thenReturn(scan(List.of(), "UNAVAILABLE"));
+        when(validator.inspectSavedGraph(anyString(), any())).thenReturn(scan(List.of(), "UNAVAILABLE"));
         var start = reports.start("one", "viewer", false);
         tasks.remove().run();
         var report = reports.latest("one");
@@ -95,7 +134,7 @@ class HealthReportServiceTest {
         assertEquals(start.reportId(), reports.latest("one").reportId());
         clock.now = clock.now.plus(Duration.ofMinutes(1));
         assertCode("REPORT_NOT_FOUND", () -> reports.latest("one"));
-        assertCode("REPORT_NOT_FOUND", () -> reports.read("one", start.reportId(), null, 50, null));
+        assertCode("REPORT_NOT_FOUND", () -> reports.read("one", start.reportId(), null, 50, null, null));
         verify(admission).admit(anyString(), eq(WorkKind.SPARQL_QUERY), anyLong());
     }
 
@@ -111,13 +150,13 @@ class HealthReportServiceTest {
 
     @Test
     void reimportDuringScanSuppressesResultsForTheOldRevision() {
-        when(validator.inspectSavedGraph(anyString(), anyInt(), anyLong(), anyInt())).thenAnswer(call -> {
+        when(validator.inspectSavedGraph(anyString(), any())).thenAnswer(call -> {
             when(imports.isImportActiveOrQueued("one")).thenReturn(true);
             return scan(List.of(), "COMPLETE");
         });
         var first = reports.start("one", "viewer", false);
         tasks.remove().run();
-        assertCode("STALE_REPORT", () -> reports.read("one", first.reportId(), null, 50, null));
+        assertCode("STALE_REPORT", () -> reports.read("one", first.reportId(), null, 50, null, null));
         assertCode("REPORT_NOT_FOUND", () -> reports.latest("one"));
 
         when(imports.isImportActiveOrQueued("one")).thenReturn(false);
@@ -129,7 +168,7 @@ class HealthReportServiceTest {
 
     @Test
     void scanDiscardsDraftContextAndRestoresItAfterwards() {
-        when(validator.inspectSavedGraph(anyString(), anyInt(), anyLong(), anyInt())).thenAnswer(call -> {
+        when(validator.inspectSavedGraph(anyString(), any())).thenAnswer(call -> {
             assertFalse(SparqlQueryContext.wantsDraft());
             assertNull(SparqlQueryContext.getUserId());
             return scan(List.of(), "COMPLETE");
@@ -185,7 +224,7 @@ class HealthReportServiceTest {
 
         java.nio.file.Files.writeString(saved, "# new saved version");
         assertCode("REPORT_NOT_FOUND", () -> local.latest("one"));
-        assertCode("STALE_REPORT", () -> local.read("one", start.reportId(), null, 50, null));
+        assertCode("STALE_REPORT", () -> local.read("one", start.reportId(), null, 50, null, null));
     }
 
     @Test
@@ -217,7 +256,7 @@ class HealthReportServiceTest {
 
     @Test
     void aLabelFixNamesItsEntityAndAFixedReportIsNoLongerCurrent() {
-        when(validator.inspectSavedGraph(anyString(), anyInt(), anyLong(), anyInt())).thenReturn(scan(List.of(
+        when(validator.inspectSavedGraph(anyString(), any())).thenReturn(scan(List.of(
                 new OntologyValidationService.Finding("MISSING_LABEL", "urn:entity:a", "CLASS", null, null, "No label")),
                 "COMPLETE"));
         var start = reports.start("one", "viewer", false);
@@ -233,7 +272,7 @@ class HealthReportServiceTest {
 
         reports.markFixed(start.reportId());
         reports.markFixed("unknown");
-        assertCode("STALE_REPORT", () -> reports.read("one", start.reportId(), null, 50, null));
+        assertCode("STALE_REPORT", () -> reports.read("one", start.reportId(), null, 50, null, null));
         when(imports.isImportActiveOrQueued("one")).thenReturn(true);
         assertEquals("prior", reports.revisionAfterFix("one", "viewer", false, "prior"));
         assertCode("REPORT_NOT_FOUND", () -> reports.latest("one"));
@@ -243,8 +282,8 @@ class HealthReportServiceTest {
     void pageSizesOutsideOneToOneHundredAreRefused() {
         var start = reports.start("one", "viewer", false);
         tasks.remove().run();
-        assertCode("INVALID_PAGE_SIZE", () -> reports.read("one", start.reportId(), null, 0, null));
-        assertCode("INVALID_PAGE_SIZE", () -> reports.read("one", start.reportId(), null, 101, null));
+        assertCode("INVALID_PAGE_SIZE", () -> reports.read("one", start.reportId(), null, 0, null, null));
+        assertCode("INVALID_PAGE_SIZE", () -> reports.read("one", start.reportId(), null, 101, null, null));
     }
 
     @Test
@@ -285,6 +324,87 @@ class HealthReportServiceTest {
         }, clock, null);
         assertThrows(IllegalStateException.class, () -> broken.start("one", "viewer", false));
         verify(hold, times(2)).close();
+    }
+
+    @Test
+    void aPartRunIsNotCompleteAndARetryRunsOnlyWhatIsMissingAndKeepsTheRest() {
+        var picks = new java.util.ArrayList<java.util.Set<String>>();
+        when(validator.inspectSavedGraph(anyString(), any())).thenAnswer(call -> {
+            HealthScanOptions options = call.getArgument(1);
+            picks.add(options.checks());
+            return picked(options);
+        });
+        var first = reports.start("one", "viewer", true, List.of("MISSING_LABEL"));
+        tasks.remove().run();
+        var part = reports.latest("one");
+        assertEquals(HealthReportService.Status.INCOMPLETE, part.status());
+        assertEquals(1, part.issues().size());
+        assertEquals("NOT_RUN", check(part, "ISOLATED_CLASS").status());
+        assertEquals(first.reportId(), reports.start("one", "viewer", true, List.of("MISSING_LABEL")).reportId());
+        assertTrue(tasks.isEmpty());
+
+        reports.start("one", "viewer", true, List.of("ISOLATED_CLASS"));
+        tasks.remove().run();
+        var both = reports.latest("one");
+        assertEquals(java.util.Set.of("ISOLATED_CLASS"), picks.get(1));
+        assertEquals("COMPLETE", check(both, "MISSING_LABEL").status());
+        assertEquals("COMPLETE", check(both, "ISOLATED_CLASS").status());
+        assertEquals(List.of("MISSING_LABEL", "ISOLATED_CLASS"), both.issues().stream().map(HealthReportService.Issue::code).toList());
+        assertEquals(HealthReportService.Status.INCOMPLETE, both.status());
+
+        reports.start("one", "viewer", true, null);
+        tasks.remove().run();
+        assertEquals(HealthReportService.Status.COMPLETE, reports.latest("one").status());
+        assertCode("NO_CHECKS", () -> reports.start("one", "viewer", true, List.of("NOT_A_CHECK")));
+    }
+
+    @Test
+    void stopReachesTheRunningScan() {
+        var stopped = new java.util.concurrent.atomic.AtomicBoolean();
+        when(validator.inspectSavedGraph(anyString(), any())).thenAnswer(call -> {
+            HealthScanOptions options = call.getArgument(1);
+            stopped.set(options.stopped().getAsBoolean());
+            return picked(options);
+        });
+        var start = reports.start("one", "viewer", false);
+        reports.stop("one", "viewer", HealthReportService.Scope.SAVED, null, start.reportId());
+        tasks.remove().run();
+        assertTrue(stopped.get());
+        assertCode("REPORT_NOT_FOUND", () -> reports.stop("one", "viewer", HealthReportService.Scope.SAVED, null, "unknown"));
+    }
+
+    @Test
+    void finishedReportsOverTheMemoryBudgetAreDroppedOldestFirst() {
+        Limit.install(Limit.resolve(Limit.Profile.STANDARD, java.util.Map.of(Limit.HEALTH_REPORT_MEMORY_MB, 16)));
+        try {
+            var many = IntStream.range(0, 30_000).mapToObj(i -> new OntologyValidationService.Finding("MISSING_LABEL",
+                    "urn:entity:" + i, "CLASS", null, null, "Finding")).toList();
+            when(validator.inspectSavedGraph(anyString(), any())).thenReturn(scan(many, "COMPLETE"));
+            reports.start("one", "viewer", false);
+            tasks.remove().run();
+            reports.start("two", "viewer", false);
+            tasks.remove().run();
+            assertCode("REPORT_NOT_FOUND", () -> reports.latest("one"));
+            assertEquals(30_000, reports.latest("two").totalIssues());
+        } finally {
+            Limit.install(Limit.resolve(Limit.Profile.STANDARD, java.util.Map.of()));
+        }
+    }
+
+    private static OntologyValidationService.HealthFindings picked(HealthScanOptions options) {
+        var findings = new java.util.ArrayList<OntologyValidationService.Finding>();
+        var checks = HealthGraphScan.ORDER.stream().map(code -> {
+            if (!options.picked(code)) return new HealthReportService.CheckResult(code, "NOT_RUN", null);
+            if (List.of("MISSING_LABEL", "ISOLATED_CLASS").contains(code)) {
+                findings.add(new OntologyValidationService.Finding(code, "urn:entity:a", "CLASS", null, null, "Found"));
+            }
+            return new HealthReportService.CheckResult(code, "COMPLETE", null, 5L);
+        }).toList();
+        return new OntologyValidationService.HealthFindings(findings, checks);
+    }
+
+    private static HealthReportService.CheckResult check(HealthReportService.Page page, String code) {
+        return page.checks().stream().filter(item -> item.code().equals(code)).findFirst().orElseThrow();
     }
 
     private static OntologyValidationService.HealthFindings scan(List<OntologyValidationService.Finding> issues,

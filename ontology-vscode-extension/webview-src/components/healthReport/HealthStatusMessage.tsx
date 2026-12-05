@@ -1,6 +1,6 @@
 import React from "react";
 import type { HealthScope } from "../../services/healthReportTypes";
-import { unfinishedSummary } from "../../utils/healthReportLabels";
+import { isNotPicked, unfinishedSummary } from "../../utils/healthReportLabels";
 import {
   finishedChecks,
   formatCheckedAgo,
@@ -81,10 +81,17 @@ export function healthMessage(view: HealthView, now: number, scope: HealthScope 
       }
       if (page.status === "INCOMPLETE") {
         const unfinished = unfinishedSummary(page.checks);
+        const notPicked = page.checks.filter(isNotPicked).length;
+        const timeLimit = page.checks.some((check) => check.reason === "TIME_LIMIT");
         return {
           tone: "warn",
-          title: `Incomplete: ${finishedChecks(page)} of ${page.checks.length} checks finished.`,
-          detail: `Numbers are what was found so far.${unfinished ? ` Not finished: ${unfinished}.` : ""}`,
+          title: `${timeLimit ? "Time limit reached: " : "Partial: "}${finishedChecks(page)} of ${page.checks.length} checks finished.`,
+          detail: [
+            "Each finished check lists everything it found.",
+            unfinished ? `Not finished: ${unfinished}.` : "",
+            notPicked ? `${notPicked} not picked.` : "",
+            timeLimit ? "Use Retry on a check to run it on its own." : "",
+          ].filter(Boolean).join(" "),
         };
       }
       if (view.upToDate) {

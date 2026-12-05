@@ -1,5 +1,5 @@
 import React from "react";
-import { X } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import type { HealthScope } from "../../services/healthReportTypes";
 import { isRunning, type HealthView } from "../../utils/healthReportState";
 
@@ -11,7 +11,10 @@ interface HealthReportHeaderProps {
   headingRef: React.RefObject<HTMLHeadingElement | null>;
   onScope: (scope: HealthScope) => void;
   onCheck: () => void;
+  onStop: () => void;
+  canCheck: boolean;
   onClose: () => void;
+  full?: boolean;
 }
 
 function checkButton(view: HealthView): { label: string; primary: boolean } | null {
@@ -41,20 +44,43 @@ export const chipStyle = (pressed: boolean): React.CSSProperties => ({
 });
 
 export default function HealthReportHeader(props: HealthReportHeaderProps) {
-  const { view, draftMode, scope, checkedAgo, headingRef, onScope, onCheck, onClose } = props;
+  const { view, draftMode, scope, checkedAgo, headingRef, onScope, onCheck, onStop, canCheck, onClose, full } = props;
   const action = checkButton(view);
+  const stoppable = view.kind === "report" && isRunning(view.report) && !view.stale;
   return (
-    <div className="px-3.5 pt-3.5 pb-2.5 border-b" style={{ borderColor: "var(--border)" }}>
-      <div className="flex items-center gap-2">
-        <h2 id="health-report-title" ref={headingRef} tabIndex={-1} className="m-0 text-base font-semibold outline-none">
-          Health report
-        </h2>
-        <div className="flex-auto" />
+    <header className="health-report-header px-3.5 pt-3.5 pb-2.5 border-b shrink-0" style={{ borderColor: "var(--border)" }}>
+      <div className="flex flex-wrap items-center gap-2">
+        {full && (
+          <button type="button" onClick={onClose} aria-label="Back to workspace"
+            className="health-report-action flex items-center gap-1 rounded-md min-h-[44px] px-2">
+            <ArrowLeft size={16} aria-hidden="true" />
+            Back
+          </button>
+        )}
+        <div className="grow">
+          <h2 id="health-report-title" ref={headingRef} tabIndex={-1} className="m-0 text-base font-semibold outline-none">
+            Health report
+          </h2>
+          <div className="text-xs mt-0.5" style={{ color: "var(--text-tertiary)" }}>
+            {scope === "PR" ? "This pull request" : scope === "DRAFT" ? "My draft" : "Saved version"}
+            {checkedAgo ? ` · ${checkedAgo}` : ""}
+          </div>
+        </div>
+        {stoppable && (
+          <button type="button" onClick={onStop}
+            className="health-report-action rounded-md border px-2.5 py-1.5 text-[13px] font-medium min-h-[44px] sm:min-h-[32px]"
+            style={{ background: "var(--surface-1)", borderColor: "var(--border)", color: "var(--hr-link)" }}
+            title="Stops after the check that is running now. Finished checks keep their results.">
+            Stop
+          </button>
+        )}
         {action && (
           <button
             type="button"
             onClick={onCheck}
-            className="rounded-md border px-2.5 py-1.5 text-[13px] font-medium min-h-[44px] sm:min-h-[32px]"
+            disabled={!canCheck}
+            title={canCheck ? undefined : "Pick at least one check."}
+            className="health-report-action rounded-md border px-2.5 py-1.5 text-[13px] font-medium min-h-[44px] sm:min-h-[32px] disabled:opacity-50 disabled:cursor-not-allowed"
             style={action.primary
               ? { background: "var(--accent)", borderColor: "var(--accent)", color: "var(--on-accent)" }
               : { background: "var(--surface-1)", borderColor: "var(--border)", color: "var(--hr-link)" }}
@@ -62,22 +88,18 @@ export default function HealthReportHeader(props: HealthReportHeaderProps) {
             {action.label}
           </button>
         )}
-        <button
+        {!full && <button
           type="button"
           onClick={onClose}
           aria-label="Close Health report"
-          className="flex items-center justify-center rounded-md min-w-[44px] min-h-[44px] sm:min-w-[32px] sm:min-h-[32px]"
+          className="health-report-action flex items-center justify-center rounded-md min-w-[44px] min-h-[44px] sm:min-w-[32px] sm:min-h-[32px]"
           style={{ color: "var(--text-secondary)" }}
         >
           <X size={18} aria-hidden="true" />
-        </button>
-      </div>
-      <div className="mt-1 text-xs" style={{ color: "var(--text-tertiary)" }}>
-        {scope === "PR" ? "This pull request" : scope === "DRAFT" ? "My draft" : "Saved version"}
-        {checkedAgo ? ` · ${checkedAgo}` : ""}
+        </button>}
       </div>
       {draftMode && scope !== "PR" && (
-        <div className="mt-2 flex gap-1" role="group" aria-label="Which version to check">
+        <div className="mt-2 flex flex-wrap gap-1" role="group" aria-label="Which version to check">
           {(["SAVED", "DRAFT"] as HealthScope[]).map((value) => (
             <button
               key={value}
@@ -92,6 +114,6 @@ export default function HealthReportHeader(props: HealthReportHeaderProps) {
           ))}
         </div>
       )}
-    </div>
+    </header>
   );
 }

@@ -52,20 +52,20 @@ class DesktopSavedHealthGraph {
         });
     }
 
-    OntologyValidationService.HealthFindings inspect(SavedFile file, int maxIssues, long maxBytes, int seconds) {
-        return inspectFile(validation, file, maxIssues, maxBytes, seconds);
+    OntologyValidationService.HealthFindings inspect(SavedFile file, HealthScanOptions options) {
+        return inspectFile(validation, file, options);
     }
 
     static OntologyValidationService.HealthFindings inspectFile(OntologyValidationService validation, SavedFile file,
-                                                                int maxIssues, long maxBytes, int seconds) {
-        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(seconds);
+                                                                HealthScanOptions options) {
+        long deadline = options.deadlineNanos();
         RDFFormat format = Rio.getParserFormatForFileName(file.path().getFileName().toString()).orElse(RDFFormat.RDFXML);
         if (!List.of(RDFFormat.RDFXML, RDFFormat.TURTLE, RDFFormat.NTRIPLES).contains(format)) {
-            return unavailable("UNSUPPORTED_SAVED_FORMAT");
+            return unavailable("UNSUPPORTED_SAVED_FORMAT", options);
         }
         try (var stream = Files.newInputStream(file.path())) {
             byte[] source = stream.readNBytes(MAX_BYTES + 1);
-            if (source.length > MAX_BYTES) return unavailable("SAVED_INPUT_LIMIT");
+            if (source.length > MAX_BYTES) return unavailable("SAVED_INPUT_LIMIT", options);
             var repository = new SailRepository(new MemoryStore());
             try (var conn = repository.getConnection()) {
                 var context = SimpleValueFactory.getInstance().createIRI(GRAPH);
@@ -84,24 +84,29 @@ class DesktopSavedHealthGraph {
                 parser.parse(new ByteArrayInputStream(source), file.path().toUri().toString());
                 conn.commit();
 
-                return validation.inspectGraph(maxIssues, maxBytes, deadline,
+                return validation.inspectGraph(options,
                         (query, timeout, rows, bytes) ->
-                                GraphStatementOps.selectCapped(conn, query, List.of(GRAPH), timeout, rows, bytes));
+                                GraphStatementOps.selectCapped(conn, query, List.of(GRAPH), timeout, rows, bytes), null);
             } finally {
                 repository.shutDown();
             }
         } catch (FileLimit e) {
-            return unavailable("SAVED_INPUT_LIMIT");
+            return unavailable("SAVED_INPUT_LIMIT", options);
         } catch (QueryInterruptedException e) {
-            return unavailable("DEADLINE");
+            return settled("NOT_RUN", HealthScanOptions.TIME_LIMIT, options);
         } catch (IOException | RuntimeException e) {
-            return unavailable("SAVED_GRAPH_UNAVAILABLE");
+            return unavailable("SAVED_GRAPH_UNAVAILABLE", options);
         }
     }
 
-    private static OntologyValidationService.HealthFindings unavailable(String reason) {
-        return new OntologyValidationService.HealthFindings(List.of(), HealthReportService.CHECK_CODES.stream()
-                .map(code -> new HealthReportService.CheckResult(code, "UNAVAILABLE", reason)).toList());
+    private static OntologyValidationService.HealthFindings unavailable(String reason, HealthScanOptions options) {
+        return settled("UNAVAILABLE", reason, options);
+    }
+
+    private static OntologyValidationService.HealthFindings settled(String status, String reason, HealthScanOptions options) {
+        return new OntologyValidationService.HealthFindings(List.of(), HealthGraphScan.ORDER.stream()
+                .map(code -> options.picked(code) ? new HealthReportService.CheckResult(code, status, reason)
+                        : new HealthReportService.CheckResult(code, "NOT_RUN", null)).toList());
     }
 
     record SavedFile(Path path, String revision) {

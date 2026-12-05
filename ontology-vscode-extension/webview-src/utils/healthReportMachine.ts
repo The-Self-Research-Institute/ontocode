@@ -1,26 +1,10 @@
-import { classifyHealthError, latestHealthReport, readHealthReport, startHealthReport } from "../services/healthReportService";
-import type { HealthErrorKind, HealthReportPage, HealthSeverity, HealthTarget } from "../services/healthReportTypes";
-import { createHealthReads, VERIFY_GAP_MS } from "./healthReportReads";
+import { classifyHealthError, latestHealthReport, readHealthReport, startHealthReport, stopHealthReport } from "../services/healthReportService";
+import type { HealthReportPage, HealthTarget } from "../services/healthReportTypes";
+import { clampSeconds, HEALTH_LIMITS, RETRYABLE, type HealthMachine } from "./healthMachineParts";
+import { createHealthReads } from "./healthReportReads";
 import { errorToView, isRunning, pageToView, type HealthView } from "./healthReportState";
 
-export const HEALTH_LIMITS = { startRetries: 5, polls: 100, verifyGapMs: VERIFY_GAP_MS, defaultRetrySeconds: 5 };
-
-const RETRYABLE: HealthErrorKind[] = ["IMPORT_NOT_READY", "SAVED_GRAPH_NOT_READY", "DRAFT_NOT_READY", "BUSY"];
-
-const clampSeconds = (seconds?: number | null): number =>
-  Math.min(30, Math.max(2, seconds ?? HEALTH_LIMITS.defaultRetrySeconds));
-
-export interface HealthMachine {
-  setProject(projectId: string | null): void;
-  lookup(): void;
-  start(manual: boolean): void;
-  showMore(): void;
-  setSeverity(severity: HealthSeverity | null): void;
-  markStale(): void;
-  verify(): void;
-  isFresh(): boolean;
-  dispose(): void;
-}
+export { HEALTH_LIMITS, type HealthMachine } from "./healthMachineParts";
 
 export function createHealthMachine(
   onChange: (view: HealthView) => void,
@@ -32,6 +16,7 @@ export function createHealthMachine(
   let gen = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let looking = false;
+  let polling: { g: number; page: HealthReportPage; count: number } | null = null;
 
   const set = (next: HealthView) => {
     view = next;
@@ -54,6 +39,7 @@ export function createHealthMachine(
       clearTimeout(timer);
     }
     timer = null;
+    polling = null;
     reads.stop();
   };
   const later = (fn: () => void, seconds: number) => {
@@ -71,7 +57,7 @@ export function createHealthMachine(
     set({ ...view, stale: true, nextCursor: null, upToDate: false, loadingRows: false });
   };
 
-  const fail = (g: number, error: unknown, soft: boolean, retry?: { attempt: number; retryFailed: boolean }) => {
+  const fail = (g: number, error: unknown, soft: boolean, retry?: { attempt: number; retryFailed: boolean; checks?: string[] | null }) => {
     if (!live(g)) {
       return;
     }
@@ -85,19 +71,21 @@ export function createHealthMachine(
     if (retry && RETRYABLE.includes(err.kind) && retry.attempt < HEALTH_LIMITS.startRetries) {
       const seconds = clampSeconds(err.retryAfterSeconds);
       set(errorToView(err.kind, now() + seconds * 1000));
-      return later(() => void runStart(g, retry.attempt + 1, retry.retryFailed), seconds);
+      return later(() => void runStart(g, retry.attempt + 1, retry.retryFailed, retry.checks), seconds);
     }
     stopTimers();
     set(errorToView(err.kind, null));
   };
 
-  const poll = (g: number, page: HealthReportPage, count: number) => {
+  const poll = (g: number, page: HealthReportPage, count: number, delaySeconds?: number) => {
+    polling = null;
     if (!isRunning(page)) {
       return;
     }
     if (count >= HEALTH_LIMITS.polls) {
       return set({ kind: "error", checks: page.checks });
     }
+    polling = { g, page, count };
     later(async () => {
       if (!live(g)) {
         return;
@@ -115,10 +103,10 @@ export function createHealthMachine(
       } catch (error) {
         fail(g, error, false);
       }
-    }, clampSeconds(page.retryAfterSeconds));
+    }, delaySeconds ?? clampSeconds(page.retryAfterSeconds));
   };
 
-  const runStart = async (g: number, attempt: number, retryFailed: boolean) => {
+  const runStart = async (g: number, attempt: number, retryFailed: boolean, checks?: string[] | null) => {
     if (!live(g)) {
       return;
     }
@@ -127,7 +115,7 @@ export function createHealthMachine(
       set({ kind: "starting" });
     }
     try {
-      const page = await startHealthReport(projectId as string, retryFailed, scope);
+      const page = await startHealthReport(projectId as string, retryFailed, scope, checks);
       if (!live(g)) {
         return;
       }
@@ -135,7 +123,13 @@ export function createHealthMachine(
       set(pageToView(page, null, upToDate));
       poll(g, page, 0);
     } catch (error) {
-      fail(g, error, false, { attempt, retryFailed });
+      fail(g, error, false, { attempt, retryFailed, checks });
+    }
+  };
+
+  const refresh = (reportId: string) => {
+    if (polling && polling.page.reportId === reportId && live(polling.g)) {
+      poll(polling.g, polling.page, polling.count, 0);
     }
   };
 
@@ -179,20 +173,27 @@ export function createHealthMachine(
           fail(g, error, false);
         });
     },
-    start(manual) {
+    start(manual, checks) {
       const g = ++gen;
       stopTimers();
       reads.reset();
-      void runStart(g, 0, manual);
+      void runStart(g, 0, manual || !!checks, checks);
     },
-    showMore() {
-      if (view.kind === "report" && view.nextCursor) {
-        reads.readPage(view.nextCursor, view.severity, true);
+    stop() {
+      if (view.kind === "report" && isRunning(view.report) && projectId) {
+        const reportId = view.report.reportId;
+        stopHealthReport(projectId, reportId, scope).then(() => refresh(reportId)).catch(() => undefined);
       }
     },
-    setSeverity(severity) {
-      if (view.kind === "report" && view.severity !== severity) {
-        reads.readPage(null, severity, false);
+    refresh,
+    showMore() {
+      if (view.kind === "report" && view.nextCursor) {
+        reads.readPage(view.nextCursor, view.code, true);
+      }
+    },
+    setCode(code) {
+      if (view.kind === "report" && view.code !== code) {
+        reads.readPage(null, code, false);
       }
     },
     markStale,

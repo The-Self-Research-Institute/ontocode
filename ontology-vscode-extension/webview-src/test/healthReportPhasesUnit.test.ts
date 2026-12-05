@@ -100,6 +100,11 @@ describe("shape rules and errors", () => {
     expect(checkStatusText({ code: "SHACL_SHAPES", status: "COMPLETE", reason: "NO_SHAPES" })).toBe("No shape rules yet");
     expect(checkStatusText({ code: "SHACL_SHAPES", status: "FAILED", reason: "SHAPES_INVALID" })).toBe("Shape rules could not be read");
   });
+
+  it("says when the file's graphs could not be read", () => {
+    expect(checkStatusText({ code: "MISSING_LABEL", status: "FAILED", reason: "SAVED_GRAPH_SCOPE_UNVERIFIED" }))
+      .toBe("Couldn't read this file's graphs");
+  });
 });
 
 describe("library badge text", () => {
@@ -107,7 +112,7 @@ describe("library badge text", () => {
   it.each([
     [{ ...base, status: "COMPLETE" as const, warnings: 0, info: 0 }, "Health · no problems"],
     [{ ...base, status: "COMPLETE" as const, warnings: 9, info: 3 }, "Health · 12"],
-    [{ ...base, status: "INCOMPLETE" as const, warnings: 2, info: 1, exact: false }, "Health · 3 so far"],
+    [{ ...base, status: "INCOMPLETE" as const, warnings: 2, info: 1, exact: false }, "Health · 3 (partial)"],
     [{ ...base, status: "RUNNING" as const, warnings: 0, info: 0 }, "Health · checking…"],
     [{ ...base, status: "FAILED" as const, warnings: 0, info: 0 }, "Health · couldn't check"],
   ])("%#", (summary, label) => {

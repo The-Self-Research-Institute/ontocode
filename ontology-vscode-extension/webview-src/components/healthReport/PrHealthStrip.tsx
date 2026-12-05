@@ -3,7 +3,7 @@ import { Activity } from "lucide-react";
 import { usePrHealthReport } from "../../hooks/usePrHealthReport";
 import { comparisonSummary, type HealthComparison } from "../../utils/healthReportCompare";
 import { isClean, isRunning, totalFound, type HealthView } from "../../utils/healthReportState";
-import { openPrHealth, setPrNewErrors, usePrNewErrors } from "../../utils/prHealthBridge";
+import { openPrHealth, setPrNewProblems, usePrNewProblems, type PrNewProblems } from "../../utils/prHealthBridge";
 
 export { prHealthVersion } from "../../utils/prHealthBridge";
 
@@ -40,7 +40,7 @@ function reportState(view: Extract<HealthView, { kind: "report" }>, comparison: 
     return { text: comparisonSummary(comparison), tone: "problem", button: DETAILS };
   }
   const total = totalFound(view.report);
-  const words = `${total} ${total === 1 ? "problem" : "problems"}${view.report.status === "INCOMPLETE" ? " so far" : ""}`;
+  const words = `${total} ${total === 1 ? "problem" : "problems"}${view.report.status === "INCOMPLETE" ? " (partial)" : ""}`;
   return { text: view.report.comparisonBaselineReportId ? words : `${words} · comparison not available`, tone: "problem", button: DETAILS };
 }
 
@@ -71,21 +71,27 @@ export function stripState(view: HealthView, comparison: HealthComparison | null
   }
 }
 
+export function newProblemsText({ total, errors }: PrNewProblems): string {
+  const problems = `${total} new ${total === 1 ? "problem" : "problems"}`;
+  const errorPart = errors > 0 ? ` (${errors} ${errors === 1 ? "error" : "errors"})` : "";
+  return `This pull request adds ${problems}${errorPart}. You can still approve.`;
+}
+
 export function PrHealthWarning({ prId }: { prId: string }) {
-  const count = usePrNewErrors(prId);
-  if (count <= 0) {
+  const problems = usePrNewProblems(prId);
+  if (problems.total <= 0) {
     return null;
   }
   return (
     <div className="mt-3 flex items-center gap-1.5 text-xs">
       <span aria-hidden="true" className="inline-block w-2 h-2 rounded-full" style={{ background: "var(--warning)" }} />
-      <span>This pull request adds {count} {count === 1 ? "error" : "errors"}. You can still approve.</span>
+      <span>{newProblemsText(problems)}</span>
     </div>
   );
 }
 
 export default function PrHealthStrip({ projectId, prId, version = "" }: { projectId: string; prId: string; version?: string }) {
-  const { view, machine, comparison, newErrors } = usePrHealthReport(projectId, prId, true, version);
+  const { view, machine, comparison, newProblems } = usePrHealthReport(projectId, prId, true, version);
   const state = stripState(view, comparison);
 
   useEffect(() => {
@@ -93,10 +99,10 @@ export default function PrHealthStrip({ projectId, prId, version = "" }: { proje
   }, [projectId, prId, version]);
 
   useEffect(() => {
-    setPrNewErrors(prId, newErrors);
-  }, [prId, newErrors]);
+    setPrNewProblems(prId, newProblems);
+  }, [prId, newProblems]);
 
-  useEffect(() => () => setPrNewErrors(prId, null), [prId]);
+  useEffect(() => () => setPrNewProblems(prId, null), [prId]);
 
   if (!state) {
     return null;

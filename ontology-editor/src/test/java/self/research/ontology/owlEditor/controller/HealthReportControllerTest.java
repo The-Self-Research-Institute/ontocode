@@ -46,10 +46,10 @@ class HealthReportControllerTest {
     void inFlightLookupIs200WhileStartAndPollingAre202() throws Exception {
         var pending = new HealthReportService.Page("report-id", "SAVED", "7", HealthReportService.Status.PENDING,
                 List.of(), null, null, Map.of(), List.of(), null, List.of(), 3);
-        when(service.start("sample", "reader", true)).thenReturn(pending);
-        when(service.start("sample", "reader", false)).thenReturn(pending);
+        when(service.start("sample", "reader", true, null)).thenReturn(pending);
+        when(service.start("sample", "reader", false, null)).thenReturn(pending);
         when(service.latest("sample")).thenReturn(pending);
-        when(service.read("sample", "report-id", null, 50, null)).thenReturn(pending);
+        when(service.read("sample", "report-id", null, 50, null, null)).thenReturn(pending);
 
         mvc.perform(post(BASE).requestAttr(VERIFIED, "reader").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"retryFailed\":true}"))
@@ -79,6 +79,22 @@ class HealthReportControllerTest {
                 .andExpect(status().isForbidden());
         verify(service).ids("sample", "reader", HealthReportService.Scope.DRAFT, null, "draft-id");
         verifyNoMoreInteractions(service);
+    }
+
+    @Test
+    void picksChecksAndStopsARunningReport() throws Exception {
+        var pending = new HealthReportService.Page("report-id", "SAVED", "7", HealthReportService.Status.RUNNING,
+                List.of(), null, null, Map.of(), List.of(), null, List.of(), 3);
+        when(service.start("sample", "reader", true, List.of("SUBCLASS_CYCLE", "MISSING_LABEL"))).thenReturn(pending);
+        when(service.stop("sample", "reader", HealthReportService.Scope.SAVED, null, "report-id")).thenReturn(pending);
+
+        mvc.perform(post(BASE).requestAttr(VERIFIED, "reader").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"retryFailed\":true,\"checks\":[\"SUBCLASS_CYCLE\",\"MISSING_LABEL\"]}"))
+                .andExpect(status().isAccepted());
+        mvc.perform(post(BASE + "/report-id/stop").requestAttr(VERIFIED, "reader"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("RUNNING"));
+        mvc.perform(post(BASE + "/report-id/stop").requestAttr(VERIFIED, "outsider")).andExpect(status().isForbidden());
+        verify(service).stop("sample", "reader", HealthReportService.Scope.SAVED, null, "report-id");
     }
 
 }

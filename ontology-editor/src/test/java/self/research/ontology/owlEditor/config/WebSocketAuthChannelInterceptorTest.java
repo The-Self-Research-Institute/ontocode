@@ -217,7 +217,7 @@ class WebSocketAuthChannelInterceptorTest {
 
     @Test
     void projectTopicsNeedProjectAccess() {
-        for (String kind : List.of("ontology", "presence", "locks", "graph", "import", "queue")) {
+        for (String kind : List.of("ontology", "presence", "locks", "graph", "import", "queue", "health")) {
             assertTrue(subscribe(connected("ann@x.org", "u-ann"), "/topic/" + kind + "/p1"), kind + " member");
             assertTrue(!subscribe(connected("eve@x.org", "u-eve"), "/topic/" + kind + "/p1"), kind + " non member");
         }

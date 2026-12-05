@@ -5,6 +5,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import self.research.ontology.owlEditor.config.EditorApiAuthInterceptor;
 import self.research.ontology.owlEditor.service.HealthReportService;
+import self.research.ontology.owlEditor.service.HealthSavedSummaries;
+import self.research.ontology.owlEditor.service.HealthSummaryCache;
 import self.research.ontology.owlEditor.service.ProjectAccessService;
 import self.research.ontology.owlEditor.service.ProjectAuthorization;
 
@@ -24,7 +26,8 @@ class HealthSummaryControllerTest {
     private final HealthReportService reports = mock(HealthReportService.class);
     private final ProjectAccessService access = mock(ProjectAccessService.class);
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(
-            new HealthSummaryController(reports, new ProjectAuthorization(access, false))).build();
+            new HealthSummaryController(new HealthSavedSummaries(reports, new HealthSummaryCache()),
+                    new ProjectAuthorization(access, false))).build();
 
     @Test
     void onlyAuthorizedRetainedHitsAreRead() throws Exception {

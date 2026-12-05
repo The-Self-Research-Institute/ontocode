@@ -13,7 +13,7 @@ export interface HealthReportView {
   report: HealthReportPage;
   issues: HealthIssue[];
   nextCursor: string | null;
-  severity: HealthSeverity | null;
+  code: string | null;
   stale: boolean;
   upToDate: boolean;
   loadingRows: boolean;
@@ -40,7 +40,7 @@ export function mergeIssues(current: HealthIssue[], next: HealthIssue[]): Health
   return [...current, ...next.filter((issue) => !seen.has(issue.id))];
 }
 
-export function pageToView(page: HealthReportPage, severity: HealthSeverity | null, upToDate = false): HealthView {
+export function pageToView(page: HealthReportPage, code: string | null, upToDate = false): HealthView {
   if (page.status === "FAILED") {
     return { kind: "error", checks: page.checks };
   }
@@ -49,7 +49,7 @@ export function pageToView(page: HealthReportPage, severity: HealthSeverity | nu
     report: page,
     issues: isRunning(page) ? [] : page.issues,
     nextCursor: isRunning(page) ? null : page.nextCursor,
-    severity,
+    code,
     stale: false,
     upToDate,
     loadingRows: false,
@@ -121,7 +121,7 @@ export function buttonLabel(view: HealthView): string {
         return "Health · checking…";
       }
       if (view.report.status === "INCOMPLETE") {
-        return `Health · ${totalFound(view.report)} so far`;
+        return `Health · ${totalFound(view.report)} (partial)`;
       }
       return isClean(view.report) ? "Health · no problems" : `Health · ${totalFound(view.report)}`;
     }

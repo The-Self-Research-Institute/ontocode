@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { subscribeHealthProgress } from "../services/healthReportTopic";
 import { subscribeCommittedChange } from "../utils/committedChange";
 import { subscribeHealthImportCompleted, takeHealthImportCompleted } from "../utils/healthImportMarker";
 import { createHealthMachine, type HealthMachine } from "../utils/healthReportMachine";
@@ -65,7 +66,9 @@ export function useHealthReport(projectId: string | null, ready: boolean): Healt
       }
     };
     AMBIGUOUS_CHANGE_EVENTS.forEach((name) => window.addEventListener(name, onAmbiguous));
+    const offProgress = subscribeHealthProgress(projectId, (event) => machine.refresh(event.reportId));
     return () => {
+      offProgress();
       offImport();
       offCommitted();
       AMBIGUOUS_CHANGE_EVENTS.forEach((name) => window.removeEventListener(name, onAmbiguous));

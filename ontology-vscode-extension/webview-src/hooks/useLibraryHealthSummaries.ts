@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react";
+import { subscribeHealthSummariesChanged } from "../services/healthBatchService";
 import { healthSummaries, SUMMARY_BATCH, type HealthSummary } from "../services/healthReportService";
 
 export function useLibraryHealthSummaries(projectIds: string[]): Record<string, HealthSummary> {
   const [summaries, setSummaries] = useState<Record<string, HealthSummary>>({});
   const key = [...projectIds].sort().join(",");
+  const [refresh, setRefresh] = useState(0);
+
+  useEffect(() => subscribeHealthSummariesChanged(() => setRefresh((count) => count + 1)), []);
 
   useEffect(() => {
     const ids = key ? key.split(",") : [];
@@ -30,7 +34,7 @@ export function useLibraryHealthSummaries(projectIds: string[]): Record<string, 
     return () => {
       cancelled = true;
     };
-  }, [key]);
+  }, [key, refresh]);
 
   return summaries;
 }

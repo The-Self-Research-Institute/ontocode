@@ -37,8 +37,18 @@ public class HealthReportController {
                                    @RequestParam(required = false) String prId) {
         var caller = authorize(request, projectId);
         boolean retry = options != null && options.retryFailed();
-        return respond(projectId, scope == HealthReportService.Scope.SAVED ? reports.start(projectId, caller.userId(), retry)
-                : reports.startScoped(projectId, caller.userId(), scope, prId, retry), false);
+        var checks = options == null ? null : options.checks();
+        return respond(projectId, scope == HealthReportService.Scope.SAVED
+                ? reports.start(projectId, caller.userId(), retry, checks)
+                : reports.startScoped(projectId, caller.userId(), scope, prId, retry, checks), false);
+    }
+
+    @PostMapping("/{reportId}/stop")
+    public ResponseEntity<?> stop(@PathVariable String projectId, @PathVariable String reportId,
+                                  @RequestParam(defaultValue = "SAVED") HealthReportService.Scope scope,
+                                  @RequestParam(required = false) String prId, HttpServletRequest request) {
+        var caller = authorize(request, projectId);
+        return respond(projectId, reports.stop(projectId, caller.userId(), scope, prId, reportId), true);
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
@@ -62,11 +72,12 @@ public class HealthReportController {
                                   @RequestParam(required = false) String cursor,
                                   @RequestParam(defaultValue = "50") int limit,
                                   @RequestParam(required = false) HealthReportService.Severity severity,
+                                  @RequestParam(required = false) String code,
                                   @RequestParam(defaultValue = "SAVED") HealthReportService.Scope scope,
                                   @RequestParam(required = false) String prId, HttpServletRequest request) {
         var caller = authorize(request, projectId);
-        return respond(projectId, scope == HealthReportService.Scope.SAVED ? reports.read(projectId, reportId, cursor, limit, severity)
-                : reports.readScoped(projectId, caller.userId(), scope, prId, reportId, cursor, limit, severity), false);
+        return respond(projectId, scope == HealthReportService.Scope.SAVED ? reports.read(projectId, reportId, cursor, limit, severity, code)
+                : reports.readScoped(projectId, caller.userId(), scope, prId, reportId, cursor, limit, severity, code), false);
     }
 
     @GetMapping("/{reportId}/ids")
@@ -128,7 +139,7 @@ public class HealthReportController {
         return response.cacheControl(CacheControl.noStore()).body(new ErrorBody(code, status, message, retryAfterSeconds));
     }
 
-    public record StartRequest(boolean retryFailed) {
+    public record StartRequest(boolean retryFailed, java.util.List<String> checks) {
     }
 
     public record ErrorBody(String code, String status, String message, Integer retryAfterSeconds) {

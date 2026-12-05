@@ -31,7 +31,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 
 @Component
 class HealthShaclTrial {
@@ -44,7 +43,7 @@ class HealthShaclTrial {
     private static final int DATA_ROWS = 20_000;
     private static final int DATA_BYTES = 4 * 1024 * 1024;
     private static final int SHAPE_CHARS = 32_768;
-    private static final int MAX_RESULTS = 200;
+    static final String CODE = "SHACL_SHAPES";
     private static final List<String> EXCLUDED = List.of("sparql", "select", "ask", "js", "jsFunctionName",
             "jsLibrary", "jsLibraryURL", "rule", "target", "nodeValidator", "propertyValidator", "validator",
             "function", "expression", "pattern");
@@ -56,8 +55,8 @@ class HealthShaclTrial {
 
     boolean enabled() { return enabled; }
 
-    TrialResult inspect(HealthReportGraphs.ReadScope scope, Path file) {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+    TrialResult inspect(HealthReportGraphs.ReadScope scope, Path file, HealthScanOptions options) {
+        long deadline = options.deadlineNanos();
         Graph data = ModelFactory.createDefaultModel().getGraph();
         try {
             String shapes;
@@ -70,9 +69,9 @@ class HealthShaclTrial {
                 shapes = localShapes(data);
                 if (shapes == null) return outcome("SKIPPED", "NO_SHAPES");
             }
-            return validate(shapes, data, deadline);
+            return validate(shapes, data, deadline, options.maxIssues());
         } catch (TrialLimit e) {
-            return outcome("SHAPES_INVALID".equals(e.getMessage()) ? "FAILED" : "INCOMPLETE", e.getMessage());
+            return stopped(e);
         } catch (RuntimeException | java.io.IOException e) {
             return outcome("UNAVAILABLE", "SHACL_DATA_UNAVAILABLE");
         } finally {
@@ -80,8 +79,8 @@ class HealthShaclTrial {
         }
     }
 
-    static TrialResult validate(String text, Graph data, long deadline) {
-        if (text.length() > SHAPE_CHARS) return outcome("INCOMPLETE", "SHAPES_LIMIT");
+    static TrialResult validate(String text, Graph data, long deadline, int maxIssues) {
+        if (text.length() > SHAPE_CHARS) return outcome("FAILED", "SHAPES_LIMIT");
         Graph shapes = ModelFactory.createDefaultModel().getGraph();
         try {
             RDFParser.create().fromString(text).lang(Lang.TURTLE)
@@ -105,9 +104,7 @@ class HealthShaclTrial {
                     var focusContext = ValidationContext.create(parsed, data, event -> checkTime(deadline));
                     VLib.validateShape(focusContext, data, shape, focus);
                     for (ReportEntry entry : focusContext.generateReport().getEntries()) {
-                        if (findings.size() >= MAX_RESULTS) {
-                            return new TrialResult(new CheckResult("SHACL_SHAPES", "INCOMPLETE", "SHACL_RESULT_LIMIT"), findings);
-                        }
+                        if (findings.size() >= maxIssues) return outcome("FAILED", "TOO_MANY");
                         if (entry.source() == null || entry.source().isBlank() || focus.isBlank()
                                 || (entry.value() != null && entry.value().isBlank())
                                 || (entry.resultPath() != null && !(entry.resultPath() instanceof P_Link))) unstable = true;
@@ -115,10 +112,10 @@ class HealthShaclTrial {
                     }
                 }
             }
-            return new TrialResult(new CheckResult("SHACL_SHAPES", unstable ? "INCOMPLETE" : "COMPLETE",
+            return new TrialResult(new CheckResult(CODE, "COMPLETE",
                     unstable ? "SHACL_IDENTITY_UNVERIFIED" : null), findings.stream().distinct().toList());
         } catch (TrialLimit e) {
-            return outcome("INCOMPLETE", e.getMessage());
+            return stopped(e);
         } catch (RuntimeException | StackOverflowError e) {
             return outcome("FAILED", "SHAPES_INVALID");
         } finally {
@@ -275,7 +272,12 @@ class HealthShaclTrial {
     }
 
     private static TrialResult outcome(String status, String reason) {
-        return new TrialResult(new CheckResult("SHACL_SHAPES", status, reason), List.of());
+        return new TrialResult(new CheckResult(CODE, status, reason), List.of());
+    }
+
+    private static TrialResult stopped(TrialLimit e) {
+        return "DEADLINE".equals(e.getMessage()) ? outcome("NOT_RUN", HealthScanOptions.TIME_LIMIT)
+                : outcome("FAILED", e.getMessage());
     }
 
     record TrialResult(CheckResult check, List<Issue> findings) {}

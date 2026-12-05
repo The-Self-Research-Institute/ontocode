@@ -150,20 +150,6 @@ describe("Health panel", () => {
     expect(dialog()!.style.height).toBe("calc(100% - 48px)");
   });
 
-  it("filters by severity with pressed state", async () => {
-    get.mockResolvedValueOnce(problems(2, 1));
-    await render();
-    await wait();
-    await openPanel();
-    const group = dialog()!.querySelector("[role='group']")!;
-    expect(buttonsIn(group).map((b) => b.textContent)).toEqual(["All 3", "2 Warnings", "1 Info"]);
-    get.mockResolvedValueOnce(page({ issues: [issue("i0", { severity: "INFO", code: "ISOLATED_CLASS" })] }));
-    await act(async () => byText(group, "1 Info")!.click());
-    await wait();
-    expect(byText(group, "1 Info")!.getAttribute("aria-pressed")).toBe("true");
-    expect(get.mock.calls.at(-1)).toEqual(["/api/ontology/p1/health-report/r1", { limit: "50", severity: "INFO" }]);
-  });
-
   it("marks the report out of date after an own saved edit, but not after a draft edit", async () => {
     get.mockResolvedValue(problems(1, 0));
     await render();
@@ -202,7 +188,8 @@ describe("Opening a finding", () => {
 
   it("selects a class through the search path with its ancestors", async () => {
     await withFindings();
-    await act(async () => byText(dialog()!, "Open class")!.click());
+    const sensorRow = Array.from(dialog()!.querySelectorAll("li")).find((li) => li.textContent?.includes("Sensor"))!;
+    await act(async () => byText(sensorRow, "Open class")!.click());
     await wait();
     expect(onOpenEntity).toHaveBeenCalledWith(
       { id: "http://ex.org/Sensor", label: "Sensor", matches: [], type: "CLASS" },

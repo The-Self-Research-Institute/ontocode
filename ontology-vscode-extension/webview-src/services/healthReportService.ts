@@ -1,6 +1,8 @@
 import apiClient from "./apiClient";
 import type { HealthError, HealthReportPage, HealthScope, HealthSeverity, HealthTarget } from "./healthReportTypes";
 
+export const HEALTH_PAGE_LIMIT = "50";
+
 const base = (projectId: string) => `/api/ontology/${encodeURIComponent(projectId)}/health-report`;
 
 const unwrap = (raw: any): HealthReportPage => {
@@ -17,6 +19,7 @@ const unwrap = (raw: any): HealthReportPage => {
     nextCursor: page.nextCursor ?? null,
     totalIssues: typeof page.totalIssues === "number" ? page.totalIssues : null,
     checkedAt: page.checkedAt ?? null,
+    groups: Array.isArray(page.groups) ? page.groups : [],
   };
 };
 
@@ -32,8 +35,18 @@ const scoped = (url: string, target: HealthTarget) => {
   return params ? `${url}?${new URLSearchParams(params).toString()}` : url;
 };
 
-export async function startHealthReport(projectId: string, retryFailed = false, target: HealthTarget = "SAVED"): Promise<HealthReportPage> {
-  return unwrap(await apiClient.post(scoped(base(projectId), target), retryFailed ? { retryFailed: true } : undefined));
+export async function startHealthReport(
+  projectId: string,
+  retryFailed = false,
+  target: HealthTarget = "SAVED",
+  checks?: string[] | null,
+): Promise<HealthReportPage> {
+  const body = checks ? { retryFailed, checks } : retryFailed ? { retryFailed: true } : undefined;
+  return unwrap(await apiClient.post(scoped(base(projectId), target), body));
+}
+
+export async function stopHealthReport(projectId: string, reportId: string, target: HealthTarget = "SAVED"): Promise<HealthReportPage> {
+  return unwrap(await apiClient.post(scoped(`${base(projectId)}/${encodeURIComponent(reportId)}/stop`, target)));
 }
 
 export async function latestHealthReport(projectId: string, target: HealthTarget = "SAVED"): Promise<HealthReportPage> {
@@ -43,14 +56,17 @@ export async function latestHealthReport(projectId: string, target: HealthTarget
 export async function readHealthReport(
   projectId: string,
   reportId: string,
-  options: { cursor?: string | null; severity?: HealthSeverity | null; scope?: HealthTarget } = {},
+  options: { cursor?: string | null; severity?: HealthSeverity | null; code?: string | null; scope?: HealthTarget } = {},
 ): Promise<HealthReportPage> {
-  const params: Record<string, string> = { limit: "50", ...targetParams(options.scope ?? "SAVED") };
+  const params: Record<string, string> = { limit: HEALTH_PAGE_LIMIT, ...targetParams(options.scope ?? "SAVED") };
   if (options.cursor) {
     params.cursor = options.cursor;
   }
   if (options.severity) {
     params.severity = options.severity;
+  }
+  if (options.code) {
+    params.code = options.code;
   }
   return unwrap(await apiClient.get(`${base(projectId)}/${encodeURIComponent(reportId)}`, params));
 }

@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Activity } from "lucide-react";
+import { useHealthCheckChoice } from "../../hooks/useHealthCheckChoice";
 import { useHealthDraftReport } from "../../hooks/useHealthDraftReport";
 import { useHealthReport } from "../../hooks/useHealthReport";
+import { useHealthPanelWidth } from "../../hooks/useHealthPanelWidth";
 import { usePrHealthReport } from "../../hooks/usePrHealthReport";
-import type { HealthIssue, HealthNavigationTarget, HealthScope } from "../../services/healthReportTypes";
+import type { HealthCheckResult, HealthIssue, HealthNavigationTarget, HealthScope } from "../../services/healthReportTypes";
 import { classifyHealthError, fixHealthIssue } from "../../services/healthReportService";
 import type { EntitySearchAncestor, FlatHit } from "../../services/searchApi";
 import { isDraftScopeActive } from "../../utils/draftScope";
@@ -34,6 +36,11 @@ const TONE_COLORS: Record<HealthTone, string> = {
   error: "var(--error)",
 };
 
+const NO_CHECKS: HealthCheckResult[] = [];
+
+const checksOf = (view: HealthView): HealthCheckResult[] =>
+  view.kind === "report" ? view.report.checks : view.kind === "error" ? view.checks : NO_CHECKS;
+
 const tickMs = (view: HealthView, open: boolean): number | null => {
   if ((view.kind === "waiting" || view.kind === "busy") && view.retryAt !== null) {
     return 1000;
@@ -54,22 +61,29 @@ export default function HealthReport(props: HealthReportProps) {
   const shown = activeScope === "PR" ? pr.view : activeScope === "DRAFT" ? draft.view : view;
   const active = activeScope === "PR" ? pr.machine : activeScope === "DRAFT" ? draft.machine : machine;
   const canWrite = activeScope !== "PR" && (activeScope === "DRAFT" ? draftMode : canEdit && !draftMode);
+  const choice = useHealthCheckChoice(userId, checksOf(shown));
   const [now, setNow] = useState(() => Date.now());
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [panelTop, setPanelTop] = useState(0);
+  const panelSize = useHealthPanelWidth(open);
 
   useLayoutEffect(() => {
     if (!open) {
       return undefined;
     }
+    const button = buttonRef.current;
+    const bar = button?.closest(".border-b") ?? button?.parentElement;
     const measure = () => {
-      const button = buttonRef.current;
-      const bar = button?.closest(".border-b") ?? button?.parentElement;
       setPanelTop(Math.max(0, Math.round(bar?.getBoundingClientRect().bottom ?? 0)));
     };
     measure();
+    const observer = bar && typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (bar) observer?.observe(bar);
     window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
   }, [open]);
   const label = buttonLabel(view);
   const disabled = view.kind === "noAccess";
@@ -181,9 +195,7 @@ export default function HealthReport(props: HealthReportProps) {
         <span>{label}</span>
         <span aria-hidden="true" className="inline-block w-2 h-2 rounded-full" style={{ background: TONE_COLORS[buttonTone(view)] }} />
       </button>
-      <span className="sr-only" aria-live="polite">
-        {view.kind === "idle" ? "" : label}
-      </span>
+      <span className="sr-only" aria-live="polite">{view.kind === "idle" ? "" : label}</span>
       {open && (
         <HealthReportPanel
           view={shown}
@@ -194,15 +206,19 @@ export default function HealthReport(props: HealthReportProps) {
           comparison={activeScope === "PR" ? pr.comparison : draft.comparison}
           fixedIssues={activeScope === "PR" ? [] : fixedIssues}
           onClose={close}
-          onCheck={() => active.start(true)}
+          onCheck={() => active.start(true, choice.request)}
+          onRetry={(code) => active.start(true, [code])}
+          onStop={() => active.stop()}
+          choice={choice}
           onShowMore={() => active.showMore()}
-          onSeverity={(severity) => active.setSeverity(severity)}
+          onCode={(code) => active.setCode(code)}
           onOpenTarget={activeScope === "PR" ? undefined : openTarget}
           top={panelTop}
+          resize={panelSize}
           onAddLabel={canWrite ? addLabel : undefined}
           footer={activeScope === "PR" ? null : (
             <HealthShapeEditor key={`${projectId}:${activeScope}`} projectId={projectId} draft={activeScope === "DRAFT"}
-              editable={canWrite} onSaved={onShapesSaved} onCheck={() => active.start(true)} />
+              editable={canWrite} onSaved={onShapesSaved} onCheck={() => active.start(true, choice.request)} />
           )}
         />
       )}

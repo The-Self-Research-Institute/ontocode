@@ -70,7 +70,7 @@ public class HealthLabelGuard {
         }).toList();
         return new HealthReportService.Page(page.reportId(), page.scope(), page.revision(), page.status(), issues,
                 page.nextCursor(), page.totalIssues(), page.totalsBySeverity(), page.checks(), page.checkedAt(),
-                page.incompleteReasons(), page.retryAfterSeconds(), page.comparisonBaselineReportId());
+                page.incompleteReasons(), page.retryAfterSeconds(), page.comparisonBaselineReportId(), page.groups());
     }
 
     private static boolean hasLabel(ProjectOntologyCache.CachedOntology model, IRI iri) {

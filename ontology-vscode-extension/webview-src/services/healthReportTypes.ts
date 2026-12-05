@@ -16,6 +16,8 @@ export type HealthCheckCode =
   | "MISSING_LABEL"
   | "SUBCLASS_CYCLE"
   | "IMPORT_RESOLUTION"
+  | "DEPRECATED_IN_USE"
+  | "LABEL_LANGUAGE"
   | "SHACL_SHAPES";
 
 export type HealthCheckStatus =
@@ -23,11 +25,11 @@ export type HealthCheckStatus =
   | "RUNNING"
   | "COMPLETE"
   | "INCOMPLETE"
-  | "TIMED_OUT"
   | "SKIPPED"
   | "UNAVAILABLE"
   | "FAILED"
-  | "NOT_READY";
+  | "NOT_READY"
+  | "NOT_RUN";
 
 export type HealthEntityType =
   | "CLASS"
@@ -41,6 +43,7 @@ export interface HealthCheckResult {
   code: HealthCheckCode | string;
   status: HealthCheckStatus | string;
   reason: string | null;
+  durationMs?: number | null;
 }
 
 export type HealthNavigationTarget =
@@ -72,6 +75,12 @@ export interface HealthTotal {
   exact: boolean;
 }
 
+export interface HealthGroup {
+  code: string;
+  severity: HealthSeverity;
+  count: number;
+}
+
 export interface HealthReportPage {
   reportId: string;
   scope: HealthScope;
@@ -86,6 +95,7 @@ export interface HealthReportPage {
   incompleteReasons: string[];
   retryAfterSeconds?: number | null;
   comparisonBaselineReportId?: string | null;
+  groups: HealthGroup[];
 }
 
 export type HealthErrorKind =

@@ -1,15 +1,12 @@
 package self.research.ontology.owlEditor.service;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import reactor.core.scheduler.Schedulers;
 import self.research.ontology.common.admission.WorkKind;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -24,7 +21,6 @@ import java.util.function.Consumer;
 @Service
 public class HealthReportService {
 
-    private static final Logger log = LoggerFactory.getLogger(HealthReportService.class);
     private static final Duration RETENTION = Duration.ofMinutes(30);
     private static final int MAX_REPORTS = 24;
     private static final int MAX_ACTIVE = 4;
@@ -33,8 +29,6 @@ public class HealthReportService {
     private static final int DEFAULT_PAGE_SIZE = 50;
     private static final int MAX_PAGE_SIZE = 100;
     private static final int RETRY_SECONDS = 3;
-    static final List<String> CHECK_CODES = List.of(
-            "ISOLATED_CLASS", "UNUSED_PROPERTY", "MISSING_LABEL", "SUBCLASS_CYCLE", "IMPORT_RESOLUTION");
 
     private final ProjectMetadataService metadata;
     private final ProjectImportService imports;
@@ -47,6 +41,10 @@ public class HealthReportService {
     private HealthReportGraphs graphs;
     @Autowired
     private HealthShaclTrial shacl;
+    @Autowired(required = false)
+    private HealthSummaryCache summaries;
+    @Autowired(required = false)
+    private HealthProgressPublisher progress;
     private final Map<String, Run> runs = new LinkedHashMap<>();
 
     @Autowired
@@ -71,16 +69,26 @@ public class HealthReportService {
     }
 
     public Page start(String projectId, String caller, boolean retryFailed) {
-        return start(savedKey(projectId), caller, retryFailed);
+        return start(projectId, caller, retryFailed, null);
     }
 
-    private Page start(Key key, String caller, boolean retryFailed) {
+    public Page start(String projectId, String caller, boolean retryFailed, java.util.Collection<String> checks) {
+        return start(savedKey(projectId), caller, retryFailed, checks);
+    }
+
+    private boolean shapes() {
+        return shacl != null && shacl.enabled();
+    }
+
+    private Page start(Key key, String caller, boolean retryFailed, java.util.Collection<String> requested) {
+        var picked = HealthScanOptions.normalize(requested, shapes());
         HeavyWorkAdmission.Hold hold;
         Run run;
         synchronized (runs) {
             expire();
             Run existing = find(key);
-            if (reusable(existing, retryFailed)) {
+            if (existing != null && (existing.result.finishedAt() == null || !retryFailed
+                    || HealthRunResults.covers(existing.result, picked))) {
                 return HealthReportPages.page(existing, null, DEFAULT_PAGE_SIZE, null);
             }
             requireSlot();
@@ -93,12 +101,19 @@ public class HealthReportService {
                         .findFirst().orElseThrow().id;
                 runs.remove(evict);
             }
-            run = new Run(key);
+            run = new Run(key, picked, existing == null ? null : existing.result, HealthRunResults.codes(shapes()));
             runs.put(run.id, run);
         }
 
         try {
-            execute.accept(() -> analyze(run, hold));
+            var work = new HealthRunWork(new HealthReportEvaluation(validator, desktopGraph, graphs, shacl),
+                    progress, summaries, clock, this::stillCurrent);
+            execute.accept(() -> {
+                work.analyze(run, hold);
+                synchronized (runs) {
+                    HealthRunWork.evictOverBudget(runs);
+                }
+            });
         } catch (RuntimeException e) {
             synchronized (runs) {
                 runs.remove(run.id);
@@ -122,18 +137,25 @@ public class HealthReportService {
         return retained(key);
     }
 
-    public Page read(String projectId, String reportId, String cursor, int limit, Severity severity) {
+    public Page read(String projectId, String reportId, String cursor, int limit, Severity severity, String code) {
         Run run = requireScoped(projectId, null, Scope.SAVED, null, reportId);
         if (limit < 1 || limit > MAX_PAGE_SIZE) {
             throw new ReportError(400, "INVALID_PAGE_SIZE", "UNAVAILABLE", "Page size must be 1 to 100.", null);
         }
-        return HealthReportPages.page(run, cursor, limit, severity);
+        return HealthReportPages.page(run, cursor, limit, severity, code);
     }
 
-    public Page startScoped(String projectId, String caller, Scope scope, String prId, boolean retryFailed) {
+    public Page startScoped(String projectId, String caller, Scope scope, String prId, boolean retryFailed,
+                            java.util.Collection<String> checks) {
         Key key = scopedKey(projectId, caller, scope, prId);
-        if (scope == Scope.PR) start(graphs.baseline(key), caller, retryFailed);
-        return comparison(start(key, caller, retryFailed), key);
+        if (scope == Scope.PR) start(graphs.baseline(key), caller, retryFailed, checks);
+        return comparison(start(key, caller, retryFailed, checks), key);
+    }
+
+    public Page stop(String projectId, String caller, Scope scope, String prId, String reportId) {
+        Run run = requireScoped(projectId, caller, scope, prId, reportId);
+        run.stopRequested = true;
+        return comparison(HealthReportPages.page(run, null, DEFAULT_PAGE_SIZE, null), run.key);
     }
 
     public Page latestScoped(String projectId, String caller, Scope scope, String prId) {
@@ -143,21 +165,21 @@ public class HealthReportService {
     }
 
     public Page readScoped(String projectId, String caller, Scope scope, String prId, String reportId,
-                           String cursor, int limit, Severity severity) {
-        if (scope == Scope.SAVED) return read(projectId, reportId, cursor, limit, severity);
+                           String cursor, int limit, Severity severity, String code) {
+        if (scope == Scope.SAVED) return read(projectId, reportId, cursor, limit, severity, code);
         Run run = requireScoped(projectId, caller, scope, prId, reportId);
         if (limit < 1 || limit > MAX_PAGE_SIZE) {
             throw new ReportError(400, "INVALID_PAGE_SIZE", "UNAVAILABLE", "Page size must be 1 to 100.", null);
         }
-        return comparison(HealthReportPages.page(run, cursor, limit, severity), run.key);
+        return comparison(HealthReportPages.page(run, cursor, limit, severity, code), run.key);
     }
 
     public IssueIds ids(String projectId, String caller, Scope scope, String prId, String reportId) {
         Run run = requireScoped(projectId, caller, scope, prId, reportId);
         Result result = run.result;
         return new IssueIds(reportId, scope, run.key.revision(),
-                result.issues().stream().limit(5_000).map(issue -> new IssueId(issue.id(), issue.severity())).toList(),
-                result.status() == Status.COMPLETE && result.issues().size() <= 5_000);
+                result.issues().stream().map(issue -> new IssueId(issue.id(), issue.severity())).toList(),
+                result.status() == Status.COMPLETE);
     }
 
     public List<String> retainedSavedProjects(java.util.Set<String> requested) {
@@ -242,7 +264,7 @@ public class HealthReportService {
         return run;
     }
 
-    private Key savedKey(String projectId) {
+    Key savedKey(String projectId) {
         var saved = metadata.readHealthSavedState(projectId).orElse(null);
         if (imports.isImportActiveOrQueued(projectId) || saved == null
                 || !("COMPLETED".equals(saved.status()) || "UPDATED".equals(saved.status()))) {
@@ -272,42 +294,6 @@ public class HealthReportService {
         }
     }
 
-    private void analyze(Run run, HeavyWorkAdmission.Hold hold) {
-        long started = System.nanoTime();
-        run.result = Result.working(Status.RUNNING);
-        try (hold) {
-            if (!stillCurrent(run.key)) {
-                run.result = Result.stale(clock.instant());
-                return;
-            }
-            String user = SparqlQueryContext.getUserId();
-            boolean draft = SparqlQueryContext.wantsDraft();
-            SparqlQueryContext.clear();
-            try {
-                var scan = new HealthReportEvaluation(validator, desktopGraph, graphs, shacl).evaluate(run.key);
-                Instant now = clock.instant();
-                if (!stillCurrent(run.key)) {
-                    run.result = Result.stale(now);
-                } else {
-                    run.result = new Result(scan.status(), scan.issues(), scan.checks(),
-                            scan.checkedAtAvailable() ? now : null, now, false);
-                }
-            } finally {
-                SparqlQueryContext.setUserId(user);
-                SparqlQueryContext.setWantsDraft(draft);
-            }
-        } catch (RuntimeException e) {
-            log.warn("Health check failed project={} type={}", run.key.projectId(), e.getClass().getSimpleName());
-            run.result = new Result(Status.FAILED, List.of(),
-                    CHECK_CODES.stream().map(code -> new CheckResult(code, "UNAVAILABLE", "REPORT_FAILED")).toList(),
-                    null, clock.instant(), false);
-        } finally {
-            log.info("Health check project={} revision={} status={} issues={} durationMs={}", run.key.projectId(),
-                    run.key.revision(), run.result.status(), run.result.issues().size(),
-                    Duration.ofNanos(System.nanoTime() - started).toMillis());
-        }
-    }
-
     @Scheduled(fixedDelay = 30_000)
     void cleanExpired() {
         synchronized (runs) {
@@ -333,14 +319,6 @@ public class HealthReportService {
         }
     }
 
-    private static boolean reusable(Run run, boolean retryFailed) {
-        if (run == null) return false;
-        if (!retryFailed) return true;
-        return run.result.status() != Status.FAILED && run.result.checks().stream().noneMatch(check ->
-                check.status().equals("TIMED_OUT") || "DEADLINE".equals(check.reason())
-                        || HealthReportGraphs.SCOPE_UNVERIFIED.equals(check.reason()));
-    }
-
     private static ReportError notFound() {
         return new ReportError(404, "REPORT_NOT_FOUND", "UNAVAILABLE",
                 "No health report is available for this saved version.", null);
@@ -355,13 +333,13 @@ public class HealthReportService {
 
     public enum Severity { ERROR, WARNING, INFO }
 
-    public record CheckResult(String code, String status, String reason) {
+    public record CheckResult(String code, String status, String reason, Long durationMs) {
+        public CheckResult(String code, String status, String reason) {
+            this(code, status, reason, null);
+        }
     }
 
     public record Target(String type, String entityIri, String entityType, String entityLabel, String importIri) {
-        String targetIri() {
-            return importIri == null ? java.util.Objects.toString(entityIri, "") : importIri;
-        }
     }
 
     public record Issue(String id, String code, Severity severity, String message, Target navigationTarget,
@@ -381,22 +359,22 @@ public class HealthReportService {
                        String nextCursor, Integer totalIssues, Map<Severity, Total> totalsBySeverity,
                        List<CheckResult> checks, @JsonFormat(shape = JsonFormat.Shape.STRING) Instant checkedAt,
                        List<String> incompleteReasons,
-                       Integer retryAfterSeconds, String comparisonBaselineReportId) {
+                       Integer retryAfterSeconds, String comparisonBaselineReportId, List<HealthIssueOrder.Group> groups) {
         public Page(String reportId, String scope, String revision, Status status, List<Issue> issues,
                     String nextCursor, Integer totalIssues, Map<Severity, Total> totalsBySeverity,
                     List<CheckResult> checks, Instant checkedAt, List<String> incompleteReasons, Integer retryAfterSeconds) {
             this(reportId, scope, revision, status, issues, nextCursor, totalIssues, totalsBySeverity, checks,
-                    checkedAt, incompleteReasons, retryAfterSeconds, null);
+                    checkedAt, incompleteReasons, retryAfterSeconds, null, List.of());
         }
 
         Page waitingForBaseline() {
             return new Page(reportId, scope, revision, Status.RUNNING, List.of(), null, null, Map.of(),
-                    checks, null, List.of(), RETRY_SECONDS, null);
+                    checks, null, List.of(), RETRY_SECONDS, null, List.of());
         }
 
         Page withBaseline(String baselineId) {
             return new Page(reportId, scope, revision, status, issues, nextCursor, totalIssues, totalsBySeverity,
-                    checks, checkedAt, incompleteReasons, retryAfterSeconds, baselineId);
+                    checks, checkedAt, incompleteReasons, retryAfterSeconds, baselineId, groups);
         }
     }
 
@@ -431,21 +409,32 @@ public class HealthReportService {
     static final class Run {
         final String id = UUID.randomUUID().toString();
         final Key key;
-        volatile Result result = Result.working(Status.PENDING);
+        final java.util.Set<String> checks;
+        final Result carried;
+        final List<String> codes;
+        volatile Result result;
+        volatile boolean stopRequested;
 
-        private Run(Key key) {
+        Run(Key key) {
+            this(key, java.util.Set.copyOf(HealthGraphScan.ORDER), null, HealthGraphScan.ORDER);
+        }
+
+        Run(Key key, java.util.Set<String> checks, Result carried, List<String> codes) {
             this.key = key;
+            this.checks = checks;
+            this.carried = carried;
+            this.codes = codes;
+            this.result = HealthRunResults.working(codes, checks, carried).pending();
         }
     }
 
     record Result(Status status, List<Issue> issues, List<CheckResult> checks, Instant checkedAt,
                           Instant finishedAt, boolean stale) {
-        private static Result working(Status status) {
-            return new Result(status, List.of(), CHECK_CODES.stream().map(code -> new CheckResult(code, "PENDING", null))
-                    .toList(), null, null, false);
+        Result pending() {
+            return new Result(Status.PENDING, issues, checks, null, null, false);
         }
 
-        private static Result stale(Instant at) {
+        static Result stale(Instant at) {
             return new Result(Status.FAILED, List.of(), List.of(), null, at, true);
         }
     }

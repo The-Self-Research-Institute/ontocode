@@ -839,9 +839,9 @@ export const AxiomRow: React.FC<{
         </div>
       ) : (
         <>
-          <div className={`flex items-start text-sm break-all leading-relaxed ${isInActiveOntology ? 'font-bold' : ''}`}>
+          <div className={`flex flex-1 min-w-0 items-start text-sm break-words leading-relaxed ${isInActiveOntology ? 'font-bold' : ''}`}>
             <EntityIcon type={getEntityTypeFromAxiom(axiom, dataProperties, properties)} />
-            <div className="flex-1">
+            <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">
               <ColorizedAxiomDefinition 
                 definition={axiom.definition}
                 axiom={axiom}
@@ -868,7 +868,7 @@ export const AxiomRow: React.FC<{
               )}
             </div>
           </div>
-          <div className="flex items-center gap-1 ml-2">
+          <div className="flex flex-shrink-0 items-center gap-1 ml-2">
 
             {explainPayload && (
               <button

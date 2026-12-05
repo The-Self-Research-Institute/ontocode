@@ -178,14 +178,26 @@ describe("paging and filters", () => {
     expect(view.kind === "report" && view.nextCursor).toBeNull();
   });
 
-  it("resets the cursor when the severity filter changes", async () => {
+  it("reloads page one from the server when the problem type changes and keeps it while paging", async () => {
     const machine = await loaded();
-    get.mockResolvedValue(page({ issues: [issue("i0", { severity: "INFO" })], nextCursor: null }));
-    machine.setSeverity("INFO");
-    expect(last()).toMatchObject({ kind: "report", severity: "INFO", issues: [], loadingRows: true });
+    get.mockResolvedValue(page({ issues: [issue("i0", { code: "ISOLATED_CLASS", severity: "INFO" })], nextCursor: "k1" }));
+    machine.setCode("ISOLATED_CLASS");
+    expect(last()).toMatchObject({ kind: "report", code: "ISOLATED_CLASS", issues: [], loadingRows: true });
     await flush();
-    expect(get).toHaveBeenCalledWith(`${BASE}/r1`, { limit: "50", severity: "INFO" });
-    expect(last()).toMatchObject({ severity: "INFO", issues: [{ id: "i0" }], loadingRows: false });
+    expect(get).toHaveBeenCalledWith(`${BASE}/r1`, { limit: "50", code: "ISOLATED_CLASS" });
+    expect(last()).toMatchObject({ code: "ISOLATED_CLASS", issues: [{ id: "i0" }], loadingRows: false });
+    get.mockResolvedValue(page({ issues: [issue("i1", { code: "ISOLATED_CLASS", severity: "INFO" })], nextCursor: null }));
+    machine.showMore();
+    await flush();
+    expect(get).toHaveBeenLastCalledWith(`${BASE}/r1`, { limit: "50", code: "ISOLATED_CLASS", cursor: "k1" });
+    machine.setCode("ISOLATED_CLASS");
+    await flush();
+    expect(get).toHaveBeenCalledTimes(2);
+    get.mockResolvedValue(page({ nextCursor: null }));
+    machine.setCode(null);
+    await flush();
+    expect(get).toHaveBeenLastCalledWith(`${BASE}/r1`, { limit: "50" });
+    expect(last()).toMatchObject({ code: null });
   });
 
   it("drops paging and marks the report expired when it is gone", async () => {

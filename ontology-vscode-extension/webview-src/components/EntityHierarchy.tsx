@@ -37,6 +37,7 @@ interface EntityHierarchyProps {
   searchQuery: string;
   onSearchQueryChange: (query: string) => void;
   onSelectItem: (item: SelectableItem) => void;
+  onOpenItemDetails?: (item: SelectableItem) => void;
   onToggleNode: (nodeId: string) => void;
   onAddItem: (type: 'subclass' | 'sibling' | 'individual') => void;
   onDeleteItem: () => void;
@@ -99,6 +100,7 @@ const EntityHierarchy = ({
   searchQuery,
   onSearchQueryChange,
   onSelectItem,
+  onOpenItemDetails = onSelectItem,
   onToggleNode,
   onAddItem,
   onDeleteItem,
@@ -435,7 +437,7 @@ const EntityHierarchy = ({
           } ${isDragging ? "opacity-50" : ""}`}
         style={{ paddingLeft: `${level * 16 + 4}px` }}
         onClick={() => {
-          onSelectItem(item);
+          onOpenItemDetails(item);
           publishCursor(item.id, item.label);
         }}
         onContextMenu={(e) => handleContextMenu(e, item)}

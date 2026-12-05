@@ -9,7 +9,7 @@ vi.mock("../services/apiClient", () => ({
 }));
 
 import HealthReport from "../components/healthReport/HealthReport";
-import PrHealthStrip, { PrHealthWarning, prHealthVersion, stripState } from "../components/healthReport/PrHealthStrip";
+import PrHealthStrip, { PrHealthWarning, newProblemsText, prHealthVersion, stripState } from "../components/healthReport/PrHealthStrip";
 import { healthMessage } from "../components/healthReport/HealthStatusMessage";
 import { classifyHealthError, healthReportIds, readHealthReport } from "../services/healthReportService";
 import type { HealthIssue, HealthReportPage } from "../services/healthReportTypes";
@@ -100,7 +100,7 @@ describe("PR health strip", () => {
     expect(get).toHaveBeenCalledWith(`${BASE}/base-r/ids`, PR_PARAMS);
     expect(get).toHaveBeenCalledWith(`${BASE}/pr-r/ids`, PR_PARAMS);
     expect(host.textContent).toContain("Health · 1 new in this PR · 1 already there · 1 fixed by this PR");
-    expect(host.textContent).not.toContain("You can still approve");
+    expect(host.textContent).toContain("This pull request adds 1 new problem. You can still approve.");
   });
 
   it("shows only already there when an id list is cut short", async () => {
@@ -124,18 +124,24 @@ describe("PR health strip", () => {
     expect(host.textContent).toContain("No problems found in this pull request");
   });
 
-  it("warns near Approve when the PR adds errors, never for warnings alone", async () => {
-    serve(() => Promise.resolve(prReport([issue("c", { severity: "ERROR" }), issue("d")])), { "base-r": ids([]), "pr-r": ids([["c", "ERROR"], ["d"]]) });
+  it("warns near Approve for every new problem and names the errors among them", async () => {
+    serve(() => Promise.resolve(prReport([issue("c", { severity: "ERROR" }), issue("d"), issue("e")])),
+      { "base-r": ids([["e"]]), "pr-r": ids([["c", "ERROR"], ["d"], ["e"]]) });
     await renderStrip();
     await wait();
-    expect(host.textContent).toContain("This pull request adds 1 error. You can still approve.");
+    expect(host.textContent).toContain("This pull request adds 2 new problems (1 error). You can still approve.");
     act(() => root.unmount());
     root = createRoot(host);
-    serve(() => Promise.resolve(prReport([issue("d")])), { "base-r": ids([]), "pr-r": ids([["d"]]) });
+    serve(() => Promise.resolve(prReport([issue("d")])), { "base-r": ids([["d"], ["f"]]), "pr-r": ids([["d"]]) });
     await renderStrip();
     await wait();
-    expect(host.textContent).toContain("1 new in this PR");
+    expect(host.textContent).toContain("1 fixed by this PR");
     expect(host.textContent).not.toContain("You can still approve");
+  });
+
+  it("words the warning for one or several problems and errors", () => {
+    expect(newProblemsText({ total: 1, errors: 0 })).toBe("This pull request adds 1 new problem. You can still approve.");
+    expect(newProblemsText({ total: 3, errors: 2 })).toBe("This pull request adds 3 new problems (2 errors). You can still approve.");
   });
 
   it("hides itself without access", async () => {
@@ -183,14 +189,14 @@ describe("PR health strip", () => {
   });
 
   it("names the changed version in the out-of-date message", () => {
-    const stale = { kind: "report" as const, report: page(), issues: [], nextCursor: null, severity: null, stale: true, upToDate: false, loadingRows: false };
+    const stale = { kind: "report" as const, report: page(), issues: [], nextCursor: null, code: null, stale: true, upToDate: false, loadingRows: false };
     expect(healthMessage(stale, Date.now(), "DRAFT")?.title).toBe("Your draft changed after this check.");
     expect(healthMessage(stale, Date.now(), "PR")?.title).toBe("This pull request changed after this check.");
     expect(healthMessage(stale, Date.now())?.title).toBe("The saved ontology changed after this check.");
   });
 
   it("keeps a checking line while the baseline is still running", () => {
-    const view = { kind: "report" as const, report: running({ scope: "PR" }), issues: [], nextCursor: null, severity: null, stale: false, upToDate: false, loadingRows: false };
+    const view = { kind: "report" as const, report: running({ scope: "PR" }), issues: [], nextCursor: null, code: null, stale: false, upToDate: false, loadingRows: false };
     expect(stripState(view, null)?.text).toBe("Checking this pull request…");
     expect(stripState({ kind: "busy", retryAt: 1000 }, null)?.text).toBe("Checking this pull request…");
     expect(stripState({ kind: "busy", retryAt: null }, null)?.button?.label).toBe("Try again");
