@@ -80,6 +80,9 @@ public class OntologyMetadataService {
     @org.springframework.context.annotation.Lazy
     private DesktopOwlApiMutationService desktopOwlApi;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private HealthShapesWriteGuard shapesGuard;
+
     public OntologyMetadataService(SparqlDatasetService datasetService,
                                    ProjectMetadataService projectMetadataService,
                                    @Lazy OntologyMutationService mutationService,
@@ -323,9 +326,6 @@ public class OntologyMetadataService {
         return annotations;
     }
 
-    /**
-     * Add an ontology annotation
-     */
     public void addOntologyAnnotation(String projectId, String propertyIri, String value, String language, String datatype) {
         addOntologyAnnotation(projectId, propertyIri, value, language, datatype, false, null, null);
     }
@@ -333,9 +333,10 @@ public class OntologyMetadataService {
     public void addOntologyAnnotation(String projectId, String propertyIri, String value, String language, String datatype,
                                       boolean draft, String userId, String username) {
         Map<String, Object> record = DraftRecords.annotation(propertyIri, null, null, value, language, datatype);
+        HealthShapesWriteGuard.Write shapes = HealthShapesWriteGuard.Write.add(projectId, draft, userId, propertyIri);
         DraftRecords.run(draftTracking, draft, projectId, userId, username, DraftRecords.ADD_ANNOTATION, record,
-                () -> record.put("iri", writeOntologyAnnotation(projectId, propertyIri, value, language, datatype, draft,
-                        userId, username)));
+                () -> record.put("iri", HealthShapesWriteGuard.guard(shapesGuard, shapes, () -> writeOntologyAnnotation(
+                        projectId, propertyIri, value, language, datatype, draft, userId, username))));
     }
 
     private String writeOntologyAnnotation(String projectId, String propertyIri, String value, String language,
@@ -370,9 +371,6 @@ public class OntologyMetadataService {
         return plainIri;
     }
 
-    /**
-     * Update an ontology annotation
-     */
         public void updateOntologyAnnotation(
                         String projectId,
                         String propertyIri,
@@ -398,9 +396,12 @@ public class OntologyMetadataService {
                     String username) {
         Map<String, Object> record = DraftRecords.annotation(propertyIri, originalPropertyIri, oldValue, newValue,
                 language, datatype);
+        HealthShapesWriteGuard.Write shapes = HealthShapesWriteGuard.Write.replace(projectId, draft, userId, propertyIri,
+                originalPropertyIri, oldValue);
         DraftRecords.run(draftTracking, draft, projectId, userId, username, DraftRecords.UPDATE_ANNOTATION, record,
-                () -> record.put("iri", rewriteOntologyAnnotation(projectId, propertyIri, oldValue, newValue, language,
-                        datatype, originalPropertyIri, draft, userId, username)));
+                () -> record.put("iri", HealthShapesWriteGuard.guard(shapesGuard, shapes, () -> rewriteOntologyAnnotation(
+                        projectId, propertyIri, oldValue, newValue, language, datatype, originalPropertyIri, draft,
+                        userId, username))));
     }
 
     private String rewriteOntologyAnnotation(String projectId, String propertyIri, String oldValue, String newValue,

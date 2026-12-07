@@ -846,6 +846,7 @@ public class ProjectImportService {
 
             // GraphDB ingest done — editor may still be building the class tree (OWLAPI warm)
             long durationMs = elapsedMillis(importStart);
+            long healthImportRevision = metadataService.getMainGraphRevision(projectId);
             metadataService.writeStatus(projectId, ProjectStatus.completed(filename));
             importMarkedCompleted.set(true);  // Prevent catch block from overwriting to ERROR
 
@@ -980,6 +981,7 @@ public class ProjectImportService {
                     Map<String, Object> importResolution = Map.of();
                     try {
                         importResolution = resolveOwlImports(projectId, filename, owlFile.getParent());
+                        HealthImportEvidence.persist(metadataService, projectId, healthImportRevision, importResolution);
                     } catch (Exception importResolutionEx) {
                         log.warn("[Import {}] owl:imports resolution failed (continuing): {}",
                                 projectId, importResolutionEx.getMessage());

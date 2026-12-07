@@ -2,6 +2,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import EntityHierarchy from "../components/EntityHierarchy";
+import type { SelectableItem } from "../types";
 
 vi.mock("../custom-hook/useAuth", () => ({ useAuth: () => ({ user: { userId: "u1", username: "tester", email: "t@example.org" } }) }));
 
@@ -69,4 +70,41 @@ describe("class tree with a class that has several parents", () => {
     expect(host.textContent).toContain("Shared child");
     expect(host.textContent?.match(/Shared child/g)?.length).toBeGreaterThan(1);
   });
+});
+
+describe("opening entity details", () => {
+  it.each(["Classes", "ObjectProperties", "DataProperties", "AnnotationProperties", "Datatypes", "Individuals"])(
+    "opens a %s row without opening details when expanding its branch",
+    (entitiesTab) => {
+      const item = { id: SHARED, label: "Selected entity", hasChildren: true } as SelectableItem;
+      const openDetails = vi.fn();
+      const toggle = vi.fn();
+      act(() => root.render(
+        <EntityHierarchy
+          entitiesTab={entitiesTab}
+          filteredData={[item]}
+          selectedItem={null}
+          expandedNodes={[]}
+          searchQuery=""
+          onSearchQueryChange={() => undefined}
+          onSelectItem={() => undefined}
+          onOpenItemDetails={openDetails}
+          onToggleNode={toggle}
+          onAddItem={() => undefined}
+          onDeleteItem={() => undefined}
+          viewMode="asserted"
+        />,
+      ));
+
+      const row = host.querySelector<HTMLDivElement>("[data-class-id]")!;
+      const expander = row.querySelector<HTMLButtonElement>("button");
+      if (expander) {
+        act(() => expander.click());
+        expect(toggle).toHaveBeenCalledWith(SHARED);
+        expect(openDetails).not.toHaveBeenCalled();
+      }
+      act(() => row.click());
+      expect(openDetails).toHaveBeenCalledExactlyOnceWith(item);
+    },
+  );
 });

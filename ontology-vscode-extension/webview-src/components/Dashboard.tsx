@@ -1,5 +1,6 @@
 import { formatSkippedImports, formatUpdatedImports, type SkippedImport, type UpdatedImport } from "../utils/importWarnings";
-import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import React, { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
+import { scrollToEntityDetails } from "../utils/scrollToEntityDetails";
 import {
   ChevronRight,
   ChevronDown,
@@ -283,6 +284,8 @@ import {
 } from "../utils/annotationLiterals";
 import PRsModal from "./PRsModal";
 import DraftPRPanel from "./DraftPRPanel";
+import HealthReport from "./healthReport/HealthReport";
+import { sendNativeNotification } from "../utils/nativeNotification";
 import RevertPrDialog from "./RevertPrDialog";
 import PullPreviewDialog from "./PullPreviewDialog";
 
@@ -1252,16 +1255,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         timestamp: Date.now(),
       });
 
-      if (window.vscode) {
-        window.vscode.postMessage({
-          type: "showNotification",
-          notification: {
-            type,
-            title: "OntoCode Studio",
-            message,
-          },
-        });
-      }
+      sendNativeNotification({ type, title: "OntoCode Studio", message }, true);
     },
     [user?.email, user?.username],
   );
@@ -1387,6 +1381,30 @@ const Dashboard: React.FC<DashboardProps> = ({
     setEntitySearch(current => current.searchQuery === query ? current : { ...current, searchQuery: query });
   }, []);
   const [selectedItem, setSelectedItem] = useState<SelectableItem | null>(null);
+  const dashboardMainRef = useRef<HTMLElement>(null);
+  const entityDetailsRef = useRef<HTMLElement>(null);
+  const entityDetailsScrollRef = useRef<HTMLDivElement>(null);
+  const [revealEntityDetails, setRevealEntityDetails] = useState(0);
+  const openEntityDetails = useCallback((item: SelectableItem) => {
+    setSelectedItem(item);
+    const main = dashboardMainRef.current;
+    if (main && window.getComputedStyle(main).flexDirection === "column") {
+      setRevealEntityDetails((request) => request + 1);
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    const main = dashboardMainRef.current;
+    const details = entityDetailsRef.current;
+    if (!revealEntityDetails || !main || !details) {
+      return;
+    }
+    if (entityDetailsScrollRef.current) {
+      entityDetailsScrollRef.current.scrollTop = 0;
+    }
+    return scrollToEntityDetails(main, details);
+  }, [revealEntityDetails]);
+
   const [expandedNodes, setExpandedNodes] = useState<string[]>(["http://www.w3.org/2002/07/owl#Thing"]);
   const expandedNodesRef = useRef<string[]>(["http://www.w3.org/2002/07/owl#Thing"]);
   useEffect(() => { expandedNodesRef.current = expandedNodes; }, [expandedNodes]);
@@ -11640,6 +11658,11 @@ const updateItemInState = useCallback(
     setGlobalSearchOpen(true);
   }, []);
 
+  const openOntologyImports = useCallback(() => {
+    setMainTab("ActiveOntology");
+    setActiveOntologySubTab("imports");
+  }, []);
+
   const navigateToSearchHit = useCallback(
     async (hit: FlatHit, ancestors: EntitySearchAncestor[]) => {
       setSearchQuery("");
@@ -17859,6 +17882,17 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                   <span className="hidden sm:inline">Discard</span>
                 </button>
               )}
+              {projectId && (
+                <HealthReport
+                  projectId={projectId}
+                  ready={!isInitialLoading && !showLoadingChoice && !isExpectingFileReady}
+                  draftMode={draftControlsVisible(syncMode, isDesktop())}
+                  canEdit={!isViewOnlyMember}
+                  userId={resolveMutationActor(user?.userId || user?.email, user?.username).userId}
+                  onOpenEntity={navigateToSearchHit}
+                  onOpenImports={openOntologyImports} onShapesSaved={() => void refreshOntologyAnnotations()}
+                />
+              )}
               {showPRButton && (
                 <button
                   onClick={() => {
@@ -17929,7 +17963,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
         </div>
 
         {mainTab === "Entities" && (
-          <div className="bg-gray-100 border-b border-gray-200 px-4 flex-shrink-0">
+          <div className="dashboard-subtabs bg-gray-100 border-b border-gray-200 px-4 flex-shrink-0">
             <div className="flex items-center flex-wrap gap-1">
               {entitiesTabs.map((tab) => (
                 <button
@@ -17968,7 +18002,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
           />
         )}
 
-        <main className="flex flex-1 flex-col overflow-y-auto md:flex-row min-h-0">
+        <main ref={dashboardMainRef} className="dashboard-main flex flex-1 flex-col overflow-y-auto md:flex-row min-h-0">
           {mainTab === "Entities" ? (
             <>
               <div className="w-full md:w-auto flex-shrink-0 flex flex-col min-h-[75dvh] max-h-[80dvh] md:min-h-[600px] md:max-h-none md:h-full overflow-hidden">
@@ -17980,6 +18014,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                   searchQuery={searchQuery}
                   onSearchQueryChange={setSearchQuery}
                   onSelectItem={setSelectedItem}
+                  onOpenItemDetails={openEntityDetails}
                   onToggleNode={toggleNode}
                   onAddItem={handleAddItem}
                   onDeleteItem={handleDeleteItem}
@@ -18020,8 +18055,8 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                 />
               </div>
 
-              <section className="flex-1 min-w-0 min-h-[90dvh] md:min-h-[600px] overflow-hidden p-2 bg-slate-200 flex flex-col">
-                <div className="flex-1 min-w-0 min-h-0 overflow-y-auto flex flex-col">
+              <section ref={entityDetailsRef} className="flex-1 min-w-0 min-h-[90dvh] md:min-h-[600px] overflow-hidden p-2 bg-slate-200 flex flex-col">
+                <div ref={entityDetailsScrollRef} className="flex-1 min-w-0 min-h-0 overflow-y-auto flex flex-col">
                   <DetailsPanel
                     key={entityDetailsRefreshKey}
                     selectedItem={selectedItem}

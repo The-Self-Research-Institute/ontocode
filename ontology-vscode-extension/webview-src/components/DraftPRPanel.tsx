@@ -3,6 +3,7 @@ import { X, GitPullRequest, Check, XCircle, RefreshCw, ChevronDown, ChevronUp, C
 import apiClient from "../services/apiClient";
 import { failureOf } from "../services/prRevertService";
 import RevertPrDialog from "./RevertPrDialog";
+import PrHealthStrip, { PrHealthWarning, prHealthVersion } from "./healthReport/PrHealthStrip";
 import {
   DraftChange,
   CATEGORY_ORDER,
@@ -520,7 +521,6 @@ export const DraftPRPanel: React.FC<DraftPRPanelProps> = ({
                 </div>
               </div>
 
-              {/* Expanded details */}
               {expandedPrId === pr.id && (
                 <div className="px-3 pb-3 border-t" style={{ borderColor: "var(--color-border)" }}>
                   {pr.description && (
@@ -608,7 +608,7 @@ export const DraftPRPanel: React.FC<DraftPRPanelProps> = ({
                     </div>
                   )}
 
-                  {/* Full change list for reviewers */}
+                  {pr.status === "OPEN" && <PrHealthStrip projectId={projectId} prId={pr.id} version={prHealthVersion(pr)} />}
                   {canReview && pr.status === "OPEN" && (() => {
                     const fullDiff = prFullDiffMap[pr.id];
                     const fullConflicts = fullDiff ? conflictKeys(fullDiff).length : 0;
@@ -806,7 +806,7 @@ export const DraftPRPanel: React.FC<DraftPRPanelProps> = ({
                     );
                   })()}
 
-                  {/* Review actions — only for open PRs and users who can review */}
+                  {canReview && pr.status === "OPEN" && <PrHealthWarning prId={pr.id} />}
                   {canReview && pr.status === "OPEN" && (
                     <div className="mt-3">
                       {reviewingPrId === pr.id ? (

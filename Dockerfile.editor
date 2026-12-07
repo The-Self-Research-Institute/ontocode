@@ -37,7 +37,7 @@ RUN if ! getent group 1000 >/dev/null; then groupadd -g 1000 appuser; else echo 
     if ! getent passwd 1000 >/dev/null; then useradd -u 1000 -g 1000 -m -s /bin/bash appuser; else echo "User 1000 already exists"; fi
 
 # Install wget for health checks
-RUN apt-get update && apt-get install -y wget && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y wget curl && rm -rf /var/lib/apt/lists/*
 
 # Create writable directories for data and logs
 RUN mkdir -p /app/data /app/logs && \

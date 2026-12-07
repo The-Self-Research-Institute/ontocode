@@ -138,12 +138,25 @@ public class JdbcProjectRepository implements ProjectRepository {
     @Override
     public void upsertMetadata(String id, Map<String, Object> metadata, String statusOnInsert, Instant now) {
         EditorSql.update(jdbc, "insert into ontology_file (id, name, created_at, status, metadata, updated_at) "
-                        + "values (?, ?, ?, ?, ?::jsonb - 'requireDraftForMembers', ?) on conflict (id) do update set "
-                        + "metadata = case when jsonb_exists(ontology_file.metadata, 'requireDraftForMembers') then "
-                        + "excluded.metadata || jsonb_build_object('requireDraftForMembers', "
-                        + "ontology_file.metadata -> 'requireDraftForMembers') else excluded.metadata end, "
+                        + "values (?, ?, ?, ?, ?::jsonb - 'requireDraftForMembers' - 'healthImportResolution', ?) "
+                        + "on conflict (id) do update set metadata = excluded.metadata || "
+                        + "case when jsonb_exists(ontology_file.metadata, 'requireDraftForMembers') then "
+                        + "jsonb_build_object('requireDraftForMembers', ontology_file.metadata -> 'requireDraftForMembers') "
+                        + "else '{}'::jsonb end || "
+                        + "case when jsonb_exists(ontology_file.metadata, 'healthImportResolution') then "
+                        + "jsonb_build_object('healthImportResolution', ontology_file.metadata -> 'healthImportResolution') "
+                        + "else '{}'::jsonb end, "
                         + "updated_at = excluded.updated_at",
                 id, id, Instants.toDb(now), statusOnInsert, EditorSql.json(metadata), Instants.toDb(now));
+    }
+
+    @Override
+    public boolean storeHealthImportResolution(String id, long revision, Map<String, Object> evidence) {
+        return EditorSql.update(jdbc, """
+                update ontology_file
+                set metadata = jsonb_set(coalesce(metadata, '{}'::jsonb), '{healthImportResolution}', ?::jsonb)
+                where id = ? and coalesce(main_graph_revision, 0) = ? and status in ('COMPLETED', 'UPDATED')
+                """, EditorSql.json(evidence), id, revision) == 1;
     }
 
     @Override

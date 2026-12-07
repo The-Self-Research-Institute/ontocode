@@ -30,6 +30,9 @@ public class FreeViewOnlyInterceptor implements HandlerInterceptor {
     private static final List<String> READ_ONLY_POST_PATTERNS = List.of(
         "/**/dl-query",
         "/api/ontology/*/explain-inference",
+        "/api/ontology/*/health-report",
+        "/api/ontology/*/health-report/*/stop",
+        "/api/ontology/health-report/batch",
         "/api/ontology/*/rules/execute",
         "/api/sparql/query/**",
         "/api/sparql/*/queries",
@@ -64,6 +67,7 @@ public class FreeViewOnlyInterceptor implements HandlerInterceptor {
     private static final List<String> FREE_PUT_DELETE_ALLOW_PATTERNS = List.of(
         "/api/sparql/*/queries/**",
         "/api/preferences/**",
+        "/api/ontology/health-report/batch",
         "/api/ontology/*/reasoner/jobs/*",
         "/api/dl-query/jobs/*",
         "/api/ontology/*/explain-inference/*"

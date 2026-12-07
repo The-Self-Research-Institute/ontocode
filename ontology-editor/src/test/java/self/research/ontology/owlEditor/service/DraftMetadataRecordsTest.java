@@ -36,6 +36,7 @@ import java.util.concurrent.Executor;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -433,6 +434,48 @@ class DraftMetadataRecordsTest {
         verify(datasets).execUpdate(eq(P), anyString());
         verify(datasets, never()).execDraftUpdateCopyOnSwitch(anyString(), anyString(), anyString());
         assertTrue(drafts.isEmpty());
+    }
+
+    @Test
+    void draftShapeRulesRefuseStaleSavesWithoutWritingOrRecordingAnything() {
+        String shapes = HealthShapesWriteGuard.PROPERTY;
+        try (RepositoryConnection c = repository.getConnection()) {
+            IRI main = VF.createIRI("urn:main");
+            c.add(VF.createIRI(ONTOLOGY), VF.createIRI("http://www.w3.org/1999/02/22-rdf-syntax-ns#type"),
+                    VF.createIRI("http://www.w3.org/2002/07/owl#Ontology"), main);
+            c.add(VF.createIRI(ONTOLOGY), VF.createIRI(shapes), VF.createLiteral("saved rules"), main);
+        }
+        ReflectionTestUtils.setField(metadata, "shapesGuard", new HealthShapesWriteGuard(new ProjectWriteLockRegistry(), datasets));
+
+        metadata.addOntologyAnnotation(P, shapes, "v1", null, null, true, USER, NAME);
+        int edits = entries.size();
+        assertThrows(HealthShapesWriteGuard.ShapesChanged.class,
+                () -> metadata.addOntologyAnnotation(P, shapes, "second", null, null, true, USER, NAME));
+        assertThrows(HealthShapesWriteGuard.ShapesChanged.class,
+                () -> metadata.updateOntologyAnnotation(P, shapes, "stale", "v2", null, null, shapes, true, USER, NAME));
+        assertEquals(List.of("v1"), draftShapes());
+        assertEquals(edits, entries.size());
+        assertEquals(1, pending().size());
+
+        metadata.updateOntologyAnnotation(P, shapes, "v1", "v2", null, null, shapes, true, USER, NAME);
+        assertEquals(List.of("v2"), draftShapes());
+        assertEquals(2, pending().size());
+        try (RepositoryConnection c = repository.getConnection()) {
+            c.remove(VF.createIRI(ONTOLOGY), VF.createIRI(shapes), null, VF.createIRI(GRAPH));
+            c.add(VF.createIRI(ONTOLOGY), VF.createIRI(shapes), VF.createLiteral("v1"), VF.createIRI(GRAPH));
+        }
+        assertThrows(HealthShapesWriteGuard.ShapesChanged.class,
+                () -> metadata.updateOntologyAnnotation(P, shapes, "v2", "v3", null, null, shapes, true, USER, NAME));
+        assertEquals(List.of("v1"), draftShapes());
+        assertNull(SparqlQueryContext.getUserId());
+        assertFalse(SparqlQueryContext.wantsDraft());
+    }
+
+    private List<String> draftShapes() {
+        try (RepositoryConnection c = repository.getConnection()) {
+            return c.getStatements(null, VF.createIRI(HealthShapesWriteGuard.PROPERTY), null, VF.createIRI(GRAPH))
+                    .stream().map(s -> s.getObject().stringValue()).toList();
+        }
     }
 
     @Test
