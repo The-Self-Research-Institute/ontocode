@@ -61,7 +61,7 @@ describe("check picker", () => {
       <HealthChecksList checks={checks} codes={checks.map((c) => c.code)} picked={["SUBCLASS_CYCLE", "ISOLATED_CLASS"]}
         durations={{ SUBCLASS_CYCLE: 400, ISOLATED_CLASS: 90_000 }} running={false} defaultOpen onPick={onPick} onRetry={onRetry} />,
     ));
-    expect(host.textContent).toContain("Checks · 2 of 3 picked");
+    expect(host.textContent).toContain("Health checks to run · 2 of 3 selected");
     expect(host.textContent).toContain("under 1 s");
     expect(host.textContent).toContain("Time limit reached");
     expect(host.textContent).toContain("Not picked");
