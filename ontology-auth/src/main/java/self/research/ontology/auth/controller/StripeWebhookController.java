@@ -1,5 +1,6 @@
 package self.research.ontology.auth.controller;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stripe.Stripe;
 import com.stripe.exception.EventDataObjectDeserializationException;
 import com.stripe.exception.SignatureVerificationException;
@@ -15,6 +16,8 @@ import self.research.ontology.auth.model.StripeEvent;
 import self.research.ontology.auth.repository.StripeEventRepository;
 import self.research.ontology.auth.service.StripeService;
 
+import java.io.IOException;
+import java.time.Duration;
 import java.time.LocalDateTime;
 
 @RestController
@@ -22,6 +25,9 @@ import java.time.LocalDateTime;
 public class StripeWebhookController {
 
     private static final Logger log = LoggerFactory.getLogger(StripeWebhookController.class);
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final Duration STALE_PROCESSING = Duration.ofMinutes(5);
 
     private final StripeService stripeService;
     private final StripeEventRepository stripeEventRepository;
@@ -49,33 +55,45 @@ public class StripeWebhookController {
         try {
             stripeEventRepository.insert(record);
         } catch (DuplicateKeyException e) {
-            log.debug("Duplicate Stripe event {} — skipping", event.getId());
-            return ResponseEntity.ok("Already processed");
+            if (!stripeEventRepository.claimForRetry(event.getId(), LocalDateTime.now().minus(STALE_PROCESSING))) {
+                log.debug("Duplicate Stripe event {} — skipping", event.getId());
+                return ResponseEntity.ok("Already processed");
+            }
+            log.info("Retrying Stripe event {} ({}) that did not finish earlier", event.getId(), event.getType());
+            record = stripeEventRepository.findByStripeEventId(event.getId()).orElse(record);
         }
 
+        boolean failed = false;
+
         try {
-            dispatch(event);
+            dispatch(event, payload);
             record.setStatus("processed");
             record.setProcessedAt(LocalDateTime.now());
         } catch (Exception e) {
             log.error("Error processing Stripe event {} ({}): {}", event.getId(), event.getType(), e.getMessage(), e);
+            failed = true;
             record.setStatus("failed");
             record.setErrorMessage(e.getMessage());
             record.setProcessedAt(LocalDateTime.now());
-
         }
 
         try {
             stripeEventRepository.save(record);
         } catch (Exception e) {
-
             log.error("Failed to persist final status for Stripe event {}: {}", event.getId(), e.getMessage(), e);
+            failed = true;
+        }
+        if (failed) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Processing failed, will retry");
         }
         return ResponseEntity.ok("Received");
     }
 
-    private void dispatch(Event event) {
+    private void dispatch(Event event, byte[] payload) {
         StripeObject stripeObject = deserializeStripeObject(event);
+        if (stripeObject instanceof Invoice invoice) {
+            fillSubscriptionFromNewApiShape(invoice, payload);
+        }
 
         switch (event.getType()) {
             case "checkout.session.completed" -> {
@@ -115,6 +133,21 @@ public class StripeWebhookController {
                 stripeService.handleInvoicePaymentActionRequired(invoice);
             }
             default -> log.debug("Unhandled Stripe event type: {}", event.getType());
+        }
+    }
+
+    private void fillSubscriptionFromNewApiShape(Invoice invoice, byte[] payload) {
+        if (invoice.getSubscription() != null && !invoice.getSubscription().isBlank()) {
+            return;
+        }
+        try {
+            String id = JSON.readTree(payload).path("data").path("object").path("parent")
+                    .path("subscription_details").path("subscription").asText(null);
+            if (id != null && !id.isBlank()) {
+                invoice.setSubscription(id);
+            }
+        } catch (IOException e) {
+            log.warn("Could not read the subscription id from the webhook body: {}", e.getMessage());
         }
     }
 

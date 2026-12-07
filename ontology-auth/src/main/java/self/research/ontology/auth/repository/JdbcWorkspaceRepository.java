@@ -115,6 +115,12 @@ public class JdbcWorkspaceRepository implements WorkspaceRepository {
     }
 
     @Override
+    public List<Workspace> findActivePaidEndedBefore(LocalDateTime cutoff) {
+        return query("upper(w.billing_status) = 'ACTIVE' and upper(w.subscription_plan) in ('PRO', 'ENTERPRISE') "
+                + "and w.subscription_current_period_end < ?", AuthSql.db(cutoff));
+    }
+
+    @Override
     public Workspace save(Workspace w) {
         w.setId(AuthSql.idOrNew(w.getId()));
         tx.executeWithoutResult(status -> {

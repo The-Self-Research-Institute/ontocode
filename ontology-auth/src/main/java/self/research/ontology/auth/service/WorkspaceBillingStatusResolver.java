@@ -8,6 +8,7 @@ import self.research.ontology.auth.model.Workspace;
 import self.research.ontology.auth.repository.UserRepository;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Optional;
 
 @Component
@@ -42,8 +43,12 @@ public class WorkspaceBillingStatusResolver {
         String stored = workspace.getBillingStatus();
 
         if ("ACTIVE".equalsIgnoreCase(stored) || "TRIALING".equalsIgnoreCase(stored)) {
-            LocalDateTime periodEnd = workspace.getSubscriptionCurrentPeriodEnd();
-            if (periodEnd != null && periodEnd.isBefore(LocalDateTime.now())) {
+            LocalDateTime periodEnd = ownerOpt.map(User::getSubscriptionCurrentPeriodEnd)
+                    .orElse(workspace.getSubscriptionCurrentPeriodEnd());
+            if (periodEnd == null) {
+                periodEnd = workspace.getSubscriptionCurrentPeriodEnd();
+            }
+            if (periodEnd != null && periodEnd.isBefore(LocalDateTime.now(ZoneOffset.UTC))) {
                 workspace.setBillingStatus("EXPIRED");
                 workspace.setCollaborationEnabled(false);
                 try { workspaceService.updateWorkspace(workspace); } catch (Exception e) {

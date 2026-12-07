@@ -41,7 +41,7 @@ public class JdbcStripeUnmatchedInvoiceRepository implements StripeUnmatchedInvo
         AuthSql.update(jdbc,
                 "insert into stripe_unmatched_invoice (id, invoice_id, stripe_customer_id, stripe_subscription_id, "
                         + "customer_email, discovered_email, amount_paid, amount_due, currency, hosted_invoice_url, "
-                        + "recorded_at, status) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        + "recorded_at, status) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) on conflict do nothing",
                 AuthSql.idOrNew(v.id()), v.invoiceId(), v.stripeCustomerId(), v.stripeSubscriptionId(),
                 v.customerEmail(), v.discoveredEmail(), v.amountPaid(), v.amountDue(), v.currency(),
                 v.hostedInvoiceUrl(), AuthSql.db(recorded), v.status() != null ? v.status() : "unmatched");
