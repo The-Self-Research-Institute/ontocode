@@ -216,6 +216,26 @@ describe("shape rules in the Health panel", () => {
     expect(byText(dialog(), "Edit shape rules")).toBeUndefined();
   });
 
+  it("tells people the Shape rules row opens, and whether they can edit", async () => {
+    annotationsSequence(shapes(OLD));
+    await openShapes();
+    const row = Array.from(dialog().querySelectorAll("summary")).find((s) => s.textContent?.startsWith("Shape rules"))!;
+    expect(row.textContent).toContain("click to hide");
+    await act(async () => row.click());
+    await wait();
+    expect(row.textContent).toContain("click to view or edit");
+  });
+
+  it("says click to view when the person cannot edit", async () => {
+    annotationsSequence(shapes(OLD));
+    await openShapes({ canEdit: false });
+    const row = Array.from(dialog().querySelectorAll("summary")).find((s) => s.textContent?.startsWith("Shape rules"))!;
+    await act(async () => row.click());
+    await wait();
+    expect(row.textContent).toContain("click to view");
+    expect(row.textContent).not.toContain("edit");
+  });
+
   it("offers Add when there are no rules and blocks text over the limit", async () => {
     annotationsSequence(shapes());
     await openShapes();

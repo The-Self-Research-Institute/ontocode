@@ -154,8 +154,14 @@ export default function HealthShapeEditor({ projectId, draft, editable, onSaved,
 
   return (
     <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)} className="text-[13px]" style={{ color: "var(--text-secondary)" }}>
-      <summary className="cursor-pointer min-h-[44px] sm:min-h-[32px] flex items-center" style={{ color: "var(--text-primary)" }}>
-        Shape rules{draft ? " in my draft" : ""}
+      <summary
+        className="cursor-pointer min-h-[44px] sm:min-h-[32px] flex flex-wrap items-center gap-x-2 rounded-md border px-2"
+        style={{ color: "var(--text-primary)", borderColor: "var(--border)" }}
+      >
+        <span className="font-medium">Shape rules{draft ? " in my draft" : ""}</span>
+        <span className="text-xs" style={{ color: "var(--text-tertiary)" }}>
+          {open ? "click to hide" : editable ? "click to view or edit" : "click to view"}
+        </span>
       </summary>
       {open && body()}
     </details>
