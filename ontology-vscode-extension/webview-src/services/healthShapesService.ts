@@ -82,3 +82,29 @@ export async function saveShapes(projectId: string, draft: boolean, previous: st
     throw toShapesError(error);
   }
 }
+
+export interface ShapeRuleSummary {
+  shape: string;
+  appliesTo: string | null;
+  path: string | null;
+  sentences: string[];
+  unsummarized: string[];
+  severity: "error" | "warning" | "info";
+  deactivated: boolean;
+  message: string | null;
+}
+
+export interface ShapeSummary {
+  status: "COMPLETE" | "FAILED" | "EMPTY" | "DISABLED";
+  reason: string | null;
+  rules: ShapeRuleSummary[];
+}
+
+export async function fetchShapeSummary(projectId: string, text: string): Promise<ShapeSummary> {
+  const response: any = await apiClient.post(`/api/ontology/${encodeURIComponent(projectId)}/health-shapes/summary`, { text });
+  const body = response?.data ?? response;
+  if (!body || typeof body.status !== "string" || !Array.isArray(body.rules)) {
+    throw new ShapesError("FAILED");
+  }
+  return body as ShapeSummary;
+}

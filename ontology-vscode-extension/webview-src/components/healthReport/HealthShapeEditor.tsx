@@ -2,6 +2,7 @@ import React, { useId, useState } from "react";
 import { useHealthShapes } from "../../hooks/useHealthShapes";
 import { SHAPES_MAX_CHARS, type ShapesErrorKind } from "../../services/healthShapesService";
 import { isDesktop } from "../../utils/desktop";
+import HealthShapeSummaryList from "./HealthShapeSummaryList";
 
 interface HealthShapeEditorProps {
   projectId: string;
@@ -97,6 +98,7 @@ export default function HealthShapeEditor({ projectId, draft, editable, onSaved,
     if (text !== null) {
       return (
         <div className="flex flex-col gap-2">
+          <HealthShapeSummaryList projectId={projectId} text={text} />
           <label htmlFor={fieldId} className="text-xs">Shape rules (Turtle)</label>
           <textarea
             id={fieldId}
@@ -133,6 +135,7 @@ export default function HealthShapeEditor({ projectId, draft, editable, onSaved,
             {!desktop && <button type="button" className={buttonClass} style={buttonStyle} onClick={onCheck}>Check again</button>}
           </div>
         )}
+        {current !== null && <HealthShapeSummaryList projectId={projectId} text={current} />}
         {current === null ? (
           <p className="m-0">No shape rules yet.</p>
         ) : (

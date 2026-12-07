@@ -54,6 +54,11 @@ const REASON_TEXT: Record<string, string> = {
   TOO_BIG: "Too big to check",
   CHECK_FAILED: "Failed",
   SAVED_GRAPH_SCOPE_UNVERIFIED: "Couldn't read this file's graphs",
+  SHAPES_LIMIT: "Shape rules exceed the size limit",
+  SHAPES_UNSUPPORTED: "Shape rules use a feature Health doesn't support",
+  SHACL_DATA_LIMIT: "Too big for shape rules",
+  SHACL_DATA_FORMAT: "Couldn't read this file for shape rules",
+  SHACL_DATA_UNAVAILABLE: "Couldn't read the ontology for shape rules",
   REPORT_FAILED: "Failed",
 };
 
@@ -151,4 +156,17 @@ export function shaclDetail(issue: HealthIssue): string | null {
     parts.push(`value: ${result.value}`);
   }
   return parts.join(" · ");
+}
+
+export function shapeSummaryNote(reason: string | null): string {
+  if (reason === "SHAPES_LIMIT") {
+    return "These rules are over the size limit, so they can't be summarised.";
+  }
+  if (reason === "SHAPES_UNSUPPORTED") {
+    return "These rules use a feature Health doesn't support, so they can't be summarised.";
+  }
+  if (reason === "SHAPES_INVALID") {
+    return "These rules could not be read, so they can't be summarised.";
+  }
+  return "Couldn't summarise these rules.";
 }
