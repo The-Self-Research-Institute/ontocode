@@ -36,6 +36,12 @@ public class HealthBatchController {
         return ResponseEntity.accepted().cacheControl(CacheControl.noStore()).body(progress);
     }
 
+    @GetMapping("/checks")
+    public ResponseEntity<?> checks(HttpServletRequest request) {
+        if (caller(request).isEmpty()) return refusal(request);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("checks", queue.availableChecks()));
+    }
+
     @GetMapping
     public ResponseEntity<?> progress(HttpServletRequest request) {
         var caller = caller(request);

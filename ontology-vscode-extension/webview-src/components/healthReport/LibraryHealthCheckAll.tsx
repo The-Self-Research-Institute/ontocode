@@ -1,18 +1,28 @@
-import React from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Activity, AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import { useHealthBatch } from "../../hooks/useHealthBatch";
 import { useHealthCheckChoice } from "../../hooks/useHealthCheckChoice";
-import { HEALTH_BATCH_MAX } from "../../services/healthBatchService";
+import { HEALTH_BATCH_MAX, healthBatchChecks } from "../../services/healthBatchService";
 import { batchProgressText, batchSettledCount } from "../../utils/healthBatchText";
 import HealthChecksList from "./HealthChecksList";
 
 const BUTTON = "flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-100 transition-colors whitespace-nowrap flex-shrink-0 disabled:cursor-not-allowed disabled:opacity-70";
 
 const NO_CHECKS: never[] = [];
+const PENDING = (code: string) => ({ code, status: "PENDING" as const, reason: null });
 
 export default function LibraryHealthCheckAll({ projectId, userId, fileIds }: { projectId: string; userId: string; fileIds: string[] }) {
   const { progress, active, error, start, stop } = useHealthBatch();
-  const choice = useHealthCheckChoice(userId, NO_CHECKS);
+  const [available, setAvailable] = useState<string[]>([]);
+  const checks = useMemo(() => available.map(PENDING), [available]);
+  const choice = useHealthCheckChoice(userId, checks);
+  useEffect(() => {
+    let live = true;
+    healthBatchChecks().then((codes) => live && setAvailable(codes)).catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
   const ids = fileIds.slice(0, HEALTH_BATCH_MAX).map((fileId) => `${projectId}--${fileId}`);
   const mine = progress !== null && progress.items.some((item) => ids.includes(item.projectId));
 

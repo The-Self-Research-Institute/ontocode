@@ -40,6 +40,12 @@ export async function startHealthBatch(projectIds: string[], checks?: string[] |
   return toProgress(await apiClient.post(ROUTE, checks ? { projectIds, checks } : { projectIds }));
 }
 
+export async function healthBatchChecks(): Promise<string[]> {
+  const raw: any = await apiClient.get(`${ROUTE}/checks`, { _cb: Date.now() });
+  const list = Array.isArray(raw?.checks) ? raw.checks : raw?.data?.checks;
+  return Array.isArray(list) ? list.filter((code: unknown): code is string => typeof code === "string") : [];
+}
+
 export async function healthBatchProgress(): Promise<HealthBatchProgress | null> {
   return toProgress(await apiClient.get(ROUTE, { _cb: Date.now() }));
 }
