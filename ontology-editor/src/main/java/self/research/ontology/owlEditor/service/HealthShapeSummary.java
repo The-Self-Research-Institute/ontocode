@@ -119,7 +119,7 @@ final class HealthShapeSummary {
     private static Rule propertyRule(Graph g, Node shape, String applies, boolean off) {
         List<Node> paths = objects(g, shape, "path");
         Parts parts = new Parts();
-        String path = paths.size() == 1 && paths.get(0).isURI() ? name(g, paths.get(0)) : null;
+        String path = paths.size() == 1 && paths.get(0).isURI() ? title(g, paths.get(0)) : null;
         if (path == null) {
             parts.unsummarized.add("sh:path");
             return rule(g, shape, applies, null, parts, off);
@@ -139,21 +139,21 @@ final class HealthShapeSummary {
         } else if (!severities.isEmpty()) {
             parts.unsummarized.add("sh:severity");
         }
-        return new Rule(name(g, shape), applies, path, List.copyOf(parts.sentences),
+        return new Rule(title(g, shape), applies, path, List.copyOf(parts.sentences),
                 List.copyOf(new TreeSet<>(parts.unsummarized)), severity, off, message(g, shape));
     }
 
     private static String appliesTo(Graph g, Node shape) {
         List<String> phrases = new ArrayList<>();
         for (Node n : objects(g, shape, "targetClass")) {
-            phrases.add("every " + name(g, n) + " (including its subclasses)");
+            phrases.add("every " + title(g, n) + " (including its subclasses)");
         }
         if (g.contains(shape, RDF_TYPE, NodeFactory.createURI(RDFS + "Class")) && shape.isURI()) {
-            phrases.add("every " + name(g, shape) + " (including its subclasses)");
+            phrases.add("every " + title(g, shape) + " (including its subclasses)");
         }
         for (Node n : objects(g, shape, "targetNode")) phrases.add("the item " + name(g, n));
-        for (Node n : objects(g, shape, "targetSubjectsOf")) phrases.add("anything that has a " + name(g, n) + " value");
-        for (Node n : objects(g, shape, "targetObjectsOf")) phrases.add("anything that is a " + name(g, n) + " value");
+        for (Node n : objects(g, shape, "targetSubjectsOf")) phrases.add("anything that has a " + title(g, n) + " value");
+        for (Node n : objects(g, shape, "targetObjectsOf")) phrases.add("anything that is a " + title(g, n) + " value");
         if (phrases.isEmpty()) return null;
         phrases.sort(Comparator.naturalOrder());
         String joined = String.join(" or ", phrases);
@@ -186,7 +186,7 @@ final class HealthShapeSummary {
                 case "datatype" -> single(objects, parts, "sh:datatype", node -> parts.sentences.add(
                         each + " must be " + datatype(node)));
                 case "class" -> single(objects, parts, "sh:class", node -> parts.sentences.add(
-                        each + " must be a " + name(g, node)));
+                        each + " must be a " + title(g, node)));
                 case "nodeKind" -> single(objects, parts, "sh:nodeKind", node -> {
                     String kind = node.isURI() && node.getURI().startsWith(SH) ? NODE_KINDS.get(node.getURI().substring(SH.length())) : null;
                     if (kind == null) parts.unsummarized.add("sh:nodeKind");
@@ -231,7 +231,7 @@ final class HealthShapeSummary {
         if (min != null && min == 0) min = null;
         if (min != null && max != null) {
             parts.sentences.add(min.equals(max) ? "must have exactly " + times(min, path)
-                    : "must have between " + min + " and " + max + " " + path + " values");
+                    : "must have between " + min + " and " + max + " values for " + path);
         } else if (min != null) {
             parts.sentences.add("must have at least " + times(min, path));
         } else if (max != null) {
@@ -240,7 +240,7 @@ final class HealthShapeSummary {
     }
 
     private static String times(int n, String path) {
-        return (n == 1 ? "one" : String.valueOf(n)) + " " + path + (n == 1 ? " value" : " values");
+        return n == 1 ? "one value for " + path : n + " values for " + path;
     }
 
     private static void negation(Graph g, List<Node> objects, String each, Parts parts) {
@@ -266,7 +266,7 @@ final class HealthShapeSummary {
         List<Node> inside = only.getValue();
         switch (only.getKey()) {
             case "class" -> {
-                if (inside.size() == 1) parts.sentences.add(each + " must not be a " + name(g, inside.get(0)));
+                if (inside.size() == 1) parts.sentences.add(each + " must not be a " + title(g, inside.get(0)));
                 else parts.unsummarized.add("sh:not");
             }
             case "hasValue" -> {
@@ -352,6 +352,26 @@ final class HealthShapeSummary {
             return labels.get(0);
         }
         return local(node.getURI());
+    }
+
+    private static String title(Graph g, Node node) {
+        if (!node.isURI()) return name(g, node);
+        boolean labelled = g.find(node, RDFS_LABEL, ANY).hasNext();
+        return labelled ? name(g, node) : readable(local(node.getURI()));
+    }
+
+    static String readable(String identifier) {
+        String spaced = identifier.replaceAll("(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ");
+        if (spaced.equals(identifier)) return identifier;
+        StringBuilder out = new StringBuilder();
+        String[] words = spaced.split(" ");
+        for (int i = 0; i < words.length; i++) {
+            String w = words[i];
+            boolean acronym = w.length() > 1 && w.equals(w.toUpperCase()) && w.chars().anyMatch(Character::isLetter);
+            if (i > 0) out.append(' ');
+            out.append(acronym || i == 0 ? w : Character.toLowerCase(w.charAt(0)) + w.substring(1));
+        }
+        return out.toString();
     }
 
     private static String local(String uri) {
