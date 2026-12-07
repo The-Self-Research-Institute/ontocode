@@ -47,6 +47,7 @@ function toUnits(issues: HealthIssue[]): Unit[] {
 const moreStyle: React.CSSProperties = { borderColor: "var(--border)", background: "var(--surface-1)", color: "var(--hr-link)" };
 
 export default function HealthFindingsList(props: HealthFindingsListProps) {
+  const [grouped, setGrouped] = React.useState(true);
   const { issues, groups, code, total, stale, settled, soFar, draftMode, compared, nextCursor, onShowMore, onCode, onOpenTarget, onAddLabel } = props;
   const active = code ? groups.find((group) => group.code === code) ?? null : null;
   const pressed = active?.code ?? null;
@@ -56,6 +57,7 @@ export default function HealthFindingsList(props: HealthFindingsListProps) {
       ...groups.map((group) => ({ code: group.code as string | null, label: `${issueName(group.code)} ${group.count}` }))]
     : [];
   const headed = !active && groups.length > 1;
+  const canGroup = toUnits(issues).some((unit) => unit.issues.length > 1);
 
   if (issues.length === 0 && chips.length === 0) {
     return null;
@@ -79,8 +81,19 @@ export default function HealthFindingsList(props: HealthFindingsListProps) {
           ))}
         </div>
       )}
+      {canGroup && (
+        <button
+          type="button"
+          aria-pressed={grouped}
+          onClick={() => setGrouped((value) => !value)}
+          className="shrink-0 self-start rounded-full border px-3 py-1 text-[13px] min-h-[44px] sm:min-h-0"
+          style={chipStyle(grouped)}
+        >
+          {grouped ? "Grouped by item" : "One card per finding"}
+        </button>
+      )}
       <ul className="health-findings m-0 p-0 list-none grid gap-2" aria-label="Findings">
-        {toUnits(issues).map((unit) => {
+        {(grouped ? toUnits(issues) : issues.map((one, at) => ({ issues: [one], start: at }))).map((unit) => {
           const issue = unit.issues[0];
           const index = unit.start;
           const group = headed && (index === 0 || issues[index - 1].code !== issue.code)

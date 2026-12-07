@@ -18,6 +18,15 @@ const PILL: Record<string, React.CSSProperties> = {
   INFO: { background: "var(--hr-info-bg)", color: "var(--hr-info-text)" },
 };
 
+const BAR: Record<string, string> = { ERROR: "var(--hr-err-text)", WARNING: "var(--hr-warn-text)", INFO: "var(--hr-info-text)" };
+
+export const statusChipStyle = (status: string): React.CSSProperties =>
+  status.startsWith("Fixed")
+    ? { background: "var(--hr-ok-bg)", color: "var(--hr-ok-text)" }
+    : status.startsWith("New")
+      ? { background: "var(--hr-info-bg)", color: "var(--hr-info-text)" }
+      : { background: "var(--surface-2, var(--surface-1))", color: "var(--text-secondary)" };
+
 const actionStyle: React.CSSProperties = {
   borderColor: "var(--border)",
   background: "var(--surface-1)",
@@ -61,7 +70,7 @@ export default function HealthFindingRow({ issue, dimmed, draftMode, group, onOp
   };
 
   return (
-    <li className="health-finding rounded-lg border px-3 py-2.5" style={{ opacity: dimmed ? 0.6 : 1 }}>
+    <li className="health-finding rounded-lg border px-3 py-2.5" style={{ opacity: dimmed ? 0.6 : 1, borderLeftWidth: 4, borderLeftColor: BAR[issue.severity] ?? BAR.INFO }}>
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-xs font-bold px-2 py-px rounded-full" style={PILL[issue.severity] ?? PILL.INFO}>
           {severityWord(issue.severity)}
@@ -70,9 +79,7 @@ export default function HealthFindingRow({ issue, dimmed, draftMode, group, onOp
           {issueName(issue.code)}
         </span>
         {group && (
-          <span className="text-xs font-semibold" style={{ color: "var(--text-secondary)" }}>
-            · {group}
-          </span>
+          <span className="rounded-full px-2 py-px text-xs font-semibold" style={statusChipStyle(group)}>{group}</span>
         )}
       </div>
       <div className="mt-1.5 font-semibold" style={{ color: "var(--text-primary)", overflowWrap: "anywhere" }}>

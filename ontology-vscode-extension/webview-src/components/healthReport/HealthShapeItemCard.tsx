@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import type { HealthIssue, HealthNavigationTarget } from "../../services/healthReportTypes";
+import { statusChipStyle } from "./HealthFindingRow";
 import { issueTitle, openLabel, severityWord, shaclCheckWord, shaclDetail } from "../../utils/healthReportLabels";
 
 interface HealthShapeItemCardProps {
@@ -21,6 +22,7 @@ export default function HealthShapeItemCard({ issues, dimmed, statusOf, onOpenTa
   const [state, setState] = useState<"idle" | "opening" | "unavailable">("idle");
   const first = issues[0];
   const title = issueTitle(first);
+  const bar = issues.some((issue) => issue.severity === "ERROR") ? "var(--hr-err-text)" : issues.some((issue) => issue.severity === "WARNING") ? "var(--hr-warn-text)" : "var(--hr-info-text)";
   const allFixed = issues.every((issue) => statusOf(issue)?.startsWith("Fixed"));
 
   const open = async () => {
@@ -36,7 +38,7 @@ export default function HealthShapeItemCard({ issues, dimmed, statusOf, onOpenTa
   };
 
   return (
-    <li className="health-finding rounded-lg border px-3 py-2.5" style={{ opacity: dimmed || allFixed ? 0.6 : 1 }}>
+    <li className="health-finding col-span-full rounded-lg border px-3 py-2.5" style={{ opacity: dimmed || allFixed ? 0.6 : 1, borderLeftWidth: 4, borderLeftColor: allFixed ? "var(--hr-ok-text)" : bar }}>
       <div className="font-semibold" style={{ color: "var(--text-primary)", overflowWrap: "anywhere" }}>
         {title.name}{" "}
         <span className="font-normal text-xs" style={{ color: "var(--text-tertiary)" }}>{title.kind}</span>
@@ -54,7 +56,7 @@ export default function HealthShapeItemCard({ issues, dimmed, statusOf, onOpenTa
                   {severityWord(issue.severity)}
                 </span>
                 {check && <span className="text-xs font-medium" style={{ color: "var(--hr-warn-text)" }}>{check}</span>}
-                {status && <span className="text-xs font-semibold" style={{ color: "var(--text-secondary)" }}>· {status}</span>}
+                {status && <span className="rounded-full px-2 py-px text-xs font-semibold" style={statusChipStyle(status)}>{status}</span>}
               </div>
               <div className="mt-0.5 text-[13px]" style={{ color: "var(--text-secondary)", overflowWrap: "anywhere" }}>{issue.message}</div>
               {detail && <div className="mt-0.5 text-xs" style={{ color: "var(--text-tertiary)", overflowWrap: "anywhere" }}>{detail}</div>}

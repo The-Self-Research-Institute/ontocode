@@ -54,10 +54,10 @@ export default function HealthReportHeader(props: HealthReportHeaderProps) {
           <button type="button" onClick={onClose} aria-label="Back to workspace"
             className="health-report-action flex items-center gap-1 rounded-md min-h-[44px] px-2">
             <ArrowLeft size={16} aria-hidden="true" />
-            Back
+            <span className="hidden min-[380px]:inline">Back</span>
           </button>
         )}
-        <div className="grow">
+        <div className="grow basis-0 min-w-[7rem]">
           <h2 id="health-report-title" ref={headingRef} tabIndex={-1} className="m-0 text-base font-semibold outline-none">
             Health report
           </h2>

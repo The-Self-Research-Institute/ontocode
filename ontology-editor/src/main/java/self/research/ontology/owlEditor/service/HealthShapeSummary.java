@@ -152,8 +152,8 @@ final class HealthShapeSummary {
             phrases.add("every " + title(g, shape) + " (including its subclasses)");
         }
         for (Node n : objects(g, shape, "targetNode")) phrases.add("the item " + name(g, n));
-        for (Node n : objects(g, shape, "targetSubjectsOf")) phrases.add("anything that has a " + title(g, n) + " value");
-        for (Node n : objects(g, shape, "targetObjectsOf")) phrases.add("anything that is a " + title(g, n) + " value");
+        for (Node n : objects(g, shape, "targetSubjectsOf")) phrases.add("anything that has a " + valueOf(title(g, n)));
+        for (Node n : objects(g, shape, "targetObjectsOf")) phrases.add("anything that is a " + valueOf(title(g, n)));
         if (phrases.isEmpty()) return null;
         phrases.sort(Comparator.naturalOrder());
         String joined = String.join(" or ", phrases);
@@ -166,7 +166,7 @@ final class HealthShapeSummary {
             String p = t.getPredicate().getURI();
             if (p.startsWith(SH)) values.computeIfAbsent(p.substring(SH.length()), k -> new ArrayList<>()).add(t.getObject());
         });
-        String each = path == null ? "it" : "each " + path + " value";
+        String each = path == null ? "it" : "each " + valueOf(path);
         counts(values, path, parts);
         for (Map.Entry<String, List<Node>> entry : values.entrySet()) {
             String key = entry.getKey();
@@ -180,7 +180,7 @@ final class HealthShapeSummary {
                 case "hasValue" -> {
                     for (String value : sorted(g, objects)) {
                         parts.sentences.add(path == null ? "it must be " + value
-                                : "at least one " + path + " value must be " + value);
+                                : "at least one " + valueOf(path) + " must be " + value);
                     }
                 }
                 case "datatype" -> single(objects, parts, "sh:datatype", node -> parts.sentences.add(
@@ -358,6 +358,10 @@ final class HealthShapeSummary {
         if (!node.isURI()) return name(g, node);
         boolean labelled = g.find(node, RDFS_LABEL, ANY).hasNext();
         return labelled ? name(g, node) : readable(local(node.getURI()));
+    }
+
+    private static String valueOf(String name) {
+        return name.endsWith(" value") || name.equals("value") ? name : name + " value";
     }
 
     static String readable(String identifier) {
