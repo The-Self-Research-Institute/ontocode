@@ -105,3 +105,51 @@ describe("findings list in the panel", () => {
     expect(moreButton()).toBeUndefined();
   });
 });
+
+describe("shape-rule findings of one item", () => {
+  const shape = (id: string, iri: string, label: string, constraint: string, severity: "ERROR" | "WARNING" = "ERROR") =>
+    issue(id, {
+      code: "SHACL_RESULT",
+      severity,
+      message: `message ${id}`,
+      navigationTarget: { type: "ENTITY", entityIri: iri, entityType: "INDIVIDUAL", entityLabel: label },
+      shacl: { shapeIri: "http://ex.org/s#S", shapeLabel: null, path: "http://ex.org/hasUnit", value: null, constraint },
+    });
+  const SHAPE_GROUP = [{ code: "SHACL_RESULT", severity: "ERROR" as const, count: 4, items: 3 }, { code: "ISOLATED_CLASS", severity: "INFO" as const, count: 1 }];
+
+  it("shows one card per item with a line per problem, and keeps single findings as they are", async () => {
+    await openWith(page({
+      totalIssues: 4,
+      groups: SHAPE_GROUP,
+      issues: [
+        shape("a1", "http://ex.org/a", "Alpha", "MinCountConstraintComponent"),
+        shape("a2", "http://ex.org/a", "Alpha", "DatatypeConstraintComponent", "WARNING"),
+        shape("b1", "http://ex.org/b", "Beta", "InConstraintComponent"),
+        shape("c1", "http://ex.org/c", "Gamma", "InConstraintComponent"),
+      ],
+    }));
+    const list = dialog().querySelector("[aria-label='Findings']")!;
+    const cards = Array.from(list.querySelectorAll(":scope > li.health-finding"));
+    expect(cards).toHaveLength(3);
+    expect(cards[0].textContent).toContain("Alpha");
+    expect(cards[0].textContent).toContain("2 problems");
+    expect(cards[0].textContent).toContain("Missing value");
+    expect(cards[0].textContent).toContain("Wrong type");
+    expect(cards[0].querySelectorAll("button")).toHaveLength(1);
+    expect(cards[1].textContent).not.toContain("problems");
+    expect(headings()[0]).toContain("3 items");
+  });
+
+  it("does not merge two items that only share a label", async () => {
+    await openWith(page({
+      totalIssues: 2,
+      groups: [{ code: "SHACL_RESULT", severity: "ERROR" as const, count: 2, items: 2 }],
+      issues: [
+        shape("x1", "http://ex.org/x", "Same", "InConstraintComponent"),
+        shape("y1", "http://ex.org/y", "Same", "InConstraintComponent"),
+      ],
+    }));
+    expect(dialog().querySelectorAll("[aria-label='Findings'] > li.health-finding")).toHaveLength(2);
+    expect(dialog().querySelector("[aria-label='Findings']")!.textContent).not.toContain("2 problems");
+  });
+});

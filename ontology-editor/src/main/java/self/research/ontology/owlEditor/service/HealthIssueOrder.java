@@ -10,29 +10,70 @@ import java.util.List;
 import java.util.Map;
 
 public final class HealthIssueOrder {
-    public record Group(String code, Severity severity, int count) {}
+    static final String SHAPE_CODE = "SHACL_RESULT";
+
+    public record Group(String code, Severity severity, int count, Integer items) {
+        public Group(String code, Severity severity, int count) {
+            this(code, severity, count, null);
+        }
+    }
 
     private HealthIssueOrder() {}
 
-    private record Named(Issue issue, String name, Severity worst) {}
+    private record Named(Issue issue, String name, Severity worst, String item, Severity rank) {}
 
     static List<Issue> sort(List<Issue> issues) {
         Map<String, Severity> worst = worstByCode(issues);
-        return issues.stream().map(issue -> new Named(issue, name(issue), worst.get(issue.code())))
+        Map<String, Severity> worstByItem = new HashMap<>();
+        for (Issue issue : issues) {
+            String item = itemKey(issue);
+            if (item != null) worstByItem.merge(item, issue.severity(), (x, y) -> x.compareTo(y) <= 0 ? x : y);
+        }
+        return issues.stream().map(issue -> {
+                    String item = itemKey(issue);
+                    return new Named(issue, name(issue), worst.get(issue.code()), item,
+                            item == null ? issue.severity() : worstByItem.get(item));
+                })
                 .sorted(Comparator.comparing(Named::worst)
                         .thenComparing(named -> named.issue().code())
-                        .thenComparing(named -> named.issue().severity())
+                        .thenComparing(Named::rank)
                         .thenComparing(Named::name, HealthIssueOrder::compareNames)
+                        .thenComparing(Named::item, Comparator.nullsFirst(Comparator.naturalOrder()))
+                        .thenComparing(named -> named.issue().severity())
                         .thenComparing(named -> named.issue().id()))
                 .map(Named::issue).toList();
+    }
+
+    static String itemKey(Issue issue) {
+        if (!SHAPE_CODE.equals(issue.code())) return null;
+        Target target = issue.navigationTarget();
+        return target == null || target.entityIri() == null ? null : SHAPE_CODE + "|" + target.entityIri();
+    }
+
+    static boolean sameItem(Issue left, Issue right) {
+        String key = itemKey(left);
+        return key != null && key.equals(itemKey(right));
     }
 
     static List<Group> groups(List<Issue> issues) {
         Map<String, Severity> worst = worstByCode(issues);
         Map<String, Integer> counts = new HashMap<>();
         issues.forEach(issue -> counts.merge(issue.code(), 1, Integer::sum));
-        return counts.entrySet().stream().map(entry -> new Group(entry.getKey(), worst.get(entry.getKey()), entry.getValue()))
+        return counts.entrySet().stream().map(entry -> new Group(entry.getKey(), worst.get(entry.getKey()), entry.getValue(),
+                        SHAPE_CODE.equals(entry.getKey()) ? shapeItems(issues) : null))
                 .sorted(Comparator.comparing(Group::severity).thenComparing(Group::code)).toList();
+    }
+
+    private static int shapeItems(List<Issue> issues) {
+        java.util.Set<String> keyed = new java.util.HashSet<>();
+        int unkeyed = 0;
+        for (Issue issue : issues) {
+            if (!SHAPE_CODE.equals(issue.code())) continue;
+            String key = itemKey(issue);
+            if (key == null) unkeyed++;
+            else keyed.add(key);
+        }
+        return keyed.size() + unkeyed;
     }
 
     static String name(Issue issue) {

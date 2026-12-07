@@ -3,6 +3,7 @@ import type { HealthGroup, HealthIssue, HealthNavigationTarget } from "../../ser
 import { groupLabel, type HealthComparison } from "../../utils/healthReportCompare";
 import { issueName } from "../../utils/healthReportLabels";
 import HealthFindingRow from "./HealthFindingRow";
+import HealthShapeItemCard from "./HealthShapeItemCard";
 import { chipStyle } from "./HealthReportHeader";
 
 interface HealthFindingsListProps {
@@ -20,6 +21,27 @@ interface HealthFindingsListProps {
   onCode: (code: string | null) => void;
   onOpenTarget?: (target: HealthNavigationTarget) => Promise<boolean>;
   onAddLabel?: (issue: HealthIssue, label: string, language: string) => Promise<void>;
+}
+
+const SHAPE_CODE = "SHACL_RESULT";
+
+const itemOf = (issue: HealthIssue): string | null =>
+  issue.code === SHAPE_CODE && issue.navigationTarget?.type === "ENTITY" ? issue.navigationTarget.entityIri : null;
+
+type Unit = { issues: HealthIssue[]; start: number };
+
+function toUnits(issues: HealthIssue[]): Unit[] {
+  const units: Unit[] = [];
+  issues.forEach((issue, index) => {
+    const last = units[units.length - 1];
+    const item = itemOf(issue);
+    if (last && item !== null && itemOf(last.issues[0]) === item) {
+      last.issues.push(issue);
+    } else {
+      units.push({ issues: [issue], start: index });
+    }
+  });
+  return units;
 }
 
 const moreStyle: React.CSSProperties = { borderColor: "var(--border)", background: "var(--surface-1)", color: "var(--hr-link)" };
@@ -58,7 +80,9 @@ export default function HealthFindingsList(props: HealthFindingsListProps) {
         </div>
       )}
       <ul className="health-findings m-0 p-0 list-none grid gap-2" aria-label="Findings">
-        {issues.map((issue, index) => {
+        {toUnits(issues).map((unit) => {
+          const issue = unit.issues[0];
+          const index = unit.start;
           const group = headed && (index === 0 || issues[index - 1].code !== issue.code)
             ? groups.find((item) => item.code === issue.code)
             : undefined;
@@ -67,16 +91,26 @@ export default function HealthFindingsList(props: HealthFindingsListProps) {
               {group && (
                 <li role="presentation" className="col-span-full mt-1 text-xs font-semibold" style={{ color: "var(--text-secondary)" }}>
                   {issueName(group.code)} · {group.count}
+                  {typeof group.items === "number" && group.items < group.count ? ` · ${group.items} items` : ""}
                 </li>
               )}
-              <HealthFindingRow
-                issue={issue}
-                dimmed={stale}
-                draftMode={draftMode}
-                group={groupLabel(compared, issue)}
-                onOpenTarget={onOpenTarget}
-                onAddLabel={onAddLabel}
-              />
+              {unit.issues.length > 1 ? (
+                <HealthShapeItemCard
+                  issues={unit.issues}
+                  dimmed={stale}
+                  statusOf={(item) => groupLabel(compared, item)}
+                  onOpenTarget={onOpenTarget}
+                />
+              ) : (
+                <HealthFindingRow
+                  issue={issue}
+                  dimmed={stale}
+                  draftMode={draftMode}
+                  group={groupLabel(compared, issue)}
+                  onOpenTarget={onOpenTarget}
+                  onAddLabel={onAddLabel}
+                />
+              )}
             </React.Fragment>
           );
         })}

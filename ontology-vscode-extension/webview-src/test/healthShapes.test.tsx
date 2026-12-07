@@ -50,7 +50,8 @@ function annotationsSequence(...responses: unknown[]) {
 let root: Root;
 let host: HTMLDivElement;
 const wait = (ms = 0) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
-const dialog = () => document.querySelector<HTMLElement>("#health-report-panel")!;
+const panel = () => document.querySelector<HTMLElement>("#health-report-panel")!;
+const dialog = () => document.querySelector<HTMLElement>("[role=\"dialog\"][aria-label^=\"Shape rules\"]") ?? panel();
 const byText = (el: ParentNode, text: string) => Array.from(el.querySelectorAll("button")).find((b) => b.textContent?.includes(text));
 const setText = (area: HTMLTextAreaElement, value: string) => {
   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, value);
@@ -64,8 +65,8 @@ async function openShapes(props: Partial<React.ComponentProps<typeof HealthRepor
   await wait();
   await act(async () => host.querySelector<HTMLButtonElement>("button[aria-haspopup='dialog']")!.click());
   await wait();
-  const summary = Array.from(dialog().querySelectorAll("summary")).find((s) => s.textContent?.startsWith("Shape rules"))!;
-  await act(async () => summary.click());
+  const opener = Array.from(panel().querySelectorAll("button")).find((b) => b.textContent?.includes("rules") && b.getAttribute("aria-haspopup") === "dialog")!;
+  await act(async () => opener.click());
   await wait();
 }
 
@@ -216,24 +217,27 @@ describe("shape rules in the Health panel", () => {
     expect(byText(dialog(), "Edit shape rules")).toBeUndefined();
   });
 
-  it("tells people the Shape rules row opens, and whether they can edit", async () => {
+  it("opens the shape rules in their own dialog and closes it with Escape", async () => {
     annotationsSequence(shapes(OLD));
     await openShapes();
-    const row = Array.from(dialog().querySelectorAll("summary")).find((s) => s.textContent?.startsWith("Shape rules"))!;
-    expect(row.textContent).toContain("click to hide");
-    await act(async () => row.click());
-    await wait();
-    expect(row.textContent).toContain("click to view or edit");
+    expect(document.querySelector("[role=\"dialog\"][aria-label=\"Shape rules\"]")).not.toBeNull();
+    await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    expect(document.querySelector("[role=\"dialog\"][aria-label=\"Shape rules\"]")).toBeNull();
+    expect(panel()).not.toBeNull();
   });
 
-  it("says click to view when the person cannot edit", async () => {
+  it("offers View and edit to people who can edit and View only to those who cannot", async () => {
+    annotationsSequence(shapes(OLD));
+    await openShapes();
+    await act(async () => document.querySelector<HTMLButtonElement>("button[aria-label=\"Close shape rules\"]")!.click());
+    expect(byText(panel(), "View and edit rules")).toBeDefined();
+    act(() => root.unmount());
+    root = createRoot(host);
     annotationsSequence(shapes(OLD));
     await openShapes({ canEdit: false });
-    const row = Array.from(dialog().querySelectorAll("summary")).find((s) => s.textContent?.startsWith("Shape rules"))!;
-    await act(async () => row.click());
-    await wait();
-    expect(row.textContent).toContain("click to view");
-    expect(row.textContent).not.toContain("edit");
+    await act(async () => document.querySelector<HTMLButtonElement>("button[aria-label=\"Close shape rules\"]")!.click());
+    expect(byText(panel(), "View rules")).toBeDefined();
+    expect(byText(panel(), "View and edit rules")).toBeUndefined();
   });
 
   it("offers Add when there are no rules and blocks text over the limit", async () => {

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import type { HealthIssue, HealthNavigationTarget } from "../../services/healthReportTypes";
-import { issueName, issueTitle, openLabel, severityWord, shaclDetail } from "../../utils/healthReportLabels";
+import { issueName, issueTitle, openLabel, severityWord, shaclCheckWord, shaclDetail } from "../../utils/healthReportLabels";
 import HealthLabelFix from "./HealthLabelFix";
 
 interface HealthFindingRowProps {
@@ -34,6 +34,7 @@ export default function HealthFindingRow({ issue, dimmed, draftMode, group, onOp
   const title = issueTitle(issue);
   const target = issue.navigationTarget;
   const detail = shaclDetail(issue);
+  const checkWord = shaclCheckWord(issue);
   const showFix = !!onAddLabel && !dimmed && !fixed && canFixIssue(issue);
   const inUnsavedCopy = !fixed && issue.fixUnavailableReason === "LABEL_IN_UNSAVED_COPY";
 
@@ -83,6 +84,11 @@ export default function HealthFindingRow({ issue, dimmed, draftMode, group, onOp
       <div className="mt-0.5 text-[13px]" style={{ color: "var(--text-secondary)", overflowWrap: "anywhere" }}>
         {issue.message}
       </div>
+      {checkWord && (
+        <div className="mt-1 text-xs font-medium" style={{ color: "var(--hr-warn-text)" }}>
+          Check failed: {checkWord}
+        </div>
+      )}
       {detail && (
         <div className="mt-0.5 text-xs" style={{ color: "var(--text-tertiary)", overflowWrap: "anywhere" }}>
           {detail}

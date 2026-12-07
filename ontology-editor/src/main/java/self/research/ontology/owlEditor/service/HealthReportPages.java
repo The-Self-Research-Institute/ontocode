@@ -8,6 +8,7 @@ import java.util.regex.Pattern;
 import self.research.ontology.owlEditor.service.HealthReportService.*;
 
 final class HealthReportPages {
+    static final int MAX_ITEM_EXTRA = 20;
     private static final Pattern CODE = Pattern.compile("[A-Z][A-Z0-9_]{0,39}");
 
     private HealthReportPages() {}
@@ -36,6 +37,8 @@ final class HealthReportPages {
         String filter = severity + ":" + code;
         int from = offset(cursor, run.id, filter, filtered.size());
         int to = Math.min(from + limit, filtered.size());
+        int stop = Math.min(to + MAX_ITEM_EXTRA, filtered.size());
+        while (to > from && to < stop && HealthIssueOrder.sameItem(filtered.get(to - 1), filtered.get(to))) to++;
         String next = to < filtered.size() ? cursor(run.id, filter, to) : null;
         List<String> reasons = result.checks().stream().map(CheckResult::reason)
                 .filter(java.util.Objects::nonNull).distinct().toList();

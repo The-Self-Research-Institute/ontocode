@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { summaryText } from "../components/healthReport/LibraryHealthBadge";
 import { suggestLabel, isValidLanguageTag } from "../utils/healthLabelSuggestion";
 import { compareReports, comparisonSummary, groupLabel } from "../utils/healthReportCompare";
-import { checkStatusText, isSettledCheck, severityWord, shaclDetail } from "../utils/healthReportLabels";
+import { checkStatusText, isSettledCheck, severityWord, shaclCheckWord, shaclDetail } from "../utils/healthReportLabels";
 import { buttonLabel, buttonTone, pageToView } from "../utils/healthReportState";
 import { canFixIssue } from "../components/healthReport/HealthFindingRow";
 import { healthMessage } from "../components/healthReport/HealthStatusMessage";
@@ -69,6 +69,15 @@ describe("shape rules and errors", () => {
   it("describes the shape, property and value", () => {
     expect(shaclDetail(shapeIssue)).toBe("Shape: PersonShape · property: name · value: 42");
     expect(shaclDetail(issue("plain"))).toBeNull();
+  });
+
+  it("says in plain words which check failed", () => {
+    expect(shaclCheckWord(shapeIssue)).toBe("Wrong type");
+    const missing = issue("m", { shacl: { shapeIri: "http://ex.org/s#A", shapeLabel: null, path: null, value: null, constraint: "MinCountConstraintComponent" } });
+    expect(shaclCheckWord(missing)).toBe("Missing value");
+    const unknown = issue("u", { shacl: { shapeIri: "http://ex.org/s#A", shapeLabel: null, path: null, value: null, constraint: "Constraint" } });
+    expect(shaclCheckWord(unknown)).toBeNull();
+    expect(shaclCheckWord(issue("plain"))).toBeNull();
   });
 
   it("counts errors and uses the error tone", () => {

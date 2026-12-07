@@ -1,8 +1,9 @@
-import React, { useId, useState } from "react";
+import React, { useCallback, useId, useState } from "react";
 import { useHealthShapes } from "../../hooks/useHealthShapes";
 import { SHAPES_MAX_CHARS, type ShapesErrorKind } from "../../services/healthShapesService";
 import { isDesktop } from "../../utils/desktop";
 import HealthShapeSummaryList from "./HealthShapeSummaryList";
+import ShapeRulesDialog from "./ShapeRulesDialog";
 
 interface HealthShapeEditorProps {
   projectId: string;
@@ -35,6 +36,7 @@ const LOAD_MESSAGES: Record<ShapesErrorKind, string> = {
 export default function HealthShapeEditor({ projectId, draft, editable, onSaved, onCheck }: HealthShapeEditorProps) {
   const desktop = isDesktop();
   const [open, setOpen] = useState(false);
+  const closeDialog = useCallback(() => setOpen(false), []);
   const { load, reload, save } = useHealthShapes(projectId, draft, open);
   const [text, setText] = useState<string | null>(null);
   const [base, setBase] = useState<string | null>(null);
@@ -97,33 +99,35 @@ export default function HealthShapeEditor({ projectId, draft, editable, onSaved,
     }
     if (text !== null) {
       return (
-        <div className="flex flex-col gap-2">
-          <HealthShapeSummaryList projectId={projectId} text={text} />
-          <label htmlFor={fieldId} className="text-xs">Shape rules (Turtle)</label>
-          <textarea
-            id={fieldId}
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            spellCheck={false}
-            rows={12}
-            className="w-full rounded-md border px-2 py-1.5 font-mono text-xs"
-            style={{ borderColor: tooLong ? "var(--error)" : "var(--border)", background: "var(--surface-1)", color: "var(--text-primary)" }}
-          />
-          <div className="text-xs" style={{ color: tooLong ? "var(--hr-err-text)" : "var(--text-tertiary)" }}>
-            {text.length.toLocaleString()} of {SHAPES_MAX_CHARS.toLocaleString()} characters
-            {tooLong ? ". Shorten the rules before saving." : ""}
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="flex min-w-0 flex-col gap-2">
+            <label htmlFor={fieldId} className="text-xs">Shape rules (Turtle)</label>
+            <textarea
+              id={fieldId}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              spellCheck={false}
+              rows={18}
+              className="w-full rounded-md border px-2 py-1.5 font-mono text-xs"
+              style={{ borderColor: tooLong ? "var(--error)" : "var(--border)", background: "var(--surface-1)", color: "var(--text-primary)" }}
+            />
+            <div className="text-xs" style={{ color: tooLong ? "var(--hr-err-text)" : "var(--text-tertiary)" }}>
+              {text.length.toLocaleString()} of {SHAPES_MAX_CHARS.toLocaleString()} characters
+              {tooLong ? ". Shorten the rules before saving." : ""}
+            </div>
+            {error && <p className="m-0" role="alert" style={{ color: "var(--hr-err-text)" }}>{SHAPE_MESSAGES[error]}</p>}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={buttonClass} style={primaryStyle} disabled={saving || tooLong || !text.trim()} onClick={() => void submit()}>
+                {saving ? "Saving…" : "Save shape rules"}
+              </button>
+              {error === "STALE" ? (
+                <button type="button" className={buttonClass} style={buttonStyle} onClick={reloadAfterStale}>Reload</button>
+              ) : (
+                <button type="button" className={buttonClass} style={buttonStyle} disabled={saving} onClick={() => setText(null)}>Cancel</button>
+              )}
+            </div>
           </div>
-          {error && <p className="m-0" role="alert" style={{ color: "var(--hr-err-text)" }}>{SHAPE_MESSAGES[error]}</p>}
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={buttonClass} style={primaryStyle} disabled={saving || tooLong || !text.trim()} onClick={() => void submit()}>
-              {saving ? "Saving…" : "Save shape rules"}
-            </button>
-            {error === "STALE" ? (
-              <button type="button" className={buttonClass} style={buttonStyle} onClick={reloadAfterStale}>Reload</button>
-            ) : (
-              <button type="button" className={buttonClass} style={buttonStyle} disabled={saving} onClick={() => setText(null)}>Cancel</button>
-            )}
-          </div>
+          <div className="min-w-0"><HealthShapeSummaryList projectId={projectId} text={text} /></div>
         </div>
       );
     }
@@ -139,7 +143,10 @@ export default function HealthShapeEditor({ projectId, draft, editable, onSaved,
         {current === null ? (
           <p className="m-0">No shape rules yet.</p>
         ) : (
-          <pre className="m-0 max-h-48 overflow-auto rounded-md border px-2 py-1.5 font-mono text-xs whitespace-pre-wrap" style={{ borderColor: "var(--border)" }}>{current}</pre>
+          <details>
+            <summary className="cursor-pointer text-xs">Rule text (Turtle)</summary>
+            <pre className="m-0 mt-1 max-h-72 overflow-auto rounded-md border px-2 py-1.5 font-mono text-xs whitespace-pre-wrap" style={{ borderColor: "var(--border)" }}>{current}</pre>
+          </details>
         )}
         {editable && (
           <div>
@@ -152,18 +159,15 @@ export default function HealthShapeEditor({ projectId, draft, editable, onSaved,
     );
   };
 
+  const title = `Shape rules${draft ? " in my draft" : ""}`;
   return (
-    <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)} className="text-[13px]" style={{ color: "var(--text-secondary)" }}>
-      <summary
-        className="cursor-pointer min-h-[44px] sm:min-h-[32px] flex flex-wrap items-center gap-x-2 rounded-md border px-2"
-        style={{ color: "var(--text-primary)", borderColor: "var(--border)" }}
-      >
-        <span className="font-medium">Shape rules{draft ? " in my draft" : ""}</span>
-        <span className="text-xs" style={{ color: "var(--text-tertiary)" }}>
-          {open ? "click to hide" : editable ? "click to view or edit" : "click to view"}
-        </span>
-      </summary>
-      {open && body()}
-    </details>
+    <div className="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-[13px]" style={{ borderColor: "var(--border)", color: "var(--text-secondary)" }}>
+      <span className="font-medium" style={{ color: "var(--text-primary)" }}>{title}</span>
+      <span className="text-xs" style={{ color: "var(--text-tertiary)" }}>the checks your data must pass</span>
+      <button type="button" className={`${buttonClass} ml-auto`} style={buttonStyle} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        {editable ? "View and edit rules" : "View rules"}
+      </button>
+      {open && <ShapeRulesDialog title={title} onClose={closeDialog}><div>{body()}</div></ShapeRulesDialog>}
+    </div>
   );
 }

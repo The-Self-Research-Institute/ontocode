@@ -143,6 +143,30 @@ export function severityWord(severity: HealthSeverity, count = 1): string {
   return "Info";
 }
 
+const SHACL_CHECK_WORDS: Record<string, string> = {
+  MinCountConstraintComponent: "Missing value",
+  MaxCountConstraintComponent: "Too many values",
+  DatatypeConstraintComponent: "Wrong type",
+  InConstraintComponent: "Not one of the allowed values",
+  ClassConstraintComponent: "Not the right kind of item",
+  NotConstraintComponent: "Not allowed here",
+  HasValueConstraintComponent: "Required value missing",
+  NodeKindConstraintComponent: "Wrong kind of value",
+  MinLengthConstraintComponent: "Too short",
+  MaxLengthConstraintComponent: "Too long",
+  MinInclusiveConstraintComponent: "Number too small",
+  MaxInclusiveConstraintComponent: "Number too large",
+  MinExclusiveConstraintComponent: "Number too small",
+  MaxExclusiveConstraintComponent: "Number too large",
+  UniqueLangConstraintComponent: "Two values in the same language",
+  LanguageInConstraintComponent: "Language not allowed",
+};
+
+export function shaclCheckWord(issue: HealthIssue): string | null {
+  const constraint = issue.shacl?.constraint;
+  return constraint ? SHACL_CHECK_WORDS[constraint] ?? null : null;
+}
+
 export function shaclDetail(issue: HealthIssue): string | null {
   const result = issue.shacl;
   if (!result) {
