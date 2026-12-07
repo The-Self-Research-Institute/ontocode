@@ -53,7 +53,7 @@ const ProjectDashboard: React.FC<ProjectDashboardProps> = ({
   const closeConfirm = () => setConfirmModal(null);
 
   const team = useWorkspaceTeam(user, refreshPermissions);
-  const { teamMembers, workspaceOwnerId, workspaceDisplayName, setWorkspaceDisplayName } = team;
+  const { teamMembers, workspaceOwnerId, workspaceDisplayName, setWorkspaceDisplayName, workspaceBilling } = team;
 
   const clearCacheAndLogout = () => {
     clearSessionCache();
@@ -178,6 +178,7 @@ const ProjectDashboard: React.FC<ProjectDashboardProps> = ({
         currentWorkspaceName={currentWorkspaceName}
         appVersion={appVersion}
         subscription={subscription}
+        billing={workspaceBilling}
         isWorkspaceOwner={isWorkspaceOwner}
         canCreateProjects={perms.canCreateProjects}
         switchWorkspace={switchWorkspace}

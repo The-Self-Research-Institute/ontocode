@@ -36,7 +36,7 @@ export const AppVersionBadge: React.FC<AppVersionBadgeProps> = ({
 
   return (
     <span
-      className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[11px] font-medium tabular-nums ${styles} ${className}`.trim()}
+      className={`inline-flex shrink-0 items-center whitespace-nowrap px-2.5 h-7 rounded-full border text-[11px] font-medium tabular-nums ${styles} ${className}`.trim()}
       title={`${edition} v${version}`}
     >
       {edition} v{version}

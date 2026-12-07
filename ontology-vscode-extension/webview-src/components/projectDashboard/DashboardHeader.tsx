@@ -15,6 +15,7 @@ import { isDesktop } from "../../utils/desktop";
 import { openFeedbackPage } from "../../utils/feedback";
 import { OntoCodeLogo } from "../OntoCodeLogo";
 import { AppVersionBadge } from "../AppVersionBadge";
+import type { WorkspaceBilling } from "../../utils/workspacePlanBadge";
 import type { AuthUser, SubscriptionInfo } from "../../utils/projectDashboardTypes";
 import WorkspacePlanControls from "./WorkspacePlanControls";
 
@@ -23,6 +24,7 @@ interface DashboardHeaderProps {
   currentWorkspaceName: string;
   appVersion: string;
   subscription: SubscriptionInfo;
+  billing?: WorkspaceBilling | null;
   isWorkspaceOwner: boolean;
   canCreateProjects: boolean;
   switchWorkspace: () => void;
@@ -42,6 +44,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   currentWorkspaceName,
   appVersion,
   subscription,
+  billing,
   isWorkspaceOwner,
   canCreateProjects,
   switchWorkspace,
@@ -93,6 +96,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           {notifications}
           <WorkspacePlanControls
             subscription={subscription}
+            billing={billing}
             isWorkspaceOwner={isWorkspaceOwner}
             onShowPlanDetails={onShowPlanDetails}
             onOpenSubscriptionPlans={onOpenSubscriptionPlans}
