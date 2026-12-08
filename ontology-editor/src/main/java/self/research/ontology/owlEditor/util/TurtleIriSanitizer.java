@@ -1,5 +1,6 @@
 package self.research.ontology.owlEditor.util;
 
+import org.eclipse.rdf4j.rio.RDFFormat;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -12,8 +13,17 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 public final class TurtleIriSanitizer {
+    private static final Pattern XML_START = Pattern.compile(
+            "^(<\\?xml|<!doctype|<!--|<([\\w.-]+:)?rdf[\\s>]|<ontology[\\s>])", Pattern.CASE_INSENSITIVE);
+
+    private static final Pattern EXPLICIT_TURTLE_XML_START = Pattern.compile(
+            "^(<\\?xml|<!doctype|<!--|<[\\w.-]+:rdf[\\s>]|<(rdf|ontology)\\s)", Pattern.CASE_INSENSITIVE);
+
+    private static final Pattern TURTLE_START = Pattern.compile(
+            "^(@prefix\\s|@base\\s|prefix\\s|base\\s|<[^>\\s]+>\\s+<[^>\\s]+>\\s)", Pattern.CASE_INSENSITIVE);
 
     private static final Logger log = LoggerFactory.getLogger(TurtleIriSanitizer.class);
 
@@ -21,17 +31,22 @@ public final class TurtleIriSanitizer {
     }
 
     public static void sanitizeFile(Path filePath) throws IOException {
+        sanitizeFile(filePath, null);
+    }
+
+    public static void sanitizeFile(Path filePath, RDFFormat format) throws IOException {
         long fileSize = Files.size(filePath);
         byte[] headerBuf;
         try (InputStream in = Files.newInputStream(filePath)) {
             headerBuf = in.readNBytes((int) Math.min(8192, fileSize));
         }
         String header = new String(headerBuf, StandardCharsets.ISO_8859_1);
-        String lowerHeader = header.toLowerCase(Locale.ROOT);
-        boolean isNTriples = header.matches("(?s).*<https?://[^>]+>\\s+<[^>]+>\\s+.*");
-        boolean isTurtle = lowerHeader.contains("@prefix") || lowerHeader.contains("@base");
-        if (!isNTriples && !isTurtle) {
-            log.info("File does not look like N-Triples/Turtle, skipping IRI sanitization");
+        if (looksLikeXml(header, format)) {
+            log.info("File is XML, skipping IRI sanitization");
+            return;
+        }
+        if (!isRepairable(header, format)) {
+            log.info("File is not N-Triples/Turtle (format: {}), skipping IRI sanitization", format);
             return;
         }
         log.info("Sanitizing IRIs in N-Triples/Turtle file: {} ({} MB)", filePath.getFileName(), fileSize / (1024 * 1024));
@@ -58,6 +73,46 @@ public final class TurtleIriSanitizer {
             Files.deleteIfExists(tempFile);
             log.info("No IRI encoding issues found in: {}", filePath.getFileName());
         }
+    }
+
+    private static boolean isTurtleFamily(RDFFormat format) {
+        return RDFFormat.TURTLE.equals(format) || RDFFormat.N3.equals(format) || RDFFormat.NTRIPLES.equals(format);
+    }
+
+    private static boolean isRepairable(String header, RDFFormat format) {
+        if (isTurtleFamily(format)) {
+            return true;
+        }
+        if (RDFFormat.RDFXML.equals(format)) {
+            return TURTLE_START.matcher(skipLeadingComments(header)).find();
+        }
+        if (format != null) {
+            return false;
+        }
+        String lowerHeader = header.toLowerCase(Locale.ROOT);
+        return header.matches("(?s).*<https?://[^>]+>\\s+<[^>]+>\\s+.*")
+                || lowerHeader.contains("@prefix") || lowerHeader.contains("@base");
+    }
+
+    private static String skipLeadingComments(String header) {
+        String rest = stripBom(header).stripLeading();
+        while (rest.startsWith("#")) {
+            int eol = rest.indexOf('\n');
+            if (eol < 0) {
+                return "";
+            }
+            rest = rest.substring(eol + 1).stripLeading();
+        }
+        return rest;
+    }
+
+    private static String stripBom(String header) {
+        return header.startsWith("ï»¿") ? header.substring(3) : header;
+    }
+
+    private static boolean looksLikeXml(String header, RDFFormat format) {
+        Pattern marker = isTurtleFamily(format) ? EXPLICIT_TURTLE_XML_START : XML_START;
+        return marker.matcher(stripBom(header).stripLeading()).find();
     }
 
     static final class LineScanner {

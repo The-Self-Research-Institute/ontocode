@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { summaryText } from "../components/healthReport/LibraryHealthBadge";
 import { suggestLabel, isValidLanguageTag } from "../utils/healthLabelSuggestion";
 import { compareReports, comparisonSummary, groupLabel } from "../utils/healthReportCompare";
-import { checkStatusText, severityWord, shaclDetail } from "../utils/healthReportLabels";
+import { checkStatusText, isSettledCheck, severityWord, shaclCheckWord, shaclDetail } from "../utils/healthReportLabels";
 import { buttonLabel, buttonTone, pageToView } from "../utils/healthReportState";
 import { canFixIssue } from "../components/healthReport/HealthFindingRow";
 import { healthMessage } from "../components/healthReport/HealthStatusMessage";
@@ -71,6 +71,15 @@ describe("shape rules and errors", () => {
     expect(shaclDetail(issue("plain"))).toBeNull();
   });
 
+  it("says in plain words which check failed", () => {
+    expect(shaclCheckWord(shapeIssue)).toBe("Wrong type");
+    const missing = issue("m", { shacl: { shapeIri: "http://ex.org/s#A", shapeLabel: null, path: null, value: null, constraint: "MinCountConstraintComponent" } });
+    expect(shaclCheckWord(missing)).toBe("Missing value");
+    const unknown = issue("u", { shacl: { shapeIri: "http://ex.org/s#A", shapeLabel: null, path: null, value: null, constraint: "Constraint" } });
+    expect(shaclCheckWord(unknown)).toBeNull();
+    expect(shaclCheckWord(issue("plain"))).toBeNull();
+  });
+
   it("counts errors and uses the error tone", () => {
     const view = pageToView(page({
       totalIssues: 3,
@@ -99,6 +108,17 @@ describe("shape rules and errors", () => {
   it("explains a project without shape rules", () => {
     expect(checkStatusText({ code: "SHACL_SHAPES", status: "COMPLETE", reason: "NO_SHAPES" })).toBe("No shape rules yet");
     expect(checkStatusText({ code: "SHACL_SHAPES", status: "FAILED", reason: "SHAPES_INVALID" })).toBe("Shape rules could not be read");
+  });
+
+  it.each([
+    ["FAILED", "SHAPES_LIMIT", "Shape rules exceed the size limit"],
+    ["FAILED", "SHAPES_UNSUPPORTED", "Shape rules use a feature Health doesn't support"],
+    ["FAILED", "SHACL_DATA_LIMIT", "Too big for shape rules"],
+    ["FAILED", "SHACL_DATA_FORMAT", "Couldn't read this file for shape rules"],
+    ["UNAVAILABLE", "SHACL_DATA_UNAVAILABLE", "Couldn't read the ontology for shape rules"],
+  ])("says why shape rules did not run: %s %s", (status, reason, text) => {
+    expect(checkStatusText({ code: "SHACL_SHAPES", status, reason })).toBe(text);
+    expect(isSettledCheck({ code: "SHACL_SHAPES", status, reason })).toBe(false);
   });
 
   it("says when the file's graphs could not be read", () => {

@@ -85,6 +85,13 @@ public class JdbcUserRepository implements UserRepository {
     }
 
     @Override
+    public List<String> findIdsWithStripeSubscription(String afterId, int limit) {
+        return jdbc.queryForList("select id from app_user where stripe_subscription_id is not null "
+                + "and stripe_subscription_id <> '' and id > ? order by id limit ?", String.class,
+                afterId == null ? "" : afterId, limit);
+    }
+
+    @Override
     public List<User> findAll() {
         return jdbc.query("select * from app_user order by id", ROWS);
     }

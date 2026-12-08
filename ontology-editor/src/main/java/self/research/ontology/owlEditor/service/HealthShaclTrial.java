@@ -35,14 +35,14 @@ import java.util.UUID;
 @Component
 class HealthShaclTrial {
     static final String SHAPES_PROPERTY = "urn:ontocode:health:shacl-shapes";
-    private static final String SH = "http://www.w3.org/ns/shacl#";
+    static final String SH = "http://www.w3.org/ns/shacl#";
     private static final String RDF_TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
     private static final String OWL = "http://www.w3.org/2002/07/owl#";
     private static final String RDFS_LABEL = "http://www.w3.org/2000/01/rdf-schema#label";
     private static final String OWL_IMPORTS = OWL + "imports";
     private static final int DATA_ROWS = 20_000;
     private static final int DATA_BYTES = 4 * 1024 * 1024;
-    private static final int SHAPE_CHARS = 32_768;
+    static final int SHAPE_CHARS = 32_768;
     static final String CODE = "SHACL_SHAPES";
     private static final List<String> EXCLUDED = List.of("sparql", "select", "ask", "js", "jsFunctionName",
             "jsLibrary", "jsLibraryURL", "rule", "target", "nodeValidator", "propertyValidator", "validator",
@@ -79,8 +79,7 @@ class HealthShaclTrial {
         }
     }
 
-    static TrialResult validate(String text, Graph data, long deadline, int maxIssues) {
-        if (text.length() > SHAPE_CHARS) return outcome("FAILED", "SHAPES_LIMIT");
+    static Graph parseShapes(String text) {
         Graph shapes = ModelFactory.createDefaultModel().getGraph();
         try {
             RDFParser.create().fromString(text).lang(Lang.TURTLE)
@@ -95,6 +94,18 @@ class HealthShaclTrial {
                     shapes.add(triple);
                 }
             });
+            return shapes;
+        } catch (RuntimeException | StackOverflowError e) {
+            shapes.close();
+            throw e;
+        }
+    }
+
+    static TrialResult validate(String text, Graph data, long deadline, int maxIssues) {
+        if (text.length() > SHAPE_CHARS) return outcome("FAILED", "SHAPES_LIMIT");
+        Graph shapes = null;
+        try {
+            shapes = parseShapes(text);
             var parsed = Shapes.parse(shapes);
             var findings = new java.util.ArrayList<Issue>();
             boolean unstable = false;
@@ -119,7 +130,7 @@ class HealthShaclTrial {
         } catch (RuntimeException | StackOverflowError e) {
             return outcome("FAILED", "SHAPES_INVALID");
         } finally {
-            shapes.close();
+            if (shapes != null) shapes.close();
         }
     }
 
@@ -281,7 +292,7 @@ class HealthShaclTrial {
     }
 
     record TrialResult(CheckResult check, List<Issue> findings) {}
-    private static final class TrialLimit extends RuntimeException {
-        private TrialLimit(String reason) { super(reason); }
+    static final class TrialLimit extends RuntimeException {
+        TrialLimit(String reason) { super(reason); }
     }
 }

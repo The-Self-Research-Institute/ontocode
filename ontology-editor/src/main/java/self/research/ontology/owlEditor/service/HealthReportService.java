@@ -76,6 +76,12 @@ public class HealthReportService {
         return start(savedKey(projectId), caller, retryFailed, checks);
     }
 
+    public List<String> availableChecks() {
+        var codes = new java.util.ArrayList<>(HealthGraphScan.ORDER);
+        if (shapes()) codes.add(HealthShaclTrial.CODE);
+        return codes;
+    }
+
     private boolean shapes() {
         return shacl != null && shacl.enabled();
     }

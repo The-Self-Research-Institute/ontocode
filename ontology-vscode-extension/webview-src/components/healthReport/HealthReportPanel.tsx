@@ -7,6 +7,7 @@ import { comparisonSummary, GROUP_LABELS, PR_GROUP_LABELS, type HealthComparison
 import { formatCheckedAgo, isRunning, totalFound, type HealthView } from "../../utils/healthReportState";
 import HealthChecksList from "./HealthChecksList";
 import HealthFindingRow from "./HealthFindingRow";
+import HealthSummaryTiles from "./HealthSummaryTiles";
 import HealthFindingsList from "./HealthFindingsList";
 import HealthReportHeader from "./HealthReportHeader";
 import HealthStatusMessage from "./HealthStatusMessage";
@@ -147,6 +148,7 @@ export default function HealthReportPanel(props: HealthReportPanelProps) {
           </div>
         )}
         <HealthStatusMessage view={view} now={now} scope={scope} />
+        {page && terminal && !report?.stale && <HealthSummaryTiles page={page} />}
         {report?.stale && report.issues.length > 0 && (
           <div className="text-xs font-semibold" style={{ color: "var(--text-tertiary)" }}>
             From the earlier check

@@ -1,5 +1,6 @@
 package self.research.ontology.owlEditor.util;
 
+import org.eclipse.rdf4j.rio.RDFFormat;
 import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.formats.*;
 import org.semanticweb.owlapi.model.*;
@@ -10,7 +11,6 @@ import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -349,6 +349,10 @@ public class OWLFormatConverter {
     }
 
     public static void sanitizeFileOnDisk(Path filePath, boolean keepCleanRdfXml) throws IOException {
+        sanitizeFileOnDisk(filePath, keepCleanRdfXml, null);
+    }
+
+    public static void sanitizeFileOnDisk(Path filePath, boolean keepCleanRdfXml, RDFFormat format) throws IOException {
         long fileSize = Files.size(filePath);
         long fileSizeMB = fileSize / (1024 * 1024);
         boolean isLargeFile = fileSize > 50 * 1024 * 1024; // >50MB
@@ -368,7 +372,7 @@ public class OWLFormatConverter {
         }
         if (!isLargeFile) {
             fixMalformedRdfXml(filePath);
-            sanitizeNTriplesIRIs(filePath);
+            sanitizeNTriplesIRIs(filePath, format);
             reserializeWithOwlApi(filePath);
         } else {
             log.info("[PERFORMANCE] Large file sanitization complete (prefix check only; skipped RDF/XML fixup and OWL API re-serialization)");
@@ -916,5 +920,9 @@ public class OWLFormatConverter {
     
     public static void sanitizeNTriplesIRIs(Path filePath) throws IOException {
         TurtleIriSanitizer.sanitizeFile(filePath);
+    }
+
+    public static void sanitizeNTriplesIRIs(Path filePath, RDFFormat format) throws IOException {
+        TurtleIriSanitizer.sanitizeFile(filePath, format);
     }
 }

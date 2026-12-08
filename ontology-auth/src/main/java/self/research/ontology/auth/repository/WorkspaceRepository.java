@@ -12,6 +12,8 @@ public interface WorkspaceRepository {
 
     List<Workspace> findAll();
 
+    List<Workspace> findActivePaidEndedBefore(LocalDateTime cutoff);
+
     Workspace save(Workspace workspace);
 
     void delete(Workspace workspace);

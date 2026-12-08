@@ -12,6 +12,8 @@ public interface UserRepository {
 
     List<User> findAll();
 
+    List<String> findIdsWithStripeSubscription(String afterId, int limit);
+
     Optional<User> findByUsername(String username);
 
     Optional<User> findByEmail(String email);

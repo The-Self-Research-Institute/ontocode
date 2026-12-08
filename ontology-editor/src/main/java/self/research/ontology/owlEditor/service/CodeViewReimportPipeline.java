@@ -228,12 +228,17 @@ public class CodeViewReimportPipeline {
         }
         files.pristineCopy = Files.createTempFile("codeview-pristine-", "." + storageManager.extensionFor(format));
         Files.copy(req.contentFile(), files.pristineCopy, StandardCopyOption.REPLACE_EXISTING);
+        files.rdfFormat = switch (format.toLowerCase(Locale.ROOT)) {
+            case "turtle", "ttl" -> RDFFormat.TURTLE;
+            case "ntriples", "nt" -> RDFFormat.NTRIPLES;
+            default -> RDFFormat.RDFXML;
+        };
         if (req.skipSanitization()) {
             log.info("[CODE-VIEW-SAVE] Skipping sanitization/OWL-API reserialization for format {} "
                     + "(caller already validated the content and needs line-position stability)", format);
         } else {
             try {
-                OWLFormatConverter.sanitizeFileOnDisk(req.contentFile());
+                OWLFormatConverter.sanitizeFileOnDisk(req.contentFile(), false, files.rdfFormat);
                 log.info("[CODE-VIEW-SAVE] Sanitization completed for format: {}", format);
             } catch (Exception sanitizeEx) {
                 log.warn("[CODE-VIEW-SAVE] Sanitization failed (continuing with original): {}", sanitizeEx.getMessage());
@@ -241,11 +246,6 @@ public class CodeViewReimportPipeline {
         }
         files.importSourceFile = req.contentFile();
         files.retrySourceFile = files.pristineCopy;
-        files.rdfFormat = switch (format.toLowerCase(Locale.ROOT)) {
-            case "turtle", "ttl" -> RDFFormat.TURTLE;
-            case "ntriples", "nt" -> RDFFormat.NTRIPLES;
-            default -> RDFFormat.RDFXML;
-        };
     }
 
     private void importWithRetry(ReimportRequest req, ReimportFiles files) throws IOException {

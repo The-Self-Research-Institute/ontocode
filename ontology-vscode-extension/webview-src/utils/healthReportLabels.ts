@@ -54,6 +54,11 @@ const REASON_TEXT: Record<string, string> = {
   TOO_BIG: "Too big to check",
   CHECK_FAILED: "Failed",
   SAVED_GRAPH_SCOPE_UNVERIFIED: "Couldn't read this file's graphs",
+  SHAPES_LIMIT: "Shape rules exceed the size limit",
+  SHAPES_UNSUPPORTED: "Shape rules use a feature Health doesn't support",
+  SHACL_DATA_LIMIT: "Too big for shape rules",
+  SHACL_DATA_FORMAT: "Couldn't read this file for shape rules",
+  SHACL_DATA_UNAVAILABLE: "Couldn't read the ontology for shape rules",
   REPORT_FAILED: "Failed",
 };
 
@@ -138,6 +143,30 @@ export function severityWord(severity: HealthSeverity, count = 1): string {
   return "Info";
 }
 
+const SHACL_CHECK_WORDS: Record<string, string> = {
+  MinCountConstraintComponent: "Missing value",
+  MaxCountConstraintComponent: "Too many values",
+  DatatypeConstraintComponent: "Wrong type",
+  InConstraintComponent: "Not one of the allowed values",
+  ClassConstraintComponent: "Not the right kind of item",
+  NotConstraintComponent: "Not allowed here",
+  HasValueConstraintComponent: "Required value missing",
+  NodeKindConstraintComponent: "Wrong kind of value",
+  MinLengthConstraintComponent: "Too short",
+  MaxLengthConstraintComponent: "Too long",
+  MinInclusiveConstraintComponent: "Number too small",
+  MaxInclusiveConstraintComponent: "Number too large",
+  MinExclusiveConstraintComponent: "Number too small",
+  MaxExclusiveConstraintComponent: "Number too large",
+  UniqueLangConstraintComponent: "Two values in the same language",
+  LanguageInConstraintComponent: "Language not allowed",
+};
+
+export function shaclCheckWord(issue: HealthIssue): string | null {
+  const constraint = issue.shacl?.constraint;
+  return constraint ? SHACL_CHECK_WORDS[constraint] ?? null : null;
+}
+
 export function shaclDetail(issue: HealthIssue): string | null {
   const result = issue.shacl;
   if (!result) {
@@ -151,4 +180,17 @@ export function shaclDetail(issue: HealthIssue): string | null {
     parts.push(`value: ${result.value}`);
   }
   return parts.join(" · ");
+}
+
+export function shapeSummaryNote(reason: string | null): string {
+  if (reason === "SHAPES_LIMIT") {
+    return "These rules are over the size limit, so they can't be summarised.";
+  }
+  if (reason === "SHAPES_UNSUPPORTED") {
+    return "These rules use a feature Health doesn't support, so they can't be summarised.";
+  }
+  if (reason === "SHAPES_INVALID") {
+    return "These rules could not be read, so they can't be summarised.";
+  }
+  return "Couldn't summarise these rules.";
 }

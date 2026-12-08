@@ -69,6 +69,10 @@ public class HealthBatchQueue {
         this.clock = clock;
     }
 
+    public List<String> availableChecks() {
+        return reports.availableChecks();
+    }
+
     public synchronized Progress start(String userId, List<String> projectIds, Predicate<String> canRead,
                                        List<String> checks) {
         var ids = new ArrayList<>(new LinkedHashSet<>(projectIds));

@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import com.stripe.exception.StripeException;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
@@ -41,9 +42,6 @@ public class SubscriptionRenewalService {
     @Value("${billing.expiry-check.enabled:true}")
     private boolean expiryCheckEnabled;
 
-    @Value("${billing.autorenewal.enabled:true}")
-    private boolean autoRenewalEnabled;
-
     /**
      * Calculates the next renewal date based on billing interval
      * 
@@ -65,7 +63,7 @@ public class SubscriptionRenewalService {
      * Called after successful payment
      */
     public void activateSubscription(Workspace workspace, String billingInterval) {
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         workspace.setBillingStatus("ACTIVE");
         workspace.setBillingInterval(billingInterval);
         workspace.setSubscriptionStartDate(now);
@@ -88,7 +86,7 @@ public class SubscriptionRenewalService {
             return false;
         }
         
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         return workspace.getSubscriptionCurrentPeriodEnd().isAfter(now);
     }
 
@@ -103,7 +101,7 @@ public class SubscriptionRenewalService {
             return 0;
         }
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         if (workspace.getSubscriptionCurrentPeriodEnd().isBefore(now)) {
             return 0;
         }
@@ -116,7 +114,7 @@ public class SubscriptionRenewalService {
      * Does NOT cancel - user can still renew
      */
     public void expireSubscription(Workspace workspace) {
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         workspace.setBillingStatus("EXPIRED");
         workspace.setUpdatedAt(now);
         
@@ -129,33 +127,13 @@ public class SubscriptionRenewalService {
      * No more auto-renewal will occur
      */
     public void cancelSubscription(Workspace workspace, String reason) {
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         workspace.setBillingStatus("CANCELLED");
         workspace.setSubscriptionEndDate(now);
         workspace.setUpdatedAt(now);
 
         workspaceRepository.save(workspace);
         log.info("Cancelled subscription for workspace {}, reason: {}", workspace.getId(), reason);
-    }
-
-    /**
-     * Renews subscription for another period
-     * Called when auto-renewal is enabled and previous period ended
-     */
-    public void renewSubscription(Workspace workspace) {
-        if (!isWithinValidityPeriod(workspace)) {
-            String billingInterval = workspace.getBillingInterval() != null ? 
-                workspace.getBillingInterval() : "monthly";
-            
-            LocalDateTime now = LocalDateTime.now();
-            workspace.setSubscriptionCurrentPeriodEnd(calculateNextRenewalDate(now, billingInterval));
-            workspace.setBillingStatus("ACTIVE");
-            workspace.setUpdatedAt(now);
-
-            workspaceRepository.save(workspace);
-            log.info("Renewed {} subscription for workspace {}, new renewal date: {}", 
-                billingInterval, workspace.getId(), workspace.getSubscriptionCurrentPeriodEnd());
-        }
     }
 
     /**
@@ -171,84 +149,14 @@ public class SubscriptionRenewalService {
         log.info("Running subscription expiry check...");
         
         try {
-            LocalDateTime now = LocalDateTime.now();
-            
-            // Find all ACTIVE paid workspaces
-            List<Workspace> activeWorkspaces = workspaceRepository.findAll().stream()
-                .filter(w -> "ACTIVE".equalsIgnoreCase(w.getBillingStatus()) &&
-                           ("PRO".equalsIgnoreCase(w.getSubscriptionPlan()) || 
-                            "ENTERPRISE".equalsIgnoreCase(w.getSubscriptionPlan())) &&
-                           w.getSubscriptionCurrentPeriodEnd() != null)
-                .toList();
-
-            for (Workspace workspace : activeWorkspaces) {
-                // If validity period has passed and not yet marked expired
-                if (workspace.getSubscriptionCurrentPeriodEnd().isBefore(now)) {
-                    expireSubscription(workspace);
-                    log.info("Marked workspace {} as expired", workspace.getId());
-                }
+            List<Workspace> ended = workspaceRepository.findActivePaidEndedBefore(LocalDateTime.now(ZoneOffset.UTC));
+            for (Workspace workspace : ended) {
+                expireSubscription(workspace);
+                log.info("Marked workspace {} as expired", workspace.getId());
             }
-            
-            log.info("Subscription expiry check completed. Checked {} workspaces", activeWorkspaces.size());
+            log.info("Subscription expiry check completed. Expired {} workspaces", ended.size());
         } catch (Exception e) {
             log.error("Error in subscription expiry check", e);
-        }
-    }
-
-    /**
-     * Scheduled task: Auto-renew subscriptions where auto-renewal is enabled
-     * Runs daily at 2 AM to renew expiring subscriptions
-     */
-    @Scheduled(cron = "${billing.autorenewal.cron:0 0 2 * * ?}")
-    public void autoRenewSubscriptions() {
-        if (!autoRenewalEnabled) {
-            log.debug("[AutoRenewal] Disabled — skipping");
-            return;
-        }
-        log.info("Running auto-renewal check...");
-        
-        try {
-            LocalDateTime now = LocalDateTime.now();
-            LocalDateTime tomorrowStart = now.plus(1, ChronoUnit.DAYS).withHour(0).withMinute(0).withSecond(0);
-            
-            // Find workspaces that expire within next 24 hours and have auto-renewal enabled
-            List<Workspace> expiringWorkspaces = workspaceRepository.findAll().stream()
-                .filter(w -> "ACTIVE".equalsIgnoreCase(w.getBillingStatus()) &&
-                           ("PRO".equalsIgnoreCase(w.getSubscriptionPlan()) || 
-                            "ENTERPRISE".equalsIgnoreCase(w.getSubscriptionPlan())) &&
-                           w.getSubscriptionCurrentPeriodEnd() != null &&
-                           w.getSubscriptionCurrentPeriodEnd().isBefore(tomorrowStart) &&
-                           w.getSubscriptionCurrentPeriodEnd().isAfter(now))
-                .toList();
-
-            for (Workspace workspace : expiringWorkspaces) {
-                try {
-                    // Get workspace owner
-                    Optional<User> ownerOpt = userRepository.findById(workspace.getOwnerId());
-                    if (ownerOpt.isEmpty()) {
-                        log.warn("Owner not found for workspace {}", workspace.getId());
-                        continue;
-                    }
-
-                    User owner = ownerOpt.get();
-                    
-                    // Check if auto-renew is enabled for the user
-                    if (owner.isAutoRenewEnabled() && owner.getStripeSubscriptionId() != null) {
-                        renewSubscription(workspace);
-                        log.info("Auto-renewed workspace {} for user {}", workspace.getId(), owner.getUsername());
-                    } else if (!owner.isAutoRenewEnabled()) {
-                        // Auto-renew disabled, mark as expired
-                        expireSubscription(workspace);
-                        log.info("Workspace {} marked for expiry (auto-renew disabled)", workspace.getId());
-                    }
-                } catch (Exception e) {
-                    log.error("Error auto-renewing workspace {}: {}", workspace.getId(), e.getMessage());
-                }
-            }
-            
-            log.info("Auto-renewal check completed. Processed {} workspaces", expiringWorkspaces.size());
-        } catch (Exception e) {
-            log.error("Error in auto-renewal check", e);
         }
     }
 
@@ -257,7 +165,7 @@ public class SubscriptionRenewalService {
      * When user upgrades/downgrades mid-cycle
      */
     public long calculateProRataDays(LocalDateTime currentPeriodEnd) {
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         if (currentPeriodEnd == null || currentPeriodEnd.isBefore(now)) {
             return 0;
         }

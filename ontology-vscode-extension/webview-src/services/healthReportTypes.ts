@@ -79,6 +79,7 @@ export interface HealthGroup {
   code: string;
   severity: HealthSeverity;
   count: number;
+  items?: number | null;
 }
 
 export interface HealthReportPage {

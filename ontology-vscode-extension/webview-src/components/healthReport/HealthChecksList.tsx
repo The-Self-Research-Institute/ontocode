@@ -37,7 +37,7 @@ export default function HealthChecksList(props: HealthChecksListProps) {
   return (
     <details open={defaultOpen} className="text-[13px]" style={{ color: "var(--text-secondary)" }}>
       <summary className="cursor-pointer min-h-[44px] sm:min-h-[32px] flex items-center" style={{ color: "var(--text-primary)" }}>
-        Checks · {picked.length} of {codes.length} picked
+        Health checks to run · {picked.length} of {codes.length} selected
       </summary>
       <div className="flex flex-wrap gap-x-3 mb-1" role="group" aria-label="Pick checks">
         <button type="button" className={LINK} style={{ color: "var(--hr-link)" }} disabled={running} onClick={() => onPick(codes)}>

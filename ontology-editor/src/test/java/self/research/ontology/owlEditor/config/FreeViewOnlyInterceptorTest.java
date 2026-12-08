@@ -108,6 +108,12 @@ class FreeViewOnlyInterceptorTest {
     }
 
     @Test
+    void freePlanUserCanReadTheShapeRuleSummary() throws Exception {
+        assertTrue(interceptor.preHandle(postRequest("/api/ontology/proj-9/health-shapes/summary", "FREE"),
+                new MockHttpServletResponse(), new Object()));
+    }
+
+    @Test
     void viewerCanRunAllRules() throws Exception {
         when(workspaceOwnershipService.resolveProjectIdFromRequestPath(org.mockito.ArgumentMatchers.startsWith("/api/ontology/proj-9")))
                 .thenReturn(Optional.of("proj-9"));

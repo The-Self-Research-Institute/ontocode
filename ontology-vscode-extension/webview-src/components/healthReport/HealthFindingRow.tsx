@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import type { HealthIssue, HealthNavigationTarget } from "../../services/healthReportTypes";
-import { issueName, issueTitle, openLabel, severityWord, shaclDetail } from "../../utils/healthReportLabels";
+import { issueName, issueTitle, openLabel, severityWord, shaclCheckWord, shaclDetail } from "../../utils/healthReportLabels";
 import HealthLabelFix from "./HealthLabelFix";
 
 interface HealthFindingRowProps {
@@ -18,6 +18,15 @@ const PILL: Record<string, React.CSSProperties> = {
   INFO: { background: "var(--hr-info-bg)", color: "var(--hr-info-text)" },
 };
 
+const BAR: Record<string, string> = { ERROR: "var(--hr-err-text)", WARNING: "var(--hr-warn-text)", INFO: "var(--hr-info-text)" };
+
+export const statusChipStyle = (status: string): React.CSSProperties =>
+  status.startsWith("Fixed")
+    ? { background: "var(--hr-ok-bg)", color: "var(--hr-ok-text)" }
+    : status.startsWith("New")
+      ? { background: "var(--hr-info-bg)", color: "var(--hr-info-text)" }
+      : { background: "var(--surface-2, var(--surface-1))", color: "var(--text-secondary)" };
+
 const actionStyle: React.CSSProperties = {
   borderColor: "var(--border)",
   background: "var(--surface-1)",
@@ -34,6 +43,7 @@ export default function HealthFindingRow({ issue, dimmed, draftMode, group, onOp
   const title = issueTitle(issue);
   const target = issue.navigationTarget;
   const detail = shaclDetail(issue);
+  const checkWord = shaclCheckWord(issue);
   const showFix = !!onAddLabel && !dimmed && !fixed && canFixIssue(issue);
   const inUnsavedCopy = !fixed && issue.fixUnavailableReason === "LABEL_IN_UNSAVED_COPY";
 
@@ -60,7 +70,7 @@ export default function HealthFindingRow({ issue, dimmed, draftMode, group, onOp
   };
 
   return (
-    <li className="health-finding rounded-lg border px-3 py-2.5" style={{ opacity: dimmed ? 0.6 : 1 }}>
+    <li className="health-finding rounded-lg border px-3 py-2.5" style={{ opacity: dimmed ? 0.6 : 1, borderLeftWidth: 4, borderLeftColor: BAR[issue.severity] ?? BAR.INFO }}>
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-xs font-bold px-2 py-px rounded-full" style={PILL[issue.severity] ?? PILL.INFO}>
           {severityWord(issue.severity)}
@@ -69,9 +79,7 @@ export default function HealthFindingRow({ issue, dimmed, draftMode, group, onOp
           {issueName(issue.code)}
         </span>
         {group && (
-          <span className="text-xs font-semibold" style={{ color: "var(--text-secondary)" }}>
-            · {group}
-          </span>
+          <span className="rounded-full px-2 py-px text-xs font-semibold" style={statusChipStyle(group)}>{group}</span>
         )}
       </div>
       <div className="mt-1.5 font-semibold" style={{ color: "var(--text-primary)", overflowWrap: "anywhere" }}>
@@ -83,6 +91,11 @@ export default function HealthFindingRow({ issue, dimmed, draftMode, group, onOp
       <div className="mt-0.5 text-[13px]" style={{ color: "var(--text-secondary)", overflowWrap: "anywhere" }}>
         {issue.message}
       </div>
+      {checkWord && (
+        <div className="mt-1 text-xs font-medium" style={{ color: "var(--hr-warn-text)" }}>
+          Check failed: {checkWord}
+        </div>
+      )}
       {detail && (
         <div className="mt-0.5 text-xs" style={{ color: "var(--text-tertiary)", overflowWrap: "anywhere" }}>
           {detail}

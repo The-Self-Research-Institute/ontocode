@@ -27,7 +27,6 @@ import java.util.Optional;
 @RestController
 @RequestMapping("/api/admin/billing")
 @ConditionalOnProperty(prefix = "email.test-endpoints", name = "enabled", havingValue = "true")
-@CrossOrigin(originPatterns = "*")
 @PreAuthorize("hasRole('ROLE_ADMIN')")
 public class BillingReplayController {
 
