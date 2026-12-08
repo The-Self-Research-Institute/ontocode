@@ -17,7 +17,7 @@ interface HealthReportHeaderProps {
   full?: boolean;
 }
 
-function checkButton(view: HealthView): { label: string; primary: boolean } | null {
+function checkButton(view: HealthView): { label: string; primary: boolean; busy?: boolean } | null {
   switch (view.kind) {
     case "notChecked":
       return { label: "Check now", primary: true };
@@ -26,12 +26,14 @@ function checkButton(view: HealthView): { label: string; primary: boolean } | nu
       return { label: "Check again", primary: true };
     case "waiting":
     case "busy":
-      return view.retryAt === null ? { label: "Check again", primary: true } : null;
+      return view.retryAt === null ? { label: "Check again", primary: true } : { label: "Checking…", primary: false, busy: true };
     case "report":
       if (isRunning(view.report) && !view.stale) {
         return null;
       }
       return { label: "Check again", primary: view.stale };
+    case "starting":
+      return { label: "Checking…", primary: false, busy: true };
     default:
       return null;
   }
@@ -78,7 +80,7 @@ export default function HealthReportHeader(props: HealthReportHeaderProps) {
           <button
             type="button"
             onClick={onCheck}
-            disabled={!canCheck}
+            disabled={!canCheck || action.busy}
             title={canCheck ? undefined : "Pick at least one check."}
             className="health-report-action rounded-md border px-2.5 py-1.5 text-[13px] font-medium min-h-[44px] sm:min-h-[32px] disabled:opacity-50 disabled:cursor-not-allowed"
             style={action.primary

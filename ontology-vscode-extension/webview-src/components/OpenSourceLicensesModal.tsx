@@ -49,9 +49,8 @@ export const OpenSourceLicensesModal: React.FC<OpenSourceLicensesModalProps> = (
             <span className="font-semibold">OntoCode Studio VSCode Extension</span> is itself open-source software,
             released under the{" "}
             <span className="font-medium">MIT License</span>.
-            The source code will be published at{" "}
-            <span className="font-medium">github.com/The-Self-Research-Institute/ontocode</span>{" "}
-            when beta registration opens.
+            The source code is available at{" "}
+            <span className="font-medium">github.com/The-Self-Research-Institute/ontocode</span>.
           </div>
 
           <table className="w-full text-sm">

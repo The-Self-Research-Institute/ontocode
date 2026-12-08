@@ -158,7 +158,7 @@ const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({ isOpen, onClose
             setSaving(true);
             await apiClient.patch('/api/admin/settings/enterprise-emails', { emails });
             setSettings(prev => ({ ...prev, enterpriseEmails: emails }));
-            showToast('success', 'Beta / partner emails updated');
+            showToast('success', 'Partner emails updated');
         } catch (e: any) {
             showToast('error', e.response?.data?.error || 'Save failed');
         } finally {
@@ -511,10 +511,10 @@ const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({ isOpen, onClose
                             <section>
                                 <div className="flex items-center gap-2 mb-1">
                                     <Building2 className="w-4 h-4 text-purple-500" />
-                                    <h3 className="font-semibold text-gray-900">Enterprise Bypass (Beta / Partner)</h3>
+                                    <h3 className="font-semibold text-gray-900">Enterprise Bypass (Partner)</h3>
                                 </div>
                                 <p className="text-sm text-gray-500 mb-4">
-                                    Grant Enterprise features without Stripe billing. Add individual emails for beta testers
+                                    Grant Enterprise features without Stripe billing. Add individual emails for partners and testers
                                     or entire domains for partner organisations. Removing an email or domain downgrades
                                     affected accounts to Free (unless they have an active paid subscription).
                                 </p>
@@ -522,7 +522,7 @@ const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({ isOpen, onClose
                                 <p className="text-sm font-medium text-gray-700 mb-2">Individual emails</p>
                                 <div className="flex flex-wrap gap-2 mb-3 min-h-[2rem]">
                                     {(settings.enterpriseEmails || []).length === 0 && (
-                                        <span className="text-sm text-gray-400 italic">No beta emails added yet</span>
+                                        <span className="text-sm text-gray-400 italic">No partner emails added yet</span>
                                     )}
                                     {(settings.enterpriseEmails || []).map(e => (
                                         <span key={e} className="inline-flex items-center gap-1 px-3 py-1 bg-indigo-100 text-indigo-700 rounded-full text-sm">
@@ -539,7 +539,7 @@ const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({ isOpen, onClose
                                         value={newEnterpriseEmail}
                                         onChange={ev => setNewEnterpriseEmail(ev.target.value)}
                                         onKeyDown={ev => ev.key === 'Enter' && addEnterpriseEmail()}
-                                        placeholder="beta.user@company.com"
+                                        placeholder="partner.user@company.com"
                                         className="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                                     />
                                     <button

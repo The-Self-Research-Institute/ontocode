@@ -535,13 +535,8 @@ public class OntologyMutationService {
                 + "<" + op.iri() + "> <" + op.property() + "> " + object + " .\n"
                 + "}";
         } else if (type.equals("updateAnnotation")) {
-            String whereClause = op.oldValue() != null && !op.oldValue().isBlank()
-                ? "{ <" + op.iri() + "> <" + op.property() + "> ?oldValue . FILTER(STR(?oldValue) = " + literal(op.oldValue())
-                    + " && LCASE(lang(?oldValue)) = \"" + (op.language() == null ? "" : op.language().trim().toLowerCase()) + "\") }"
-                : "{ <" + op.iri() + "> <" + op.property() + "> ?oldValue }";
-            return "DELETE { <" + op.iri() + "> <" + op.property() + "> ?oldValue }\n"
-                + "INSERT { <" + op.iri() + "> <" + op.property() + "> " + annotationLiteral(op.value(), op.language(), op.datatype()) + " }\n"
-                + "WHERE  " + whereClause;
+            return AnnotationUpdateSparql.build(op, literal(op.oldValue()), literal(op.value()),
+                annotationLiteral(op.value(), op.language(), op.datatype()));
         } else if (type.equals("deleteAnnotation")) {
             if (op.language() != null || op.datatype() != null) {
 
@@ -1037,7 +1032,7 @@ public class OntologyMutationService {
     private String annotationLiteral(String value, String language, String datatype) {
         String base = literal(value);
         if (language != null && !language.isBlank()) {
-            return base + "@" + language.trim().toLowerCase();
+            return base + "@" + language.trim().toLowerCase().replaceAll("[^a-z0-9-]", "");
         }
         if (datatype != null && !datatype.isBlank()) {
 

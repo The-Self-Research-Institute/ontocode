@@ -2036,6 +2036,9 @@ const Dashboard: React.FC<DashboardProps> = ({
     "Reasoner",
     "CodeView",
   ]);
+  useEffect(() => {
+    document.querySelector('[data-main-tab-active="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [mainTab, visibleMainTabs]);
   const [showCodeAssistant, setShowCodeAssistant] = useState(false);
   const [showLabelOverlay, setShowLabelOverlayState] = useState(getStoredShowLabelOverlay);
   const setShowLabelOverlay = useCallback((value: boolean) => {
@@ -9600,7 +9603,7 @@ const updateItemInState = useCallback(
         if (!isEntityAnnotation) {
           await refreshOntologyAnnotations();
         }
-        showNotification("Failed to update annotation. See console for details.", "error");
+        showNotification((error as any)?.reason === "nothingChanged" ? "Nothing was changed" : "Failed to update annotation. See console for details.", "error");
       }
     },
     [
@@ -17776,7 +17779,8 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                 return (
                   <button
                     key={tabId}
-                    className={`flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium border-b-2 whitespace-nowrap ${mainTab === tabId ? "text-purple-600 border-purple-600" : "text-gray-500 hover:text-gray-800 border-transparent"}`}
+                    data-main-tab-active={mainTab === tabId ? "true" : undefined}
+                    className={`flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium border-b-2 whitespace-nowrap shrink-0 ${mainTab === tabId ? "text-purple-600 border-purple-600" : "text-gray-500 hover:text-gray-800 border-transparent"}`}
                     onClick={() => setMainTab(tabId)}
                   >
                     <tab.icon size={14} /> {tab.label}

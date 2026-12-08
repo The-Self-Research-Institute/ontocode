@@ -64,11 +64,29 @@ public class ExactChangeRecorder {
         });
     }
 
+    private static final ThreadLocal<Boolean> NOTHING_CHANGED = ThreadLocal.withInitial(() -> false);
+
+    public static void noteNothingChanged() {
+        NOTHING_CHANGED.set(true);
+    }
+
+    public static boolean consumeNothingChanged() {
+        boolean nothingChanged = NOTHING_CHANGED.get();
+        NOTHING_CHANGED.remove();
+        return nothingChanged;
+    }
+
     public static java.util.Map<String, Object> appliedBody(boolean draft, String message, String changeSetId) {
+        return appliedBody(draft, message, changeSetId, true);
+    }
+
+    public static java.util.Map<String, Object> appliedBody(boolean draft, String message, String changeSetId,
+                                                            boolean changed) {
         java.util.Map<String, Object> body = new java.util.LinkedHashMap<>();
         body.put("success", true);
         body.put("draft", draft);
-        body.put("message", message);
+        body.put("message", changed ? message : "Nothing was changed");
+        body.put("changed", changed);
         body.put("undoable", changeSetId != null);
         if (changeSetId != null) {
             body.put("changeSetId", changeSetId);
@@ -78,6 +96,7 @@ public class ExactChangeRecorder {
 
     public String recordAround(String projectId, boolean draft, String userId, List<MutationOp> ops, Runnable apply,
                                Supplier<String> record) {
+        NOTHING_CHANGED.remove();
         List<MutationOp> eligible = ExactSeeds.eligible(ops);
         boolean inMemory = !draft && !eligible.isEmpty() && inMemoryIsAuthoritative(projectId);
         if (inMemory && EnactedChanges.tooLargeToCompare(ontologyCache, projectId)) {
@@ -90,6 +109,7 @@ public class ExactChangeRecorder {
                 : capture.map(this::finish).orElse(new DeltaCapture.Finish(Optional.empty(), false));
         Optional<ExactDelta> delta = finished.delta();
         if (finished.unchanged()) {
+            noteNothingChanged();
             return null;
         }
         String changeSetId = record.get();
@@ -107,6 +127,7 @@ public class ExactChangeRecorder {
             watched.ifPresent(EnactedChanges::close);
         }
         if (watched.map(EnactedChanges::nothingChanged).orElse(false)) {
+            noteNothingChanged();
             return null;
         }
         return record.get();

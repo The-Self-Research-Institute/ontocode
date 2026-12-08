@@ -167,10 +167,13 @@ public class ClassDetailCacheService {
     @SuppressWarnings("unchecked")
     private Map<String, Object> extractAnnotations(String classIri, Map<String, Object> details) {
         if (details == null) return Map.of("id", classIri, "label", "", "annotations", Map.of());
-        return Map.of(
-            "id",          details.getOrDefault("id", classIri),
-            "label",       details.getOrDefault("label", ""),
-            "annotations", details.getOrDefault("annotations", Map.of())
-        );
+        Map<String, Object> answer = new LinkedHashMap<>();
+        answer.put("id", details.getOrDefault("id", classIri));
+        answer.put("label", details.getOrDefault("label", ""));
+        answer.put("annotations", details.getOrDefault("annotations", Map.of()));
+        if (details.get("annotationLiterals") != null) {
+            answer.put("annotationLiterals", details.get("annotationLiterals"));
+        }
+        return answer;
     }
 }
