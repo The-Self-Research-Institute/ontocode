@@ -77,7 +77,8 @@ export interface PropertyAssertion {
   isObjectProperty: boolean;
   isNegative?: boolean;
   isInferred?: boolean;
-  datatypeIri?: string;
+  datatype?: string;
+  lang?: string;
 }
 
 export interface Axiom {

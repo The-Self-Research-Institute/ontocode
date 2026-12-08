@@ -4375,7 +4375,7 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
                     assertion.put("targetLabel", sol.hasBinding("objLabel") ? literal(sol, "objLabel") : localName(objValue.stringValue()));
                     assertion.put("isObjectProperty", true);
                 } else {
-                    assertion.put("targetLiteral", objValue.stringValue());
+                    AssertionLiteralFields.put(assertion, objValue);
                     assertion.put("isObjectProperty", false);
                 }
                 
@@ -4415,7 +4415,7 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
                 assertion.put("targetLabel", sol.hasBinding("targetIndLabel") ? literal(sol, "targetIndLabel") : localName(targetInd.stringValue()));
                 assertion.put("isObjectProperty", true);
             } else if (targetValue != null) {
-                assertion.put("targetLiteral", targetValue.stringValue());
+                AssertionLiteralFields.put(assertion, targetValue);
                 assertion.put("isObjectProperty", false);
             } else {
                 // Skip malformed NPA without a target

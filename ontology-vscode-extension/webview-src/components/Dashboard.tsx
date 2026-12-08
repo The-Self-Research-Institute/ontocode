@@ -16275,14 +16275,14 @@ const updateItemInState = useCallback(
                                                   projectId,
                                                   selectedClassIndividualDetails.id,
                                                   assertion.propertyIri,
-                                                  value,
+                                                  value, undefined, undefined, assertion,
                                                 );
                                               } else {
                                                 await ontologyMutationService.deleteDataPropertyAssertion(
                                                   projectId,
                                                   selectedClassIndividualDetails.id,
                                                   assertion.propertyIri,
-                                                  value,
+                                                  value, undefined, undefined, assertion,
                                                 );
                                               }
                                             }

@@ -68,6 +68,9 @@ async function openShapes(props: Partial<React.ComponentProps<typeof HealthRepor
   const opener = Array.from(panel().querySelectorAll("button")).find((b) => b.textContent?.includes("rules") && b.getAttribute("aria-haspopup") === "dialog")!;
   await act(async () => opener.click());
   await wait();
+  const ruleText = Array.from(dialog().querySelectorAll("[role=\"tab\"]")).find((t) => t.textContent === "Rule text") as HTMLButtonElement;
+  await act(async () => ruleText.click());
+  await wait();
 }
 
 beforeEach(() => {

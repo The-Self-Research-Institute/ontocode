@@ -1902,7 +1902,7 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
       <div className="flex-1 overflow-y-auto bg-gray-50 p-3 min-h-0">
         <div className={activeTab !== "usage" ? "hidden" : ""}>
           <ClassUsageTab key={entityScopeKey} classIri={item.id} projectId={projectId} label={item.label}
-            active={activeTab === "usage"} />
+            active={activeTab === "usage"} onNavigate={handleNavigate} />
         </div>
 
         {activeTab === "annotations" && (

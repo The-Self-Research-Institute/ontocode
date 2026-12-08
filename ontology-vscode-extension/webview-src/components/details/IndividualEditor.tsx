@@ -1,6 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Panel, AnnotationsDisplay, MultiSelectSection, CollaboratorPresenceBar } from './common';
 import { annotationLiteralsOf } from '../../utils/annotationLiterals';
+import AssertionRow from './AssertionRow';
+import IndividualAssertionList from './IndividualAssertionList';
+import { replaceOps, resolveIri } from './individualAssertionOps';
+import { shortDatatype } from '../../utils/assertionLiteral';
 import type { Individual, Property, PropertyAssertion, TreeNode } from '../../types';
 import { Plus, Trash2, Loader2, Search, Edit3 } from 'lucide-react';
 import { ManchesterSyntaxEditor, IndividualSelectorDialog, PropertyAssertionDialog, ClassExpressionDialog, IRIEditorDialog } from '../dialogs';
@@ -157,6 +161,7 @@ const IndividualEditor: React.FC<{
 }> = ({ item, onUpdate, onAddAnnotation, onEditAnnotation, onDeleteAnnotation, activeTheme, projectId, userId, username, objectPropertyHierarchy = [], dataPropertyHierarchy = [], classHierarchy = [], objectProperties = [], dataProperties = [], expandedNodes, onToggleNode, isViewOnly = false, onViewOnlyAction, onNavigate, isReasonerRunning = false, selectedReasoner = 'HERMIT', syncMode = 'public', existingIris = [] }) => {
   const [isAddingAssertion, setIsAddingAssertion] = useState(false);
   const [isNegativeAssertion, setIsNegativeAssertion] = useState(false);
+  const [editing, setEditing] = useState<PropertyAssertion | null>(null);
   const [newAssertion, setNewAssertion] = useState({ propertyLabel: '', targetLabel: '', isObjectProperty: true });
   const [isLoading, setIsLoading] = useState(false);
   const [detailsFetched, setDetailsFetched] = useState<string | null>(null);
@@ -380,7 +385,7 @@ const IndividualEditor: React.FC<{
           );
         } else {
           await ontologyMutationService.addNegativeDataPropertyAssertion(
-            projectId, item.id, propertyIri, targetLabel, userId, username
+            projectId, item.id, propertyIri, targetLabel, userId, username, data?.language, data?.datatype
           );
         }
       } else {
@@ -408,6 +413,7 @@ const IndividualEditor: React.FC<{
           [isObjProp ? 'targetLabel' : '']: targetLabel,
           isObjectProperty: isObjProp,
           isNegative: isNegativeAssertion,
+          ...(isObjProp ? {} : { lang: data?.language, datatype: data?.datatype }),
       };
       onUpdate({ ...item, propertyAssertions: [...(item.propertyAssertions || []), newAssertionObject] });
       setNewAssertion({ propertyLabel: '', targetLabel: '', isObjectProperty: true });
@@ -484,6 +490,43 @@ const IndividualEditor: React.FC<{
     }
   };
 
+  const handleRemoveType = async (type: string) => {
+    setDeletingTypeIri(type);
+    try {
+      await ontologyMutationService.removeClassAssertion(projectId, item.id, type);
+      await loadIndividualDetails();
+    } catch (error) {
+      console.error('[IndividualEditor] Failed to remove type:', error);
+      notificationService.error('Remove Failed', 'Failed to remove type assertion.');
+    } finally {
+      setDeletingTypeIri(null);
+    }
+  };
+
+  const startEditAssertion = async (assertion: PropertyAssertion) => {
+    setEditing(assertion);
+    setNewAssertion({
+      propertyLabel: assertion.propertyLabel,
+      targetLabel: assertion.isObjectProperty ? assertion.targetLabel || assertion.targetIri || '' : assertion.targetLiteral ?? '',
+      isObjectProperty: assertion.isObjectProperty,
+    });
+    await openPropertyAssertionDialog(assertion.isObjectProperty, !!assertion.isNegative);
+  };
+
+  const handleReplaceAssertion = async (old: PropertyAssertion, data: { propertyIri?: string; propertyLabel: string; targetLabel: string; language?: string; datatype?: string }) => {
+    const baseIri = item.id.substring(0, item.id.lastIndexOf('#') + 1) || 'http://example.com/onto#';
+    const propertyIri = data.propertyIri ?? (data.propertyLabel === old.propertyLabel ? old.propertyIri : resolveIri(baseIri, data.propertyLabel));
+    const unchangedTarget = data.targetLabel === (old.targetLabel || old.targetIri);
+    const target = old.isObjectProperty ? (unchangedTarget && old.targetIri ? old.targetIri : resolveIri(baseIri, data.targetLabel)) : data.targetLabel;
+    try {
+      await ontologyMutationService.applyMutations(projectId, replaceOps(item.id, old, { propertyIri, target, language: data.language, datatype: data.datatype }), undefined, userId, username);
+      await loadIndividualDetails();
+    } catch (error) {
+      console.error('[IndividualEditor] Failed to edit property assertion:', error);
+      notificationService.error('Edit Failed', 'Failed to edit property assertion. See console for details.');
+    }
+  };
+
   const handleDeleteAssertion = async (assertion: PropertyAssertion) => {
     setDeletingId(prev => new Set(prev).add(assertion.id));
     try {
@@ -494,9 +537,9 @@ const IndividualEditor: React.FC<{
             projectId, item.id, assertion.propertyIri, assertion.targetIri, userId, username
           );
         } else if (assertion.targetLiteral != null) {
-          const literalValue = assertion.targetLiteral.replace(/^"|"$/g, '');
+          const literalValue = assertion.targetLiteral;
           await ontologyMutationService.deleteNegativeDataPropertyAssertion(
-            projectId, item.id, assertion.propertyIri, literalValue, userId, username
+            projectId, item.id, assertion.propertyIri, literalValue, userId, username, assertion
           );
         }
       } else {
@@ -505,9 +548,9 @@ const IndividualEditor: React.FC<{
             projectId, item.id, assertion.propertyIri, assertion.targetIri, userId, username
           );
         } else if (assertion.targetLiteral != null) {
-          const literalValue = assertion.targetLiteral.replace(/^"|"$/g, '');
+          const literalValue = assertion.targetLiteral;
           await ontologyMutationService.deleteDataPropertyAssertion(
-            projectId, item.id, assertion.propertyIri, literalValue, userId, username
+            projectId, item.id, assertion.propertyIri, literalValue, userId, username, assertion
           );
         }
       }
@@ -581,6 +624,8 @@ const IndividualEditor: React.FC<{
     notificationService.error("Rename Failed", error instanceof Error ? error.message : "Failed to rename entity.");
   }
 };
+  const listProps = { individualIri: item.id, projectId, deletingId, isViewOnly, onViewOnlyAction, onDelete: handleDeleteAssertion, onEdit: startEditAssertion, onNavigate };
+
   return (
     <div className="flex flex-col h-full bg-white">
       {/* Header with IRI */}
@@ -655,45 +700,43 @@ const IndividualEditor: React.FC<{
               </div>
               <div className="bg-white border border-gray-200 rounded-md overflow-hidden shadow-sm p-1.5 space-y-1">
                 {item.types?.map(type => (
-                    <div key={type} className={`group text-xs p-1 bg-gray-50 rounded border border-gray-100 flex items-center justify-between gap-2 transition-opacity duration-300 ${deletingTypeIri === type ? 'opacity-40' : ''}`}>
-                        <div className="flex items-center gap-2 min-w-0">
-                          <div className="w-2 h-2 rounded-full bg-yellow-500 flex-shrink-0"></div>
-                          <span className="truncate">{type.split('#').pop()?.split('/').pop()}</span>
-                        </div>
-                        <button
-                          onClick={isViewOnly ? () => onViewOnlyAction?.() : async () => {
-                            setDeletingTypeIri(type);
-                            try {
-                              await ontologyMutationService.removeClassAssertion(projectId, item.id, type);
-                              await loadIndividualDetails();
-                            } catch (error) {
-                              console.error('[IndividualEditor] Failed to remove type:', error);
-                              notificationService.error('Remove Failed', 'Failed to remove type assertion.');
-                            } finally {
-                              setDeletingTypeIri(null);
-                            }
-                          }}
-                          className="p-0.5 rounded hover:bg-red-200 flex-shrink-0 text-gray-400 hover:text-red-600"
-                          title={isViewOnly ? 'View-only: upgrade to edit' : 'Remove type'}
-                          disabled={deletingTypeIri === type}
-                        >
-                          {deletingTypeIri === type ? <Loader2 size={12} className="text-red-600 animate-spin" /> : <Trash2 size={12} className="text-red-600" />}
-                        </button>
+                  <AssertionRow
+                    key={type}
+                    className="p-1 bg-gray-50 rounded border border-gray-100"
+                    label={type.split('#').pop()?.split('/').pop() ?? type}
+                    projectId={projectId}
+                    copyIri={type}
+                    explain={{ entailmentType: 'CLASS_ASSERTION', subjectIri: item.id, targetIri: type }}
+                    axiom={{ projectId, entityIri: item.id, relatedIri: type, sectionName: 'ClassAssertion' }}
+                    onDelete={() => handleRemoveType(type)}
+                    deleting={deletingTypeIri === type}
+                    isViewOnly={isViewOnly}
+                    onViewOnlyAction={onViewOnlyAction}
+                    onNavigate={onNavigate}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="w-2 h-2 rounded-full bg-yellow-500 flex-shrink-0"></div>
+                      <span className="truncate">{type.split('#').pop()?.split('/').pop()}</span>
                     </div>
+                  </AssertionRow>
                 ))}
                 {inferredTypes.map((type) => (
-                    <div
-                      key={type.iri}
-                      className="text-xs p-1 bg-blue-50 rounded border border-blue-100 flex items-center justify-between gap-2 cursor-pointer hover:bg-blue-100"
-                      onClick={() => onNavigate?.(type.iri, 'class')}
-                      title={type.iri}
-                    >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <div className="w-2 h-2 rounded-full bg-blue-500 flex-shrink-0"></div>
-                          <span className="truncate text-blue-900">{type.label || type.iri.split('#').pop()?.split('/').pop()}</span>
-                          <span className="text-[9px] uppercase text-blue-600 font-semibold flex-shrink-0">inferred</span>
-                        </div>
+                  <AssertionRow
+                    key={type.iri}
+                    className="p-1 bg-blue-50 rounded border border-blue-100"
+                    label={type.label || type.iri.split('#').pop()?.split('/').pop() || type.iri}
+                    projectId={projectId}
+                    copyIri={type.iri}
+                    explain={{ entailmentType: 'CLASS_ASSERTION', subjectIri: item.id, targetIri: type.iri }}
+                    onNavigate={onNavigate}
+                    title={type.iri}
+                  >
+                    <div className="flex items-center gap-2 min-w-0 cursor-pointer" onClick={() => onNavigate?.(type.iri, 'class')}>
+                      <div className="w-2 h-2 rounded-full bg-blue-500 flex-shrink-0"></div>
+                      <span className="truncate text-blue-900">{type.label || type.iri.split('#').pop()?.split('/').pop()}</span>
+                      <span className="text-[9px] uppercase text-blue-600 font-semibold flex-shrink-0">inferred</span>
                     </div>
+                  </AssertionRow>
                 ))}
                 {(!item.types || item.types.length === 0) && inferredTypes.length === 0 && (
                     <div className="text-xs text-gray-400 italic p-1">No types defined</div>
@@ -742,28 +785,8 @@ const IndividualEditor: React.FC<{
                       </div>
                     ) : (
                       <>
-                        {positiveObjectPropertyAssertions.map(assertion => (
-                          <div key={assertion.id} className={`group flex items-center justify-between text-xs bg-blue-50 p-1.5 rounded-sm border border-blue-100 transition-opacity duration-300 ${deletingId.has(assertion.id) ? 'opacity-40' : ''}`}>
-                              <div>
-                                  <span className="font-semibold text-blue-700">{assertion.propertyLabel}</span>
-                                  <span className="mx-1.5 text-gray-400">→</span>
-                                  <span className="text-blue-600">{assertion.targetLabel || assertion.targetIri?.split('#').pop()}</span>
-                              </div>
-                              <button onClick={isViewOnly ? () => onViewOnlyAction?.() : () => handleDeleteAssertion(assertion)} className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-red-200" disabled={deletingId.has(assertion.id)}>
-                                  {deletingId.has(assertion.id) ? <Loader2 size={12} className="text-red-600 animate-spin" /> : <Trash2 size={12} className="text-red-600"/>}
-                              </button>
-                          </div>
-                        ))}
-                        {inferredObjectPropertyAssertions.map(assertion => (
-                          <div key={assertion.id} className="flex items-center justify-between text-xs bg-amber-50 p-1.5 rounded-sm border border-amber-200" title="Inferred by reasoner (read-only)">
-                              <div>
-                                  <span className="font-semibold text-amber-800">{assertion.propertyLabel}</span>
-                                  <span className="mx-1.5 text-gray-400">→</span>
-                                  <span className="text-amber-900">{assertion.targetLabel || assertion.targetIri?.split('#').pop()}</span>
-                                  <span className="ml-1.5 text-[9px] uppercase text-amber-700 font-semibold">inferred</span>
-                              </div>
-                          </div>
-                        ))}
+                        <IndividualAssertionList assertions={positiveObjectPropertyAssertions} tone="object" {...listProps} />
+                        <IndividualAssertionList assertions={inferredObjectPropertyAssertions} tone="inferred" {...listProps} />
                         {positiveObjectPropertyAssertions.length === 0 && inferredObjectPropertyAssertions.length === 0 && (
                           <div className="text-xs text-gray-400 italic p-1">No object property assertions</div>
                         )}
@@ -790,28 +813,8 @@ const IndividualEditor: React.FC<{
                       </div>
                     ) : (
                       <>
-                        {positiveDataPropertyAssertions.map(assertion => (
-                          <div key={assertion.id} className={`group flex items-center justify-between text-xs bg-green-50 p-1.5 rounded-sm border border-green-100 transition-opacity duration-300 ${deletingId.has(assertion.id) ? 'opacity-40' : ''}`}>
-                              <div>
-                                  <span className="font-semibold text-green-700">{assertion.propertyLabel}</span>
-                                  <span className="mx-1.5 text-gray-400">=</span>
-                                  <span className="text-green-600">{assertion.targetLiteral}</span>
-                              </div>
-                              <button onClick={isViewOnly ? () => onViewOnlyAction?.() : () => handleDeleteAssertion(assertion)} className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-red-200" disabled={deletingId.has(assertion.id)}>
-                                  {deletingId.has(assertion.id) ? <Loader2 size={12} className="text-red-600 animate-spin" /> : <Trash2 size={12} className="text-red-600"/>}
-                              </button>
-                          </div>
-                        ))}
-                        {inferredDataPropertyAssertions.map(assertion => (
-                          <div key={assertion.id} className="flex items-center justify-between text-xs bg-amber-50 p-1.5 rounded-sm border border-amber-200" title="Inferred by reasoner (read-only)">
-                              <div>
-                                  <span className="font-semibold text-amber-800">{assertion.propertyLabel}</span>
-                                  <span className="mx-1.5 text-gray-400">=</span>
-                                  <span className="text-amber-900">{assertion.targetLiteral}</span>
-                                  <span className="ml-1.5 text-[9px] uppercase text-amber-700 font-semibold">inferred</span>
-                              </div>
-                          </div>
-                        ))}
+                        <IndividualAssertionList assertions={positiveDataPropertyAssertions} tone="data" {...listProps} />
+                        <IndividualAssertionList assertions={inferredDataPropertyAssertions} tone="inferred" {...listProps} />
                         {positiveDataPropertyAssertions.length === 0 && inferredDataPropertyAssertions.length === 0 && (
                           <div className="text-xs text-gray-400 italic p-1">No data property assertions</div>
                         )}
@@ -831,20 +834,7 @@ const IndividualEditor: React.FC<{
               </div>
               <div className="bg-white border border-gray-200 rounded-md overflow-hidden shadow-sm">
                 <div className="p-1.5 space-y-1">
-                  {negativeObjectPropertyAssertions.map(assertion => (
-                    <div key={assertion.id} className={`group flex items-center justify-between text-xs bg-red-50 p-1.5 rounded-sm border border-red-100 transition-opacity duration-300 ${deletingId.has(assertion.id) ? 'opacity-40' : ''}`}>
-                      <div>
-                        <span className="font-semibold text-red-700">NOT</span>
-                        <span className="mx-2 text-gray-400" />
-                        <span className="font-semibold text-red-700">{assertion.propertyLabel}</span>
-                        <span className="mx-1.5 text-gray-400">→</span>
-                        <span className="text-red-600">{assertion.targetLabel || assertion.targetIri?.split('#').pop()}</span>
-                      </div>
-                      <button onClick={isViewOnly ? () => onViewOnlyAction?.() : () => handleDeleteAssertion(assertion)} className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-red-200" disabled={deletingId.has(assertion.id)}>
-                        {deletingId.has(assertion.id) ? <Loader2 size={12} className="text-red-600 animate-spin" /> : <Trash2 size={12} className="text-red-600" />}
-                      </button>
-                    </div>
-                  ))}
+                  <IndividualAssertionList assertions={negativeObjectPropertyAssertions} tone="negative" {...listProps} />
                   {negativeObjectPropertyAssertions.length === 0 && (
                     <div className="text-xs text-gray-400 italic p-1">No negative object property assertions</div>
                   )}
@@ -862,20 +852,7 @@ const IndividualEditor: React.FC<{
               </div>
               <div className="bg-white border border-gray-200 rounded-md overflow-hidden shadow-sm">
                 <div className="p-1.5 space-y-1">
-                  {negativeDataPropertyAssertions.map(assertion => (
-                    <div key={assertion.id} className={`group flex items-center justify-between text-xs bg-red-50 p-1.5 rounded-sm border border-red-100 transition-opacity duration-300 ${deletingId.has(assertion.id) ? 'opacity-40' : ''}`}>
-                      <div>
-                        <span className="font-semibold text-red-700">NOT</span>
-                        <span className="mx-2 text-gray-400" />
-                        <span className="font-semibold text-red-700">{assertion.propertyLabel}</span>
-                        <span className="mx-1.5 text-gray-400">=</span>
-                        <span className="text-red-600">{assertion.targetLiteral}</span>
-                      </div>
-                      <button onClick={isViewOnly ? () => onViewOnlyAction?.() : () => handleDeleteAssertion(assertion)} className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-red-200" disabled={deletingId.has(assertion.id)}>
-                        {deletingId.has(assertion.id) ? <Loader2 size={12} className="text-red-600 animate-spin" /> : <Trash2 size={12} className="text-red-600" />}
-                      </button>
-                    </div>
-                  ))}
+                  <IndividualAssertionList assertions={negativeDataPropertyAssertions} tone="negative" {...listProps} />
                   {negativeDataPropertyAssertions.length === 0 && (
                     <div className="text-xs text-gray-400 italic p-1">No negative data property assertions</div>
                   )}
@@ -898,13 +875,18 @@ const IndividualEditor: React.FC<{
               targetSuggestions={individualSuggestions}
               initialPropertyLabel={newAssertion.propertyLabel}
               initialTargetLabel={newAssertion.targetLabel}
+              initialPropertyIri={editing?.propertyIri}
+              initialLanguage={editing?.lang ?? ''}
+              initialDatatype={shortDatatype(editing?.datatype) || 'xsd:string'}
               onCancel={() => {
+                setEditing(null);
                 setIsAddingAssertion(false);
                 setNewAssertion(p => ({ ...p, propertyLabel: '', targetLabel: '' }));
                 setIsNegativeAssertion(false);
               }}
               onConfirm={async (data) => {
-                await handleAddAssertion(data);
+                await (editing ? handleReplaceAssertion(editing, data) : handleAddAssertion(data));
+                setEditing(null);
                 setIsAddingAssertion(false);
                 setNewAssertion(p => ({ ...p, propertyLabel: '', targetLabel: '' }));
                 setIsNegativeAssertion(false);

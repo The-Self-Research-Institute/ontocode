@@ -18,7 +18,7 @@ interface PropertyAssertionDialogProps {
   
   // Initial values
   initialPropertyLabel?: string;
-  initialTargetLabel?: string;
+  initialTargetLabel?: string; initialPropertyIri?: string; initialLanguage?: string; initialDatatype?: string;
   
   // Callbacks
   onConfirm: (data: { 
@@ -62,7 +62,7 @@ const PropertyAssertionDialog: React.FC<PropertyAssertionDialogProps> = ({
   propertySuggestions = [],
   targetSuggestions = [],
   initialPropertyLabel = '',
-  initialTargetLabel = '',
+  initialTargetLabel = '', initialPropertyIri, initialLanguage = '', initialDatatype = 'xsd:string',
   onConfirm,
   onCancel,
   // Legacy props handling
@@ -73,8 +73,8 @@ const PropertyAssertionDialog: React.FC<PropertyAssertionDialogProps> = ({
   // Initialize state with either new props or legacy props
   const [propertyLabel, setPropertyLabel] = useState(initialPropertyLabel || legacyPropertyLabel || '');
   const [targetLabel, setTargetLabel] = useState(initialTargetLabel || legacyTargetLabel || '');
-  const [language, setLanguage] = useState('');
-  const [datatype, setDatatype] = useState('xsd:string');
+  const [language, setLanguage] = useState(initialLanguage);
+  const [datatype, setDatatype] = useState(initialDatatype);
   
   // For hierarchy selection
   const [selectedNode, setSelectedNode] = useState<TreeNode | null>(null);
@@ -85,12 +85,12 @@ const PropertyAssertionDialog: React.FC<PropertyAssertionDialogProps> = ({
     if (isOpen) {
       setPropertyLabel(initialPropertyLabel || legacyPropertyLabel || '');
       setTargetLabel(initialTargetLabel || legacyTargetLabel || '');
-      setLanguage('');
-      setDatatype('xsd:string');
+      setLanguage(initialLanguage);
+      setDatatype(initialDatatype);
       setSelectedNode(null);
       setSearchQuery('');
     }
-  }, [isOpen, initialPropertyLabel, initialTargetLabel, legacyPropertyLabel, legacyTargetLabel]);
+  }, [isOpen, initialPropertyLabel, initialTargetLabel, initialLanguage, initialDatatype, legacyPropertyLabel, legacyTargetLabel]);
 
   // Update property label when node selected
   useEffect(() => {
@@ -117,7 +117,7 @@ const PropertyAssertionDialog: React.FC<PropertyAssertionDialogProps> = ({
 
   const handleConfirm = () => {
     onConfirm({
-      propertyIri: selectedNode?.id,
+      propertyIri: selectedNode?.id ?? (initialPropertyIri && propertyLabel === initialPropertyLabel ? initialPropertyIri : undefined),
       propertyLabel,
       targetLabel,
       isObjectProperty,
@@ -284,7 +284,7 @@ const PropertyAssertionDialog: React.FC<PropertyAssertionDialogProps> = ({
                       borderColor: 'var(--border)'
                     }}
                   >
-                    {DATATYPES.map(dt => (
+                    {(DATATYPES.includes(datatype) ? DATATYPES : [datatype, ...DATATYPES]).map(dt => (
                       <option key={dt} value={dt}>{dt}</option>
                     ))}
                   </select>

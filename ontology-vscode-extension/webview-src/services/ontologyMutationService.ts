@@ -3,6 +3,7 @@ import { resolveMutationActor } from '../utils/mutationActor';
 import { announceMutationApplied } from '../utils/committedChange';
 import { withNewEntityAnnotations } from '../utils/newEntityAnnotations';
 import { throwIfNothingChanged } from '../utils/nothingChanged';
+import { literalKind, type LiteralParts } from '../utils/assertionLiteral';
 import { isPublicEditDisabled, PUBLIC_EDIT_DISABLED_EVENT } from '../utils/publicEditDisabled';
 
 export interface MutationOp {
@@ -763,8 +764,8 @@ export const ontologyMutationService = {
   /**
    * Delete a data property assertion from an individual
    */
-  async deleteDataPropertyAssertion(projectId: string, individualIri: string, propertyIri: string, literalValue: string, userId?: string, username?: string): Promise<void> {
-    await this.applyMutations(projectId, [{ type: 'deleteDataPropertyAssertion', iri: individualIri, property: propertyIri, value: literalValue }], undefined, userId, username);
+  async deleteDataPropertyAssertion(projectId: string, individualIri: string, propertyIri: string, literalValue: string, userId?: string, username?: string, exact?: LiteralParts): Promise<void> {
+    await this.applyMutations(projectId, [{ type: 'deleteDataPropertyAssertion', iri: individualIri, property: propertyIri, value: literalValue, ...(exact && literalKind(exact)) }], undefined, userId, username);
   },
 
   /**
@@ -815,13 +816,13 @@ export const ontologyMutationService = {
     propertyIri: string,
     literalValue: string,
     userId?: string,
-    username?: string
+    username?: string, language?: string, datatype?: string
   ): Promise<void> {
     await this.applyMutations(projectId, [{
       type: 'addNegativeDataPropertyAssertion',
       iri: individualIri,
       property: propertyIri,
-      value: literalValue
+      value: literalValue, language, datatype
     }], undefined, userId, username);
   },
 
@@ -834,13 +835,13 @@ export const ontologyMutationService = {
     propertyIri: string,
     literalValue: string,
     userId?: string,
-    username?: string
+    username?: string, exact?: LiteralParts
   ): Promise<void> {
     await this.applyMutations(projectId, [{
       type: 'deleteNegativeDataPropertyAssertion',
       iri: individualIri,
       property: propertyIri,
-      value: literalValue
+      value: literalValue, ...(exact && literalKind(exact))
     }], undefined, userId, username);
   },
 
