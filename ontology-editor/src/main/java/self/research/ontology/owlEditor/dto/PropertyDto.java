@@ -20,7 +20,25 @@ public class PropertyDto {
     private List<String> disjointProperties;
     private List<String> equivalentProperties;
     private List<String> propertyChains;
+    private List<OntologyDto.ClassExpressionDto> domainExpressions;
+    private List<OntologyDto.ClassExpressionDto> rangeExpressions;
     private List<PropertyDto> children;  // NEW - for tree structure
+
+    public List<OntologyDto.ClassExpressionDto> getDomainExpressions() {
+        return domainExpressions;
+    }
+
+    public void setDomainExpressions(List<OntologyDto.ClassExpressionDto> domainExpressions) {
+        this.domainExpressions = domainExpressions;
+    }
+
+    public List<OntologyDto.ClassExpressionDto> getRangeExpressions() {
+        return rangeExpressions;
+    }
+
+    public void setRangeExpressions(List<OntologyDto.ClassExpressionDto> rangeExpressions) {
+        this.rangeExpressions = rangeExpressions;
+    }
 
     // Getters and Setters
     public String getId() {

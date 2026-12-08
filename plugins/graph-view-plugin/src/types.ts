@@ -257,7 +257,7 @@ export interface ImpactAnalysis {
   recommendations: string[];
 }
 
-export type ExportFormat = 'png' | 'svg' | 'pdf' | 'owl' | 'rdf' | 'json-ld' | 'cypher' | 'graphml';
+export type ExportFormat = 'png' | 'svg' | 'pdf' | 'owl' | 'rdf' | 'json-ld' | 'cypher' | 'graphml' | 'webvowl-json' | 'turtle';
 
 export interface AssistantKeyBridge {
   get(): string;

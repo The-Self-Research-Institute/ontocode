@@ -139,7 +139,7 @@ export interface GraphToolbarProps {
   onToggleNavigator: () => void;
   onEnterFocus: () => void;
   onExitFocus: () => void;
-  onExport: (format: 'svg' | 'png') => void;
+  onExport: (format: 'svg' | 'png' | 'webvowl-json' | 'turtle') => void;
   onToggleWebGL: () => void;
 }
 
@@ -768,6 +768,14 @@ export const GraphToolbar: React.FC<GraphToolbarProps> = (props) => {
             <button onClick={() => props.onExport('png')} style={styles.btn} title="Export PNG">
               <Download size={16} />
               PNG
+            </button>
+            <button onClick={() => props.onExport('webvowl-json')} style={styles.btn} title="Export JSON for WebVOWL">
+              <Download size={16} />
+              JSON
+            </button>
+            <button onClick={() => props.onExport('turtle')} style={styles.btn} title="Export TTL of what is shown in this view">
+              <Download size={16} />
+              TTL
             </button>
           </div>
         </div>
