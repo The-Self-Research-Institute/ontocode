@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Panel, AnnotationsDisplay, MultiSelectSection, CollaboratorPresenceBar } from './common';
 import { annotationLiteralsOf } from '../../utils/annotationLiterals';
+import AssertionLiteral from './AssertionLiteral';
 import type { Individual, Property, PropertyAssertion, TreeNode } from '../../types';
 import { Plus, Trash2, Loader2, Search, Edit3 } from 'lucide-react';
 import { ManchesterSyntaxEditor, IndividualSelectorDialog, PropertyAssertionDialog, ClassExpressionDialog, IRIEditorDialog } from '../dialogs';
@@ -380,7 +381,7 @@ const IndividualEditor: React.FC<{
           );
         } else {
           await ontologyMutationService.addNegativeDataPropertyAssertion(
-            projectId, item.id, propertyIri, targetLabel, userId, username
+            projectId, item.id, propertyIri, targetLabel, userId, username, data?.language, data?.datatype
           );
         }
       } else {
@@ -408,6 +409,7 @@ const IndividualEditor: React.FC<{
           [isObjProp ? 'targetLabel' : '']: targetLabel,
           isObjectProperty: isObjProp,
           isNegative: isNegativeAssertion,
+          ...(isObjProp ? {} : { lang: data?.language, datatype: data?.datatype }),
       };
       onUpdate({ ...item, propertyAssertions: [...(item.propertyAssertions || []), newAssertionObject] });
       setNewAssertion({ propertyLabel: '', targetLabel: '', isObjectProperty: true });
@@ -494,9 +496,9 @@ const IndividualEditor: React.FC<{
             projectId, item.id, assertion.propertyIri, assertion.targetIri, userId, username
           );
         } else if (assertion.targetLiteral != null) {
-          const literalValue = assertion.targetLiteral.replace(/^"|"$/g, '');
+          const literalValue = assertion.targetLiteral;
           await ontologyMutationService.deleteNegativeDataPropertyAssertion(
-            projectId, item.id, assertion.propertyIri, literalValue, userId, username
+            projectId, item.id, assertion.propertyIri, literalValue, userId, username, assertion
           );
         }
       } else {
@@ -505,9 +507,9 @@ const IndividualEditor: React.FC<{
             projectId, item.id, assertion.propertyIri, assertion.targetIri, userId, username
           );
         } else if (assertion.targetLiteral != null) {
-          const literalValue = assertion.targetLiteral.replace(/^"|"$/g, '');
+          const literalValue = assertion.targetLiteral;
           await ontologyMutationService.deleteDataPropertyAssertion(
-            projectId, item.id, assertion.propertyIri, literalValue, userId, username
+            projectId, item.id, assertion.propertyIri, literalValue, userId, username, assertion
           );
         }
       }
@@ -795,7 +797,7 @@ const IndividualEditor: React.FC<{
                               <div>
                                   <span className="font-semibold text-green-700">{assertion.propertyLabel}</span>
                                   <span className="mx-1.5 text-gray-400">=</span>
-                                  <span className="text-green-600">{assertion.targetLiteral}</span>
+                                  <span className="text-green-600"><AssertionLiteral assertion={assertion} /></span>
                               </div>
                               <button onClick={isViewOnly ? () => onViewOnlyAction?.() : () => handleDeleteAssertion(assertion)} className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-red-200" disabled={deletingId.has(assertion.id)}>
                                   {deletingId.has(assertion.id) ? <Loader2 size={12} className="text-red-600 animate-spin" /> : <Trash2 size={12} className="text-red-600"/>}
@@ -807,7 +809,7 @@ const IndividualEditor: React.FC<{
                               <div>
                                   <span className="font-semibold text-amber-800">{assertion.propertyLabel}</span>
                                   <span className="mx-1.5 text-gray-400">=</span>
-                                  <span className="text-amber-900">{assertion.targetLiteral}</span>
+                                  <span className="text-amber-900"><AssertionLiteral assertion={assertion} /></span>
                                   <span className="ml-1.5 text-[9px] uppercase text-amber-700 font-semibold">inferred</span>
                               </div>
                           </div>
@@ -869,7 +871,7 @@ const IndividualEditor: React.FC<{
                         <span className="mx-2 text-gray-400" />
                         <span className="font-semibold text-red-700">{assertion.propertyLabel}</span>
                         <span className="mx-1.5 text-gray-400">=</span>
-                        <span className="text-red-600">{assertion.targetLiteral}</span>
+                        <span className="text-red-600"><AssertionLiteral assertion={assertion} /></span>
                       </div>
                       <button onClick={isViewOnly ? () => onViewOnlyAction?.() : () => handleDeleteAssertion(assertion)} className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-red-200" disabled={deletingId.has(assertion.id)}>
                         {deletingId.has(assertion.id) ? <Loader2 size={12} className="text-red-600 animate-spin" /> : <Trash2 size={12} className="text-red-600" />}

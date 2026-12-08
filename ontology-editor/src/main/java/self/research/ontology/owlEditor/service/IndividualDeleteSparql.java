@@ -25,10 +25,4 @@ final class IndividualDeleteSparql {
         return "DELETE { ?n ?x ?y } WHERE { ?n a owl:NegativePropertyAssertion ; owl:sourceIndividual <" + source
                 + "> ; owl:assertionProperty <" + property + "> ; owl:targetIndividual <" + target + "> ; ?x ?y }";
     }
-
-    static String deleteNegativeData(String source, String property, String quotedValue) {
-        return "DELETE { ?n ?x ?y } WHERE { ?n a owl:NegativePropertyAssertion ; owl:sourceIndividual <" + source
-                + "> ; owl:assertionProperty <" + property + "> ; owl:targetValue ?value . FILTER(STR(?value) = "
-                + quotedValue + ") ?n ?x ?y }";
-    }
 }
