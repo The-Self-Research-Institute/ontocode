@@ -12,11 +12,21 @@ import java.util.List;
 public class AxiomLookupService {
 
     public OWLAxiom findFirst(OWLOntology ontology, String entityIri, String relatedIri, String sectionName) {
-        List<OWLAxiom> matches = findAll(ontology, entityIri, relatedIri, sectionName);
+        return findFirst(ontology, entityIri, relatedIri, sectionName, null);
+    }
+
+    public OWLAxiom findFirst(OWLOntology ontology, String entityIri, String relatedIri, String sectionName,
+                              String detail) {
+        List<OWLAxiom> matches = findAll(ontology, entityIri, relatedIri, sectionName, detail);
         return matches.isEmpty() ? null : matches.get(0);
     }
 
     public List<OWLAxiom> findAll(OWLOntology ontology, String entityIri, String relatedIri, String sectionName) {
+        return findAll(ontology, entityIri, relatedIri, sectionName, null);
+    }
+
+    public List<OWLAxiom> findAll(OWLOntology ontology, String entityIri, String relatedIri, String sectionName,
+                                  String detail) {
         List<OWLAxiom> results = new ArrayList<>();
         if (entityIri == null || relatedIri == null || entityIri.isBlank() || relatedIri.isBlank()) {
             return results;
@@ -28,7 +38,9 @@ public class AxiomLookupService {
         String sec = sectionName != null ? sectionName.toLowerCase() : "";
 
         try {
-            if (sec.contains("range")) {
+            if (AssertionAxiomLookup.handles(sec)) {
+                results.addAll(AssertionAxiomLookup.find(ontology, df, eIri, related, sec, detail));
+            } else if (sec.contains("range")) {
                 collectRangeAxioms(ontology, df, eIri, related, results);
             } else if (sec.contains("domain")) {
                 collectDomainAxioms(ontology, df, eIri, related, results);

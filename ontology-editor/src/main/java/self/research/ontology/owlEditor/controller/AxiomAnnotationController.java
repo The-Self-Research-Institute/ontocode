@@ -32,11 +32,12 @@ public class AxiomAnnotationController {
                                             @RequestParam String entityIri,
                                             @RequestParam String relatedIri,
                                             @RequestParam(required = false) String sectionName,
+                                            @RequestParam(required = false) String detail,
                                             @RequestParam(required = false, defaultValue = "false") boolean draft,
                                             @RequestParam(required = false) String userId) {
         try {
             List<Map<String, String>> annotations = axiomAnnotationService.getAnnotations(
-                    projectId, entityIri, relatedIri, sectionName, draft, userId);
+                    projectId, entityIri, relatedIri, sectionName, draft, userId, detail);
             return ResponseEntity.ok(Map.of("success", true, "annotations", annotations));
         } catch (Exception e) {
             log.error("Failed to get axiom annotations for project {}", projectId, e);
@@ -67,7 +68,8 @@ public class AxiomAnnotationController {
                     request.language,
                     draft,
                     userId,
-                    username);
+                    username,
+                    request.detail);
             return ResponseEntity.ok(Map.of("success", true));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("success", false, "error", e.getMessage()));
@@ -86,6 +88,7 @@ public class AxiomAnnotationController {
                                               @RequestParam String annotationProperty,
                                               @RequestParam String value,
                                               @RequestParam(required = false) String sectionName,
+                                              @RequestParam(required = false) String detail,
                                               @RequestParam(required = false, defaultValue = "false") boolean draft,
                                               @RequestParam(required = false) String userId,
                                               @RequestParam(required = false) String username) {
@@ -95,7 +98,7 @@ public class AxiomAnnotationController {
         }
         try {
             axiomAnnotationService.deleteAnnotation(
-                    projectId, entityIri, relatedIri, sectionName, annotationProperty, value, draft, userId, username);
+                    projectId, entityIri, relatedIri, sectionName, annotationProperty, value, draft, userId, username, detail);
             return ResponseEntity.ok(Map.of("success", true));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("success", false, "error", e.getMessage()));
@@ -114,5 +117,6 @@ public class AxiomAnnotationController {
         public String annotationProperty;
         public String value;
         public String language;
+        public String detail;
     }
 }

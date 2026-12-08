@@ -45,8 +45,14 @@ public class AxiomAnnotationService {
     public List<Map<String, String>> getAnnotations(String projectId, String entityIri,
                                                     String relatedIri, String sectionName,
                                                     boolean draft, String userId) throws Exception {
+        return getAnnotations(projectId, entityIri, relatedIri, sectionName, draft, userId, null);
+    }
+
+    public List<Map<String, String>> getAnnotations(String projectId, String entityIri,
+                                                    String relatedIri, String sectionName,
+                                                    boolean draft, String userId, String detail) throws Exception {
         OWLOntology ontology = loadOntology(projectId, draft, userId);
-        OWLAxiom axiom = axiomLookupService.findFirst(ontology, entityIri, relatedIri, sectionName);
+        OWLAxiom axiom = axiomLookupService.findFirst(ontology, entityIri, relatedIri, sectionName, detail);
         if (axiom == null) {
             return List.of();
         }
@@ -65,6 +71,13 @@ public class AxiomAnnotationService {
     public void addAnnotation(String projectId, String entityIri, String relatedIri, String sectionName,
                               String annotationProperty, String value, String language,
                               boolean draft, String userId, String username) throws Exception {
+        addAnnotation(projectId, entityIri, relatedIri, sectionName, annotationProperty, value, language, draft, userId,
+                username, null);
+    }
+
+    public void addAnnotation(String projectId, String entityIri, String relatedIri, String sectionName,
+                              String annotationProperty, String value, String language,
+                              boolean draft, String userId, String username, String detail) throws Exception {
         if (annotationProperty == null || annotationProperty.isBlank()) {
             throw new IllegalArgumentException("annotationProperty is required");
         }
@@ -74,7 +87,7 @@ public class AxiomAnnotationService {
 
         OWLOntology ontology = loadOntology(projectId, draft, userId);
         OWLDataFactory df = ontology.getOWLOntologyManager().getOWLDataFactory();
-        OWLAxiom axiom = axiomLookupService.findFirst(ontology, entityIri, relatedIri, sectionName);
+        OWLAxiom axiom = axiomLookupService.findFirst(ontology, entityIri, relatedIri, sectionName, detail);
         if (axiom == null) {
             throw new IllegalArgumentException("Could not locate axiom for annotation");
         }
@@ -99,8 +112,15 @@ public class AxiomAnnotationService {
 
     public void deleteAnnotation(String projectId, String entityIri, String relatedIri, String sectionName,
                                  String annotationProperty, String value, boolean draft, String userId, String username) throws Exception {
+        deleteAnnotation(projectId, entityIri, relatedIri, sectionName, annotationProperty, value, draft, userId,
+                username, null);
+    }
+
+    public void deleteAnnotation(String projectId, String entityIri, String relatedIri, String sectionName,
+                                 String annotationProperty, String value, boolean draft, String userId, String username,
+                                 String detail) throws Exception {
         OWLOntology ontology = loadOntology(projectId, draft, userId);
-        OWLAxiom axiom = axiomLookupService.findFirst(ontology, entityIri, relatedIri, sectionName);
+        OWLAxiom axiom = axiomLookupService.findFirst(ontology, entityIri, relatedIri, sectionName, detail);
         if (axiom == null) {
             throw new IllegalArgumentException("Could not locate axiom for annotation removal");
         }

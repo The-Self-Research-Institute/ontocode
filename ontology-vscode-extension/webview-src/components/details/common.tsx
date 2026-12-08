@@ -317,7 +317,7 @@ type EntailmentJustification = {
   axioms: Array<{ text: string; membershipNote: string; role?: 'CONFLICT' | 'CONTRIBUTING'; entities?: { iri: string; label: string; kind: string }[] }>;
 };
 
-function useExplainEntailment(projectId: string | undefined, explainPayload: EntailmentPayload | null) {
+export function useExplainEntailment(projectId: string | undefined, explainPayload: EntailmentPayload | null) {
   const [showExplain, setShowExplain] = useState(false);
   const [explainMode, setExplainMode] = useState<'regular' | 'laconic'>('regular');
   const [explainLimitAll, setExplainLimitAll] = useState(false);
@@ -373,7 +373,7 @@ function useExplainEntailment(projectId: string | undefined, explainPayload: Ent
   };
 }
 
-function CopyIriButtons({ iri, buttonClassName }: { iri: string | undefined; buttonClassName: string }) {
+export function CopyIriButtons({ iri, buttonClassName }: { iri: string | undefined; buttonClassName: string }) {
   if (!iri || !iri.startsWith('http')) return null;
   return (
     <>

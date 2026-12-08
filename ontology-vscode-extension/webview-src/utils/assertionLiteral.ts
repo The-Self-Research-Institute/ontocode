@@ -19,3 +19,8 @@ export function literalTag(parts: LiteralParts): string {
   const cut = Math.max(parts.datatype.lastIndexOf("#"), parts.datatype.lastIndexOf("/"));
   return `^^${parts.datatype.slice(cut + 1)}`;
 }
+
+export function shortDatatype(datatype?: string): string | undefined {
+  const xsd = "http://www.w3.org/2001/XMLSchema#";
+  return datatype?.startsWith(xsd) ? `xsd:${datatype.slice(xsd.length)}` : datatype;
+}
