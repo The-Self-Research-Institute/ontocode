@@ -328,7 +328,7 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
         const annData = annResp?.data?.data || annResp?.data || annResp;
         const latestItem = itemRef.current;
         if (annData?.annotations && latestItem.id === item.id && latestItem.annotations === annotationsAtFetchStart) {
-          onUpdate({ ...latestItem, annotations: annData.annotations } as TreeNode);
+          onUpdate({ ...latestItem, annotations: annData.annotations, ...(annData.annotationLiterals && { annotationLiterals: annData.annotationLiterals }) } as TreeNode);
         }
       } catch (e) {
         if (alive) console.warn('[ClassEditor] Could not load annotations', e);

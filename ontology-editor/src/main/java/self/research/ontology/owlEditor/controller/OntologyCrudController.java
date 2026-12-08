@@ -155,7 +155,7 @@ public class OntologyCrudController {
                 ));
             }
 
-            return ResponseEntity.ok(ExactChangeRecorder.appliedBody(true, "Changes saved to your private draft", draftChangeSetId));
+            return ResponseEntity.ok(ExactChangeRecorder.appliedBody(true, "Changes saved to your private draft", draftChangeSetId, !ExactChangeRecorder.consumeNothingChanged()));
         } else {
             try {
                 // Apply directly to GraphDB and record to history
@@ -188,7 +188,7 @@ public class OntologyCrudController {
                     }
                 }, historyExecutor);
 
-                return ResponseEntity.ok(ExactChangeRecorder.appliedBody(false, "Changes applied directly", changeSetId));
+                return ResponseEntity.ok(ExactChangeRecorder.appliedBody(false, "Changes applied directly", changeSetId, !ExactChangeRecorder.consumeNothingChanged()));
             } catch (StalePreviewException e) {
                 return stalePreview(false, e);
             } catch (IllegalArgumentException e) {

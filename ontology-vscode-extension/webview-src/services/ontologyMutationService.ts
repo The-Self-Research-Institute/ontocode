@@ -2,6 +2,7 @@ import apiClient from './apiClient';
 import { resolveMutationActor } from '../utils/mutationActor';
 import { announceMutationApplied } from '../utils/committedChange';
 import { withNewEntityAnnotations } from '../utils/newEntityAnnotations';
+import { throwIfNothingChanged } from '../utils/nothingChanged';
 import { isPublicEditDisabled, PUBLIC_EDIT_DISABLED_EVENT } from '../utils/publicEditDisabled';
 
 export interface MutationOp {
@@ -109,22 +110,16 @@ export const ontologyMutationService = {
       throw e;
     }
 
-    console.log(`[MutationService] 🔄 Applying mutations to ${projectId}`,ops, {
-      opsCount: ops.length,
-      draft: useDraft,
-      realTimeSyncEnabled,
-      ops: ops.map(o => o.type)
-    });
+    console.log(`[MutationService] 🔄 Applying mutations to ${projectId}`, ops, { draft: useDraft, realTimeSyncEnabled });
 
     try {
-      const response = await apiClient.post<{ changeSetId?: string } | undefined>(`/api/ontology/mutations/${projectId}?draft=${useDraft}`, {
+      const response = await apiClient.post<{ changeSetId?: string; changed?: boolean } | undefined>(`/api/ontology/mutations/${projectId}?draft=${useDraft}`, {
         ops,
         userId: actor.userId,
         username: actor.username,
         sessionId: sessionId || `session_${Date.now()}`
       });
-      // Let open views (e.g. Graph View plugin) know the ontology changed so they
-      // can drop their caches and refetch.
+      throwIfNothingChanged(ops, response);
       announceMutationApplied(projectId, ops, response?.changeSetId, useDraft);
     } catch (err: any) {
       const publicOff = publicEditDisabledError(err);
