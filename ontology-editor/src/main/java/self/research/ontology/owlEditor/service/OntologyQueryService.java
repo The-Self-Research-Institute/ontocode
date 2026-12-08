@@ -949,7 +949,87 @@ public class OntologyQueryService {
             }
         }
 
+        enrichPropertyGroups(projectId, byIri);
         enrichPropertyChains(projectId, byIri);
+    }
+
+    private void enrichPropertyGroups(String projectId, Map<String, PropertyDto> byIri) {
+        if (byIri.isEmpty()) return;
+
+        String values = byIri.keySet().stream()
+                .map(iri -> "(<" + iri + ">)")
+                .collect(java.util.stream.Collectors.joining(" "));
+
+        String q = PREFIXES + """
+            SELECT ?prop ?axis ?group ?exprType ?member ?memberLabel WHERE {
+              VALUES (?prop) { %s }
+              { ?prop rdfs:domain ?group . BIND("domain" AS ?axis) }
+              UNION
+              { ?prop rdfs:range ?group . BIND("range" AS ?axis) }
+              FILTER(isBlank(?group))
+              { ?group owl:unionOf ?list . BIND("union" AS ?exprType) }
+              UNION
+              { ?group owl:intersectionOf ?list . BIND("intersection" AS ?exprType) }
+              ?list rdf:rest*/rdf:first ?member .
+              FILTER(isIRI(?member))
+              OPTIONAL { ?member rdfs:label ?memberLabel }
+            }
+            """.formatted(values);
+
+        try {
+            TupleQueryResult rs = datasetService.execSelect(projectId, q);
+            Map<String, OntologyDto.ClassExpressionDto> byKey = new LinkedHashMap<>();
+            Map<String, List<String>> labelsByKey = new LinkedHashMap<>();
+            while (rs.hasNext()) {
+                BindingSet sol = rs.next();
+                String propIri = resource(sol, "prop");
+                String memberIri = resource(sol, "member");
+                String axis = literal(sol, "axis");
+                String exprType = literal(sol, "exprType");
+                Value groupVal = sol.getValue("group");
+                if (propIri == null || memberIri == null || axis.isBlank() || exprType.isBlank() || groupVal == null) continue;
+                PropertyDto dto = byIri.get(propIri);
+                if (dto == null) continue;
+
+                boolean isDomain = "domain".equals(axis);
+                String key = propIri + " " + axis + " " + groupVal.stringValue();
+                OntologyDto.ClassExpressionDto expr = byKey.get(key);
+                if (expr == null) {
+                    List<OntologyDto.ClassExpressionDto> list = isDomain ? dto.getDomainExpressions() : dto.getRangeExpressions();
+                    if (list == null) {
+                        list = new ArrayList<>();
+                        if (isDomain) {
+                            dto.setDomainExpressions(list);
+                        } else {
+                            dto.setRangeExpressions(list);
+                        }
+                    }
+                    expr = new OntologyDto.ClassExpressionDto();
+                    expr.setId(propIri + "#" + axis + "-" + exprType + "-" + list.size());
+                    expr.setExpressionType(exprType);
+                    expr.setAxiomType(axis);
+                    expr.setOperands(new ArrayList<>());
+                    list.add(expr);
+                    byKey.put(key, expr);
+                    labelsByKey.put(key, new ArrayList<>());
+                }
+
+                boolean seen = expr.getOperands().stream().anyMatch(op -> memberIri.equals(op.get("iri")));
+                if (!seen) {
+                    String memberLabel = literal(sol, "memberLabel");
+                    if (memberLabel.isBlank()) memberLabel = localName(memberIri);
+                    Map<String, String> operand = new LinkedHashMap<>();
+                    operand.put("iri", memberIri);
+                    operand.put("label", memberLabel);
+                    expr.getOperands().add(operand);
+                    labelsByKey.get(key).add(memberLabel);
+                }
+            }
+            byKey.forEach((key, expr) -> expr.setDefinition(String.join(
+                    "union".equals(expr.getExpressionType()) ? " or " : " and ", labelsByKey.get(key))));
+        } catch (Exception e) {
+            log.warn("Could not attach property domain/range groups for project {}: {}", projectId, e.getMessage());
+        }
     }
 
     /**

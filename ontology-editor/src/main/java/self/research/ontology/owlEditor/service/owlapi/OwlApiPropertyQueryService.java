@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.stereotype.Service;
 import self.research.ontology.owlEditor.config.FastOpenCondition;
+import self.research.ontology.owlEditor.dto.OntologyDto;
 import self.research.ontology.owlEditor.dto.PropertyDto;
 
 import java.util.*;
@@ -42,6 +43,10 @@ public class OwlApiPropertyQueryService {
                     PropertyDto dto = summaryDto(ont, prop.getIRI(), "ObjectProperty", superObjectProperties(ont, prop));
                     dto.setDomains(domainIris(ont.objectPropertyDomainAxioms(prop)));
                     dto.setRanges(rangeIris(ont.objectPropertyRangeAxioms(prop)));
+                    dto.setDomainExpressions(groupExpressions(ont, prop.getIRI(), "domain",
+                        ont.objectPropertyDomainAxioms(prop).map(OWLObjectPropertyDomainAxiom::getDomain)));
+                    dto.setRangeExpressions(groupExpressions(ont, prop.getIRI(), "range",
+                        ont.objectPropertyRangeAxioms(prop).map(OWLObjectPropertyRangeAxiom::getRange)));
                     dto.setInverseProperties(inverseIris(ont, prop));
                     dto.setDisjointProperties(disjointObjectIris(ont, prop));
                     dto.setEquivalentProperties(equivalentObjectIris(ont, prop));
@@ -57,6 +62,8 @@ public class OwlApiPropertyQueryService {
                     PropertyDto dto = summaryDto(ont, prop.getIRI(), "DatatypeProperty", superDataProperties(ont, prop));
                     dto.setDomains(domainIris(ont.dataPropertyDomainAxioms(prop)));
                     dto.setRanges(dataRangeIris(ont.dataPropertyRangeAxioms(prop)));
+                    dto.setDomainExpressions(groupExpressions(ont, prop.getIRI(), "domain",
+                        ont.dataPropertyDomainAxioms(prop).map(OWLDataPropertyDomainAxiom::getDomain)));
                     dto.setEquivalentProperties(equivalentDataIris(ont, prop));
                     dto.setCharacteristics(dataCharacteristics(ont, prop));
                     all.add(dto);
@@ -275,6 +282,40 @@ public class OwlApiPropertyQueryService {
             .filter(ce -> !ce.isAnonymous())
             .map(ce -> ce.asOWLClass().getIRI().toString())
             .distinct().collect(Collectors.toList());
+    }
+
+    private List<OntologyDto.ClassExpressionDto> groupExpressions(OWLOntology ont, IRI propIri, String axis,
+                                                                  Stream<OWLClassExpression> expressions) {
+        List<OntologyDto.ClassExpressionDto> out = new ArrayList<>();
+        expressions
+            .filter(ce -> ce instanceof OWLObjectUnionOf || ce instanceof OWLObjectIntersectionOf)
+            .distinct()
+            .forEach(ce -> {
+                String exprType = ce instanceof OWLObjectUnionOf ? "union" : "intersection";
+                List<Map<String, String>> operands = new ArrayList<>();
+                List<String> labels = new ArrayList<>();
+                ((OWLNaryBooleanClassExpression) ce).operands()
+                    .filter(op -> !op.isAnonymous())
+                    .map(op -> op.asOWLClass().getIRI())
+                    .distinct()
+                    .forEach(iri -> {
+                        String label = getLabel(ont, iri);
+                        Map<String, String> operand = new LinkedHashMap<>();
+                        operand.put("iri", iri.toString());
+                        operand.put("label", label);
+                        operands.add(operand);
+                        labels.add(label);
+                    });
+                if (operands.isEmpty()) return;
+                OntologyDto.ClassExpressionDto dto = new OntologyDto.ClassExpressionDto();
+                dto.setId(propIri + "#" + axis + "-" + exprType + "-" + out.size());
+                dto.setExpressionType(exprType);
+                dto.setAxiomType(axis);
+                dto.setOperands(operands);
+                dto.setDefinition(String.join("union".equals(exprType) ? " or " : " and ", labels));
+                out.add(dto);
+            });
+        return out.isEmpty() ? null : out;
     }
 
     private List<String> rangeIris(Stream<OWLObjectPropertyRangeAxiom> axioms) {

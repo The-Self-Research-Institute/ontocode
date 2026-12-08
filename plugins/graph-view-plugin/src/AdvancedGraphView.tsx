@@ -53,6 +53,8 @@ import { GraphViewSidebar } from './components/GraphViewSidebar';
 import { AnalyticsPanel } from './components/AnalyticsPanel';
 import { computeGraphAnalytics, getClusterColor } from './services/GraphAnalyticsService';
 import { createGraphDataFetchService } from './services/GraphDataFetchService';
+import { buildWebVowlJson, fetchWebVowlHeader } from './services/WebVowlExportService';
+import { buildTurtle } from './services/TurtleExportService';
 import { MatrixView } from './components/MatrixView';
 import * as layouts from './layouts';
 import {
@@ -6195,6 +6197,54 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   }, [persistSavedViews, savedViews]);
 
   const handleExport = async (format: ExportFormat) => {
+    if (format === 'webvowl-json') {
+      const apiBaseUrl = (window as any).__DESKTOP_API_URL__ || (window as any).API_BASE_URL;
+      const authToken = localStorage.getItem('authToken');
+      const draftMode = context?.draftMode === true;
+      const header = await fetchWebVowlHeader(apiBaseUrl, projectId, authToken, draftMode);
+      const nodes = allNodes.filter(n => !isInferredEntity(n));
+      const edges = allEdges.filter(e => !isInferredEntity(e));
+      const doc = buildWebVowlJson(nodes, edges, header);
+      const baseName = (header.title || (header.iri || '').split(/[#/]/).filter(Boolean).pop() || projectId).replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'ontology-graph';
+      const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${baseName}${draftMode ? '-draft' : ''}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+      return;
+    }
+
+    if (format === 'turtle') {
+      const apiBaseUrl = (window as any).__DESKTOP_API_URL__ || (window as any).API_BASE_URL;
+      const authToken = localStorage.getItem('authToken');
+      const draftMode = context?.draftMode === true;
+      const header = await fetchWebVowlHeader(apiBaseUrl, projectId, authToken, draftMode);
+      const matchesAssertion = (item: { metadata?: Record<string, any>; [key: string]: any }) =>
+        assertionView === 'all' || (assertionView === 'inferred' ? isInferredEntity(item) : !isInferredEntity(item));
+      const viewMode = webglActive ? 'force' : visualizationType;
+      const isVowl = viewMode === 'vowl';
+      const isTree = viewMode === 'ontograph';
+      const text = await buildTurtle({
+        shownNodes: filteredNodes,
+        shownEdges: filteredEdges,
+        allNodes: allNodes.filter(matchesAssertion),
+        allEdges: allEdges.filter(matchesAssertion),
+        header
+      });
+      const baseName = (header.title || (header.iri || '').split(/[#/]/).filter(Boolean).pop() || projectId).replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'ontology-graph';
+      const blob = new Blob([text], { type: 'text/turtle' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      const viewName = isVowl ? 'vowl' : isTree ? 'tree' : 'network';
+      link.download = `${baseName}-${viewName}${draftMode ? '-draft' : ''}.ttl`;
+      link.click();
+      URL.revokeObjectURL(url);
+      return;
+    }
+
     if (webglActive) {
       if (format === 'svg') {
         console.info('[Graph Export] WebGL has no SVG export — downloading PNG instead.');

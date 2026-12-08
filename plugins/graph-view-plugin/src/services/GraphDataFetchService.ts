@@ -408,6 +408,39 @@ export class GraphDataFetchService {
     }
   }
 
+  private addPropertyGroupNodes(groups: any[] | undefined, nodes: OntologyNode[], edges: OntologyEdge[]): string[] {
+    if (!Array.isArray(groups)) return [];
+    const ids: string[] = [];
+    for (const expr of groups) {
+      if (!expr?.id || !expr.expressionType || !Array.isArray(expr.operands) || expr.operands.length === 0) continue;
+      if (!nodes.some(n => n.id === expr.id)) {
+        nodes.push({
+          id: expr.id,
+          label: expr.definition || expr.expressionType,
+          type: 'setOperator',
+          uri: expr.id,
+          metadata: {
+            setOperator: expr.expressionType,
+            axiomType: expr.axiomType,
+            definition: expr.definition
+          }
+        });
+        for (const operand of expr.operands) {
+          if (!operand?.iri) continue;
+          edges.push({
+            id: `${expr.id}-operand-${operand.iri}`,
+            from: expr.id,
+            to: operand.iri,
+            type: 'operand',
+            label: ''
+          });
+        }
+      }
+      ids.push(expr.id);
+    }
+    return ids;
+  }
+
   private addPropertyChainEdges(propIri: string, propertyChains: string[] | undefined, edges: OntologyEdge[]): void {
     if (!Array.isArray(propertyChains)) return;
     propertyChains.forEach((chain, chainIndex) => {
@@ -446,7 +479,8 @@ export class GraphDataFetchService {
       id: classIri,
       label: classData.label || classIri?.split('#').pop()?.split('/').pop() || 'Class',
       type: 'class',
-      uri: classIri
+      uri: classIri,
+      description: classData.description || undefined
     });
     processedClasses.add(classIri);
 
@@ -471,7 +505,7 @@ export class GraphDataFetchService {
     const equivalentClasses = classData.equivalentClass || classData.equivalentClasses || [];
     for (const equiv of equivalentClasses) {
       const equivIri = typeof equiv === 'string' ? equiv : equiv?.iri;
-      if (!equivIri) continue;
+      if (!equivIri || equivIri.startsWith('_:')) continue;
       edges.push({
         id: `${classIri}-equivalentClass-${equivIri}`,
         from: classIri,
@@ -579,7 +613,8 @@ export class GraphDataFetchService {
       id: classIri,
       label: classData.label || classIri?.split('#').pop()?.split('/').pop() || 'Class',
       type: 'class',
-      uri: classIri
+      uri: classIri,
+      description: classData.description || undefined
     });
     processedClasses.add(classIri);
 
@@ -597,7 +632,7 @@ export class GraphDataFetchService {
     const equivalentClasses = classData.equivalentClass || classData.equivalentClasses || [];
     for (const equiv of equivalentClasses) {
       const equivIri = typeof equiv === 'string' ? equiv : equiv?.iri;
-      if (!equivIri) continue;
+      if (!equivIri || equivIri.startsWith('_:')) continue;
       edges.push({
         id: `${classIri}-equivalentClass-${equivIri}`,
         from: classIri,
@@ -723,11 +758,18 @@ export class GraphDataFetchService {
         label: propLabel,
         type: 'objectProperty',
         uri: propIri,
+        description: prop.description || undefined,
         metadata: nodeMetadata
       });
 
-      const domains = prop.domains && Array.isArray(prop.domains) ? prop.domains : [];
-      const ranges = prop.ranges && Array.isArray(prop.ranges) ? prop.ranges : [];
+      const domains = [
+        ...(prop.domains && Array.isArray(prop.domains) ? prop.domains : []),
+        ...this.addPropertyGroupNodes(prop.domainExpressions, nodes, edges)
+      ];
+      const ranges = [
+        ...(prop.ranges && Array.isArray(prop.ranges) ? prop.ranges : []),
+        ...this.addPropertyGroupNodes(prop.rangeExpressions, nodes, edges)
+      ];
 
       console.log(`🔸 Property: ${propLabel}, domains: ${domains.length}, ranges: ${ranges.length}`);
       if (domains.length > 0) console.log('  Domains:', (domains as string[]).map((d: string) => d.split('#').pop()).join(', '));
@@ -885,6 +927,7 @@ export class GraphDataFetchService {
         label: propLabel,
         type: 'dataProperty',
         uri: propIri,
+        description: prop.description || undefined,
         metadata: {
           propertyType: 'dataProperty',
           characteristics: dpCharacteristics,
@@ -896,7 +939,10 @@ export class GraphDataFetchService {
         }
       });
 
-      const domains = prop.domains && Array.isArray(prop.domains) ? prop.domains : [];
+      const domains = [
+        ...(prop.domains && Array.isArray(prop.domains) ? prop.domains : []),
+        ...this.addPropertyGroupNodes(prop.domainExpressions, nodes, edges)
+      ];
       const ranges = prop.ranges && Array.isArray(prop.ranges) ? prop.ranges : [];
 
       console.log(`🔸 Data Property: ${propLabel}, domains: ${domains.length}, ranges: ${ranges.length}`);
