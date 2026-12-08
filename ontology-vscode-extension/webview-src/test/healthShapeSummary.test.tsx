@@ -86,7 +86,7 @@ describe("HealthShapeSummaryList", () => {
     const groups = host.querySelectorAll("details details");
     expect(groups).toHaveLength(2);
     expect(groups[0].textContent).toContain("Every Obs · 2 rules");
-    expect(Array.from(host.querySelectorAll("li")).map((li) => li.textContent?.slice(0, 2))).toEqual(["1.", "2.", "3."]);
+    expect(Array.from(host.querySelectorAll("[aria-label^=\"Rule \"]")).map((badge) => badge.textContent)).toEqual(["1", "2", "3"]);
   });
 
   it("shows a switched-off rule as switched off and struck through", async () => {
@@ -94,7 +94,7 @@ describe("HealthShapeSummaryList", () => {
     await render("rules");
     await settle();
     expect(host.textContent).toContain("Switched off");
-    expect((host.querySelector("li div[style*='line-through']") as HTMLElement | null)).not.toBeNull();
+    expect((host.querySelector("li li[style*='line-through']") as HTMLElement | null)).not.toBeNull();
   });
 
   it("points to the rule text for anything it could not summarise", async () => {
@@ -102,7 +102,7 @@ describe("HealthShapeSummaryList", () => {
     await render("rules");
     await settle();
     expect(host.textContent).toContain("Other rule: sh:or");
-    expect(host.textContent).toContain("See the rule text below");
+    expect(host.textContent).toContain("See the rule text");
   });
 
   it("explains a refusal instead of showing sentences", async () => {

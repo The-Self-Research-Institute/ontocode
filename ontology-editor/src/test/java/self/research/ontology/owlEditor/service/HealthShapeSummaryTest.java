@@ -76,14 +76,13 @@ class HealthShapeSummaryTest {
     }
 
     @Test
-    void dumpActualForReview() throws IOException {
-        String target = System.getProperty("summary.dump");
-        if (target == null) return;
-        List<String> lines = new ArrayList<>();
-        for (Case c : cases()) {
-            lines.add(c.id() + "	" + c.turtle() + "	" + render(HealthShapeSummary.summarize(PREFIXES + c.turtle())));
-        }
-        java.nio.file.Files.write(java.nio.file.Path.of(target), lines, StandardCharsets.UTF_8);
+    void aPropertyNamedLikeAValueIsNotCalledValueValue() {
+        Summary s = HealthShapeSummary.summarize(PREFIXES
+                + "ex:S a sh:NodeShape ; sh:targetClass ex:Obs ; sh:property [ sh:path ex:hasNumericValue ; sh:datatype xsd:decimal ; sh:severity sh:Warning ] .");
+        assertEquals(List.of("each has numeric value must be a decimal number"), s.rules().getFirst().sentences());
+        Summary plain = HealthShapeSummary.summarize(PREFIXES
+                + "ex:S a sh:NodeShape ; sh:targetClass ex:Obs ; sh:property [ sh:path ex:hasUnit ; sh:class ex:Unit ] .");
+        assertEquals(List.of("each has unit value must be a Unit"), plain.rules().getFirst().sentences());
     }
 
     @Test

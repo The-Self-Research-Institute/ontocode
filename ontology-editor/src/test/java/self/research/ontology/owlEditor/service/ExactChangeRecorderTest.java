@@ -164,6 +164,57 @@ class ExactChangeRecorderTest {
     }
 
     @Test
+    void theRecorderReportsOnceThatAnOperationChangedNothing() {
+        ExactChangeRecorder.consumeNothingChanged();
+
+        recorder.recordAround("p", false, "u", List.of(op("createClass", "http://ex/A", null, null, null)),
+                () -> update("INSERT DATA { <http://ex/A> a <http://www.w3.org/2002/07/owl#Class> . }"), () -> "cs-1");
+
+        assertTrue(ExactChangeRecorder.consumeNothingChanged());
+        assertFalse(ExactChangeRecorder.consumeNothingChanged());
+    }
+
+    @Test
+    void aRealChangeIsNeverReportedAsUnchanged() {
+        ExactChangeRecorder.noteNothingChanged();
+
+        recorder.recordAround("p", false, "u", List.of(op("createClass", "http://ex/New", null, null, null)),
+                () -> update("INSERT DATA { <http://ex/New> a <http://www.w3.org/2002/07/owl#Class> . }"), () -> "cs-1");
+
+        assertFalse(ExactChangeRecorder.consumeNothingChanged());
+    }
+
+    @Test
+    void aChangeWhoseHistoryCouldNotBeRecordedIsNotReportedAsUnchanged() {
+        ExactChangeRecorder.consumeNothingChanged();
+
+        String id = recorder.recordAround("p", false, "u", List.of(op("createClass", "http://ex/New", null, null, null)),
+                () -> update("INSERT DATA { <http://ex/New> a <http://www.w3.org/2002/07/owl#Class> . }"), () -> null);
+
+        assertNull(id);
+        assertFalse(ExactChangeRecorder.consumeNothingChanged());
+    }
+
+    @Test
+    void theAnswerSaysPlainlyWhenNothingChanged() {
+        java.util.Map<String, Object> body = ExactChangeRecorder.appliedBody(false, "Changes applied directly", null, false);
+
+        assertEquals(true, body.get("success"));
+        assertEquals(false, body.get("changed"));
+        assertEquals(false, body.get("undoable"));
+        assertEquals("Nothing was changed", body.get("message"));
+    }
+
+    @Test
+    void theOldThreeArgumentAnswerStillMeansChanged() {
+        java.util.Map<String, Object> body = ExactChangeRecorder.appliedBody(false, "Changes applied directly", "cs-1");
+
+        assertEquals(true, body.get("changed"));
+        assertEquals(true, body.get("undoable"));
+        assertEquals("Changes applied directly", body.get("message"));
+    }
+
+    @Test
     void aRealChangeIsStillRecordedInHistory() {
         boolean[] recorded = new boolean[1];
 
