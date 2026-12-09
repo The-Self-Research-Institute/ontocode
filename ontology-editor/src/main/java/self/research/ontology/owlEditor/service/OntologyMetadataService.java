@@ -77,8 +77,11 @@ public class OntologyMetadataService {
     private ExactChangeRecorder exactRecorder;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    @org.springframework.context.annotation.Lazy
-    private DesktopOwlApiMutationService desktopOwlApi;
+    private org.springframework.beans.factory.ObjectProvider<DesktopOwlApiMutationService> desktopProvider;
+
+    private DesktopOwlApiMutationService desktopService() {
+        return desktopProvider == null ? null : desktopProvider.getIfAvailable();
+    }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private HealthShapesWriteGuard shapesGuard;
@@ -146,7 +149,7 @@ public class OntologyMetadataService {
                     FastPathCounts.tasks(metrics, projectId, cached, liveModel(projectId).isPresent(), datasetService.graphLooksLarge(projectId, FastPathCounts.LARGE_TRIPLES))));
 
             metrics.overlayLiveDesktopEntityCounts(projectId, metadata, ontologyCache);
-            LiveOntologyHeaderOverlay.apply(metadata, projectId, ontologyCache, desktopOwlApi);
+            LiveOntologyHeaderOverlay.apply(metadata, projectId, ontologyCache, desktopService());
             return metadata;
             }
             if (hasCounts) {
@@ -188,7 +191,7 @@ public class OntologyMetadataService {
         metadata.put("imports", live.isPresent() ? live.get().importsDeclarations().map(d -> d.getIRI().toString()).collect(java.util.stream.Collectors.toList()) : getOntologyImports(projectId));
         metadata.put("axioms", live.isPresent() ? GeneralClassAxioms.describe(live.get()) : getGeneralClassAxioms(projectId));
         if (!hasDraft) {
-            LiveOntologyHeaderOverlay.apply(metadata, projectId, ontologyCache, desktopOwlApi);
+            LiveOntologyHeaderOverlay.apply(metadata, projectId, ontologyCache, desktopService());
         }
 
         // Save to cache for future fast loading — but never from a drafter's request, or their
@@ -1076,6 +1079,7 @@ public class OntologyMetadataService {
     }
 
     private java.util.Optional<org.semanticweb.owlapi.model.OWLOntology> liveModel(String projectId) {
+        DesktopOwlApiMutationService desktopOwlApi = desktopService();
         boolean live = desktopOwlApi != null && ontologyCache != null && desktopOwlApi.isAuthoritative(projectId);
         return live ? ontologyCache.get(projectId).map(entry -> entry.ontology()) : java.util.Optional.empty();
     }
@@ -1166,7 +1170,7 @@ public class OntologyMetadataService {
         //    so cached prefixes are always in sync. Skipping the expensive
         //    SPARQL namespace-usage query avoids running it twice during import.
         if (!hasCachedPrefixes) {
-            Map<String, String> live = hasDraft ? Map.of() : LivePrefixes.of(ontologyCache, desktopOwlApi, projectId);
+            Map<String, String> live = hasDraft ? Map.of() : LivePrefixes.of(ontologyCache, desktopService(), projectId);
             prefixMap.putAll(live);
             if (live.isEmpty()) {
                 log.debug("No cached prefixes in the database, querying GraphDB for project {}", projectId);

@@ -143,7 +143,7 @@ public class OntologyMetadataController {
             return e.response();
         } catch (Exception e) {
             log.error("Error adding annotation", e);
-            return ResponseEntity.ok(Map.of("success", false, "error", e.getMessage()));
+            return ResponseEntity.internalServerError().body(Map.of("success", false, "error", "Error adding annotation"));
         }
     }
 
@@ -171,7 +171,7 @@ public class OntologyMetadataController {
             return e.response();
         } catch (Exception e) {
             log.error("Error updating annotation", e);
-            return ResponseEntity.ok(Map.of("success", false, "error", e.getMessage()));
+            return ResponseEntity.internalServerError().body(Map.of("success", false, "error", "Error updating annotation"));
         }
     }
 
@@ -196,7 +196,7 @@ public class OntologyMetadataController {
             return ResponseEntity.ok(Map.of("success", true));
         } catch (Exception e) {
             log.error("Error deleting annotation", e);
-            return ResponseEntity.ok(Map.of("success", false, "error", e.getMessage()));
+            return ResponseEntity.internalServerError().body(Map.of("success", false, "error", "Error deleting annotation"));
         }
     }
 

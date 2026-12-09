@@ -57,7 +57,8 @@ class LiveOntologyHeaderOverlayTest {
                 mock(OntologyMutationService.class), mock(GeneralClassAxiomService.class), mock(ProjectImportService.class),
                 mock(ManchesterExpressionService.class), mock(StorageManager.class));
         ReflectionTestUtils.setField(service, "ontologyCache", cache);
-        ReflectionTestUtils.setField(service, "desktopOwlApi", desktop);
+        ReflectionTestUtils.setField(service, "desktopProvider", new org.springframework.beans.factory.support.StaticListableBeanFactory(
+                java.util.Map.of("desktop", desktop)).getBeanProvider(DesktopOwlApiMutationService.class));
     }
 
     @AfterEach
@@ -120,7 +121,7 @@ class LiveOntologyHeaderOverlayTest {
 
     @Test
     void cachedMetadataIsLeftAloneOnWebWhereThereIsNoLiveModel() {
-        ReflectionTestUtils.setField(service, "desktopOwlApi", null);
+        ReflectionTestUtils.setField(service, "desktopProvider", null);
         Map<String, Object> staleCache = new HashMap<>();
         staleCache.put("cacheComplete", true);
         staleCache.put("counts", Map.of("classes", 3));

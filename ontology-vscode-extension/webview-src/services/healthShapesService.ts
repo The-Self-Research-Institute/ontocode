@@ -84,7 +84,7 @@ export async function saveShapes(projectId: string, draft: boolean, previous: st
 }
 
 export interface ShapeRuleSummary {
-  shape: string;
+  shape: string | null;
   appliesTo: string | null;
   path: string | null;
   sentences: string[];
