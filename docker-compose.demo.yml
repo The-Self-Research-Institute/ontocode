@@ -1,0 +1,115 @@
+# Override for docker-compose.yml. A dedicated project keeps all data separate.
+name: ontocode-sandbox
+
+services:
+  postgres:
+    container_name: !reset null
+    ports: !reset []
+  fuseki:
+    container_name: !reset null
+    ports: !reset []
+    image: ontocode-sandbox-fuseki:local
+    build: !override
+      context: .
+      dockerfile: examples/ontology-demo-sandbox/Dockerfile.fuseki
+      args:
+        FUSEKI_BASE_IMAGE: ${DEMO_FUSEKI_BASE_IMAGE:-ontocode/ontocode-fuseki:6.1.0}
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xmx512m"
+    volumes: !override
+      - fuseki-data:/fuseki/databases
+    tmpfs:
+      - /fuseki/configuration
+    command: ["java", "-cp", "/opt/demo-quota:/jena-fuseki/fuseki-server.jar", "DemoFuseki", "--conf", "/opt/demo-fuseki.ttl", "--timeout=10000,30000"]
+  auth:
+    container_name: !reset null
+    ports: !reset []
+    environment:
+      APP_EMAIL_ENABLED: "false"
+      ALLOWED_EMAIL_DOMAINS: ""
+      BILLING_REMINDER_ENABLED: "false"
+      BILLING_EXPIRY_CHECK_ENABLED: "false"
+      BILLING_AUTORENEWAL_ENABLED: "false"
+      STORAGE_LIMIT_FREE_GB: "0.02"
+      SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE: 1MB
+      SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE: 1100KB
+      STRIPE_SECRET_KEY: sk_test_local_dev_placeholder
+      STRIPE_PUBLISHABLE_KEY: pk_test_local_dev_placeholder
+      STRIPE_WEBHOOK_SECRET: whsec_local_dev_placeholder
+      STRIPE_PRICE_PRO_MONTHLY: price_local_dev_pro_monthly
+      STRIPE_PRICE_PRO_YEARLY: price_local_dev_pro_yearly
+      STRIPE_PRICE_ENTERPRISE_MONTHLY: price_local_dev_ent_monthly
+      STRIPE_PRICE_ENTERPRISE_YEARLY: price_local_dev_ent_yearly
+    volumes: !override
+      - blobs:/data/blobs
+  gateway:
+    container_name: !reset null
+    ports: !reset []
+    volumes: !reset []
+  owl-editor:
+    container_name: !reset null
+    image: ontocode-sandbox-editor:local
+    ports: !reset []
+    environment:
+      ONTOCODE_DEMO_MAX_TRIPLES: "10000"
+      ONTOCODE_HEALTH_SHACLTRIAL: "true"
+      ONTOCODE_SWRL_URL: http://swrl-service:8084
+      ONTOCODE_INTERNAL_TOKEN: ${ONTOCODE_INTERNAL_TOKEN:-ontocode-internal}
+      ONTOLOGY_MULTIPART_MAX_FILE_SIZE: 1MB
+      ONTOLOGY_MULTIPART_MAX_REQUEST_SIZE: 1100KB
+      ONTOCODE_CAPACITY_UPLOAD_ARCHIVE_GZIP_MAX_BYTES: "1048576"
+      ONTOCODE_CAPACITY_UPLOAD_ARCHIVE_ZIP_MAX_TOTAL_BYTES: "1048576"
+      ONTOCODE_CAPACITY_UPLOAD_ARCHIVE_ZIP_MAX_ENTRY_BYTES: "1048576"
+      ONTOCODE_CAPACITY_UPLOAD_ARCHIVE_ZIP_MAX_ENTRIES: "20"
+      ONTOCODE_CAPACITY_UPLOAD_MAX_CONCURRENT: "2"
+    volumes: !override
+      - blobs:/data/blobs
+  swrl-service:
+    container_name: !reset null
+    ports: !reset []
+    volumes: !reset []
+  plugin-service:
+    container_name: !reset null
+    ports: !reset []
+  plugin-init:
+    container_name: !reset null
+    image: ontocode-sandbox-plugin-init:local
+    build:
+      context: .
+      dockerfile: Dockerfile.plugin-init
+  webapp:
+    container_name: !reset null
+    image: ontocode-sandbox-web:local
+    ports: !override
+      - "127.0.0.1:3010:3000"
+      - "[::1]:3010:3000"
+    build:
+      args:
+        ONTOCODE_DEMO_ORIGIN: ${DEMO_ORIGIN:-http://localhost:3010}
+    volumes:
+      - ./examples/ontology-demo-sandbox/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./examples/ontology-demo-sandbox/security-headers.conf:/etc/nginx/security-headers.conf:ro
+    depends_on:
+      demo-seed:
+        condition: service_started
+  demo-seed:
+    image: ontocode-sandbox-demo:local
+    build:
+      context: .
+      dockerfile: examples/ontology-demo-sandbox/Dockerfile.demo
+      args:
+        FUSEKI_BASE_IMAGE: ${DEMO_FUSEKI_BASE_IMAGE:-ontocode/ontocode-fuseki:6.1.0}
+    user: node
+    working_dir: /demo
+    command: ["node", "examples/ontology-demo-sandbox/server.mjs"]
+    environment:
+      DEMO_ORIGIN: ${DEMO_ORIGIN:-http://localhost:3010}
+    volumes:
+      - ./examples/ontology-demo-sandbox:/demo/examples/ontology-demo-sandbox:ro
+    networks:
+      - ontology-net
+    depends_on:
+      gateway:
+        condition: service_healthy
+      auth:
+        condition: service_healthy

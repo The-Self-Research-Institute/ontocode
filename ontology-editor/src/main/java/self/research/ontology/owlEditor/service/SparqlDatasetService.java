@@ -147,6 +147,9 @@ public class SparqlDatasetService {
     @Value("${ontocode.fuseki.shared-graph.max-file-mb:50}")
     private int sharedGraphMaxFileMb;
 
+    @Value("${ontocode.demo.max-triples:0}")
+    private int demoMaxTriples;
+
     @Value("${ontocode.data.dir:./data}")
     private String dataDir;
 
@@ -632,6 +635,9 @@ public class SparqlDatasetService {
 
     private ProjectGraphBinding resolveBindingForImport(String projectId, long fileSizeBytes, String graphUriOverride) {
         String graphUri = graphUriOverride != null ? graphUriOverride : getGraphUri(projectId);
+        if (demoMaxTriples > 0) {
+            return ProjectGraphBinding.shared(getRepository(), projectId, graphUri, fusekiGspEndpoint);
+        }
         if (usesSharedGraphForImport(fileSizeBytes)) {
             log.info("[SharedGraph] File {} MB < {} MB limit — using shared dataset for project {}",
                     fileSizeBytes / (1024 * 1024), sharedGraphMaxFileMb, projectId);
@@ -692,7 +698,7 @@ public class SparqlDatasetService {
 
     private ProjectGraphBinding resolveBinding(String projectId, boolean createIfAbsent, String graphUriOverride) {
         String graphUri = graphUriOverride != null ? graphUriOverride : getGraphUri(projectId);
-        if (projectId == null || projectId.isBlank()) {
+        if (demoMaxTriples > 0 || projectId == null || projectId.isBlank()) {
             return ProjectGraphBinding.shared(getRepository(), projectId, graphUri, fusekiGspEndpoint);
         }
 
@@ -1848,6 +1854,10 @@ public class SparqlDatasetService {
         int batchSize = resolveBatchSize(fileSizeBytes);
         ImportOptions resolvedOptions = options != null ? options : ImportOptions.defaults();
 
+        if (demoMaxTriples > 0 && resolvedOptions.getPartitionStrategy() == ImportOptions.PartitionStrategy.NAMESPACE) {
+            throw new IllegalArgumentException("The demo does not allow namespace-partitioned imports.");
+        }
+
         try {
             long t0 = System.nanoTime();
             ProjectGraphBinding binding = resolveBindingForImport(projectId, fileSizeBytes, targetGraphUriOverride);
@@ -1961,6 +1971,7 @@ public class SparqlDatasetService {
                     final long totalBytes = fileSizeBytes > 0 ? fileSizeBytes : -1;
                     final AtomicLong lastProgressSentAt = new AtomicLong(System.nanoTime());
                     final AtomicLong lastProgressTriples = new AtomicLong(0);
+                    final Set<Statement> demoStatements = demoMaxTriples > 0 ? new java.util.HashSet<>() : null;
 
                     parser.setRDFHandler(new AbstractRDFHandler() {
                         @Override
@@ -1975,6 +1986,16 @@ public class SparqlDatasetService {
                         @Override
                         public void handleStatement(Statement st) {
                             st = sanitizeStatement(st, valueFactory);
+                            if (demoStatements != null) {
+                                Statement triple = valueFactory.createStatement(st.getSubject(), st.getPredicate(), st.getObject());
+                                if (!demoStatements.add(triple)) {
+                                    return;
+                                }
+                                if (demoStatements.size() > demoMaxTriples) {
+                                    throw new org.eclipse.rdf4j.rio.RDFHandlerException(
+                                            "The ontology exceeds the demo limit of " + demoMaxTriples + " asserted triples.");
+                                }
+                            }
                             if (partitionByNamespace) {
                                 IRI graphForStatement = resolveNamespaceGraph(valueFactory, graphUri, st);
                                 List<Statement> graphBatch = partitionBatches.computeIfAbsent(
@@ -1986,8 +2007,8 @@ public class SparqlDatasetService {
                                     // Time-based and count-based intermediate commits
                                     long now = System.currentTimeMillis();
                                     long triplesNow = totalTriples.get();
-                                    if (now - lastCommitTime.get() >= COMMIT_TIME_INTERVAL_MS
-                                            || triplesNow - lastCommitTriples.get() >= COMMIT_TRIPLE_INTERVAL) {
+                                    if (demoMaxTriples == 0 && (now - lastCommitTime.get() >= COMMIT_TIME_INTERVAL_MS
+                                            || triplesNow - lastCommitTriples.get() >= COMMIT_TRIPLE_INTERVAL)) {
                                         long commitStart = System.nanoTime();
                                         conn.commit();
                                         conn.begin();
@@ -2007,8 +2028,8 @@ public class SparqlDatasetService {
                                 // Time-based and count-based intermediate commits
                                 long now = System.currentTimeMillis();
                                 long triplesNow = totalTriples.get();
-                                if (now - lastCommitTime.get() >= COMMIT_TIME_INTERVAL_MS
-                                        || triplesNow - lastCommitTriples.get() >= COMMIT_TRIPLE_INTERVAL) {
+                                if (demoMaxTriples == 0 && (now - lastCommitTime.get() >= COMMIT_TIME_INTERVAL_MS
+                                        || triplesNow - lastCommitTriples.get() >= COMMIT_TRIPLE_INTERVAL)) {
                                     long commitStart = System.nanoTime();
                                     conn.commit();
                                     conn.begin();
@@ -2183,6 +2204,10 @@ public class SparqlDatasetService {
                                      long fileSizeBytes,
                                      ImportOptions options,
                                      ProgressListener progressListener) {
+        if (demoMaxTriples > 0) {
+            // In the demo, clearing and replacing must be one quota-checked transaction.
+            return false;
+        }
         long start = System.nanoTime();
         ProjectGraphBinding binding = resolveBindingForImport(projectId, fileSizeBytes);
         String graphUri = binding.graphUri();

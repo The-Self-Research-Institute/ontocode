@@ -1,0 +1,14 @@
+ARG FUSEKI_BASE_IMAGE=ontocode/ontocode-fuseki:6.1.0
+FROM ${FUSEKI_BASE_IMAGE} AS fuseki
+
+FROM maven:3.9-eclipse-temurin-21-alpine AS validation
+WORKDIR /validation
+COPY --from=fuseki /jena-fuseki/fuseki-server.jar .
+COPY test-data/research-papers-demo.owl .
+COPY examples/ontology-demo-sandbox/DemoHealthReport.java examples/ontology-demo-sandbox/paper-shape.ttl ./
+RUN java -cp fuseki-server.jar DemoHealthReport.java research-papers-demo.owl paper-shape.ttl /health-report
+
+FROM node:22-bookworm-slim
+COPY --from=validation --chown=node:node /health-report/ /opt/demo-health-report/
+COPY --from=validation --chown=node:node /validation/research-papers-demo.owl /validation/paper-shape.ttl /opt/demo-health-report/
+COPY --chown=node:node examples/ontology-demo-sandbox/conference-venues.owl /opt/demo-health-report/

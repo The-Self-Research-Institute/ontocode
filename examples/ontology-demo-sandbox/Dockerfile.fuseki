@@ -1,0 +1,11 @@
+ARG FUSEKI_BASE_IMAGE=ontocode/ontocode-fuseki:6.1.0
+FROM ${FUSEKI_BASE_IMAGE} AS fuseki
+FROM maven:3.9-eclipse-temurin-21-alpine AS build
+WORKDIR /quota
+COPY --from=fuseki /jena-fuseki/fuseki-server.jar .
+COPY examples/ontology-demo-sandbox/DemoFuseki.java .
+RUN javac -proc:none -cp fuseki-server.jar DemoFuseki.java
+
+FROM fuseki
+COPY --from=build /quota/*.class /opt/demo-quota/
+COPY examples/ontology-demo-sandbox/fuseki.ttl /opt/demo-fuseki.ttl

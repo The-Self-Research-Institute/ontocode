@@ -1,0 +1,66 @@
+services:
+  postgres:
+    command: ["postgres", "-c", "shared_buffers=32MB", "-c", "max_connections=80"]
+    deploy:
+      resources:
+        limits:
+          memory: 192m
+  fuseki:
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms32m -Xmx256m"
+  auth:
+    deploy:
+      resources:
+        limits:
+          memory: 384m
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms32m -Xmx192m"
+  gateway:
+    deploy:
+      resources:
+        limits:
+          memory: 288m
+    environment:
+      JAVA_OPTS: "-Xms32m -Xmx144m"
+  owl-editor:
+    deploy:
+      resources:
+        limits:
+          memory: 832m
+    environment:
+      JAVA_OPTS: "-Xms64m -Xmx464m"
+  swrl-service:
+    deploy:
+      resources:
+        limits:
+          memory: 320m
+    environment:
+      JAVA_OPTS: "-Xms32m -Xmx160m"
+  plugin-service:
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+    environment:
+      JAVA_OPTS: "-Xms32m -Xmx128m"
+  plugin-init:
+    deploy:
+      resources:
+        limits:
+          memory: 96m
+  webapp:
+    deploy:
+      resources:
+        limits:
+          memory: 96m
+  demo-seed:
+    deploy:
+      resources:
+        limits:
+          memory: 96m
+    environment:
+      DEMO_SINGLE_GUEST: "true"

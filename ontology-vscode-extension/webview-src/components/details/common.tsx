@@ -2084,7 +2084,7 @@ export const CollaboratorPresenceBar: React.FC<{ entityId: string }> = ({ entity
                 className="w-2 h-2 rounded-full flex-shrink-0"
                 style={{ backgroundColor: u.color }}
               />
-              {u.username}
+              <span className="truncate max-w-[7rem]">{String(u.username || "Someone").split('@')[0]}</span>
             </span>
           ))}
         </>

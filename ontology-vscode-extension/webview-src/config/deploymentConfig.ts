@@ -23,6 +23,10 @@ function getConfig(): Record<string, string> | undefined {
     return (window as any).__ONTOCODE_CONFIG__;
 }
 
+export function isDemoBuild(): boolean {
+    return getConfig()?.DEMO_SAME_ORIGIN === 'true';
+}
+
 export function getStoredDeploymentType(): DeploymentType {
 
     if (typeof window !== 'undefined') {
@@ -41,6 +45,7 @@ export function getStoredDeploymentType(): DeploymentType {
 }
 
 export function getGatewayUrl(type?: DeploymentType): string {
+    if (getConfig()?.DEMO_SAME_ORIGIN === 'true') return window.location.origin;
 
     if (typeof window !== 'undefined' && (window as any).__DESKTOP_API_URL__) {
         return (window as any).__DESKTOP_API_URL__;
@@ -68,6 +73,7 @@ export function getGatewayUrl(type?: DeploymentType): string {
 }
 
 export function getRemoteApiBaseUrl(): string {
+    if (getConfig()?.DEMO_SAME_ORIGIN === 'true') return window.location.origin;
     return getConfig()?.CLOUD_GATEWAY_URL || DEFAULTS.CLOUD_GATEWAY_URL;
 }
 

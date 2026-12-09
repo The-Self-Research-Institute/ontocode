@@ -241,6 +241,8 @@ public class OntologyMergeController {
             return inputTooLarge(e);
         } catch (DraftNotReadyException | DraftMergeTooLargeException e) {
             return draftMergeRefusal(e);
+        } catch (org.springframework.web.server.ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode()).body(Map.of("error", e.getReason()));
         } catch (StackOverflowError soe) {
             log.error("[MERGE] Stack overflow during merge — ontology may be too large or circular", soe);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -311,6 +313,8 @@ public class OntologyMergeController {
             log.error("[MERGE] Stack overflow during merge-with-resolutions — ontology may be too large or circular", soe);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("error", "Merge failed: the ontology is too large or complex to serialize. Try splitting into smaller files."));
+        } catch (org.springframework.web.server.ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode()).body(Map.of("error", e.getReason()));
         } catch (Exception e) {
             log.error("[MERGE] Error executing merge with resolutions", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)

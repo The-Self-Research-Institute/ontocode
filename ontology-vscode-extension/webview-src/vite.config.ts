@@ -67,6 +67,7 @@ export default defineConfig(({ mode }) => {
 
       '__ONTOCODE_CONFIG__': JSON.stringify({
         IS_WEB_EXTENSION: true,
+        DEMO_SAME_ORIGIN: env.VITE_ONTOCODE_DEMO === 'true' ? 'true' : '',
         CLOUD_GATEWAY_URL: prodSafe(env.VITE_CLOUD_GATEWAY_URL),
         CLOUD_EDITOR_URL: prodSafe(env.VITE_CLOUD_EDITOR_URL),
         CLOUD_PLUGIN_URL: prodSafe(env.VITE_CLOUD_PLUGIN_URL),

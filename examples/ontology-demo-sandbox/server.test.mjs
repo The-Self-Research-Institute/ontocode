@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+import { createDemoServer } from './server.mjs';
+
+test('preloads separate private copies and replaces only the current visitor on reset', async t => {
+  const calls = [];
+  const accounts = [];
+  let currentTime = 0;
+  const origin = 'http://localhost:3010';
+  const fixture = await readFile(new URL('../../test-data/research-papers-demo.owl', import.meta.url));
+  async function request(url, options) {
+    const path = url.pathname;
+    calls.push({ path, ...options });
+    const json = (data, status = 200) => Response.json(data, { status });
+    if (path === '/api/auth/signup') {
+      const account = JSON.parse(options.body);
+      assert.match(account.email, /^guest-[0-9a-f]{8}@demo\.invalid$/);
+      accounts.push(account);
+      return json({});
+    }
+    const number = accounts.length;
+    if (path === '/api/auth/login') return json({ jwt: 'guest-' + number });
+    if (path === '/api/workspaces') return json({ workspace: { workspaceId: 'w' + number } });
+    if (path.endsWith('/select')) return json({ jwt: 'workspace-' + number });
+    if (path === '/api/projects') {
+      assert.equal(JSON.parse(options.body).shareWith, null);
+      return json({ project: { projectId: 'p' + number } });
+    }
+    if (path.endsWith('/files')) {
+      const file = options.body.get('file');
+      assert.equal(file.name, 'Research Papers.owl');
+      assert.match(await file.text(), /owl:Ontology/);
+      return json({ fileId: 'f' + number });
+    }
+    if (path.includes('/upload-by-file-ref/')) {
+      assert.equal(path, '/api/ontology/upload-by-file-ref/p' + number + '--f' + number);
+      assert.equal(url.searchParams.get('parentProjectId'), 'p' + number);
+      return json({ success: true });
+    }
+    if (path.includes('/status/')) {
+      const polls = calls.filter(call => call.path === path).length;
+      return polls === 1 ? json({}, 404)
+        : json({ data: { graphReady: true, hierarchyReady: polls >= 3 } });
+    }
+    if (options.method === 'DELETE' || path === '/api/auth/account/delete') return json({});
+    throw Error('Unexpected request ' + path);
+  }
+
+  const server = createDemoServer({
+    gateway: 'http://gateway.test', origin, fixture, request, pause: async () => {}, now: () => currentTime,
+    downloads: { shape: 'sample shape', report: 'sample report', venues: 'sample venues' },
+    page: { html: await readFile(new URL('./page/index.html', import.meta.url), 'utf8'), css: 'css', js: 'js', clips: { 'entities.webm': Buffer.from('clip') } },
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const root = 'http://127.0.0.1:' + server.address().port;
+  const start = (path = '/try/start', cookie) => fetch(root + path, {
+    method: 'POST', headers: { Origin: origin, 'X-OntoCode-Demo': '1', ...(cookie && { Cookie: cookie }) },
+  });
+  const check = cookie => fetch(root + '/try/check', { headers: { Cookie: cookie } });
+  const getCookie = response => response.headers.get('Set-Cookie').split(';')[0];
+
+  const docs = await fetch(root + '/try/');
+  assert.equal(docs.headers.get('Content-Type'), 'text/html; charset=utf-8');
+  const docsPage = await docs.text();
+  for (const tab of ['CodeView', 'Graph', 'SWRL', 'Entities']) assert.match(docsPage, new RegExp('data-tab="' + tab + '"'));
+  for (const id of ['code-view', 'graph', 'swrl', 'entities', 'merge', 'import', 'shacl', 'reasoner']) {
+    assert.match(docsPage, new RegExp('id="' + id + '"'));
+  }
+  assert.doesNotMatch(docsPage, /<script>/);
+  assert.equal((await fetch(root + '/try/docs.js')).headers.get('Content-Type'), 'text/javascript; charset=utf-8');
+  assert.equal((await fetch(root + '/try/docs.css')).headers.get('Content-Type'), 'text/css; charset=utf-8');
+  const clip = await fetch(root + '/try/clips/entities.webm');
+  assert.equal(clip.headers.get('Content-Type'), 'video/webm');
+  assert.equal(await clip.text(), 'clip');
+  assert.equal((await fetch(root + '/try/clips/missing.webm')).status, 404);
+  assert.equal((await fetch(root + '/try/bella.jpg')).status, 404);
+  const report = await fetch(root + '/try/validation-report.ttl');
+  assert.equal(report.headers.get('Content-Type'), 'text/turtle; charset=utf-8');
+  assert.equal(await report.text(), 'sample report');
+  assert.equal(accounts.length, 0);
+  assert.equal((await fetch(root + '/try/start', { method: 'POST' })).status, 403);
+  assert.equal((await check('ontocode_demo=forged')).status, 401);
+
+  const first = await start();
+  assert.equal(first.status, 201);
+  assert.match(first.headers.get('Set-Cookie'), /HttpOnly; SameSite=Strict/);
+  const firstCookie = getCookie(first);
+  const firstSession = await first.json();
+  assert.equal(firstSession.path, '/projects/Research%20Papers/files/Research%20Papers.owl');
+  assert.equal((await check(firstCookie)).status, 204);
+  assert.equal((await start('/try/start', firstCookie)).status, 200);
+  assert.equal(accounts.length, 1);
+  assert.equal(calls.filter(call => call.path.startsWith('/api/ontology/status/')).length, 3);
+
+  const second = await start();
+  if (process.env.DEMO_SINGLE_GUEST === 'true') {
+    assert.equal(second.status, 503);
+    assert.equal(accounts.length, 1);
+    assert.equal((await start('/try/reset', firstCookie)).status, 201);
+    assert.equal((await check(firstCookie)).status, 401);
+    return;
+  }
+  assert.equal(second.status, 201);
+  const secondCookie = getCookie(second);
+  assert.notEqual(secondCookie, firstCookie);
+  assert.notEqual((await second.json()).token, firstSession.token);
+
+  const reset = await start('/try/reset', firstCookie);
+  assert.equal(reset.status, 201);
+  assert.equal((await check(firstCookie)).status, 401);
+  assert.equal((await check(secondCookie)).status, 204);
+  const deletions = calls.filter(call => call.method === 'DELETE');
+  assert.deepEqual(deletions.map(call => [call.path, call.headers.Authorization]),
+    [['/api/projects/p1', 'Bearer workspace-1']]);
+
+  currentTime = 30 * 60 * 1000 + 1;
+  assert.equal((await check(getCookie(reset))).status, 401);
+});

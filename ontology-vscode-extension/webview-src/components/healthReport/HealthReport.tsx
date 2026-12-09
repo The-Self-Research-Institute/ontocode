@@ -17,6 +17,7 @@ import HealthReportPanel from "./HealthReportPanel";
 import HealthShapeEditor from "./HealthShapeEditor";
 
 interface HealthReportProps {
+  demoRequest?: number;
   projectId: string;
   ready: boolean;
   draftMode: boolean;
@@ -103,6 +104,10 @@ export default function HealthReport(props: HealthReportProps) {
     setScope("SAVED");
     setPrTarget(null);
   }, [projectId]);
+
+  useEffect(() => {
+    if (props.demoRequest !== undefined) setOpen(props.demoRequest > 0);
+  }, [props.demoRequest]);
 
   useEffect(() => subscribeOpenPrHealth((request) => {
     if (request.projectId !== projectId) {

@@ -1,0 +1,214 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF xmlns="http://example.org/research#"
+         xml:base="http://example.org/research"
+         xmlns:rs="http://example.org/research#"
+         xmlns:owl="http://www.w3.org/2002/07/owl#"
+         xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+         xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+         xmlns:swrl="http://www.w3.org/2003/11/swrl#"
+         xmlns:xsd="http://www.w3.org/2001/XMLSchema#"
+         xmlns:health="urn:ontocode:health:">
+
+    <owl:Ontology rdf:about="http://example.org/research">
+        <rdfs:label xml:lang="en">Research publications</rdfs:label>
+        <rdfs:comment xml:lang="en">A small example of papers, their authors, institutions and journals.</rdfs:comment>
+        <owl:versionInfo>1.0</owl:versionInfo>
+        <health:shacl-shapes>@prefix rs: &lt;http://example.org/research#&gt; .
+@prefix sh: &lt;http://www.w3.org/ns/shacl#&gt; .
+@prefix xsd: &lt;http://www.w3.org/2001/XMLSchema#&gt; .
+
+rs:PaperShape a sh:NodeShape ;
+    sh:targetClass rs:Paper ;
+    sh:property rs:PaperYearShape .
+
+rs:PaperYearShape a sh:PropertyShape ;
+    sh:path rs:hasYear ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:message "Every paper needs exactly one year." .
+</health:shacl-shapes>
+    </owl:Ontology>
+    <!-- Classes -->
+    <owl:Class rdf:about="http://example.org/research#Document">
+        <rdfs:label xml:lang="en">Document</rdfs:label>
+        <rdfs:comment xml:lang="en">Something written down and shared.</rdfs:comment>
+    </owl:Class>
+    <owl:Class rdf:about="http://example.org/research#Paper">
+        <rdfs:subClassOf rdf:resource="http://example.org/research#Document"/>
+        <rdfs:label xml:lang="en">Paper</rdfs:label>
+        <rdfs:comment xml:lang="en">A research paper published in a journal.</rdfs:comment>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://example.org/research#hasAuthor"/>
+                <owl:someValuesFrom rdf:resource="http://example.org/research#Person"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+    </owl:Class>
+    <owl:Class rdf:about="http://example.org/research#Thesis">
+        <rdfs:subClassOf rdf:resource="http://example.org/research#Document"/>
+        <rdfs:label xml:lang="en">Thesis</rdfs:label>
+        <rdfs:comment xml:lang="en">A long document written to earn a degree.</rdfs:comment>
+    </owl:Class>
+    <owl:Class rdf:about="http://example.org/research#Agent">
+        <rdfs:label xml:lang="en">Agent</rdfs:label>
+        <rdfs:comment xml:lang="en">Someone or something that acts.</rdfs:comment>
+    </owl:Class>
+    <owl:Class rdf:about="http://example.org/research#Person">
+        <rdfs:subClassOf rdf:resource="http://example.org/research#Agent"/>
+        <rdfs:label xml:lang="en">Person</rdfs:label>
+        <rdfs:comment xml:lang="en">A human being.</rdfs:comment>
+    </owl:Class>
+    <owl:Class rdf:about="http://example.org/research#Author">
+        <rdfs:subClassOf rdf:resource="http://example.org/research#Person"/>
+        <rdfs:label xml:lang="en">Author</rdfs:label>
+        <rdfs:comment xml:lang="en">A person who wrote a paper. The first demo rule fills this class in.</rdfs:comment>
+    </owl:Class>
+    <owl:Class rdf:about="http://example.org/research#Institution">
+        <rdfs:subClassOf rdf:resource="http://example.org/research#Agent"/>
+        <rdfs:label xml:lang="en">Institution</rdfs:label>
+        <rdfs:comment xml:lang="en">A university or research centre.</rdfs:comment>
+    </owl:Class>
+    <owl:Class rdf:about="http://example.org/research#Journal">
+        <rdfs:label xml:lang="en">Journal</rdfs:label>
+        <rdfs:comment xml:lang="en">A publication that prints papers.</rdfs:comment>
+    </owl:Class>
+
+    <!-- Properties -->
+    <owl:ObjectProperty rdf:about="http://example.org/research#hasAuthor">
+        <rdfs:label xml:lang="en">has author</rdfs:label>
+        <rdfs:domain rdf:resource="http://example.org/research#Paper"/>
+        <rdfs:range rdf:resource="http://example.org/research#Person"/>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="http://example.org/research#publishedIn">
+        <rdfs:label xml:lang="en">published in</rdfs:label>
+        <rdfs:domain rdf:resource="http://example.org/research#Paper"/>
+        <rdfs:range rdf:resource="http://example.org/research#Journal"/>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="http://example.org/research#worksAt">
+        <rdfs:label xml:lang="en">works at</rdfs:label>
+        <rdfs:domain rdf:resource="http://example.org/research#Person"/>
+        <rdfs:range rdf:resource="http://example.org/research#Institution"/>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="http://example.org/research#affiliatedWith">
+        <rdfs:label xml:lang="en">affiliated with</rdfs:label>
+        <rdfs:comment xml:lang="en">The second demo rule connects a paper to the institutions of its authors.</rdfs:comment>
+        <rdfs:domain rdf:resource="http://example.org/research#Paper"/>
+        <rdfs:range rdf:resource="http://example.org/research#Institution"/>
+    </owl:ObjectProperty>
+    <owl:DatatypeProperty rdf:about="http://example.org/research#hasYear">
+        <rdfs:label xml:lang="en">has year</rdfs:label>
+        <rdfs:domain rdf:resource="http://example.org/research#Paper"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#integer"/>
+    </owl:DatatypeProperty>
+
+    <owl:DatatypeProperty rdf:about="http://example.org/research#hasName">
+        <rdfs:label xml:lang="en">has name</rdfs:label>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+    </owl:DatatypeProperty>
+
+    <!-- Individuals -->
+    <owl:NamedIndividual rdf:about="http://example.org/research#UnivNorth">
+        <rdfs:label xml:lang="en">University of North</rdfs:label>
+        <rdf:type rdf:resource="http://example.org/research#Institution"/>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="http://example.org/research#UnivSouth">
+        <rdfs:label xml:lang="en">Southern Institute</rdfs:label>
+        <rdf:type rdf:resource="http://example.org/research#Institution"/>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="http://example.org/research#JournalX">
+        <rdfs:label xml:lang="en">Journal of Open Knowledge</rdfs:label>
+        <rdf:type rdf:resource="http://example.org/research#Journal"/>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="http://example.org/research#JournalY">
+        <rdfs:label xml:lang="en">Graph Science Letters</rdfs:label>
+        <rdf:type rdf:resource="http://example.org/research#Journal"/>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="http://example.org/research#ARao">
+        <rdfs:label xml:lang="en">A. Rao</rdfs:label>
+        <rdf:type rdf:resource="http://example.org/research#Person"/>
+        <rs:worksAt rdf:resource="http://example.org/research#UnivNorth"/>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="http://example.org/research#MLee">
+        <rdfs:label xml:lang="en">M. Lee</rdfs:label>
+        <rdf:type rdf:resource="http://example.org/research#Person"/>
+        <rs:worksAt rdf:resource="http://example.org/research#UnivSouth"/>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="http://example.org/research#SChen">
+        <rdfs:label xml:lang="en">S. Chen</rdfs:label>
+        <rdf:type rdf:resource="http://example.org/research#Person"/>
+        <rs:worksAt rdf:resource="http://example.org/research#UnivNorth"/>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="http://example.org/research#Paper12">
+        <rdfs:label xml:lang="en">Learning from sparse graphs</rdfs:label>
+        <rdf:type rdf:resource="http://example.org/research#Paper"/>
+        <rs:hasAuthor rdf:resource="http://example.org/research#ARao"/>
+        <rs:hasAuthor rdf:resource="http://example.org/research#MLee"/>
+        <rs:publishedIn rdf:resource="http://example.org/research#JournalX"/>
+        <rs:hasYear rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">2024</rs:hasYear>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="http://example.org/research#Paper13">
+        <rdfs:label xml:lang="en">Explaining rules to non-experts</rdfs:label>
+        <rdf:type rdf:resource="http://example.org/research#Paper"/>
+        <rs:hasAuthor rdf:resource="http://example.org/research#SChen"/>
+        <rs:publishedIn rdf:resource="http://example.org/research#JournalY"/>
+        <rs:hasYear rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">2025</rs:hasYear>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="http://example.org/research#Paper14">
+        <rdfs:label xml:lang="en">Notes on ontology quality</rdfs:label>
+        <rdf:type rdf:resource="http://example.org/research#Paper"/>
+        <rs:hasAuthor rdf:resource="http://example.org/research#ARao"/>
+        <rs:publishedIn rdf:resource="http://example.org/research#JournalX"/>
+    </owl:NamedIndividual>
+
+    <!-- SWRL examples. Inferred conclusions are kept out of the asserted file. -->
+    <swrl:Variable rdf:about="http://example.org/research#paper"/>
+    <swrl:Variable rdf:about="http://example.org/research#person"/>
+    <swrl:Variable rdf:about="http://example.org/research#place"/>
+
+    <swrl:Imp>
+        <rdfs:label>Classify authors</rdfs:label>
+        <rdfs:comment>If a paper names someone as its author, that person is an Author.</rdfs:comment>
+        <swrl:body rdf:parseType="Collection">
+            <swrl:ClassAtom>
+                <swrl:classPredicate rdf:resource="http://example.org/research#Paper"/>
+                <swrl:argument1 rdf:resource="http://example.org/research#paper"/>
+            </swrl:ClassAtom>
+            <swrl:IndividualPropertyAtom>
+                <swrl:propertyPredicate rdf:resource="http://example.org/research#hasAuthor"/>
+                <swrl:argument1 rdf:resource="http://example.org/research#paper"/>
+                <swrl:argument2 rdf:resource="http://example.org/research#person"/>
+            </swrl:IndividualPropertyAtom>
+        </swrl:body>
+        <swrl:head rdf:parseType="Collection">
+            <swrl:ClassAtom>
+                <swrl:classPredicate rdf:resource="http://example.org/research#Author"/>
+                <swrl:argument1 rdf:resource="http://example.org/research#person"/>
+            </swrl:ClassAtom>
+        </swrl:head>
+    </swrl:Imp>
+
+    <swrl:Imp>
+        <rdfs:label>Link papers to institutions</rdfs:label>
+        <rdfs:comment>If an author of a paper works at an institution, the paper is affiliated with that institution.</rdfs:comment>
+        <swrl:body rdf:parseType="Collection">
+            <swrl:IndividualPropertyAtom>
+                <swrl:propertyPredicate rdf:resource="http://example.org/research#hasAuthor"/>
+                <swrl:argument1 rdf:resource="http://example.org/research#paper"/>
+                <swrl:argument2 rdf:resource="http://example.org/research#person"/>
+            </swrl:IndividualPropertyAtom>
+            <swrl:IndividualPropertyAtom>
+                <swrl:propertyPredicate rdf:resource="http://example.org/research#worksAt"/>
+                <swrl:argument1 rdf:resource="http://example.org/research#person"/>
+                <swrl:argument2 rdf:resource="http://example.org/research#place"/>
+            </swrl:IndividualPropertyAtom>
+        </swrl:body>
+        <swrl:head rdf:parseType="Collection">
+            <swrl:IndividualPropertyAtom>
+                <swrl:propertyPredicate rdf:resource="http://example.org/research#affiliatedWith"/>
+                <swrl:argument1 rdf:resource="http://example.org/research#paper"/>
+                <swrl:argument2 rdf:resource="http://example.org/research#place"/>
+            </swrl:IndividualPropertyAtom>
+        </swrl:head>
+    </swrl:Imp>
+
+</rdf:RDF>

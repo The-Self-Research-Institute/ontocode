@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn OntoCode Studio by using it</title>
+<link rel="stylesheet" href="/try/docs.css">
+<header class="bar"><strong>OntoCode Studio</strong><span style="color:#a3b0c9;font-size:13px">Docs</span>
+<div class="sp"><span id="session" role="status">No sign-in. Your private copy starts when you press Try it.</span>
+<button class="btn" id="reset" type="button" disabled>Start over</button></div></header>
+<div class="layout">
+<nav class="side" aria-label="Sections"><h4>Try each feature</h4>
+<a href="#shacl">1. SHACL Health Report</a><a href="#code-view">2. Code view</a><a href="#graph">3. Graph</a><a href="#swrl">4. SWRL rules</a><a href="#entities">5. Entities</a><a href="#merge">6. Merge</a><a href="#import">7. Ontology import</a><a href="#reasoner">8. Reasoner</a><a href="#ai">9. AI assistant</a></nav>
+<main>
+<select class="jump" aria-label="Jump to a section" id="jump"><option value="#shacl">1. SHACL Health Report</option><option value="#code-view">2. Code view</option><option value="#graph">3. Graph</option><option value="#swrl">4. SWRL rules</option><option value="#entities">5. Entities</option><option value="#merge">6. Merge</option><option value="#import">7. Ontology import</option><option value="#reasoner">8. Reasoner</option><option value="#ai">9. AI assistant</option></select>
+<h1>Learn OntoCode Studio by using it</h1>
+<p class="lead">Can you find the paper with a missing publication year? Run the SHACL Health Report to spot it, then explore the other tools with the same data. The live lessons work without an AI API key. You work on your own private copy of a small research example, so you cannot break anything.</p>
+<div class="callout"><b>How it works.</b> Press <b>Try it</b> in any step. That prepares your private copy, which lasts 30 minutes, and opens the real editor in the box. <b>Start over</b> at the top gives you a fresh copy.</div>
+
+<section id="shacl"><h2><span class="step">1</span>SHACL Health Report</h2>
+<p>SHACL rules describe what your data must look like, for example "every paper has exactly one year". The Health report lists every item that breaks a rule and says which check failed.</p>
+<p class="try"><b>Try it:</b> run the Health check and find <i>Notes on ontology quality</i> (Paper14). It has no publication year. <b>Explore:</b> open <i>Shape rules</i> or <a href="/try/paper-shape.ttl" download>download the shape</a>. Which constraint catches a missing year? Which catches two years?</p>
+<figure class="clip"><video src="/try/clips/shacl.webm" autoplay loop muted playsinline controls preload="metadata"></video><figcaption>Watch the steps, then try them yourself below.</figcaption></figure>
+<div class="cell" data-tab="Health"><div class="top"><span class="live">Live</span><span>Health report</span></div><div class="poster"><p>Opens the Health report.</p><button class="btn p" type="button">Try it</button></div></div></section>
+
+<section id="code-view"><h2><span class="step">2</span>Code view</h2>
+<p>The same ontology can be read as text in several formats. Edit the text and the ontology changes with it.</p>
+<p class="try"><b>Try it:</b> choose Turtle and find <code>Paper12</code>. Look for its year, 2024. <b>Explore:</b> switch to RDF/XML and find the same fact.</p>
+<figure class="clip"><video src="/try/clips/code-view.webm" autoplay loop muted playsinline controls preload="metadata"></video><figcaption>Watch the steps, then try them yourself below.</figcaption></figure>
+<div class="cell" data-tab="CodeView"><div class="top"><span class="live">Live</span><span>Code view</span></div><div class="poster"><p>Opens the real editor on its text view.</p><button class="btn p" type="button">Try it</button></div></div></section>
+
+<section id="graph"><h2><span class="step">3</span>Graph</h2>
+<p>A graph draws each item as a dot and each relationship as a line. Instead of reading a list, you follow the lines.</p>
+<p class="try"><b>Try it:</b> find <i>Learning from sparse graphs</i> (Paper12) and follow its author links to A. Rao (shown as <code>ARao</code>) and M. Lee. <b>Explore:</b> which of them also wrote <i>Notes on ontology quality</i>?</p>
+<figure class="clip"><video src="/try/clips/graph.webm" autoplay loop muted playsinline controls preload="metadata"></video><figcaption>Watch the steps, then try them yourself below.</figcaption></figure>
+<div class="cell" data-tab="Graph"><div class="top"><span class="live">Live</span><span>Graph</span></div><div class="poster"><p>Opens the real editor on its graph view.</p><button class="btn p" type="button">Try it</button></div></div></section>
+
+<section id="swrl"><h2><span class="step">4</span>SWRL rules</h2>
+<p>A rule is an "if this, then that" sentence the computer applies to every item for you. You write it once.</p>
+<p class="try"><b>Try it:</b> open <i>Classify authors</i>, choose <i>Execute All</i>, then look for <code>ARao</code> (A. Rao) in <i>Inferred Axioms</i>. <b>Explore:</b> read <i>Link papers to institutions</i>. Can you predict an affiliation from who wrote a paper and where they work?</p>
+<figure class="clip"><video src="/try/clips/swrl.webm" autoplay loop muted playsinline controls preload="metadata"></video><figcaption>Watch the steps, then try them yourself below.</figcaption></figure>
+<div class="cell" data-tab="SWRL"><div class="top"><span class="live">Live</span><span>SWRL rules</span></div><div class="poster"><p>Opens the real editor on its rules view.</p><button class="btn p" type="button">Try it</button></div></div></section>
+
+<section id="entities"><h2><span class="step">5</span>Entities</h2>
+<p>Entities are the building blocks: classes (kinds of thing), properties (relationships) and individuals (real examples).</p>
+<p class="try"><b>Try it:</b> open the Paper class and its Annotations tab, edit the label (for example to <i>Research paper</i>), then choose Edit, Undo to restore it. <b>Explore:</b> open Journal and inspect its place in the class tree.</p>
+<figure class="clip"><video src="/try/clips/entities.webm" autoplay loop muted playsinline controls preload="metadata"></video><figcaption>Watch the steps, then try them yourself below.</figcaption></figure>
+<div class="cell" data-tab="Entities"><div class="top"><span class="live">Live</span><span>Entities</span></div><div class="poster"><p>Opens the real editor on its classes.</p><button class="btn p" type="button">Try it</button></div></div></section>
+
+<section id="merge"><h2><span class="step">6</span>Merge</h2>
+<p>Merging combines two ontologies into one and shows you any clashes before anything is saved.</p>
+<p class="try"><b>Try it:</b> <a href="/try/conference-venues.owl" download>download Conference venues</a> and select it in the merge wizard. Look for the Venue and Conference classes in the source. <b>Explore:</b> review the proposed changes before deciding whether to merge.</p>
+<div class="cell" data-tab="Merge"><div class="top"><span class="live">Live</span><span>Merge</span></div><div class="poster"><p>Opens the merge wizard.</p><button class="btn p" type="button">Try it</button></div></div></section>
+
+<section id="import"><h2><span class="step">7</span>Ontology import</h2>
+<p>An ontology can build on another one. Importing brings the other ontology's classes in so you can reuse them.</p>
+<p class="try"><b>Try it:</b> open <i>Add Import</i> and inspect the options for referencing another ontology. <b>Explore:</b> <a href="/try/conference-venues.owl" download>open the Conference venues example</a> and find its ontology identifier, <code>http://example.org/venues</code>.</p>
+<div class="cell" data-tab="Import"><div class="top"><span class="live">Live</span><span>Import</span></div><div class="poster"><p>Opens the ontology imports tool.</p><button class="btn p" type="button">Try it</button></div></div></section>
+
+<section id="reasoner"><h2><span class="step">8</span>Reasoner</h2>
+<p>A reasoner reads your rules and facts and works out what must also be true, and warns you when something contradicts itself.</p>
+<p class="try"><b>Coming next:</b> a live reasoner box. It needs extra server memory, so it is not switched on yet.</p>
+<div class="cell"><div class="top"><span>Reasoner</span></div><div class="poster"><p>Live box not available yet.</p><button class="btn" type="button" disabled>Try it</button></div></div></section>
+
+<section id="ai"><h2><span class="step">9</span>AI assistant</h2>
+<p>Example conversation &middot; Prepared answer. Reading it makes no AI request.</p>
+<p><b>You</b> &mdash; Why did Paper14 fail the Health check?</p>
+<p><b>Assistant</b> &mdash; Paper14 has a title and an author, but no <code>hasYear</code> value. The paper shape requires exactly one. Compare it with Paper12, which records 2024. Use a verified publication year for Paper14 before running the check again.</p>
+<details class="callout"><summary>Ask your own question</summary>
+<p><b>Use your own API keys for live AI.</b> In your own OntoCode workspace, open the Code Assistant model picker, choose your provider, and select <i>Add API key</i>. Enter the key in that field. Your provider's usage limits and charges apply.</p>
+<p>Try asking: &ldquo;How would I change the shape to allow a missing year but still reject two years?&rdquo;</p></details></section>
+
+<p class="note" id="status" role="status"></p>
+<div class="legend"><b>Words used on this page</b><dl>
+<dt>Ontology</dt><dd>A structured list of things and how they relate, such as papers, their authors and where they were published.</dd>
+<dt>Class / item</dt><dd>A class is a kind of thing. An item is one real example of it.</dd>
+<dt>Rule</dt><dd>An "if this, then that" sentence the computer applies to all your items.</dd>
+<dt>Private copy</dt><dd>Your own temporary copy. Edits are only yours and disappear after 30 minutes or when you press Start over.</dd></dl></div>
+</main></div>
+<script src="/try/docs.js" defer></script></html>

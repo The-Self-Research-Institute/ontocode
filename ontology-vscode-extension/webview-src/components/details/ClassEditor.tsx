@@ -510,6 +510,7 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
   const loadClassDetails = async (signal?: AbortSignal, afterMutation?: boolean): Promise<any | null> => {
     const loadGen = ++detailsLoadGenRef.current;
     const annotationsAtStart = itemRef.current.annotations;
+    const labelAtStart = itemRef.current.label;
     setLoadingDetails(true);
     setLoadingDetailsElapsed(0);
     const elapsedTimer = setInterval(() => {
@@ -597,6 +598,8 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
       const latestItem = itemRef.current;
       const updatedItem: TreeNode = {
         ...latestItem,
+        label: latestItem.label === labelAtStart && typeof details.label === "string" && details.label.trim()
+          ? details.label : latestItem.label,
         annotations: latestItem.annotations === annotationsAtStart
           ? details.annotations || latestItem.annotations
           : latestItem.annotations,

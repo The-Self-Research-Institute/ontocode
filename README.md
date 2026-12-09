@@ -4,13 +4,14 @@
 
 A **microservices-based ontology editing platform** with a **VS Code extension** and **web editor** for ontology authoring, visualization, reasoning, and collaboration.
 
-[![Report a bug](https://img.shields.io/badge/Report%20a%20bug-d73a4a)](https://ontocode.selfresearch.org/report-bug) [![Request a feature](https://img.shields.io/badge/Request%20a%20feature-0e8a16)](https://ontocode.selfresearch.org/request-feature) [![Sponsor](https://img.shields.io/badge/Sponsor-%E2%9D%A4-red)](https://github.com/sponsors/The-Self-Research-Institute) [![Donate](https://img.shields.io/badge/Donate-selfresearch.org-blueviolet)](https://selfresearch.org/donate) [![VS Code Marketplace](https://img.shields.io/badge/VS%20Code-Marketplace-blue?logo=visualstudiocode)](https://marketplace.visualstudio.com/items?itemName=SelfResearchInstitute.ontocode-studio)
+[![Open Playground](https://img.shields.io/badge/▶%20Playground-6D28D9)](https://ontocodedev.selfresearch.org/try/) [![Report a bug](https://img.shields.io/badge/Report%20a%20bug-d73a4a)](https://ontocode.selfresearch.org/report-bug) [![Request a feature](https://img.shields.io/badge/Request%20a%20feature-0e8a16)](https://ontocode.selfresearch.org/request-feature) [![Sponsor](https://img.shields.io/badge/Sponsor-%E2%9D%A4-red)](https://github.com/sponsors/The-Self-Research-Institute) [![Donate](https://img.shields.io/badge/Donate-selfresearch.org-blueviolet)](https://selfresearch.org/donate) [![VS Code Marketplace](https://img.shields.io/badge/VS%20Code-Marketplace-blue?logo=visualstudiocode)](https://marketplace.visualstudio.com/items?itemName=SelfResearchInstitute.ontocode-studio)
 
 ---
 
 ## Table of Contents
 
 - [Overview](#overview)
+- [Try it without an account](#try-it-without-an-account)
 - [Features](#features)
   - [Multi-Format Code Editor](#multi-format-code-editor)
   - [Reasoner Engine](#reasoner-engine)
@@ -42,6 +43,12 @@ A **microservices-based ontology editing platform** with a **VS Code extension**
 ## Overview
 
 OntoCode provides a modular environment for **building, editing, managing, and collaborating** on OWL ontologies. It consists of multiple Java microservices, a rule management service for SWRL, a plugin system with graph visualization, and a React-based web editor that runs inside VS Code or as a standalone web application.
+
+## Try it without an account
+
+Open the real web editor below each lesson to try SHACL, Code View, Graph, SWRL, Entities, Merge, or Ontology Import. Each visitor gets a private, temporary copy of a research-publications ontology. No account is required.
+
+[Browse the example OWL file](test-data/research-papers-demo.owl)
 
 ---
 

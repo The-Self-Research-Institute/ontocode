@@ -1451,3 +1451,29 @@ body.health-panel-dragging .health-resize-handle::after {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
+
+/* Size the installed SWRL plugin to its editor pane, including embedded lessons. */
+.swrl-workspace { container-type: inline-size; }
+.swrl-workspace header > div,
+.swrl-workspace header > div > div,
+.swrl-workspace header > div > div > div { flex-wrap: wrap; row-gap: .4rem; }
+.swrl-workspace main { min-width: 0; }
+.swrl-workspace main > div:first-child:has(> button) { flex-wrap: wrap; }
+
+@container (max-width: 800px) {
+  .swrl-workspace > div { overflow: auto; }
+  .swrl-workspace header { flex: none; }
+  .swrl-workspace header > div { align-items: flex-start; gap: .5rem; }
+  .swrl-workspace div:has(> aside + main) {
+    display: block;
+    flex: none;
+    overflow: visible;
+  }
+  .swrl-workspace aside:has(+ main) {
+    width: 100% !important;
+    max-height: 18rem;
+    overflow: auto;
+  }
+  .swrl-workspace aside:has(+ main) > [role="separator"] { display: none; }
+  .swrl-workspace aside + main { width: 100%; min-height: 24rem; }
+}

@@ -262,7 +262,8 @@ class OntologyMetadataServiceTest {
         var desktop = org.mockito.Mockito.mock(DesktopOwlApiMutationService.class);
         when(desktop.isAuthoritative("proj-1")).thenReturn(true);
         ReflectionTestUtils.setField(service, "ontologyCache", cache);
-        ReflectionTestUtils.setField(service, "desktopOwlApi", desktop);
+        ReflectionTestUtils.setField(service, "desktopProvider", new org.springframework.beans.factory.support.StaticListableBeanFactory(
+                java.util.Map.of("desktop", desktop)).getBeanProvider(DesktopOwlApiMutationService.class));
         when(projectMetadataService.readMeta("proj-1")).thenReturn(Optional.of(
                 new java.util.HashMap<String, Object>(Map.of("ontologyIRI", "http://ex.org/stale"))));
 
@@ -286,7 +287,8 @@ class OntologyMetadataServiceTest {
         var desktop = org.mockito.Mockito.mock(DesktopOwlApiMutationService.class);
         when(desktop.isAuthoritative("proj-1")).thenReturn(true);
         ReflectionTestUtils.setField(service, "ontologyCache", cache);
-        ReflectionTestUtils.setField(service, "desktopOwlApi", desktop);
+        ReflectionTestUtils.setField(service, "desktopProvider", new org.springframework.beans.factory.support.StaticListableBeanFactory(
+                java.util.Map.of("desktop", desktop)).getBeanProvider(DesktopOwlApiMutationService.class));
 
         assertEquals("http://ex.org/live", service.currentOntologyIri("proj-1", false, null));
         verify(datasetService, never()).execSelect(anyString(), anyString());
@@ -306,7 +308,8 @@ class OntologyMetadataServiceTest {
         var desktop = org.mockito.Mockito.mock(DesktopOwlApiMutationService.class);
         when(desktop.isAuthoritative("proj-1")).thenReturn(true);
         ReflectionTestUtils.setField(service, "ontologyCache", cache);
-        ReflectionTestUtils.setField(service, "desktopOwlApi", desktop);
+        ReflectionTestUtils.setField(service, "desktopProvider", new org.springframework.beans.factory.support.StaticListableBeanFactory(
+                java.util.Map.of("desktop", desktop)).getBeanProvider(DesktopOwlApiMutationService.class));
         when(projectMetadataService.readMeta("proj-1")).thenReturn(Optional.empty());
         var format = new org.semanticweb.owlapi.formats.RDFXMLDocumentFormat();
         format.setPrefix("ex:", "http://ex.org/");

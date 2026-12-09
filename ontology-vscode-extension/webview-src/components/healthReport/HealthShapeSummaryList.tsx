@@ -12,7 +12,7 @@ interface HealthShapeSummaryListProps {
 export function groupBySubject(rules: ShapeRuleSummary[]): Array<{ subject: string; items: NumberedRule[] }> {
   const groups = new Map<string, NumberedRule[]>();
   rules.forEach((rule, index) => {
-    const subject = rule.appliesTo || rule.shape;
+    const subject = rule.appliesTo || rule.shape || "Unnamed shape";
     const items = groups.get(subject) ?? [];
     items.push({ rule, number: index + 1 });
     groups.set(subject, items);
