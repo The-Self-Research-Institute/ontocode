@@ -63,6 +63,14 @@ describe("ShapeRulesPanel", () => {
     expect(Array.from(host.querySelectorAll("span[aria-label^='Rule ']")).map((badge) => badge.textContent)).toEqual(["1", "2", "3"]);
   });
 
+  it("renders a rule without a target or shape name", async () => {
+    const rules = [rule({ shape: null, appliesTo: null })];
+    post.mockResolvedValue({ data: { status: "COMPLETE", reason: null, rules } });
+    await render(<ShapeRulesPanel projectId="p1" text="rules" />);
+    expect(host.querySelector("nav[aria-label='Rule groups'] button")?.textContent).toContain("Unnamed shape");
+    expect(host.textContent).toContain("Needs a unit");
+  });
+
   it("filters by severity and by search text without renumbering", async () => {
     post.mockResolvedValue({ data: { status: "COMPLETE", reason: null, rules } });
     await render(<ShapeRulesPanel projectId="p1" text="rules" />);
