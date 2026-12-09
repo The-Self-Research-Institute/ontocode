@@ -1,0 +1,13 @@
+@prefix rs: <http://example.org/research#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+rs:PaperShape a sh:NodeShape ;
+    sh:targetClass rs:Paper ;
+    sh:property rs:PaperYearShape .
+
+rs:PaperYearShape a sh:PropertyShape ;
+    sh:path rs:hasYear ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:message "Every paper needs exactly one year." .

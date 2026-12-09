@@ -1,3 +1,4 @@
+import { localStorage } from "../utils/appStorage";
 import apiClient from './apiClient';
 
 const LS_DISPLAY_MODE = 'ontocode_hierarchy_display_mode';

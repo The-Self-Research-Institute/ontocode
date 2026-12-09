@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.SWRLRule;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -15,6 +16,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Service
+@ConditionalOnProperty(name = "ontocode.demo.rule-migration-enabled", havingValue = "true", matchIfMissing = true)
 public class RuleMigrationService {
 
     private static final Logger log = LoggerFactory.getLogger(RuleMigrationService.class);

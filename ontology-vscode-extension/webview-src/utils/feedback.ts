@@ -1,3 +1,5 @@
+import { appPath, stripAppPrefix } from "../config/demoPrefix";
+
 export type FeedbackType = "bug" | "feature";
 
 export interface FeedbackContext {
@@ -50,7 +52,7 @@ export const openFeedbackPage = (type: FeedbackType, context: FeedbackContext = 
   if (isHashRouted()) {
     window.location.hash = `#/${route}`;
   } else {
-    window.history.pushState({ feedback: true }, "", `/${route}`);
+    window.history.pushState({ feedback: true }, "", appPath(`/${route}`));
   }
   window.dispatchEvent(new CustomEvent<FeedbackRequest>(FEEDBACK_EVENT, { detail: { type, ...context } }));
 };
@@ -60,13 +62,13 @@ export const replaceFeedbackPage = (type: FeedbackType, context: FeedbackContext
   if (isHashRouted()) {
     window.history.replaceState(window.history.state, "", `#/${route}`);
   } else {
-    window.history.replaceState({ feedback: true }, "", `/${route}`);
+    window.history.replaceState({ feedback: true }, "", appPath(`/${route}`));
   }
 };
 
 const currentLocation = (): { part: string; search: string } => {
   const hash = window.location.hash.startsWith("#/") ? window.location.hash.substring(2) : "";
-  const source = hash || window.location.pathname + window.location.search;
+  const source = hash || (stripAppPrefix(window.location.pathname) || "") + window.location.search;
   const [path, search = ""] = source.split("?");
   return { part: path.split("/").filter(Boolean)[0] || "", search };
 };
@@ -91,7 +93,7 @@ export const leaveStandalonePage = () => {
   if (isHashRouted()) {
     window.location.hash = "";
   } else {
-    window.history.replaceState(null, "", "/");
+    window.history.replaceState(null, "", appPath("/"));
   }
 };
 

@@ -1,3 +1,4 @@
+import { localStorage } from "../utils/appStorage";
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 
 export interface EntityPreferences {

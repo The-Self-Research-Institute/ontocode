@@ -2,11 +2,12 @@
 
 import apiClient, { ApiError, getBaseUrl } from '../services/apiClient';
 import { isDesktop } from './desktop';
+import { isScopedDemo } from '../config/demoPrefix';
 
 const BILLING_TIMEOUT_MS = 15_000;
 
 export function billingOriginFallback(): string | null {
-    if (typeof window === 'undefined' || isDesktop()) return null;
+    if (typeof window === 'undefined' || isDesktop() || isScopedDemo()) return null;
     const origin = window.location.origin;
     if (!origin || !origin.startsWith('http')) return null;
     if (origin === getBaseUrl()) return null;

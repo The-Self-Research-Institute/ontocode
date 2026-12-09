@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { localStorage } from "../utils/appStorage"; import React, { useState, useEffect } from 'react';
 import { X, Settings, User, Bell, Lock, Palette, Globe, Check, Loader2, Eye, EyeOff, Building2, KeyRound, /* Upload, */ Info, Zap, Trash2 } from 'lucide-react';
 import apiClient from '../services/apiClient';
 import { isDesktop /*, getDesktopLicense, isLicenseExpired, licensePlan, DesktopLicense, DESKTOP_LICENSE_UPDATED_EVENT */ } from '../utils/desktop';

@@ -55,6 +55,9 @@ import './setupGlobals';
 import { installBrowserBridge } from './utils/vscodeBridge';
 installBrowserBridge();
 
+import { installDemoQuotaNotice } from './utils/demoQuotaNotice';
+installDemoQuotaNotice();
+
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';

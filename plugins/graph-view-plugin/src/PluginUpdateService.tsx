@@ -8,6 +8,7 @@
  */
 
 import React, { useEffect, useState, useCallback } from 'react';
+import { localStorage, graphApiBaseUrl } from './utils/hostStorage';
 import { Download, X, RefreshCw, CheckCircle, AlertTriangle } from 'lucide-react';
 
 interface PluginVersion {
@@ -66,7 +67,7 @@ export const PluginUpdateService: React.FC<PluginUpdateServiceProps> = ({
 
       // Check from plugin registry API
       const response = await fetch(
-        `${(window as any).API_BASE_URL}/api/plugins/${pluginId}/latest-version`,
+        `${graphApiBaseUrl((window as any).API_BASE_URL)}/api/plugins/${pluginId}/latest-version`,
         {
           headers: {
             'Authorization': `Bearer ${localStorage.getItem('authToken')}`
@@ -115,7 +116,7 @@ export const PluginUpdateService: React.FC<PluginUpdateServiceProps> = ({
       console.log('[PluginUpdateService] Installing update:', latestVersion.version);
 
       const response = await fetch(
-        `${(window as any).API_BASE_URL}/api/plugins/${pluginId}/update`,
+        `${graphApiBaseUrl((window as any).API_BASE_URL)}/api/plugins/${pluginId}/update`,
         {
           method: 'POST',
           headers: {

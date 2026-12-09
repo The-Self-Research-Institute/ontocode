@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import { localStorage, sessionStorage, graphApiBaseUrl, isScopedGraphHost } from './utils/hostStorage';
 import * as d3 from 'd3';
 import {
   RefreshCw,
@@ -337,9 +338,9 @@ const MAX_LAYOUT_COORD = 1e6;
 const isSaneLayoutPoint = (p?: { x?: number | null; y?: number | null } | null): p is { x: number; y: number } =>
   !!p && Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x as number) < MAX_LAYOUT_COORD && Math.abs(p.y as number) < MAX_LAYOUT_COORD;
 
-const GRAPH_DEBUG = typeof window !== 'undefined' && window.localStorage?.getItem('ontocode.graphView.debug') === 'true';
+const graphDebug = () => typeof window !== 'undefined' && localStorage.getItem('ontocode.graphView.debug') === 'true';
 const graphLog = (...args: unknown[]) => {
-  if (GRAPH_DEBUG) console.log(...args);
+  if (graphDebug()) console.log(...args);
 };
 
 const isInferredEntity = (item: { metadata?: Record<string, any>; [key: string]: any }) => {
@@ -1198,7 +1199,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     graphLog('[AdvancedGraphView] Visible edges:', edges.length, 'from total:', allEdges.length);
 
-    if (GRAPH_DEBUG) {
+    if (graphDebug()) {
       const thingNode = allNodes.find(n =>
         n.label === 'Thing' ||
         n.id.includes('Thing') ||
@@ -1323,7 +1324,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         return true;
       });
       
-      if (GRAPH_DEBUG) console.log(`[Filtering] ${filterMode} mode: After vowlFilters, showing ${filtered.length} nodes (from ${beforeFilter})`);
+      if (graphDebug()) console.log(`[Filtering] ${filterMode} mode: After vowlFilters, showing ${filtered.length} nodes (from ${beforeFilter})`);
     }
 
     if (filterMode === 'force') {
@@ -1332,7 +1333,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         node.type === 'individual' ||
         node.type === 'datatype'
       );
-      if (GRAPH_DEBUG) console.log(`[Filtering] Force mode: Filtered to classes, individuals, datatypes - ${filtered.length} nodes`);
+      if (graphDebug()) console.log(`[Filtering] Force mode: Filtered to classes, individuals, datatypes - ${filtered.length} nodes`);
     }
 
     if (filterMode !== 'vowl') {
@@ -1348,7 +1349,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     if (filterMode === 'ontograph') {
       const beforeFilter = filtered.length;
       filtered = filtered.filter(node => node.type === 'class' || node.type === 'individual');
-      if (GRAPH_DEBUG) console.log(`[Filtering] OntoGraph mode: Focused on classes and individuals ${beforeFilter} -> ${filtered.length}`);
+      if (graphDebug()) console.log(`[Filtering] OntoGraph mode: Focused on classes and individuals ${beforeFilter} -> ${filtered.length}`);
     }
 
     if (
@@ -1380,7 +1381,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       });
     }
 
-    if (GRAPH_DEBUG) console.log(`[Filtering] visibleNodes: ${visibleNodes.length}, after type filter: ${filtered.length}`);
+    if (graphDebug()) console.log(`[Filtering] visibleNodes: ${visibleNodes.length}, after type filter: ${filtered.length}`);
 
 
     if (sidebarSearchTerm) {
@@ -1390,10 +1391,10 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         node.id.toLowerCase().includes(query) ||
         node.description?.toLowerCase().includes(query)
       );
-      if (GRAPH_DEBUG) console.log(`[Filtering] After sidebar search "${sidebarSearchTerm}": ${filtered.length} nodes`);
+      if (graphDebug()) console.log(`[Filtering] After sidebar search "${sidebarSearchTerm}": ${filtered.length} nodes`);
     }
 
-    if (GRAPH_DEBUG) console.log(`[Filtering] Final filtered nodes: ${filtered.length}`);
+    if (graphDebug()) console.log(`[Filtering] Final filtered nodes: ${filtered.length}`);
 
     return filtered;
   }, [visibleNodes, filters, searchQuery, sidebarSearchTerm, visualizationType, vowlFilters, assertionView, vowlOptions, allEdges, webglActive]);
@@ -1718,7 +1719,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         }
       }
 
-      const apiBaseUrl = (window as any).__DESKTOP_API_URL__ || (window as any).API_BASE_URL;
+      const apiBaseUrl = graphApiBaseUrl();
       const authToken = localStorage.getItem('authToken');
 
       if (!graphData) {
@@ -1833,7 +1834,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     const isLargeGraph = renderNodes.length > LARGE_GRAPH_THRESHOLD;
 
-    if (GRAPH_DEBUG) {
+    if (graphDebug()) {
       console.log('[AdvancedGraphView D3] 🎨 Initializing D3 visualization');
       console.log('[AdvancedGraphView D3] 📊 Nodes:', filteredNodes.length, 'Edges:', filteredEdges.length);
 
@@ -1981,7 +1982,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       appendArrowMarker(`arrow-ontograph-${type}`, color, type === 'subClassOf');
     });
 
-    if (GRAPH_DEBUG) console.log('[AdvancedGraphView] ✅ Arrow markers created (hollow subClassOf, filled properties)');
+    if (graphDebug()) console.log('[AdvancedGraphView] ✅ Arrow markers created (hollow subClassOf, filled properties)');
 
     defs.selectAll('.premium-def').remove();
 
@@ -2133,7 +2134,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       const nodeCount = filteredNodes.length;
       const isLarge = isLargeGraph;
 
-      if (GRAPH_DEBUG) console.log(`[OntoGraph] Applying ${ontographLayoutType} layout for ${nodeCount} nodes`);
+      if (graphDebug()) console.log(`[OntoGraph] Applying ${ontographLayoutType} layout for ${nodeCount} nodes`);
       
       let positionMap: Map<string, { x: number; y: number }>;
       
@@ -2262,7 +2263,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
           node.y = saved.y;
         });
       }
-      if (GRAPH_DEBUG) {
+      if (graphDebug()) {
         console.log(`[VOWL+] ${hubsChanged || !hasSavedPositions ? 'Seeded' : 'Kept'} ${neighborhoods.length} neighborhoods:`,
           neighborhoods.map(n => `${n.hubId.split(/[#/]/).pop()}(${n.memberIds.length})`).join(', '));
       }
@@ -2925,7 +2926,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
           ? (hasSavedPositions ? ((bigExpansion || vowlFullReheat) ? 0.2 : 0.1) : nodeCount > 5000 ? 0.08 : 0.2)
           : hasSavedPositions ? 0.05 : entrancePlaying ? (entranceRef.current.mode === 'bloom' ? 0.8 : 0.4) : 0.3
       );
-      if (GRAPH_DEBUG) console.log(`[AdvancedGraphView] Pre-calculated ${preTicks} ticks ${hasSavedPositions ? '(incremental, positions preserved)' : 'for stable initial positions'}`);
+      if (graphDebug()) console.log(`[AdvancedGraphView] Pre-calculated ${preTicks} ticks ${hasSavedPositions ? '(incremental, positions preserved)' : 'for stable initial positions'}`);
     }
 
 
@@ -3473,7 +3474,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                node.y >= vp.y - buffer &&
                node.y <= vp.y + vp.height + buffer;
       });
-      if (GRAPH_DEBUG) console.log(`[OntoGraph Virtualization] Rendering ${visibleD3Nodes.length} of ${d3Nodes.length} nodes`);
+      if (graphDebug()) console.log(`[OntoGraph Virtualization] Rendering ${visibleD3Nodes.length} of ${d3Nodes.length} nodes`);
     }
     
     const node = g.append('g')
@@ -3557,7 +3558,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       
       const strokeWidth = visualizationType === 'vowl'
         ? (isInferredEntity(d) ? 2.5 : (isThing ? 1.25 : 1.35))
-        : (isInferredEntity(d) ? 3 : (nodeRelationsMap.get(d.id)?.hasChildren && visualizationType !== 'vowl' ? 3 : 2));
+        : (isInferredEntity(d) ? 3 : (nodeRelationsMap.get(d.id)?.hasChildren ? 3 : 2));
       
       const strokeDasharray = isInferredEntity(d)
         ? '8 4'
@@ -3879,28 +3880,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         let expanderX = 0;
         let expanderY = 0;
         
-        if (visualizationType === 'vowl') {
-          if (nodeType === 'class') {
-            const r = size * 1.8;
-            expanderX = r * 0.7;
-            expanderY = r * 0.7;
-          } else if (nodeType === 'datatype') {
-            expanderX = (size * 4.2) / 2 - 2;
-            expanderY = (size * 2.0) / 2 - 2;
-          } else if (nodeType === 'individual') {
-            const label = d.label || '';
-            const baseWidth = size * 2.8;
-            const labelWidth = Math.min(label.length * 7, 180);
-            const rectWidth = Math.max(baseWidth, labelWidth + 16);
-            const maxWidth = size * 5.0;
-            const finalW = Math.min(rectWidth, maxWidth);
-            expanderX = finalW / 2 - 2;
-            expanderY = (size * 1.8) / 2 - 2;
-          } else {
-            expanderX = size * 1.2;
-            expanderY = size * 0.5;
-          }
-        } else if (visualizationType === 'force') {
+        if (visualizationType === 'force') {
           if (nodeType === 'class') {
             expanderX = size * 3.0;
             expanderY = size * 1.5;
@@ -4927,7 +4907,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     const endTime = performance.now();
     const renderTimeMs = endTime - startTime;
     renderTime.current = renderTimeMs;
-    if (GRAPH_DEBUG) {
+    if (graphDebug()) {
       console.log(`[AdvancedGraphView D3] ⚡ Render completed in ${renderTimeMs.toFixed(2)}ms`);
       console.log(`[AdvancedGraphView D3] 📊 Performance: ${(filteredNodes.length / renderTimeMs * 1000).toFixed(0)} nodes/sec`);
     }
@@ -5247,7 +5227,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   }, [searchQuery, visualizationType, glideToNodeIds]);
 
   const fetchMissingChildren = useCallback(async (nodeId: string): Promise<{ nodes: OntologyNode[]; edges: OntologyEdge[] }> => {
-    const apiBaseUrl = (window as any).__DESKTOP_API_URL__ || (window as any).API_BASE_URL;
+    const apiBaseUrl = graphApiBaseUrl();
     const authToken = localStorage.getItem('authToken');
     try {
       const response = await fetch(
@@ -5563,7 +5543,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     }
 
     const draftMode = context?.draftMode ?? false;
-    const response = await fetch(`${(window as any).__DESKTOP_API_URL__ || (window as any).API_BASE_URL}/api/ontology/mutations/${projectId}?draft=${draftMode}`, {
+    const response = await fetch(`${graphApiBaseUrl()}/api/ontology/mutations/${projectId}?draft=${draftMode}`, {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -5695,7 +5675,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         parent: parentIriForMutation
       });
 
-      const apiBaseUrl = (window as any).__DESKTOP_API_URL__ || (window as any).API_BASE_URL;
+      const apiBaseUrl = graphApiBaseUrl();
       const authToken = localStorage.getItem('authToken');
       const draftMode = context?.draftMode ?? false;
       
@@ -6198,7 +6178,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
   const handleExport = async (format: ExportFormat) => {
     if (format === 'webvowl-json') {
-      const apiBaseUrl = (window as any).__DESKTOP_API_URL__ || (window as any).API_BASE_URL;
+      const apiBaseUrl = graphApiBaseUrl();
       const authToken = localStorage.getItem('authToken');
       const draftMode = context?.draftMode === true;
       const header = await fetchWebVowlHeader(apiBaseUrl, projectId, authToken, draftMode);
@@ -6217,7 +6197,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     }
 
     if (format === 'turtle') {
-      const apiBaseUrl = (window as any).__DESKTOP_API_URL__ || (window as any).API_BASE_URL;
+      const apiBaseUrl = graphApiBaseUrl();
       const authToken = localStorage.getItem('authToken');
       const draftMode = context?.draftMode === true;
       const header = await fetchWebVowlHeader(apiBaseUrl, projectId, authToken, draftMode);
@@ -6405,7 +6385,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         if (token) {
           headers['Authorization'] = `Bearer ${token}`;
         }
-        const response = await fetch(`${(window as any).__DESKTOP_API_URL__ || (window as any).API_BASE_URL}/api/ontology/metadata/${projectId}`, {
+        const response = await fetch(`${graphApiBaseUrl()}/api/ontology/metadata/${projectId}`, {
           method: 'GET',
           headers
         });
@@ -6917,11 +6897,11 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       data-graph-mode={visualizationType}
       data-graph-entrance={entrancePhase}
     >
-      <PluginUpdateService
+      {!isScopedGraphHost() && <PluginUpdateService
         currentVersion="3.1.0"
         pluginId="graph-view-plugin"
         checkInterval={60 * 60 * 1000}
-      />
+      />}
 
       {focusedNodeId && (() => {
         const focusNode = allNodes.find(n => n.id === focusedNodeId);

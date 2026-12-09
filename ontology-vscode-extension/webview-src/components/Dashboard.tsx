@@ -1,3 +1,5 @@
+import { localStorage, sessionStorage } from "../utils/appStorage";
+import { appPath, isScopedDemo } from "../config/demoPrefix";
 import { formatSkippedImports, formatUpdatedImports, type SkippedImport, type UpdatedImport } from "../utils/importWarnings";
 import React, { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
 import { scrollToEntityDetails } from "../utils/scrollToEntityDetails";
@@ -61,6 +63,10 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import apiClient, { ApiError, getBaseUrl } from "../services/apiClient";
+import { isDemoBuild } from "../config/deploymentConfig";
+import { pickDemoTab } from "../utils/demoTab";
+
+const showFileLoadingToasts = () => !isDemoBuild() || window.parent === window;
 import ontologyMutationService from "../services/ontologyMutationService";
 import expressionService, { isManchesterClassExpression, isSimpleOntologyIri } from "../services/expressionService";
 import { useOntologyUndoRedo, type UndoMenu } from "../hooks/useOntologyUndoRedo";
@@ -545,7 +551,7 @@ const TopMenuBar = ({
               >
                 {item === "Tools" ? (
                   <div className="py-1">
-                    <button
+                    {!isScopedDemo() && <button
                       onClick={() => {
                         onOpenPluginMarketplace();
                         setOpenMenu(null);
@@ -560,7 +566,7 @@ const TopMenuBar = ({
                           title="Updates available"
                         />
                       )}
-                    </button>
+                    </button>}
                   </div>
                 ) : item === "Edit" ? (
                   <UndoEditMenuItems menu={undoMenu} onClose={() => setOpenMenu(null)} />
@@ -2009,7 +2015,7 @@ const Dashboard: React.FC<DashboardProps> = ({
     import("../utils/appVersion").then(({ getAppVersion }) => {
       getAppVersion().then((v) => {
         setAppVersion(v || "");
-        if (!v) return;
+        if (!v || isDemoBuild()) return;
         const lastSeen = localStorage.getItem("ontocode_release_notes_seen") || "";
         if (lastSeen !== v) {
           setIsReleaseNotesOpen(true);
@@ -2028,6 +2034,7 @@ const Dashboard: React.FC<DashboardProps> = ({
   }, [subscription, isCloudDeployment, showCollaborationPanel]);
 
   const [visibleMainTabs, setVisibleMainTabs] = useState([
+    ...(isDemoBuild() ? ["Graph", "SWRL"] : []),
     "ActiveOntology",
     "Entities",
     "IndividualsByClass",
@@ -4342,7 +4349,7 @@ const Dashboard: React.FC<DashboardProps> = ({
               if (topLevelClasses.length > 0) {
                 setLoadingStatusMessage("");
                 setIsHierarchyLoading(false);
-                notificationService.success("Ready", "Class tree is available.");
+                if (showFileLoadingToasts()) notificationService.success("Ready", "Class tree is available.");
               } else if (tlTotal === 0) {
                 setLoadingStatusMessage("");
                 setIsHierarchyLoading(false);
@@ -4393,7 +4400,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                   setLoadingStatusMessage("");
                   setIsHierarchyLoading(false);
                   setIsInitialLoading(false);
-                  notificationService.success("Ready", "Class tree is available.");
+                  if (showFileLoadingToasts()) notificationService.success("Ready", "Class tree is available.");
                   return;
                 }
               } catch {
@@ -6301,7 +6308,8 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
 
       console.log("[Dashboard] 🧹 Cleaning up previous file state...");
       setIsInitialLoading(true);
-      setMainTab("Entities");
+      const demoTab = isDemoBuild() ? pickDemoTab(window.location.search, sessionStorage.getItem("ontocodeDemoTab")) : null;
+      setMainTab(demoTab ?? "Entities");
       setEntitiesTab("Classes");
 
       setHasUserSelectedFile(true);
@@ -8362,8 +8370,7 @@ const updateItemInState = useCallback(
 
       void loadClassInstancesRef.current();
 
-      const rollbackUser = detail.username || "Someone";
-      const originalAuthor = detail.originalAuthor || "Unknown";
+      const rollbackUser = String(detail.username || "Someone").split("@")[0];
       const oldValue = detail.oldValue;
       const newValue = detail.newValue;
       handleRefreshIndividuals();
@@ -8372,7 +8379,7 @@ const updateItemInState = useCallback(
       codeViewDirtyRef.current = true;
       silentRefreshMetadata();
 
-      let message = `${rollbackUser} ${detail.direction === "REDO" ? "redid" : detail.direction === "UNDO" ? "undid" : "rolled back"} change by ${originalAuthor}`;
+      let message = `${rollbackUser} ${detail.direction === "REDO" ? "redid" : detail.direction === "UNDO" ? "undid" : "rolled back"} change${detail.originalAuthor ? ` by ${String(detail.originalAuthor).split("@")[0]}` : ""}`;
       if (oldValue && newValue) {
         message += ` (from "${oldValue}" back to "${newValue}")`;
       } else if (newValue) {
@@ -9219,7 +9226,7 @@ const updateItemInState = useCallback(
               `[Dashboard] [PERF] GraphDB cache check: ${Date.now() - loadFilePerfStart}ms (HIT: ${graphCheck.graphSize} triples)`,
             );
             console.log(`[Dashboard] ⚡ File already in GraphDB (${graphCheck.graphSize} triples), loading directly`);
-            notificationService.info("Loading", `Loading ${fileName} from cache...`);
+            if (showFileLoadingToasts()) notificationService.info("Loading", `Loading ${fileName} from cache...`);
             await fetchData(ontologyProjectId, false, initialProjectId, true);
             setShowLoadingChoice(false);
             setShowQueueStatus(false);
@@ -9247,7 +9254,7 @@ const updateItemInState = useCallback(
           return;
         }
 
-        notificationService.info("Loading File", `Loading ${fileName}...`);
+        if (showFileLoadingToasts()) notificationService.info("Loading File", `Loading ${fileName}...`);
 
         console.log("[Dashboard] 🔄 Resetting state for new file...");
         setClassHierarchy([]);
@@ -9313,7 +9320,7 @@ const updateItemInState = useCallback(
         if (isDesktop() && poll) poll(ontologyProjectId);
 
         setIsExpectingFileReady(true);
-        notificationService.info("Loading", `Loading ${fileName}...`);
+        if (showFileLoadingToasts()) notificationService.info("Loading", `Loading ${fileName}...`);
       } catch (error: any) {
         console.error("[Dashboard] ❌ Failed to load project file:", error);
         notificationService.error("Load Failed", error?.message || "Failed to load file");
@@ -11665,6 +11672,31 @@ const updateItemInState = useCallback(
     setMainTab("ActiveOntology");
     setActiveOntologySubTab("imports");
   }, []);
+
+  const [demoHealthRequest, setDemoHealthRequest] = useState<number>();
+  useEffect(() => {
+    if (!isDemoBuild() || window.parent === window || !projectId || isInitialLoading) return;
+    const openTool = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.source !== window.parent ||
+          event.data?.type !== "demo:open") return;
+      const tool = event.data.tool;
+      if (!["Graph", "CodeView", "SWRL", "Entities", "Import", "Merge", "Health"].includes(tool)) return;
+      setMergeWizardOpen(tool === "Merge" && !isViewOnlyMember);
+      setIsImportDialogOpen(false);
+      setDemoHealthRequest(value => tool === "Health" ? (value ?? 0) + 1 : 0);
+      if (tool === "Import") {
+        openOntologyImports();
+      } else if (tool === "Merge") {
+        if (!isViewOnlyMember && !initialProjectId) void fetchProjectFiles(projectId);
+      } else if (tool !== "Health") {
+        setMainTab(tool);
+        if (tool === "Entities") setEntitiesTab("Classes");
+      }
+    };
+    window.addEventListener("message", openTool);
+    window.parent.postMessage({ type: "demo:ready" }, window.location.origin);
+    return () => window.removeEventListener("message", openTool);
+  }, [projectId, isInitialLoading, isViewOnlyMember, initialProjectId, fetchProjectFiles, openOntologyImports]);
 
   const navigateToSearchHit = useCallback(
     async (hit: FlatHit, ancestors: EntitySearchAncestor[]) => {
@@ -14727,6 +14759,7 @@ const updateItemInState = useCallback(
               <div className="flex-1 min-h-0">
                 <SparqlPluginComponent
                   projectId={projectId}
+                  storage={isScopedDemo() ? localStorage : undefined}
                   draftMode={pluginDraftMode}
                   prefixes={(metadata as any)?.prefixes || []}
                   context={{
@@ -14823,8 +14856,10 @@ const updateItemInState = useCallback(
 
         if (plugin?.component && projectId) {
           const PluginComponent = plugin.component;
-          return <PluginComponent key={swrlDraftRevision} projectId={projectId} draftMode={pluginDraftMode}
-            draftUserId={pluginDraftMode ? readerUserId(user) : undefined} />;
+          return <div className="swrl-workspace h-full min-w-0">
+            <PluginComponent key={swrlDraftRevision} projectId={projectId} draftMode={pluginDraftMode}
+              draftUserId={pluginDraftMode ? readerUserId(user) : undefined} />
+          </div>;
         }
 
         return (
@@ -17780,8 +17815,11 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                   <button
                     key={tabId}
                     data-main-tab-active={mainTab === tabId ? "true" : undefined}
-                    className={`flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium border-b-2 whitespace-nowrap shrink-0 ${mainTab === tabId ? "text-purple-600 border-purple-600" : "text-gray-500 hover:text-gray-800 border-transparent"}`}
-                    onClick={() => setMainTab(tabId)}
+                    className={`flex items-center gap-1.5 px-2 py-1.5 text-xs font-medium border-b-2 whitespace-nowrap shrink-0 ${mainTab === tabId ? "text-purple-600 border-purple-600" : "text-gray-500 hover:text-gray-800 border-transparent"}`}
+                    onClick={() => {
+                      if (isDemoBuild()) sessionStorage.setItem("ontocodeDemoTab", tabId);
+                      setMainTab(tabId);
+                    }}
                   >
                     <tab.icon size={14} /> {tab.label}
                   </button>
@@ -17838,7 +17876,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                 </button>
               )}
               < span className="text-xs text-gray-600 hidden md:inline truncate max-w-[12rem] lg:max-w-none">
-              Welcome, {user?.username || "Guest"}
+              Welcome, {(user?.username || "Guest").split("@")[0]}
               { activeFileName && (
                 <span className="ml-2 px-2 py-0.5 bg-purple-100 text-purple-700 rounded text-[10px] font-medium">
                   {` ${activeFileName}`}
@@ -17888,6 +17926,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
               )}
               {projectId && (
                 <HealthReport
+                  demoRequest={demoHealthRequest}
                   projectId={projectId}
                   ready={!isInitialLoading && !showLoadingChoice && !isExpectingFileReady}
                   draftMode={draftControlsVisible(syncMode, isDesktop())}
@@ -17944,7 +17983,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
 
               {!isDesktop() && (
                 <a
-                  href="/desktop"
+                  href={appPath("/desktop")}
                   onClick={(e) => { e.preventDefault(); window.dispatchEvent(new CustomEvent('navigate-desktop-download')); }}
                   className="flex items-center gap-1.5 text-xs text-purple-600 hover:text-purple-700 hover:bg-purple-50 p-2 rounded-md cursor-pointer"
                   title="Download OntoCode Studio"
@@ -18765,13 +18804,13 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
         />
       )}
 
-      <PluginMarketplace
+      {!isScopedDemo() && <PluginMarketplace
         isOpen={showPluginMarketplace}
         onClose={() => setShowPluginMarketplace(false)}
         onInstall={handleInstallPlugin}
         onUninstall={handleUninstallPlugin}
         installedPlugins={installedPlugins}
-      />
+      />}
 
       <QueueStatusIndicator
         projectId={projectId || pendingImportProjectId || ""}

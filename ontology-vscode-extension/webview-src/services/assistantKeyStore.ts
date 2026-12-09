@@ -1,3 +1,4 @@
+import { localStorage, sessionStorage } from "../utils/appStorage";
 import { isDesktop, isRealVSCode } from "../utils/desktop";
 import { isTrustedMessage } from '../utils/trustedMessage';
 

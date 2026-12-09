@@ -1,4 +1,5 @@
 import { RouteState } from '../hooks/useRouter';
+import { appPath, stripAppPrefix } from './demoPrefix';
 
 export interface RouteConfig {
     path: string;
@@ -76,7 +77,7 @@ export const generateUrlPath = (state: RouteState): string => {
         : window.location.origin;
 
     const withRoute = (path: string): string => {
-        return useHashRouting ? `${baseUrl}#${path}` : `${baseUrl}${path}`;
+        return useHashRouting ? `${baseUrl}#${path}` : `${baseUrl}${appPath(path)}`;
     };
 
     switch (state.view) {
@@ -123,7 +124,7 @@ export const generateUrlPath = (state: RouteState): string => {
             return withRoute(routes.billing.path);
 
         default:
-            return useHashRouting ? `${baseUrl}#/` : `${baseUrl}/`;
+            return useHashRouting ? `${baseUrl}#/` : `${baseUrl}${appPath('/')}`;
     }
 };
 
@@ -144,7 +145,7 @@ export const parseUrlPath = (): Partial<RouteState> | null => {
         sourcePath = path;
         sourceQuery = queryString || '';
     } else {
-        sourcePath = window.location.pathname;
+        sourcePath = stripAppPrefix(window.location.pathname) || '';
         sourceQuery = window.location.search.startsWith('?')
             ? window.location.search.substring(1)
             : window.location.search;

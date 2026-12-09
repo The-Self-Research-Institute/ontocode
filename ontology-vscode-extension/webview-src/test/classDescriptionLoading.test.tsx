@@ -22,11 +22,14 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-function Fixture() {
+function Fixture({ allowRename = false }: { allowRename?: boolean }) {
   const [item, setItem] = useState(subject);
-  return <ClassEditor item={item} projectId="test" onUpdate={updated => setItem(updated as TreeNode)}
-    onAddAnnotation={() => {}} onEditAnnotation={() => {}} onDeleteAnnotation={() => {}}
-    objectProperties={[{ id: 'urn:test:property' }]} />;
+  return <>
+    {allowRename && <button onClick={() => setItem(current => ({ ...current, label: 'New label' }))}>Rename</button>}
+    <ClassEditor item={item} projectId="test" onUpdate={updated => setItem(updated as TreeNode)}
+      onAddAnnotation={() => {}} onEditAnnotation={() => {}} onDeleteAnnotation={() => {}}
+      objectProperties={[{ id: 'urn:test:property' }]} />
+  </>;
 }
 
 describe('progressive class Description', () => {
@@ -105,6 +108,24 @@ describe('progressive class Description', () => {
     await clickTab('Description');
     await clickTab('Usage');
     expect(callsFor('/classes/usage/')).toHaveLength(1);
+  });
+
+  it('does not replace a newer label with a delayed class-details response', async () => {
+    const details = deferred<unknown>();
+    get.mockImplementation(async path => {
+      if (path.includes('view=parents')) return [parent];
+      if (path.includes('/classes/details/')) return details.promise;
+      if (path.includes('/classes/annotations/')) return { annotations: {} };
+      return [];
+    });
+
+    await act(async () => { root.render(<Fixture allowRename />); });
+    expect(callsFor('/classes/details/')).toHaveLength(2);
+    await clickTab('Rename');
+    expect(host.textContent).toContain('New label');
+    await act(async () => { details.resolve({ label: 'Old label', annotations: {} }); });
+    expect(host.textContent).toContain('New label');
+    expect(host.textContent).not.toContain('Old label');
   });
 
   it('offers Retry after a failed read and renders the grouped desktop result', async () => {

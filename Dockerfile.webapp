@@ -21,7 +21,9 @@ COPY ontology-vscode-extension/webview-src ./
 COPY plugins /plugins
 
 # Build production bundle (reads .env.production for VITE_CLOUD_GATEWAY_URL)
-RUN npm run build
+ARG ONTOCODE_DEMO_ORIGIN
+ARG ONTOCODE_DEMO_PREFIX
+RUN if [ -n "$ONTOCODE_DEMO_ORIGIN" ]; then VITE_ONTOCODE_DEMO=true VITE_ONTOCODE_DEMO_PREFIX="$ONTOCODE_DEMO_PREFIX" npm run build; else npm run build; fi
 RUN sed -n 's/^VITE_CLOUD_GATEWAY_URL=//p' .env.production | head -1 | tr -d '\r"' | sed -E 's#^(https?://[^/]+).*#\1#' > /api-origin.txt; test -f /api-origin.txt
 
 # ── Runtime: nginx serving static files ──────────────────────────────────────

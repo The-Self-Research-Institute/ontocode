@@ -110,7 +110,8 @@ export const SparqlQueryEditor: React.FC<SparqlQueryEditorProps> = ({
   projectId, 
   prefixes = [],
   context,
-  draftMode = false
+  draftMode = false,
+  storage
 }) => {
   const { apiClient } = context;
   const mainAreaRef = useRef<HTMLDivElement>(null);
@@ -138,7 +139,7 @@ export const SparqlQueryEditor: React.FC<SparqlQueryEditorProps> = ({
   const [booleanResult, setBooleanResult] = useState<{ value: boolean; executionTime?: number } | null>(null);
   const [graphFormat, setGraphFormat] = useState<GraphFormat>('turtle');
   const [includeTypes, setIncludeTypes] = useState(false);
-  const [mode, setMode] = useState<InferenceMode>(() => loadMode(projectId));
+  const [mode, setMode] = useState<InferenceMode>(() => loadMode(projectId, storage));
   const [status, setStatus] = useState<InferenceStatus | null>(null);
   const [inferredInfo, setInferredInfo] = useState<InferredInfo | null>(null);
   const [conflict, setConflict] = useState<ConflictKind | null>(null);
@@ -224,8 +225,8 @@ export const SparqlQueryEditor: React.FC<SparqlQueryEditorProps> = ({
   );
 
   useEffect(() => {
-    setMode(loadMode(projectId));
-  }, [projectId]);
+    setMode(loadMode(projectId, storage));
+  }, [projectId, storage]);
 
   const refreshStatus = useCallback(async () => {
     if (!projectId) return;
@@ -246,7 +247,7 @@ export const SparqlQueryEditor: React.FC<SparqlQueryEditorProps> = ({
 
   const chooseMode = (next: InferenceMode) => {
     setMode(next);
-    saveMode(projectId, next);
+    saveMode(projectId, next, storage);
   };
 
   const queryForm = detectQueryForm(queryText);

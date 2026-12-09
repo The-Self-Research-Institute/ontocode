@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF xmlns="http://example.org/venues#"
+         xml:base="http://example.org/venues"
+         xmlns:owl="http://www.w3.org/2002/07/owl#"
+         xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+         xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#">
+
+    <owl:Ontology rdf:about="http://example.org/venues">
+        <rdfs:label xml:lang="en">Conference venues</rdfs:label>
+        <rdfs:comment xml:lang="en">A tiny second ontology for the merge and import steps.</rdfs:comment>
+    </owl:Ontology>
+
+    <owl:Class rdf:about="http://example.org/venues#Venue">
+        <rdfs:label xml:lang="en">Venue</rdfs:label>
+    </owl:Class>
+
+    <owl:Class rdf:about="http://example.org/venues#Conference">
+        <rdfs:subClassOf rdf:resource="http://example.org/venues#Venue"/>
+        <rdfs:label xml:lang="en">Conference</rdfs:label>
+    </owl:Class>
+
+    <owl:NamedIndividual rdf:about="http://example.org/venues#OpenKnowledgeSummit">
+        <rdf:type rdf:resource="http://example.org/venues#Conference"/>
+        <rdfs:label xml:lang="en">Open Knowledge Summit</rdfs:label>
+    </owl:NamedIndividual>
+</rdf:RDF>

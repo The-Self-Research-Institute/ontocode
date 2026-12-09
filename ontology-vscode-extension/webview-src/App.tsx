@@ -1,3 +1,5 @@
+import { localStorage, sessionStorage } from "./utils/appStorage";
+import { appPath, stripAppPrefix } from "./config/demoPrefix";
 import React, { useState, useEffect, useCallback, useMemo, useRef, Suspense, lazy } from "react";
 import { useAuth } from "./custom-hook/useAuth";
 import apiClient, { updateBaseUrl, ApiError } from "./services/apiClient";
@@ -40,7 +42,7 @@ const DesktopUpdateBanner = lazy(() => import("./components/DesktopUpdateBanner"
 const PaymentSetupModal = lazy(() => import("./components/PaymentSetupModal"));
 
 const getInitialInvitationFromLocation = (): { token: string | null; email: string | null } => {
-  const pathname = window.location.pathname;
+  const pathname = stripAppPrefix(window.location.pathname) || "/";
 
   // Don't treat reset-password or verify-email URLs as invitation tokens
   if (pathname.startsWith("/reset-password") || pathname.startsWith("/verify-email")) {
@@ -161,7 +163,7 @@ const AppContent = () => {
   const [skipWorkspaceRequested, setSkipWorkspaceRequested] = useState(false);
   const [restoredRoute, setRestoredRoute] = useState<RouteState | null>(null);
   // Initialize reset-password state directly from the URL (same pattern as verify-email below).
-  const _resetPath = window.location.pathname.startsWith("/reset-password");
+  const _resetPath = (stripAppPrefix(window.location.pathname) || "").startsWith("/reset-password");
   const _resetTokenFromUrl = _resetPath
     ? new URLSearchParams(window.location.search).get("token")
     : null;
@@ -172,7 +174,7 @@ const AppContent = () => {
   const [resetToken, setResetToken] = useState<string | null>(_resetTokenFromUrl);
   // Initialize verify-email state directly from the URL so the verify screen
   // shows immediately on the first render — before the auth loading spinner.
-  const _verifyPath = window.location.pathname.startsWith("/verify-email");
+  const _verifyPath = (stripAppPrefix(window.location.pathname) || "").startsWith("/verify-email");
   const _verifyTokenFromUrl = _verifyPath
     ? new URLSearchParams(window.location.search).get("token")
     : null;
@@ -392,7 +394,7 @@ const AppContent = () => {
 
   // Capture the URL the user originally navigated to, before any routing changes it.
   // Used to detect file-editor links that should skip auto-restore.
-  const initialUrlRef = useRef(window.location.pathname);
+  const initialUrlRef = useRef(stripAppPrefix(window.location.pathname) || "/");
 
   // Auto-restore last project + file when workspace becomes available (e.g. after login with auto-select)
   const autoRestoredRef = useRef(false);
@@ -920,7 +922,7 @@ const AppContent = () => {
       .then((email) => {
         setVerifiedEmail(email);
         setEmailVerifyStatus("success");
-        window.history.replaceState({}, "", "/");
+        window.history.replaceState({}, "", appPath("/"));
       })
       .catch((err: any) => {
         console.error("[App] Email verification failed:", err);
@@ -937,13 +939,13 @@ const AppContent = () => {
   // Clear /reset-password URL on first render (token already captured in state above).
   useEffect(() => {
     if (_resetTokenFromUrl) {
-      window.history.replaceState({}, "", "/");
+      window.history.replaceState({}, "", appPath("/"));
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     // Check for invitation parameters in URL (query params, pathname routes, and hash-based routes)
-    const pathname = window.location.pathname;
+    const pathname = stripAppPrefix(window.location.pathname) || "/";
 
     // Skip invitation detection for verify-email and reset-password routes
     if (pathname.startsWith("/verify-email") || pathname.startsWith("/reset-password")) {

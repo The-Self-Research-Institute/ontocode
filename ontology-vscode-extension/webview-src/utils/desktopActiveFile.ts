@@ -1,5 +1,6 @@
 
 
+import { localStorage } from "./appStorage";
 export interface DesktopActiveFile {
   filePath: string;
   fileName: string;
