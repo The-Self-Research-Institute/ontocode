@@ -1,5 +1,7 @@
 
 
+import { localStorage } from "../utils/appStorage";
+import { demoPrefix, isScopedDemo } from "./demoPrefix";
 export type DeploymentType = 'self-hosted' | 'cloud';
 
 declare const __ONTOCODE_CONFIG__:
@@ -24,7 +26,7 @@ function getConfig(): Record<string, string> | undefined {
 }
 
 export function isDemoBuild(): boolean {
-    return getConfig()?.DEMO_SAME_ORIGIN === 'true';
+    return isScopedDemo() || getConfig()?.DEMO_SAME_ORIGIN === 'true';
 }
 
 export function getStoredDeploymentType(): DeploymentType {
@@ -45,6 +47,7 @@ export function getStoredDeploymentType(): DeploymentType {
 }
 
 export function getGatewayUrl(type?: DeploymentType): string {
+    if (isScopedDemo()) { return window.location.origin + demoPrefix; }
     if (getConfig()?.DEMO_SAME_ORIGIN === 'true') return window.location.origin;
 
     if (typeof window !== 'undefined' && (window as any).__DESKTOP_API_URL__) {
@@ -73,6 +76,7 @@ export function getGatewayUrl(type?: DeploymentType): string {
 }
 
 export function getRemoteApiBaseUrl(): string {
+    if (isScopedDemo()) { return window.location.origin + demoPrefix; }
     if (getConfig()?.DEMO_SAME_ORIGIN === 'true') return window.location.origin;
     return getConfig()?.CLOUD_GATEWAY_URL || DEFAULTS.CLOUD_GATEWAY_URL;
 }

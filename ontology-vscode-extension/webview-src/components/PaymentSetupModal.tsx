@@ -1,3 +1,4 @@
+import { localStorage } from "../utils/appStorage";
 import React, { useState, useMemo } from 'react';
 import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
 // '/pure' entry: no eager script injection at import time (see BillingManagement).

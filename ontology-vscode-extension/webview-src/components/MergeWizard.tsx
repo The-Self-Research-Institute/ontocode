@@ -1,18 +1,9 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { localStorage } from "../utils/appStorage";
 import { draftBodyFields } from "../utils/draftScope";
 import {
-  Upload,
-  AlertTriangle,
-  CheckCircle,
-  GitMerge,
-  FileText,
-  Settings,
-  ChevronRight,
-  ChevronLeft,
-  X,
-  Download,
-  Loader2,
-  ChevronDown,
+  Upload, AlertTriangle, CheckCircle, GitMerge, FileText, Settings,
+  ChevronRight, ChevronLeft, X, Download, Loader2, ChevronDown,
 } from "lucide-react";
 import apiClient, { getBaseUrl } from "../services/apiClient";
 

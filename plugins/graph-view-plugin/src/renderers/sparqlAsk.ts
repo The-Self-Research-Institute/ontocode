@@ -1,6 +1,7 @@
 
 
 import type Graph from 'graphology';
+import { localStorage, graphApiBaseUrl } from '../utils/hostStorage';
 import type { AskResult } from './askGraph';
 
 export function isSparqlQuery(text: string): boolean {
@@ -20,7 +21,7 @@ export async function runSparqlHighlight(
   projectId: string,
   draftMode: boolean = false
 ): Promise<AskResult> {
-  const apiBaseUrl = (window as any).__DESKTOP_API_URL__ || (window as any).API_BASE_URL;
+  const apiBaseUrl = graphApiBaseUrl();
   if (!apiBaseUrl) {
     return emptyResult('No API endpoint configured — SPARQL needs the editor backend');
   }

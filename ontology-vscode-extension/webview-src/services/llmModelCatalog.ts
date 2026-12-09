@@ -1,3 +1,4 @@
+import { localStorage } from "../utils/appStorage";
 export type LlmProvider = 'gemini' | 'claude' | 'openai';
 
 interface ProviderConfig {

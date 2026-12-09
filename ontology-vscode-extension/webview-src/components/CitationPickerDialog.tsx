@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect, useLayoutEffect, useCallback, useMemo } from 'react';
+import { sessionStorage } from "../utils/appStorage"; import React, { useRef, useState, useEffect, useLayoutEffect, useCallback, useMemo } from 'react';
 import {
   normalizeDoi as normalizeDoiUtil,
   isValidDoiFormat,

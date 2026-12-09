@@ -1,3 +1,4 @@
+import { localStorage } from "./appStorage";
 import { isDesktop } from './desktop';
 
 export function getAuthHeaders(extra?: HeadersInit): Headers {

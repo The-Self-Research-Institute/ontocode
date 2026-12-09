@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { localStorage } from "../utils/appStorage"; import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type React from "react";
 
 export const HEALTH_PANEL = { min: 320, initial: 420, max: 760, mainMin: 720, step: 24 };
@@ -26,7 +26,7 @@ export function healthPanelLayout(wanted: number, viewport: number): HealthPanel
 
 function readStored(): number {
   try {
-    const value = Number(window.localStorage.getItem(STORAGE_KEY));
+    const value = Number(localStorage.getItem(STORAGE_KEY));
     return Number.isFinite(value) && value > 0 ? value : HEALTH_PANEL.initial;
   } catch {
     return HEALTH_PANEL.initial;
@@ -63,7 +63,7 @@ export function useHealthPanelWidth(open: boolean) {
   const commit = useCallback((next: number) => {
     setWanted(next);
     try {
-      window.localStorage.setItem(STORAGE_KEY, String(next));
+      localStorage.setItem(STORAGE_KEY, String(next));
     } catch {
       return;
     }

@@ -1,5 +1,6 @@
 
 
+import { localStorage } from "../utils/appStorage";
 export interface CitationItem {
   key: string;
   title: string;
@@ -46,8 +47,7 @@ interface ZoteroConfig {
   groupId?: string;
 }
 
-const STORAGE_KEY_API = 'zoteroApiKey';
-const STORAGE_KEY_USER = 'zoteroUserId';
+const STORAGE_KEY_API = 'zoteroApiKey'; const STORAGE_KEY_USER = 'zoteroUserId';
 const STORAGE_KEY_LIB_TYPE = 'zoteroLibraryType';
 const STORAGE_KEY_GROUP = 'zoteroGroupId';
 

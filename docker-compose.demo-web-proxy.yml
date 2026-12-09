@@ -1,0 +1,12 @@
+services:
+  webapp:
+    volumes:
+      - ${DEMO_MAIN_NGINX_CONFIG:-./examples/ontology-demo-sandbox/main-web-nginx.conf}:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - ontology-net
+      - playground-net
+
+networks:
+  playground-net:
+    name: ${DEMO_NETWORK:-ontocode-playground_ontology-net}
+    external: true

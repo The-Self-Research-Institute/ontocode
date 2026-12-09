@@ -1,3 +1,5 @@
+import { localStorage, sessionStorage } from "../utils/appStorage";
+import { appPath, isScopedDemo } from "../config/demoPrefix";
 import { formatSkippedImports, formatUpdatedImports, type SkippedImport, type UpdatedImport } from "../utils/importWarnings";
 import React, { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
 import { scrollToEntityDetails } from "../utils/scrollToEntityDetails";
@@ -549,7 +551,7 @@ const TopMenuBar = ({
               >
                 {item === "Tools" ? (
                   <div className="py-1">
-                    <button
+                    {!isScopedDemo() && <button
                       onClick={() => {
                         onOpenPluginMarketplace();
                         setOpenMenu(null);
@@ -564,7 +566,7 @@ const TopMenuBar = ({
                           title="Updates available"
                         />
                       )}
-                    </button>
+                    </button>}
                   </div>
                 ) : item === "Edit" ? (
                   <UndoEditMenuItems menu={undoMenu} onClose={() => setOpenMenu(null)} />
@@ -14757,6 +14759,7 @@ const updateItemInState = useCallback(
               <div className="flex-1 min-h-0">
                 <SparqlPluginComponent
                   projectId={projectId}
+                  storage={isScopedDemo() ? localStorage : undefined}
                   draftMode={pluginDraftMode}
                   prefixes={(metadata as any)?.prefixes || []}
                   context={{
@@ -17980,7 +17983,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
 
               {!isDesktop() && (
                 <a
-                  href="/desktop"
+                  href={appPath("/desktop")}
                   onClick={(e) => { e.preventDefault(); window.dispatchEvent(new CustomEvent('navigate-desktop-download')); }}
                   className="flex items-center gap-1.5 text-xs text-purple-600 hover:text-purple-700 hover:bg-purple-50 p-2 rounded-md cursor-pointer"
                   title="Download OntoCode Studio"
@@ -18801,13 +18804,13 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
         />
       )}
 
-      <PluginMarketplace
+      {!isScopedDemo() && <PluginMarketplace
         isOpen={showPluginMarketplace}
         onClose={() => setShowPluginMarketplace(false)}
         onInstall={handleInstallPlugin}
         onUninstall={handleUninstallPlugin}
         installedPlugins={installedPlugins}
-      />
+      />}
 
       <QueueStatusIndicator
         projectId={projectId || pendingImportProjectId || ""}

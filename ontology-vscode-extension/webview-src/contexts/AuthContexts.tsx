@@ -1,11 +1,9 @@
 
+import { localStorage } from "../utils/appStorage";
+import { clearOwnedSession } from "../utils/demoSession";
 import React, { createContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import apiClient from '../services/apiClient';
-import {
-    clearLastOpenedProjectState,
-    clearSessionCache,
-    SUPPRESS_WORKSPACE_AUTO_OPEN_KEY,
-} from '../utils/sessionCleanup';
+import { clearLastOpenedProjectState, SUPPRESS_WORKSPACE_AUTO_OPEN_KEY } from '../utils/sessionCleanup';
 import {
     isDesktop,
     getDesktopLicense,
@@ -157,13 +155,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const [maintenanceMessage, setMaintenanceMessage] = useState('');
 
     const ignoringWorkspaceRef = useRef(false);
+    const sessionTokenRef = useRef<string | null>(null);
+    if (user?.token) sessionTokenRef.current = user.token;
     const logout = useCallback((showExpiredMessage = false) => {
 
-        clearSessionCache();
-        clearLastOpenedProjectState();
+        clearOwnedSession(sessionTokenRef.current);
         ignoringWorkspaceRef.current = false;
-        try { localStorage.removeItem('enterpriseDomainBypass'); } catch {}
-        try { indexedDB.deleteDatabase('ontocode-spreadsheet-import'); } catch {}
 
         setUser(null);
         setNeedsWorkspaceSelection(false);
@@ -215,6 +212,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             const token = localStorage.getItem('authToken');
 
             if (token) {
+                sessionTokenRef.current = token;
 
                 if (isTokenExpired(token)) {
                     localStorage.removeItem('authToken');

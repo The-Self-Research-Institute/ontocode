@@ -1,6 +1,7 @@
 
 
 import { sendNativeNotification } from "../utils/nativeNotification";
+import { appPath } from "../config/demoPrefix";
 
 declare global {
   interface Window {
@@ -101,7 +102,7 @@ class NotificationService {
       warning: '/warning-icon.png',
       error: '/error-icon.png',
     };
-    return icons[type] || icons.info;
+    return appPath(icons[type] || icons.info);
   }
 
   success(title: string, message: string): void {

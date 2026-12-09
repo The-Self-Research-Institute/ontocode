@@ -1,9 +1,10 @@
 
 
 import { OntologyNode, OntologyEdge } from '../types';
+import { localStorage } from '../utils/hostStorage';
 import { authHeaders } from '../utils/authHeaders';
 
-const GRAPH_DEBUG = typeof window !== 'undefined' && window.localStorage?.getItem('ontocode.graphView.debug') === 'true';
+const graphDebug = () => typeof window !== 'undefined' && localStorage.getItem('ontocode.graphView.debug') === 'true';
 
 export class GraphDataFetchService {
   private apiBaseUrl: string;
@@ -42,7 +43,7 @@ export class GraphDataFetchService {
         this.fetchDatatypes()
       ]);
 
-      if (GRAPH_DEBUG) {
+      if (graphDebug()) {
         console.log('[GraphDataFetchService] 📊📊📊 RAW DATA FETCHED:', {
           allClasses: classesData.length,
           individuals: individualsData.length,

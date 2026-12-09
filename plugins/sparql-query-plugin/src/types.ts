@@ -48,6 +48,7 @@ export interface SparqlQueryEditorProps {
   prefixes?: OntologyPrefix[];
   context: PluginContext;
   draftMode?: boolean;
+  storage?: Pick<Storage, 'getItem' | 'setItem'>;
 }
 
 export type GraphFormat = 'turtle' | 'jsonld' | 'rdfxml' | 'ntriples';

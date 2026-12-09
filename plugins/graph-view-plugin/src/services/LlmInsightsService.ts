@@ -1,6 +1,7 @@
 
 
 import type { AssistantKeyBridge } from '../types';
+import { localStorage } from '../utils/hostStorage';
 
 export type LlmProvider = 'gemini' | 'claude' | 'openai';
 

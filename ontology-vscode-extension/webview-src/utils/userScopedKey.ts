@@ -1,4 +1,5 @@
 import { resolveMutationActor } from './mutationActor';
+import { storageKeys } from './appStorage';
 
 export const USER_SCOPED_PREFIX = 'ontocode.u.';
 
@@ -15,7 +16,7 @@ export function userScopedKey(baseKey: string, ownerId: string = storageOwnerId(
 }
 
 export function clearUserScopedStorage(storage: Storage): void {
-  Object.keys(storage)
+  storageKeys(storage)
     .filter((key) => key.startsWith(USER_SCOPED_PREFIX))
     .forEach((key) => storage.removeItem(key));
 }

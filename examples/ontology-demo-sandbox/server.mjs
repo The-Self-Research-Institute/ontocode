@@ -1,8 +1,9 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as wait } from 'node:timers/promises';
+import { classifyEditRequest } from './edit-routes.mjs';
 
 const projectName = 'Research Papers';
 const fileName = 'Research Papers.owl';
@@ -10,9 +11,12 @@ const lifetime = 1800;
 const maxSessions = process.env.DEMO_SINGLE_GUEST === 'true' ? 1 : 12;
 const filePath = '/projects/' + encodeURIComponent(projectName) + '/files/' + encodeURIComponent(fileName);
 
-export function createDemoServer({ gateway, origin, fixture, downloads, page, request = fetch, pause = wait, now = Date.now }) {
+export function createDemoServer({ gateway, origin, fixture, downloads, page, reserveEdit, sameHost = false, request = fetch, pause = wait, now = Date.now }) {
+  if (typeof reserveEdit !== 'function') throw Error('A persistent edit quota is required.');
   const guests = new Map();
   const secure = origin.startsWith('https:') ? '; Secure' : '';
+  const editorPrefix = sameHost ? '/try/editor' : '';
+  const storagePrefix = sameHost ? 'ontocode.demo.' : '';
   const pageAssets = new Map([
     ['/try/', ['text/html; charset=utf-8', page.html]],
     ['/try/docs.css', ['text/css; charset=utf-8', page.css]],
@@ -103,6 +107,49 @@ export function createDemoServer({ gateway, origin, fixture, downloads, page, re
       res.writeHead(active ? 204 : 401).end();
       return;
     }
+    if (req.url === '/try/authorize-edit') {
+      if (!active) {
+        res.writeHead(401).end();
+        return;
+      }
+      const method = req.headers['x-demo-method'];
+      const path = req.headers['x-demo-path'];
+      const classification = classifyEditRequest(method, path, req.headers['x-demo-query']);
+      if (classification === 'read') {
+        res.writeHead(204).end();
+        return;
+      }
+      if (classification !== 'edit') {
+        res.writeHead(403, { 'X-Demo-Reject': 'unsupported' }).end();
+        return;
+      }
+      const operationId = req.headers['x-demo-operation-id'];
+      if (typeof operationId !== 'string' ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(operationId)) {
+        res.writeHead(403, { 'X-Demo-Reject': 'invalid-operation' }).end();
+        return;
+      }
+      const fingerprint = createHash('sha256').update(method + '\0' + path).digest('hex');
+      try {
+        const result = await reserveEdit(active.visitorId, operationId, fingerprint, now());
+        if (result.status === 'reserved') {
+          res.writeHead(204).end();
+        } else {
+          res.writeHead(403, {
+            'X-Demo-Reject': result.status,
+            ...(result.retryAfterSeconds && { 'Retry-After': String(result.retryAfterSeconds) }),
+          }).end();
+        }
+      } catch (error) {
+        console.error('Demo edit quota unavailable:', error.message);
+        res.writeHead(503).end();
+      }
+      return;
+    }
+    if (req.method === 'GET' && req.url === '/try/config') {
+      reply(res, 200, { editorPrefix, storagePrefix });
+      return;
+    }
     if (req.method === 'GET' && pageAssets.has(req.url)) {
       const [type, body] = pageAssets.get(req.url);
       res.writeHead(200, { 'Content-Type': type }).end(body);
@@ -118,7 +165,7 @@ export function createDemoServer({ gateway, origin, fixture, downloads, page, re
       return;
     }
     if (active && !reset) {
-      reply(res, 200, { token: active.token, path: filePath });
+      reply(res, 200, { token: active.token, path: editorPrefix + filePath, remainingMs: active.expires - now() });
       return;
     }
     if (active) await retire(id, active);
@@ -129,13 +176,18 @@ export function createDemoServer({ gateway, origin, fixture, downloads, page, re
       return;
     }
     const guestId = randomUUID();
-    const guest = {};
+    const visitorCookie = req.headers.cookie?.match(/(?:^|;\s*)ontocode_demo_visitor=([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})(?:;|$)/i)?.[1];
+    const guest = { visitorId: active?.visitorId || visitorCookie || randomUUID() };
     guests.set(guestId, guest);
     try {
       await prepare(guestId, guest);
       guest.expires = now() + lifetime * 1000;
-      res.setHeader('Set-Cookie', 'ontocode_demo=' + guestId + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=' + lifetime + secure);
-      reply(res, 201, { token: guest.token, path: filePath });
+      const cookiePath = sameHost ? '/try/' : '/';
+      res.setHeader('Set-Cookie', [
+        'ontocode_demo=' + guestId + '; Path=' + cookiePath + '; HttpOnly; SameSite=Strict; Max-Age=' + lifetime + secure,
+        'ontocode_demo_visitor=' + guest.visitorId + '; Path=' + cookiePath + '; HttpOnly; SameSite=Strict; Max-Age=604800' + secure,
+      ]);
+      reply(res, 201, { token: guest.token, path: editorPrefix + filePath, remainingMs: lifetime * 1000 });
     } catch (error) {
       console.warn('Demo setup:', error.message);
       await retire(guestId, guest);
@@ -163,7 +215,13 @@ function reply(response, status, data) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { default: pg } = await import('pg');
+  const { initializeEditQuota, reserveEdit } = await import('./edit-quota.mjs');
+  const pool = new pg.Pool();
+  await initializeEditQuota(pool);
   const origin = new URL(process.env.DEMO_ORIGIN).origin;
+  const editorPrefix = process.env.DEMO_EDITOR_PREFIX || '';
+  if (editorPrefix && editorPrefix !== '/try/editor') throw Error('Unsupported demo editor prefix.');
   const [fixture, shape, report, venues] = await Promise.all([
     readFile('/opt/demo-health-report/research-papers-demo.owl'),
     readFile('/opt/demo-health-report/paper-shape.ttl'),
@@ -175,6 +233,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const clipDir = new URL('./page/clips/', import.meta.url);
   const names = (await readdir(clipDir).catch(() => [])).filter(name => name.endsWith('.webm'));
   const clips = Object.fromEntries(await Promise.all(names.map(async name => [name, await readFile(new URL(name, clipDir))])));
-  createDemoServer({ origin, fixture, gateway: 'http://gateway:80', downloads: { shape, report, venues }, page: { html, css, js, clips } })
+  createDemoServer({ origin, fixture, gateway: 'http://gateway:80', sameHost: editorPrefix === '/try/editor',
+    reserveEdit: (visitorId, operationId, fingerprint, at) => reserveEdit(pool, visitorId, operationId, fingerprint, at),
+    downloads: { shape, report, venues }, page: { html, css, js, clips } })
     .listen(3002, '0.0.0.0');
 }

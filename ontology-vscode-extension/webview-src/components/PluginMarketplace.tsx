@@ -19,7 +19,7 @@
  * 6. Main Render JSX
  */
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react"; import { localStorage } from "../utils/appStorage";
 import { Download, Trash2, Search, Package, X, Star, Clock } from "lucide-react";
 import { pluginLoader } from "../services/pluginLoader";
 import { RatingModal } from "./RatingModal";

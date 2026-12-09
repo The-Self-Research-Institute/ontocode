@@ -1,3 +1,4 @@
+import { localStorage } from "./appStorage";
 import type { HealthCheckResult } from "../services/healthReportTypes";
 
 export const HEALTH_CHECK_ORDER = [

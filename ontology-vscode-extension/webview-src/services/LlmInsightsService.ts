@@ -1,3 +1,4 @@
+import { localStorage } from "../utils/appStorage";
 import { getApiKey, initApiKeyStore, onApiKeyChange, setApiKey } from './assistantKeyStore';
 import { getProviderModels, LlmProvider, PROVIDERS } from './llmModelCatalog';
 

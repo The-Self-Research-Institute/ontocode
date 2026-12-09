@@ -1,3 +1,4 @@
+import { localStorage } from "../utils/appStorage";
 import React, { useState } from 'react';
 import { useTheme, ThemeMode, ThemeColors } from '../contexts/ThemeContext';
 import { Sun, Moon, Monitor, Palette, RotateCcw, X } from 'lucide-react';

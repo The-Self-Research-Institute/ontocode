@@ -1,3 +1,4 @@
+import { localStorage } from "./appStorage";
 import { isDesktop } from './desktop';
 
 const STORAGE_KEY = 'ontocode.maintenanceNotice';

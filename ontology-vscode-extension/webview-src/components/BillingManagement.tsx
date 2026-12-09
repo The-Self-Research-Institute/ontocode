@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { localStorage } from "../utils/appStorage"; import React, { useEffect, useMemo, useState } from 'react';
 import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import { loadStripe } from '@stripe/stripe-js/pure';
 import type { StripeElementsOptions } from '@stripe/stripe-js';

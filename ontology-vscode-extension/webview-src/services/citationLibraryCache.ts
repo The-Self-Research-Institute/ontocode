@@ -1,5 +1,6 @@
 
 
+import { isScopedDemo } from "../config/demoPrefix";
 const DB_NAME = "ontocodeCitationStore";
 const DB_VERSION = 1;
 const STORE = "zoteroLibrary";
@@ -27,6 +28,7 @@ function openDb(): Promise<IDBDatabase> {
 const CACHE_KEY = "default";
 
 export async function loadCitationLibraryCache(): Promise<CachedCitationBlob | null> {
+  if (isScopedDemo()) { return null; }
   try {
     const db = await openDb();
     return new Promise((resolve, reject) => {
@@ -45,6 +47,7 @@ export async function loadCitationLibraryCache(): Promise<CachedCitationBlob | n
 }
 
 export async function saveCitationLibraryCache(payload: CachedCitationBlob): Promise<void> {
+  if (isScopedDemo()) { return; }
   try {
     const db = await openDb();
     return new Promise((resolve, reject) => {

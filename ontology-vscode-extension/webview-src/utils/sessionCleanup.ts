@@ -1,3 +1,4 @@
+import { localStorage, sessionStorage, storageKeys } from "./appStorage";
 import { clearUserScopedStorage } from "./userScopedKey";
 
 export const SUPPRESS_WORKSPACE_AUTO_OPEN_KEY = "ontocode_suppress_workspace_auto_open";
@@ -47,7 +48,7 @@ export function clearSessionCache(): void {
 
     clearUserScopedStorage(localStorage);
 
-    Object.keys(localStorage).forEach((key) => {
+    storageKeys(localStorage).forEach((key) => {
       if (
         key.startsWith("ontocode_lastWorkspace") ||
         key.startsWith("ontocode_sync_mode_") ||

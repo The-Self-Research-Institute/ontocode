@@ -16,7 +16,10 @@ export default defineConfig({
     },
   },
   resolve: {
-    dedupe: ['react', 'react-dom'],
+    dedupe: [
+      'react', 'react-dom', 'd3', 'graphology', 'graphology-communities-louvain',
+      'graphology-layout-forceatlas2', 'graphology-layout-noverlap', 'graphology-types', 'n3', 'sigma',
+    ],
     alias: {
       '@': path.resolve(__dirname, './'),
       react: path.resolve(__dirname, 'node_modules/react'),
