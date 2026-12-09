@@ -639,8 +639,6 @@ case 'uploadOntologyContent':
 
             case 'insertCitation':
             case 'insertManualCitation':
-            case 'insertCitationToGraphDB':
-            case 'removeCitationFromGraphDB':
 
                 console.log('[Preload] Citation message – handled by React browser-mode:', message.type);
                 break;

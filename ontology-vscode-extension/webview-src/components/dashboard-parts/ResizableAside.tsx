@@ -1,3 +1,4 @@
+import { localStorage } from "../../utils/appStorage";
 import React, { useEffect, useRef, useState } from "react";
 
 type ResizableAsideProps = {
@@ -17,7 +18,7 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 
 function readStoredWidth(key: string, fallback: number, min: number, max: number): number {
   try {
-    const stored = Number(window.localStorage.getItem(key));
+    const stored = Number(localStorage.getItem(key));
     return Number.isFinite(stored) && stored > 0 ? clamp(stored, min, max) : fallback;
   } catch {
     return fallback;
@@ -26,7 +27,7 @@ function readStoredWidth(key: string, fallback: number, min: number, max: number
 
 function storeWidth(key: string, width: number) {
   try {
-    window.localStorage.setItem(key, String(width));
+    localStorage.setItem(key, String(width));
   } catch {
     return;
   }

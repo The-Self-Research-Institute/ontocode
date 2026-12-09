@@ -192,29 +192,6 @@ export const validateRole = (role: string): ValidationResult => {
   return { isValid: true };
 };
 
-export const validateFileUpload = (file: File): ValidationResult => {
-
-  const validExtensions = ['.owl', '.rdf', '.ttl', '.n3', '.nt', '.jsonld'];
-  const extension = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
-
-  if (!validExtensions.includes(extension)) {
-    return {
-      isValid: false,
-      error: `Invalid file type. Allowed extensions: ${validExtensions.join(', ')}`
-    };
-  }
-
-  const maxSize = 10 * 1024 * 1024; // 10MB in bytes
-  if (file.size > maxSize) {
-    return {
-      isValid: false,
-      error: `File too large. Maximum size: 10MB (current: ${(file.size / 1024 / 1024).toFixed(2)}MB)`
-    };
-  }
-
-  return { isValid: true };
-};
-
 export const validateSubscriptionPlan = (plan: string): ValidationResult => {
   const validPlans = ['FREE', 'PRO', 'ENTERPRISE'];
 
@@ -265,77 +242,4 @@ export const canDowngradePlan = (
   }
 
   return { isValid: true };
-};
-
-export const validateInputRealtime = (
-  value: string,
-  type: 'workspaceName' | 'projectName' | 'description' | 'email'
-): { value: string; error: string | null } => {
-  let validation: ValidationResult;
-
-  switch (type) {
-    case 'workspaceName':
-      validation = validateWorkspaceName(value);
-      break;
-    case 'projectName':
-      validation = validateProjectName(value);
-      break;
-    case 'description':
-      validation = validateDescription(value);
-      break;
-    case 'email':
-      validation = validateEmail(value);
-      break;
-    default:
-      return { value, error: null };
-  }
-
-  return {
-    value: validation.sanitized || value,
-    error: validation.isValid ? null : (validation.error || 'Invalid input')
-  };
-};
-
-export const createThrottledFunction = <T extends (...args: any[]) => any>(
-  func: T,
-  delay: number
-): ((...args: Parameters<T>) => void) => {
-  let lastCall = 0;
-  let timeoutId: NodeJS.Timeout | null = null;
-
-  return (...args: Parameters<T>) => {
-    const now = Date.now();
-    const timeSinceLastCall = now - lastCall;
-
-    if (timeoutId) {
-      clearTimeout(timeoutId);
-    }
-
-    if (timeSinceLastCall >= delay) {
-      lastCall = now;
-      func(...args);
-    } else {
-      timeoutId = setTimeout(() => {
-        lastCall = Date.now();
-        func(...args);
-      }, delay - timeSinceLastCall);
-    }
-  };
-};
-
-export default {
-  sanitizeInput,
-  validateLength,
-  validateEmail,
-  validateWorkspaceName,
-  validateProjectName,
-  validateDescription,
-  validateRole,
-  validateFileUpload,
-  validateSubscriptionPlan,
-  getMaxWorkspacesForPlan,
-  getMaxMembersForPlan,
-  canDowngradePlan,
-  validateInputRealtime,
-  createThrottledFunction
 };

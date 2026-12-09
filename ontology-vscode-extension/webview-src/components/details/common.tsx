@@ -317,7 +317,7 @@ type EntailmentJustification = {
   axioms: Array<{ text: string; membershipNote: string; role?: 'CONFLICT' | 'CONTRIBUTING'; entities?: { iri: string; label: string; kind: string }[] }>;
 };
 
-function useExplainEntailment(projectId: string | undefined, explainPayload: EntailmentPayload | null) {
+export function useExplainEntailment(projectId: string | undefined, explainPayload: EntailmentPayload | null) {
   const [showExplain, setShowExplain] = useState(false);
   const [explainMode, setExplainMode] = useState<'regular' | 'laconic'>('regular');
   const [explainLimitAll, setExplainLimitAll] = useState(false);
@@ -373,7 +373,7 @@ function useExplainEntailment(projectId: string | undefined, explainPayload: Ent
   };
 }
 
-function CopyIriButtons({ iri, buttonClassName }: { iri: string | undefined; buttonClassName: string }) {
+export function CopyIriButtons({ iri, buttonClassName }: { iri: string | undefined; buttonClassName: string }) {
   if (!iri || !iri.startsWith('http')) return null;
   return (
     <>
@@ -839,9 +839,9 @@ export const AxiomRow: React.FC<{
         </div>
       ) : (
         <>
-          <div className={`flex items-start text-sm break-all leading-relaxed ${isInActiveOntology ? 'font-bold' : ''}`}>
+          <div className={`flex flex-1 min-w-0 items-start text-sm break-words leading-relaxed ${isInActiveOntology ? 'font-bold' : ''}`}>
             <EntityIcon type={getEntityTypeFromAxiom(axiom, dataProperties, properties)} />
-            <div className="flex-1">
+            <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">
               <ColorizedAxiomDefinition 
                 definition={axiom.definition}
                 axiom={axiom}
@@ -868,7 +868,7 @@ export const AxiomRow: React.FC<{
               )}
             </div>
           </div>
-          <div className="flex items-center gap-1 ml-2">
+          <div className="flex flex-shrink-0 items-center gap-1 ml-2">
 
             {explainPayload && (
               <button
@@ -2084,7 +2084,7 @@ export const CollaboratorPresenceBar: React.FC<{ entityId: string }> = ({ entity
                 className="w-2 h-2 rounded-full flex-shrink-0"
                 style={{ backgroundColor: u.color }}
               />
-              {u.username}
+              <span className="truncate max-w-[7rem]">{String(u.username || "Someone").split('@')[0]}</span>
             </span>
           ))}
         </>

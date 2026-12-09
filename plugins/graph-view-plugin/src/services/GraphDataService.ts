@@ -5,6 +5,7 @@
 
 import type { OntologyNode, OntologyEdge, GraphFilters, GraphQuery, ReasoningResult } from '../types';
 import { authHeaders } from '../utils/authHeaders';
+import { graphApiBaseUrl } from '../utils/hostStorage';
 
 export class GraphDataService {
   private cache: Map<string, { data: any; timestamp: number }> = new Map();
@@ -21,7 +22,7 @@ export class GraphDataService {
   // __DESKTOP_API_URL__ (did-finish-load) — and the desktop proxy may bind a
   // non-default port, so the localhost fallback is only a last resort.
   private get apiRoot(): string {
-    return (window as any).__DESKTOP_API_URL__ || (window as any).API_BASE_URL || 'http://localhost:18085';
+    return graphApiBaseUrl() || 'http://localhost:18085';
   }
 
   private get baseUrl(): string {

@@ -1,4 +1,5 @@
 import { VisualizationType } from './types';
+import { localStorage } from './utils/hostStorage';
 
 export type OntographLayoutType = 'vertical' | 'horizontal' | 'radial' | 'grid' | 'tree' | 'spring' | 'cluster';
 
@@ -74,7 +75,7 @@ const UI_PREFS_KEY = 'ontocode.graphView.uiPrefs';
 
 export function safeGetItem(key: string): string | null {
   try {
-    return window.localStorage.getItem(key);
+    return localStorage.getItem(key);
   } catch {
     return null;
   }
@@ -82,7 +83,7 @@ export function safeGetItem(key: string): string | null {
 
 export function safeSetItem(key: string, value: string): void {
   try {
-    window.localStorage.setItem(key, value);
+    localStorage.setItem(key, value);
   } catch {
     // Persistence is best-effort; degrading to "no memory" is harmless.
   }

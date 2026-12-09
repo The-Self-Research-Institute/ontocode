@@ -90,6 +90,12 @@ describe("remote op coalescing", () => {
     expect(summarizeRemoteOps([])).toEqual([]);
   });
 
+  it("falls back when a remote username is not a string", () => {
+    const [summary] = summarizeRemoteOps([{ userId: "u4", username: 42, type: "CLASS_ADDED" }]);
+    expect(summary.username).toBe("Someone");
+    expect(summary.message.startsWith("Someone ")).toBe(true);
+  });
+
   it("caps visible notifications to the newest ones", () => {
     const list = [1, 2, 3, 4, 5, 6, 7];
     expect(capNotifications(list)).toEqual([3, 4, 5, 6, 7]);

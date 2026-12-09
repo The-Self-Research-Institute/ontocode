@@ -1,5 +1,8 @@
 
 
+import { sendNativeNotification } from "../utils/nativeNotification";
+import { appPath } from "../config/demoPrefix";
+
 declare global {
   interface Window {
     vscode?: {
@@ -46,24 +49,16 @@ class NotificationService {
     const readable = readingTimeMs(`${requested.title} ${requested.message}`, requested.type);
     const options = { ...requested, duration: Math.max(requested.duration ?? 0, readable) };
     if (this.isVSCode) {
-      this.showVSCodeNotification(options);
-
+      sendNativeNotification({
+        type: options.type,
+        title: options.title,
+        message: options.message,
+        actions: options.actions?.map(a => a.label),
+      }, this.toastCallbacks.length > 0);
       this.toastCallbacks.forEach(cb => cb(options));
     } else {
       this.showWebNotification(options);
     }
-  }
-
-  private showVSCodeNotification(options: NotificationOptions): void {
-    window.vscode?.postMessage({
-      type: 'showNotification',
-      notification: {
-        type: options.type,
-        title: options.title,
-        message: options.message,
-        actions: options.actions?.map(a => a.label)
-      }
-    });
   }
 
   private showWebNotification(options: NotificationOptions): void {
@@ -107,7 +102,7 @@ class NotificationService {
       warning: '/warning-icon.png',
       error: '/error-icon.png',
     };
-    return icons[type] || icons.info;
+    return appPath(icons[type] || icons.info);
   }
 
   success(title: string, message: string): void {

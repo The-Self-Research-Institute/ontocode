@@ -1,0 +1,268 @@
+name: Build PostgreSQL for the Mac App Store
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: PostgreSQL version to build (official source release)
+        type: string
+        default: "19.0"
+      arch:
+        description: Which chip to build
+        type: choice
+        options: [both, arm64, x64]
+        default: both
+      publish:
+        description: Publish the archive as a release file
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+env:
+  PG_VERSION: ${{ inputs.version }}
+  PATCH_FILE: electron-app/postgres-patches/mas-sandbox-ipc.patch
+  PATCH_SHA256: 13c9b3debf73145140b1b6ad67d5c9d9ba81e608a29dfa3def54d1e960b0316d
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.arch == 'arm64' && '[{"arch":"arm64","runner":"macos-15","zonky":"darwin-arm64v8","zonky_sha":"b1792b1bf3a8e36bd245e14095cdabb34eae93d8fe55e27a2d44938846efe1e7"}]' || inputs.arch == 'x64' && '[{"arch":"x64","runner":"macos-15-intel","zonky":"darwin-amd64","zonky_sha":"99a17c697cd3be22e3ea40fcabc5a1453c79889bef4620f4f3a85dcb3de12e2c"}]' || '[{"arch":"arm64","runner":"macos-15","zonky":"darwin-arm64v8","zonky_sha":"b1792b1bf3a8e36bd245e14095cdabb34eae93d8fe55e27a2d44938846efe1e7"},{"arch":"x64","runner":"macos-15-intel","zonky":"darwin-amd64","zonky_sha":"99a17c697cd3be22e3ea40fcabc5a1453c79889bef4620f4f3a85dcb3de12e2c"}]') }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      PREFIX: /tmp/pgmas-build
+      OUT: ${{ github.workspace }}/pgmas
+      MACOSX_DEPLOYMENT_TARGET: "14.0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Semaphore name prefix from the Apple team id
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          if ! [[ "${TEAM_ID:-}" =~ ^[A-Z0-9]{10}$ ]]; then
+            echo "::error::Add the APPLE_TEAM_ID secret (10 capital letters and digits) before building"
+            exit 1
+          fi
+          echo "IPC_PREFIX=${TEAM_ID}.ocdb/" >> "$GITHUB_ENV"
+          echo "IPC_REGEX=^${TEAM_ID}\\.ocdb/" >> "$GITHUB_ENV"
+
+      - name: Download and verify the official PostgreSQL source
+        run: |
+          set -euo pipefail
+          [[ "$PG_VERSION" =~ ^[0-9]+\.[0-9]+$ ]] || { echo "version must look like 19.0"; exit 1; }
+          base="https://ftp.postgresql.org/pub/source/v$PG_VERSION"
+          curl -fsSL "$base/postgresql-$PG_VERSION.tar.bz2" -o pg.tar.bz2
+          curl -fsSL "$base/postgresql-$PG_VERSION.tar.bz2.sha256" -o pg.sha256
+          expected=$(awk '{print tolower($1)}' pg.sha256)
+          actual=$(shasum -a 256 pg.tar.bz2 | awk '{print $1}')
+          echo "expected $expected"; echo "actual   $actual"
+          [ "$expected" = "$actual" ] || { echo "checksum of the PostgreSQL source does not match"; exit 1; }
+          case "$PG_VERSION" in
+            19.0) reviewed=a89fd70efbad6a08c7dbed8d4872e3af30170d9e5ca9dc7906523be95b4e692d ;;
+            *) echo "::error::No reviewed checksum for $PG_VERSION; add it after checking the source"; exit 1 ;;
+          esac
+          [ "$reviewed" = "$actual" ] || { echo "the source is not the one we reviewed for $PG_VERSION"; exit 1; }
+          tar -xjf pg.tar.bz2
+          mv "postgresql-$PG_VERSION" pgsrc
+
+      - name: Apply the sandbox patch
+        run: |
+          set -euo pipefail
+          actual=$(shasum -a 256 "$PATCH_FILE" | awk '{print $1}')
+          [ "$actual" = "$PATCH_SHA256" ] || { echo "the patch is not the one we reviewed ($actual)"; exit 1; }
+          cd pgsrc
+          patch -p1 --forward --fuzz=0 --dry-run < "../$PATCH_FILE"
+          patch -p1 --forward --fuzz=0 < "../$PATCH_FILE"
+
+      - name: Build tools
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet meson ninja
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
+      - name: Configure
+        working-directory: pgsrc
+        run: |
+          set -euo pipefail
+          PKG_CONFIG_PATH= PKG_CONFIG_LIBDIR=/nonexistent meson setup build \
+            --prefix="$PREFIX" --buildtype=release \
+            -Dsandbox_ipc_prefix="$IPC_PREFIX" \
+            -Dicu=disabled -Dssl=none -Dlz4=disabled -Dzstd=disabled -Dzlib=disabled \
+            -Dreadline=disabled -Dnls=disabled -Dlibxml=disabled -Dlibxslt=disabled \
+            -Dgssapi=disabled -Dldap=disabled -Dpam=disabled -Dbonjour=disabled -Dbsd_auth=disabled \
+            -Dlibcurl=disabled -Dplperl=disabled -Dplpython=disabled -Dpltcl=disabled \
+            -Duuid=none -Dsystemd=disabled -Dselinux=disabled -Dllvm=disabled \
+            -Dlibnuma=disabled -Dliburing=disabled -Dtap_tests=disabled -Ddocs=disabled -Ddocs_pdf=disabled
+          config=build/src/include/pg_config.h
+          grep -q '#define USE_NAMED_POSIX_SEMAPHORES 1' "$config"
+          grep -q '#define PG_SANDBOX_IPC_PREFIX ' "$config"
+          if grep -q '#define USE_SYSV_SEMAPHORES 1' "$config"; then echo "::error::still System V semaphores"; exit 1; fi
+          echo "pg_config.h uses named POSIX semaphores with the team prefix"
+
+      - name: Build
+        working-directory: pgsrc
+        run: ninja -C build
+
+      - name: PostgreSQL regression tests
+        id: regress
+        working-directory: pgsrc
+        run: meson test -C build -q --print-errorlogs --suite setup --suite regress
+
+      - name: Install and make the folder movable
+        run: |
+          set -euo pipefail
+          meson install -C pgsrc/build --quiet
+          rm -rf "$PREFIX/include" "$PREFIX/lib/pgxs" "$PREFIX/lib/pkgconfig"
+          find "$PREFIX/lib" -name '*.a' -delete
+          while IFS= read -r f; do
+            case "$(file -b "$f")" in *Mach-O*) ;; *) continue ;; esac
+            case "$f" in
+              "$PREFIX"/bin/*) rpath='@executable_path/../lib' ;;
+              "$PREFIX"/lib/postgresql/*) rpath='@loader_path/..' ;;
+              *) rpath='@loader_path' ;;
+            esac
+            case "$f" in *.dylib) install_name_tool -id "@rpath/$(basename "$f")" "$f" ;; esac
+            otool -L "$f" | tail -n +2 | awk '{print $1}' | while IFS= read -r dep; do
+              case "$dep" in "$PREFIX"/*) install_name_tool -change "$dep" "@rpath/$(basename "$dep")" "$f" ;; esac
+            done
+            install_name_tool -delete_rpath "$PREFIX/lib" "$f" 2>/dev/null || true
+            install_name_tool -add_rpath "$rpath" "$f" 2>/dev/null || true
+            codesign --force --sign - "$f"
+          done < <(find "$PREFIX/bin" "$PREFIX/lib" -type f)
+          bad=$( { find "$PREFIX/bin" "$PREFIX/lib" -type f -exec sh -c 'file -b "$1" | grep -q Mach-O && otool -L "$1" | tail -n +2' _ {} \; ; } | awk '{print $1}' | grep -vE '^(/usr/lib/|/System/|@rpath/)' || true)
+          if [ -n "$bad" ]; then echo "::error::Libraries outside macOS or the bundle: $bad"; exit 1; fi
+          stale=$(find "$PREFIX/bin" "$PREFIX/lib" -type f -exec sh -c 'file -b "$1" | grep -q Mach-O && otool -l "$1" | grep -A2 LC_RPATH | grep " path "' _ {} \; | grep -F "$PREFIX" || true)
+          if [ -n "$stale" ]; then echo "::error::Search paths still point at the build folder: $stale"; exit 1; fi
+          rm -rf "$OUT"; mv "$PREFIX" "$OUT"
+          echo "--- moved to $OUT"
+          "$OUT/bin/postgres" --version
+          grep -aq 'ocdb/pg%d' "$OUT/bin/postgres" || { echo "::error::postgres was not built with the sandbox semaphore names"; exit 1; }
+          lipo -archs "$OUT/bin/postgres"
+
+      - name: Runs on the oldest macOS the app supports
+        run: bash scripts/check-macos-minimum.sh "$MACOSX_DEPLOYMENT_TARGET" "$OUT/bin" "$OUT/lib"
+
+      - name: initdb chooses file-based dynamic shared memory
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/d-plain"
+          "$OUT/bin/initdb" -D "$D" -U ontocode -E UTF8 --locale=C --auth=trust --no-sync > /dev/null
+          grep -E '^dynamic_shared_memory_type = mmap' "$D/postgresql.conf"
+          echo "select 1;" | "$OUT/bin/postgres" --single -D "$D" postgres > /dev/null
+          echo "single-user mode works outside the sandbox"
+
+      - name: Data folder lock holds while any old server process lives
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/d-lock"
+          "$OUT/bin/initdb" -D "$D" -U ontocode -E UTF8 --locale=C --auth=trust --no-sync > /dev/null
+          "$OUT/bin/pg_ctl" -D "$D" -o "-p 55432 -c listen_addresses=127.0.0.1" -l "$RUNNER_TEMP/lock1.log" -w start
+          pm=$(head -1 "$D/postmaster.pid")
+          kids=$(pgrep -P "$pm" | tr '\n' ' ')
+          echo "postmaster $pm children $kids"
+          [ -n "$kids" ]
+          kill -STOP $kids
+          kill -9 "$pm"
+          sleep 1
+          if "$OUT/bin/postgres" -D "$D" -p 55433 -c listen_addresses=127.0.0.1 > "$RUNNER_TEMP/lock2.log" 2>&1; then
+            echo "::error::a second server started while old server processes were still alive"; exit 1
+          fi
+          cat "$RUNNER_TEMP/lock2.log"
+          grep -q 'still in use' "$RUNNER_TEMP/lock2.log"
+          kill -9 $kids
+          sleep 1
+          "$OUT/bin/pg_ctl" -D "$D" -o "-p 55434 -c listen_addresses=127.0.0.1" -l "$RUNNER_TEMP/lock3.log" -w start
+          "$OUT/bin/psql" -h 127.0.0.1 -p 55434 -U ontocode -d postgres -Atc 'select 1' > "$RUNNER_TEMP/one.txt"
+          grep -qx 1 "$RUNNER_TEMP/one.txt"
+          "$OUT/bin/pg_ctl" -D "$D" -m fast -w stop
+          echo "the lock refused a second server and was free once the old processes were gone"
+
+      - name: Works inside a sandbox that blocks System V IPC
+        run: |
+          set -euo pipefail
+          profile="$RUNNER_TEMP/no-sysv.sb"
+          {
+            echo '(version 1)'
+            echo '(allow default)'
+            echo '(deny ipc-sysv*)'
+            echo '(deny ipc-posix-shm*)'
+            echo '(deny ipc-posix-sem*)'
+            echo "(allow ipc-posix-sem* (ipc-posix-name-regex #\"${IPC_REGEX}\"))"
+          } > "$profile"
+          sb() { sandbox-exec -f "$profile" "$@"; }
+          D="$RUNNER_TEMP/d-sandbox"
+          sb "$OUT/bin/initdb" -D "$D" -U ontocode -E UTF8 --locale=C --auth=trust --no-sync > /dev/null
+          echo "select 1;" | sb "$OUT/bin/postgres" --single -D "$D" postgres > /dev/null
+          sb "$OUT/bin/pg_ctl" -D "$D" -o "-p 55440 -c listen_addresses=127.0.0.1 -c max_connections=60" -l "$RUNNER_TEMP/sandbox.log" -w start
+          q() { sb "$OUT/bin/psql" -h 127.0.0.1 -p 55440 -U ontocode -d postgres -v ON_ERROR_STOP=1 -Atc "$1"; }
+          q 'create table t as select g as x from generate_series(1, 300000) g'
+          plan=$(q 'set max_parallel_workers_per_gather = 2; set parallel_setup_cost = 0; set parallel_tuple_cost = 0; set min_parallel_table_scan_size = 0; explain (analyze, costs off) select count(*) from t')
+          echo "$plan"
+          grep -Eq 'Workers Launched: [1-9]' <<< "$plan"
+          for i in $(seq 1 20); do q 'select count(*) from t' & done; wait
+          sb "$OUT/bin/pg_ctl" -D "$D" -m fast -w stop
+          echo "initdb, single-user mode, a server, parallel workers and 20 connections all worked inside the sandbox"
+
+      - name: The sandbox test really blocks System V (current zonky build must fail)
+        run: |
+          set -euo pipefail
+          v=19.0.0
+          jar="embedded-postgres-binaries-${{ matrix.zonky }}-$v.jar"
+          curl -fsSL "https://repo1.maven.org/maven2/io/zonky/test/postgres/embedded-postgres-binaries-${{ matrix.zonky }}/$v/$jar" -o "$RUNNER_TEMP/$jar"
+          [ "$(shasum -a 256 "$RUNNER_TEMP/$jar" | awk '{print $1}')" = "${{ matrix.zonky_sha }}" ]
+          Z="$RUNNER_TEMP/zonky"; mkdir -p "$Z/x"
+          unzip -oq "$RUNNER_TEMP/$jar" -d "$Z/x"
+          tar -xJf "$Z"/x/*.txz -C "$Z"
+          D="$RUNNER_TEMP/d-zonky"
+          "$Z/bin/initdb" -D "$D" -U ontocode -E UTF8 --locale=C --auth=trust --no-sync > /dev/null
+          if echo "select 1;" | sandbox-exec -f "$RUNNER_TEMP/no-sysv.sb" "$Z/bin/postgres" --single -D "$D" postgres > "$RUNNER_TEMP/zonky.log" 2>&1; then
+            cat "$RUNNER_TEMP/zonky.log"
+            echo "::error::the unpatched build worked inside the sandbox, so the sandbox test proves nothing"; exit 1
+          fi
+          cat "$RUNNER_TEMP/zonky.log"
+          grep -q 'Operation not permitted' "$RUNNER_TEMP/zonky.log"
+          echo "the unpatched build fails in the same sandbox, as expected"
+
+      - name: Package and checksum
+        run: |
+          set -euo pipefail
+          name="postgres-$PG_VERSION-macos-mas-${{ matrix.arch }}.tar.gz"
+          tar -czf "$name" -C "$OUT" .
+          sha=$(shasum -a 256 "$name" | awk '{print $1}')
+          echo "$sha  $name" > "$name.sha256"
+          echo "ARCHIVE=$name" >> "$GITHUB_ENV"
+          echo "ARCHIVE_SHA=$sha" >> "$GITHUB_ENV"
+          echo "$name $(stat -f %z "$name") bytes sha256 $sha"
+          echo "::notice title=PostgreSQL Mac App Store ${{ matrix.arch }}::$name sha256 $sha"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: postgres-macos-mas-${{ matrix.arch }}
+          path: |
+            postgres-*-macos-mas-*.tar.gz
+            postgres-*-macos-mas-*.tar.gz.sha256
+
+      - name: Publish as a release file
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="postgres-$PG_VERSION-macos-mas-${{ matrix.arch }}-run$GITHUB_RUN_NUMBER"
+          notes="Built from the official PostgreSQL $PG_VERSION source (checksum verified) with $PATCH_FILE (sha256 $PATCH_SHA256): named POSIX semaphores under the team app group, a file lock for the data folder, file-based dynamic shared memory. No ICU, OpenSSL, lz4 or zstd. Runs on macOS $MACOSX_DEPLOYMENT_TARGET or later. Regression tests, the lock test and the sandbox test passed. SHA-256: $ARCHIVE_SHA"
+          gh release create "$tag" "$ARCHIVE" "$ARCHIVE.sha256" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "PostgreSQL $PG_VERSION for the Mac App Store, ${{ matrix.arch }} (run $GITHUB_RUN_NUMBER)" --notes "$notes"
+
+      - name: Logs
+        if: failure()
+        run: |
+          for f in pgsrc/build/meson-logs/meson-log.txt pgsrc/build/meson-logs/testlog.txt "$RUNNER_TEMP"/*.log; do
+            [ -f "$f" ] && { echo "=== $f"; tail -60 "$f"; }
+          done
+          true

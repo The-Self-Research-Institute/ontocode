@@ -1,0 +1,232 @@
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Activity } from "lucide-react";
+import { useHealthCheckChoice } from "../../hooks/useHealthCheckChoice";
+import { useHealthDraftReport } from "../../hooks/useHealthDraftReport";
+import { useHealthReport } from "../../hooks/useHealthReport";
+import { useHealthPanelWidth } from "../../hooks/useHealthPanelWidth";
+import { usePrHealthReport } from "../../hooks/usePrHealthReport";
+import type { HealthCheckResult, HealthIssue, HealthNavigationTarget, HealthScope } from "../../services/healthReportTypes";
+import { classifyHealthError, fixHealthIssue } from "../../services/healthReportService";
+import type { EntitySearchAncestor, FlatHit } from "../../services/searchApi";
+import { isDraftScopeActive } from "../../utils/draftScope";
+import { announceMutationApplied } from "../../utils/committedChange";
+import { resolveHealthEntity } from "../../utils/healthReportNavigation";
+import { buttonLabel, buttonTone, type HealthTone, type HealthView } from "../../utils/healthReportState";
+import { subscribeOpenPrHealth } from "../../utils/prHealthBridge";
+import HealthReportPanel from "./HealthReportPanel";
+import HealthShapeEditor from "./HealthShapeEditor";
+
+interface HealthReportProps {
+  demoRequest?: number;
+  projectId: string;
+  ready: boolean;
+  draftMode: boolean;
+  canEdit: boolean;
+  userId: string;
+  onOpenEntity: (hit: FlatHit, ancestors: EntitySearchAncestor[]) => void | Promise<void>;
+  onOpenImports: () => void;
+  onShapesSaved?: () => void;
+}
+
+const TONE_COLORS: Record<HealthTone, string> = {
+  neutral: "var(--text-disabled)",
+  busy: "var(--accent)",
+  ok: "var(--success)",
+  warning: "var(--warning)",
+  info: "var(--info)",
+  error: "var(--error)",
+};
+
+const NO_CHECKS: HealthCheckResult[] = [];
+
+const checksOf = (view: HealthView): HealthCheckResult[] =>
+  view.kind === "report" ? view.report.checks : view.kind === "error" ? view.checks : NO_CHECKS;
+
+const tickMs = (view: HealthView, open: boolean): number | null => {
+  if ((view.kind === "waiting" || view.kind === "busy") && view.retryAt !== null) {
+    return 1000;
+  }
+  return open ? 30000 : null;
+};
+
+export default function HealthReport(props: HealthReportProps) {
+  const { projectId, ready, draftMode, canEdit, userId, onOpenEntity, onOpenImports, onShapesSaved } = props;
+  const { view, machine } = useHealthReport(projectId, ready);
+  const [open, setOpen] = useState(false);
+  const [scope, setScope] = useState<HealthScope>("SAVED");
+  const [prTarget, setPrTarget] = useState<{ prId: string; version: string } | null>(null);
+  const prId = prTarget?.prId ?? null;
+  const activeScope: HealthScope = prId ? "PR" : draftMode ? scope : "SAVED";
+  const draft = useHealthDraftReport(projectId, open && activeScope === "DRAFT", view);
+  const pr = usePrHealthReport(projectId, prId, open && !!prId, prTarget?.version);
+  const shown = activeScope === "PR" ? pr.view : activeScope === "DRAFT" ? draft.view : view;
+  const active = activeScope === "PR" ? pr.machine : activeScope === "DRAFT" ? draft.machine : machine;
+  const canWrite = activeScope !== "PR" && (activeScope === "DRAFT" ? draftMode : canEdit && !draftMode);
+  const choice = useHealthCheckChoice(userId, checksOf(shown));
+  const [now, setNow] = useState(() => Date.now());
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const [panelTop, setPanelTop] = useState(0);
+  const panelSize = useHealthPanelWidth(open);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+    const button = buttonRef.current;
+    const bar = button?.closest(".border-b") ?? button?.parentElement;
+    const measure = () => {
+      setPanelTop(Math.max(0, Math.round(bar?.getBoundingClientRect().bottom ?? 0)));
+    };
+    measure();
+    const observer = bar && typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (bar) observer?.observe(bar);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [open]);
+  const label = buttonLabel(view);
+  const disabled = view.kind === "noAccess";
+  const interval = tickMs(shown, open);
+
+  useEffect(() => {
+    if (interval === null) {
+      return undefined;
+    }
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), interval);
+    return () => clearInterval(id);
+  }, [interval]);
+
+  useEffect(() => {
+    setOpen(false);
+    setScope("SAVED");
+    setPrTarget(null);
+  }, [projectId]);
+
+  useEffect(() => {
+    if (props.demoRequest !== undefined) setOpen(props.demoRequest > 0);
+  }, [props.demoRequest]);
+
+  useEffect(() => subscribeOpenPrHealth((request) => {
+    if (request.projectId !== projectId) {
+      return;
+    }
+    if (request.open) {
+      setPrTarget({ prId: request.prId, version: request.version });
+      setOpen(true);
+    } else {
+      setPrTarget((current) => (current?.prId === request.prId ? { prId: request.prId, version: request.version } : current));
+    }
+  }), [projectId]);
+
+  const close = useCallback(() => {
+    setOpen(false);
+    setPrTarget(null);
+    buttonRef.current?.focus();
+  }, []);
+
+  const openTarget = useCallback(
+    async (target: HealthNavigationTarget): Promise<boolean> => {
+      if (target.type === "ONTOLOGY_IMPORTS") {
+        onOpenImports();
+        return true;
+      }
+      const found = await resolveHealthEntity(projectId, target, { userId, draft: isDraftScopeActive() });
+      if (!found) {
+        return false;
+      }
+      await onOpenEntity(found.hit, found.ancestors);
+      return true;
+    },
+    [projectId, userId, onOpenEntity, onOpenImports],
+  );
+
+  const reportId = shown.kind === "report" ? shown.report.reportId : null;
+  const addLabel = useCallback(
+    async (issue: HealthIssue, value: string, language: string) => {
+      const target = issue.navigationTarget;
+      if (target.type !== "ENTITY" || !reportId) {
+        return;
+      }
+      try {
+        const result = await fixHealthIssue(projectId, reportId, issue.id, value, language || undefined, activeScope);
+        announceMutationApplied(projectId, [{ type: "addAnnotation", iri: target.entityIri }], result?.changeSetId, activeScope === "DRAFT");
+      } catch (error) {
+        const kind = classifyHealthError(error).kind;
+        if (kind === "STALE") {
+          active.markStale();
+          throw new Error("This report is out of date. Check again, then add the label.");
+        }
+        if (kind === "SAVED_GRAPH_NOT_READY") {
+          throw new Error("Loading the ontology. Try again in a moment.");
+        }
+        if (kind === "DRAFT_NOT_READY") {
+          throw new Error("Your draft is not ready yet. Try again in a moment.");
+        }
+        throw error;
+      }
+    },
+    [projectId, reportId, active, activeScope],
+  );
+
+  const fixedIssues = useMemo(() => {
+    const fixed = draft.comparison?.fixedIds;
+    if (!fixed || view.kind !== "report") {
+      return [];
+    }
+    return view.issues.filter((issue) => fixed.has(issue.id));
+  }, [draft.comparison, view]);
+
+  return (
+    <span className="health-report">
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={() => {
+          setPrTarget(null);
+          setOpen((value) => !value || !!prId);
+        }}
+        disabled={disabled}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls="health-report-panel"
+        className="flex items-center gap-1 text-xs px-2 py-1 rounded border transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+        style={{ borderColor: "var(--color-border)" }}
+        title={disabled ? "You no longer have access to this project's report." : "Ontology health report for the saved version"}
+      >
+        <Activity size={12} aria-hidden="true" />
+        <span>{label}</span>
+        <span aria-hidden="true" className="inline-block w-2 h-2 rounded-full" style={{ background: TONE_COLORS[buttonTone(view)] }} />
+      </button>
+      <span className="sr-only" aria-live="polite">{view.kind === "idle" ? "" : label}</span>
+      {open && (
+        <HealthReportPanel
+          view={shown}
+          now={now}
+          draftMode={draftMode}
+          scope={activeScope}
+          onScope={setScope}
+          comparison={activeScope === "PR" ? pr.comparison : draft.comparison}
+          fixedIssues={activeScope === "PR" ? [] : fixedIssues}
+          onClose={close}
+          onCheck={() => active.start(true, choice.request)}
+          onRetry={(code) => active.start(true, [code])}
+          onStop={() => active.stop()}
+          choice={choice}
+          onShowMore={() => active.showMore()}
+          onCode={(code) => active.setCode(code)}
+          onOpenTarget={activeScope === "PR" ? undefined : openTarget}
+          top={panelTop}
+          resize={panelSize}
+          onAddLabel={canWrite ? addLabel : undefined}
+          footer={activeScope === "PR" ? null : (
+            <HealthShapeEditor key={`${projectId}:${activeScope}`} projectId={projectId} draft={activeScope === "DRAFT"}
+              editable={canWrite} onSaved={onShapesSaved} onCheck={() => active.start(true, choice.request)} />
+          )}
+        />
+      )}
+    </span>
+  );
+}

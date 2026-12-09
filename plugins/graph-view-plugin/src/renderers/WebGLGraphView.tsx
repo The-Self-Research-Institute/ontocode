@@ -9,6 +9,7 @@
  */
 
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { localStorage } from '../utils/hostStorage';
 import Sigma from 'sigma';
 import Graph from 'graphology';
 import { OntologyNode, OntologyEdge } from '../types';

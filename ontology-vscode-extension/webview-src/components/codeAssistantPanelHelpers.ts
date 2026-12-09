@@ -1,3 +1,4 @@
+import { localStorage } from "../utils/appStorage";
 import { MessageSquare, Pencil, Search, type LucideIcon } from "lucide-react";
 import { getGatewayUrl } from "../config/deploymentConfig";
 import type { HistoryTurn, LoopStageEvent } from "../services/codeAssistantLoop";
@@ -130,7 +131,7 @@ export function chatHistoryStorageKey(projectId: string): string {
 
 export function loadStoredChatEntries<T>(projectId: string): T[] | null {
   try {
-    const raw = window.localStorage.getItem(chatHistoryStorageKey(projectId));
+    const raw = localStorage.getItem(chatHistoryStorageKey(projectId));
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? (parsed as T[]) : null;
@@ -142,14 +143,14 @@ export function loadStoredChatEntries<T>(projectId: string): T[] | null {
 export function saveStoredChatEntries(projectId: string, entries: unknown[]): void {
   try {
     const capped = entries.length > MAX_STORED_ENTRIES ? entries.slice(entries.length - MAX_STORED_ENTRIES) : entries;
-    window.localStorage.setItem(chatHistoryStorageKey(projectId), JSON.stringify(capped));
+    localStorage.setItem(chatHistoryStorageKey(projectId), JSON.stringify(capped));
   } catch {
   }
 }
 
 export function clearStoredChatEntries(projectId: string): void {
   try {
-    window.localStorage.removeItem(chatHistoryStorageKey(projectId));
+    localStorage.removeItem(chatHistoryStorageKey(projectId));
   } catch {
   }
 }

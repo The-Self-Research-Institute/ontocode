@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { authHeaders } from '../utils/authHeaders';
+import { graphApiBaseUrl } from '../utils/hostStorage';
 
 export type EntityKind = 'class' | 'property' | 'individual';
 
@@ -15,7 +16,7 @@ const MAX_CACHE_ENTRIES = 300;
 const cacheListeners = new Set<() => void>();
 
 function apiBaseUrl(): string {
-  return (window as any).__DESKTOP_API_URL__ || (window as any).API_BASE_URL || '';
+  return graphApiBaseUrl();
 }
 
 export function entityKindOf(type?: string): EntityKind | null {

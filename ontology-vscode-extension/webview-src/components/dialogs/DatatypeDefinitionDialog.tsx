@@ -5,6 +5,7 @@ interface DatatypeDefinitionDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onConfirm: (expression: string, type: 'builtin' | 'expression') => void;
+  initialExpression?: string;
 }
 
 // Standard XSD built-in datatypes
@@ -71,12 +72,13 @@ const ALL_BUILTIN_DATATYPES = [
 const DatatypeDefinitionDialog: React.FC<DatatypeDefinitionDialogProps> = ({
   isOpen,
   onClose,
-  onConfirm
+  onConfirm,
+  initialExpression
 }) => {
-  const [activeTab, setActiveTab] = useState<'builtin' | 'expression'>('builtin');
+  const [activeTab, setActiveTab] = useState<'builtin' | 'expression'>(initialExpression ? 'expression' : 'builtin');
   const [selectedBuiltin, setSelectedBuiltin] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [expression, setExpression] = useState('');
+  const [expression, setExpression] = useState(initialExpression ?? '');
 
   if (!isOpen) return null;
 

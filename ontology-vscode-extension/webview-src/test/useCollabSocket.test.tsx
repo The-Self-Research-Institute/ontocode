@@ -4,12 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
-const mock = vi.hoisted(() => ({ created: [] as any[], handlers: null as any }));
+const mock = vi.hoisted(() => ({ created: [] as any[], handlers: null as any, baseUrl: "http://localhost:8083" }));
 
-vi.mock("../services/apiClient", () => ({ getBaseUrl: () => "http://localhost:8083" }));
+vi.mock("../services/apiClient", () => ({ getBaseUrl: () => mock.baseUrl }));
 vi.mock("../utils/collabSocketClient", () => ({
-  createCollabClient: (_url: string, handlers: () => any) => {
-    const entry = { handlers, activate: vi.fn(), stop: vi.fn() };
+  createCollabClient: (url: string, handlers: () => any) => {
+    const entry = { url, handlers, activate: vi.fn(), stop: vi.fn() };
     mock.created.push(entry);
     return { client: { activate: entry.activate }, stop: entry.stop };
   },
@@ -36,12 +36,19 @@ describe("useCollabSocket", () => {
 
   beforeEach(() => {
     mock.created.length = 0;
+    mock.baseUrl = "http://localhost:8083";
     root = createRoot(document.createElement("div"));
   });
 
   afterEach(() => act(() => root.unmount()));
 
   const render = (token: string) => act(() => root.render(<Probe token={token} />));
+
+  it("preserves the demo prefix in the websocket URL", () => {
+    mock.baseUrl = "https://example.test/try/editor";
+    render("guest");
+    expect(mock.created[0].url).toBe("https://example.test/try/editor/ws");
+  });
 
   it("keeps one connection across ordinary token refreshes", () => {
     render("t1");

@@ -73,6 +73,9 @@ public class StripeService {
     @org.springframework.beans.factory.annotation.Autowired
     NewSubscriptionCreator subscriptionCreator;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    StripeRenewalGuard renewalGuard = new StripeRenewalGuard(new StripeSubscriptionApi());
+
     private final UserRepository userRepository;
     private final WorkspaceRepository workspaceRepository;
     private final WorkspaceService workspaceService;
@@ -796,7 +799,8 @@ public class StripeService {
         });
     }
 
-    public void handleSubscriptionUpdated(Subscription subscription) {
+    public void handleSubscriptionUpdated(Subscription eventSubscription) {
+        Subscription subscription = renewalGuard.live(eventSubscription.getId());
         Optional<User> previousUser = resolveUserForSubscription(subscription);
         boolean wasAutoRenewEnabled = previousUser
                 .map(User::isAutoRenewEnabled)
@@ -819,10 +823,12 @@ public class StripeService {
             String planName = user.getSubscriptionPlanName() != null ? user.getSubscriptionPlanName() : "PRO";
             String accessEndDate = formatSubscriptionAccessEnd(subscription);
 
-            if (subscription.getId().equals(user.getStripeSubscriptionId())) {
-                user.setStripeSubscriptionId(null);
-                user.setSubscriptionStatus("canceled");
+            if (!subscription.getId().equals(user.getStripeSubscriptionId())) {
+                log.info("Ignoring deletion of old subscription {} for user {}", subscription.getId(), user.getUsername());
+                return;
             }
+            user.setStripeSubscriptionId(null);
+            user.setSubscriptionStatus("canceled");
             user.setAutoRenewEnabled(false);
             user.setSubscriptionCanceledAt(LocalDateTime.now());
             userRepository.save(user);
@@ -954,53 +960,35 @@ public class StripeService {
         User user = userOpt.get();
         Long paidAmount = resolvePaidAmount(invoice);
 
-        long nowEpoch = Instant.now().getEpochSecond();
+        String subscriptionId = invoice.getSubscription();
+        if (subscriptionId == null || subscriptionId.isBlank()) {
+            subscriptionId = user.getStripeSubscriptionId();
+        }
         Long resolvedPeriodEnd = null;
-        if (invoice.getSubscription() != null) {
-            try {
-                Subscription liveSub = Subscription.retrieve(invoice.getSubscription());
-                Long subPeriodEnd = liveSub.getCurrentPeriodEnd();
-                if (subPeriodEnd != null && subPeriodEnd > nowEpoch) {
-                    resolvedPeriodEnd = subPeriodEnd;
+        if (subscriptionId != null && !subscriptionId.isBlank() && paidAmount > 0) {
+            Subscription liveSub = renewalGuard.live(subscriptionId);
+            if (!StripeRenewalGuard.isCurrent(user, liveSub.getId()) || !StripeRenewalGuard.grantsAccess(liveSub)) {
+                log.warn("[InvoicePaymentSucceeded] Invoice {} not applied: subscription {} is not the user's active one (status={})",
+                        invoice.getId(), liveSub.getId(), liveSub.getStatus());
+            } else {
+                LocalDateTime periodEnd = StripeRenewalGuard.futurePeriodEnd(liveSub);
+                user.setSubscriptionStatus("active");
+                if (periodEnd != null) {
+                    user.setSubscriptionCurrentPeriodEnd(periodEnd);
+                    resolvedPeriodEnd = periodEnd.toEpochSecond(ZoneOffset.UTC);
                 }
-            } catch (StripeException ex) {
-                log.warn("[InvoicePaymentSucceeded] Could not retrieve subscription {} to resolve periodEnd: {}",
-                        invoice.getSubscription(), ex.getMessage());
+                userRepository.save(user);
+                log.info("[InvoicePaymentSucceeded] User {} — status active, nextPeriodEnd={}", user.getUsername(), resolvedPeriodEnd);
             }
-        }
-
-        if (resolvedPeriodEnd == null && invoice.getLines() != null && invoice.getLines().getData() != null) {
-            for (InvoiceLineItem line : invoice.getLines().getData()) {
-                if (line.getPeriod() != null && line.getPeriod().getEnd() != null) {
-                    long lineEnd = line.getPeriod().getEnd();
-                    if (lineEnd > nowEpoch && (resolvedPeriodEnd == null || lineEnd > resolvedPeriodEnd)) {
-                        resolvedPeriodEnd = lineEnd;
-                    }
-                }
-            }
-        }
-        if (resolvedPeriodEnd == null && invoice.getPeriodEnd() != null) {
-            resolvedPeriodEnd = invoice.getPeriodEnd();
-        }
-
-        if (paidAmount > 0) {
-            user.setSubscriptionStatus("active");
-            if (resolvedPeriodEnd != null) {
-                user.setSubscriptionCurrentPeriodEnd(
-                        LocalDateTime.ofInstant(Instant.ofEpochSecond(resolvedPeriodEnd), ZoneOffset.UTC));
-            }
-            userRepository.save(user);
-            log.info("[InvoicePaymentSucceeded] User {} email={} — status set to active, nextPeriodEnd={}",
-                    user.getUsername(), user.getEmail(), resolvedPeriodEnd);
         }
 
         if ("monthly".equals(user.getPendingBillingInterval())
                 && "subscription_cycle".equals(invoice.getBillingReason())
-                && invoice.getSubscription() != null) {
+                && subscriptionId != null) {
             try {
                 String currentPlan = user.getSubscriptionPlanName() != null ? user.getSubscriptionPlanName() : "PRO";
                 String newPriceId = resolvePriceId(currentPlan.toUpperCase(), "monthly");
-                Subscription liveSub = Subscription.retrieve(invoice.getSubscription());
+                Subscription liveSub = Subscription.retrieve(subscriptionId);
                 String itemId = liveSub.getItems().getData().get(0).getId();
                 String idempotencyKey = "pending-downgrade-" + user.getId() + "-" + liveSub.getId();
                 SubscriptionUpdateParams params = SubscriptionUpdateParams.builder()
@@ -1302,7 +1290,9 @@ public class StripeService {
         return "immediately";
     }
 
-    private void updateUserFromSubscription(Subscription subscription, String action) {
+    private void updateUserFromSubscription(Subscription fromEvent, String action) {
+        Subscription subscription = fromEvent.getCurrentPeriodEnd() == null && fromEvent.getId() != null
+                ? renewalGuard.live(fromEvent.getId()) : fromEvent;
         Map<String, String> metadata = subscription.getMetadata();
         String userId = metadata.get("userId");
 
@@ -1311,6 +1301,10 @@ public class StripeService {
                 : findUserByStripeCustomerId(subscription.getCustomer());
 
         optUser.ifPresent(user -> {
+            if (StripeRenewalGuard.ignorableForUser(user, subscription)) {
+                log.info("Ignoring {} event for old subscription {} of user {}", action, subscription.getId(), user.getUsername());
+                return;
+            }
             user.setStripeSubscriptionId(subscription.getId());
             String newStatus = subscription.getStatus();
             String previousStatus = user.getSubscriptionStatus();

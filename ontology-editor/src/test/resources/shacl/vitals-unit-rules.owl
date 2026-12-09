@@ -1,0 +1,176 @@
+<?xml version="1.0"?>
+<rdf:RDF xmlns="http://example.org/vitals#"
+         xml:base="http://example.org/vitals"
+         xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+         xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+         xmlns:owl="http://www.w3.org/2002/07/owl#"
+         xmlns:xsd="http://www.w3.org/2001/XMLSchema#"
+         xmlns:ex="http://example.org/vitals#"
+         xmlns:health="urn:ontocode:health:">
+
+  <owl:AnnotationProperty rdf:about="urn:ontocode:health:shacl-shapes"/>
+
+  <owl:Ontology rdf:about="http://example.org/vitals">
+    <rdfs:label>Vitals unit rules (SHACL demo)</rdfs:label>
+    <rdfs:comment>Demo ontology for the Health "Shape rules" check. Observations are recorded with a unit. Blood pressure must use mmHg, heart rate variability must use ms, and no observation may keep a placeholder unit. 11 findings are expected: 10 errors and 1 warning.</rdfs:comment>
+    <health:shacl-shapes rdf:datatype="http://www.w3.org/2001/XMLSchema#string"><![CDATA[
+PREFIX sh: <http://www.w3.org/ns/shacl#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+PREFIX ex: <http://example.org/vitals#>
+PREFIX shp: <http://example.org/vitals/shapes#>
+
+shp:Observation a sh:NodeShape ;
+    sh:targetClass ex:Observation ;
+    sh:property shp:UnitPresent , shp:UnitNotPlaceholder , shp:ValueIsNumber .
+
+shp:UnitPresent a sh:PropertyShape ;
+    sh:path ex:hasUnit ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:class ex:Unit ;
+    sh:message "Every observation needs exactly one unit, and it must be a known unit" .
+
+shp:UnitNotPlaceholder a sh:PropertyShape ;
+    sh:path ex:hasUnit ;
+    sh:not [ sh:class ex:PlaceholderUnit ] ;
+    sh:severity sh:Warning ;
+    sh:message "The unit is still a placeholder" .
+
+shp:ValueIsNumber a sh:PropertyShape ;
+    sh:path ex:hasNumericValue ;
+    sh:minCount 1 ;
+    sh:datatype xsd:decimal ;
+    sh:message "Every observation needs a numeric value" .
+
+shp:BloodPressure a sh:NodeShape ;
+    sh:targetClass ex:BloodPressureObservation ;
+    sh:property shp:BloodPressureUnit .
+
+shp:BloodPressureUnit a sh:PropertyShape ;
+    sh:path ex:hasUnit ;
+    sh:in ( ex:mmHg ) ;
+    sh:message "Blood pressure must be recorded in mmHg" .
+
+shp:HeartRateVariability a sh:NodeShape ;
+    sh:targetClass ex:HeartRateVariabilityObservation ;
+    sh:property shp:HeartRateVariabilityUnit .
+
+shp:HeartRateVariabilityUnit a sh:PropertyShape ;
+    sh:path ex:hasUnit ;
+    sh:in ( ex:ms ) ;
+    sh:message "Heart rate variability must be recorded in ms" .
+]]></health:shacl-shapes>
+  </owl:Ontology>
+
+  <owl:Class rdf:about="http://example.org/vitals#Observation"><rdfs:label>Observation</rdfs:label></owl:Class>
+  <owl:Class rdf:about="http://example.org/vitals#BloodPressureObservation">
+    <rdfs:label>Blood pressure observation</rdfs:label>
+    <rdfs:subClassOf rdf:resource="http://example.org/vitals#Observation"/>
+  </owl:Class>
+  <owl:Class rdf:about="http://example.org/vitals#HeartRateVariabilityObservation">
+    <rdfs:label>Heart rate variability observation</rdfs:label>
+    <rdfs:subClassOf rdf:resource="http://example.org/vitals#Observation"/>
+  </owl:Class>
+  <owl:Class rdf:about="http://example.org/vitals#Unit"><rdfs:label>Unit</rdfs:label></owl:Class>
+  <owl:Class rdf:about="http://example.org/vitals#PlaceholderUnit">
+    <rdfs:label>Placeholder unit</rdfs:label>
+    <rdfs:subClassOf rdf:resource="http://example.org/vitals#Unit"/>
+  </owl:Class>
+
+  <owl:ObjectProperty rdf:about="http://example.org/vitals#hasUnit">
+    <rdfs:label>has unit</rdfs:label>
+    <rdfs:domain rdf:resource="http://example.org/vitals#Observation"/>
+    <rdfs:range rdf:resource="http://example.org/vitals#Unit"/>
+  </owl:ObjectProperty>
+  <owl:DatatypeProperty rdf:about="http://example.org/vitals#hasNumericValue">
+    <rdfs:label>has numeric value</rdfs:label>
+    <rdfs:domain rdf:resource="http://example.org/vitals#Observation"/>
+  </owl:DatatypeProperty>
+
+  <owl:NamedIndividual rdf:about="http://example.org/vitals#mmHg">
+    <rdf:type rdf:resource="http://example.org/vitals#Unit"/>
+    <rdfs:label>mmHg</rdfs:label>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://example.org/vitals#kPa">
+    <rdf:type rdf:resource="http://example.org/vitals#Unit"/>
+    <rdfs:label>kPa</rdfs:label>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://example.org/vitals#ms">
+    <rdf:type rdf:resource="http://example.org/vitals#Unit"/>
+    <rdfs:label>ms</rdfs:label>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://example.org/vitals#UnitTBD">
+    <rdf:type rdf:resource="http://example.org/vitals#PlaceholderUnit"/>
+    <rdfs:label>unit TBD</rdfs:label>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://example.org/vitals#NotAUnit">
+    <rdfs:label>not a unit</rdfs:label>
+  </owl:NamedIndividual>
+
+  <owl:NamedIndividual rdf:about="http://example.org/vitals#bp_ok">
+    <rdf:type rdf:resource="http://example.org/vitals#BloodPressureObservation"/>
+    <rdfs:label>bp ok (mmHg)</rdfs:label>
+    <hasUnit rdf:resource="http://example.org/vitals#mmHg"/>
+    <hasNumericValue rdf:datatype="http://www.w3.org/2001/XMLSchema#decimal">120</hasNumericValue>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://example.org/vitals#hrv_ok">
+    <rdf:type rdf:resource="http://example.org/vitals#HeartRateVariabilityObservation"/>
+    <rdfs:label>hrv ok (ms)</rdfs:label>
+    <hasUnit rdf:resource="http://example.org/vitals#ms"/>
+    <hasNumericValue rdf:datatype="http://www.w3.org/2001/XMLSchema#decimal">42.5</hasNumericValue>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://example.org/vitals#base_obs_kpa">
+    <rdf:type rdf:resource="http://example.org/vitals#Observation"/>
+    <rdfs:label>plain observation in kPa (no class rule applies)</rdfs:label>
+    <hasUnit rdf:resource="http://example.org/vitals#kPa"/>
+    <hasNumericValue rdf:datatype="http://www.w3.org/2001/XMLSchema#decimal">5</hasNumericValue>
+  </owl:NamedIndividual>
+
+  <owl:NamedIndividual rdf:about="http://example.org/vitals#bp_kpa">
+    <rdf:type rdf:resource="http://example.org/vitals#BloodPressureObservation"/>
+    <rdfs:label>bp in kPa (wrong unit)</rdfs:label>
+    <hasUnit rdf:resource="http://example.org/vitals#kPa"/>
+    <hasNumericValue rdf:datatype="http://www.w3.org/2001/XMLSchema#decimal">16</hasNumericValue>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://example.org/vitals#hrv_tbd">
+    <rdf:type rdf:resource="http://example.org/vitals#HeartRateVariabilityObservation"/>
+    <rdfs:label>hrv with placeholder unit</rdfs:label>
+    <hasUnit rdf:resource="http://example.org/vitals#UnitTBD"/>
+    <hasNumericValue rdf:datatype="http://www.w3.org/2001/XMLSchema#decimal">55</hasNumericValue>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://example.org/vitals#hrv_nounit">
+    <rdf:type rdf:resource="http://example.org/vitals#HeartRateVariabilityObservation"/>
+    <rdfs:label>hrv with no unit</rdfs:label>
+    <hasNumericValue rdf:datatype="http://www.w3.org/2001/XMLSchema#decimal">30</hasNumericValue>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://example.org/vitals#bp_two_units">
+    <rdf:type rdf:resource="http://example.org/vitals#BloodPressureObservation"/>
+    <rdfs:label>bp with two units</rdfs:label>
+    <hasUnit rdf:resource="http://example.org/vitals#mmHg"/>
+    <hasUnit rdf:resource="http://example.org/vitals#kPa"/>
+    <hasNumericValue rdf:datatype="http://www.w3.org/2001/XMLSchema#decimal">120</hasNumericValue>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://example.org/vitals#bp_no_value">
+    <rdf:type rdf:resource="http://example.org/vitals#BloodPressureObservation"/>
+    <rdfs:label>bp with no value</rdfs:label>
+    <hasUnit rdf:resource="http://example.org/vitals#mmHg"/>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://example.org/vitals#bp_text_value">
+    <rdf:type rdf:resource="http://example.org/vitals#BloodPressureObservation"/>
+    <rdfs:label>bp with a text value</rdfs:label>
+    <hasUnit rdf:resource="http://example.org/vitals#mmHg"/>
+    <hasNumericValue rdf:datatype="http://www.w3.org/2001/XMLSchema#string">high</hasNumericValue>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://example.org/vitals#hrv_bogus_unit">
+    <rdf:type rdf:resource="http://example.org/vitals#HeartRateVariabilityObservation"/>
+    <rdfs:label>hrv with something that is not a unit</rdfs:label>
+    <hasUnit rdf:resource="http://example.org/vitals#NotAUnit"/>
+    <hasNumericValue rdf:datatype="http://www.w3.org/2001/XMLSchema#decimal">48</hasNumericValue>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://example.org/vitals#hrv_kpa">
+    <rdf:type rdf:resource="http://example.org/vitals#HeartRateVariabilityObservation"/>
+    <rdfs:label>hrv in kPa (wrong unit)</rdfs:label>
+    <hasUnit rdf:resource="http://example.org/vitals#kPa"/>
+    <hasNumericValue rdf:datatype="http://www.w3.org/2001/XMLSchema#decimal">40</hasNumericValue>
+  </owl:NamedIndividual>
+</rdf:RDF>

@@ -23,11 +23,6 @@ final class ProposedEdits {
                 .toList();
     }
 
-    static boolean matchesLiveContentInOnePass(StorageManager storageManager, String projectId, String targetPath,
-                                               List<EditInput> sortedEdits, StorageManager.ContentScope scope) {
-        return liveMatchDetailInOnePass(storageManager, projectId, targetPath, sortedEdits, scope).matches();
-    }
-
     static CodeViewRangeMatcher.MatchResult liveMatchDetailInOnePass(StorageManager storageManager, String projectId,
                                                                      String targetPath, List<EditInput> sortedEdits,
                                                                      StorageManager.ContentScope scope) {
@@ -118,11 +113,6 @@ final class ProposedEdits {
             }
         }
         return new OverlapCheck(true, null);
-    }
-
-    static boolean matchesLiveContent(StorageManager storageManager, String projectId, EditInput edit,
-                                      StorageManager.ContentScope scope) {
-        return liveMatchDetail(storageManager, projectId, edit, scope).matches();
     }
 
     static CodeViewRangeMatcher.MatchResult liveMatchDetail(StorageManager storageManager, String projectId,

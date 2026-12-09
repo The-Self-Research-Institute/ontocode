@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
           cache: maven
       - uses: actions/setup-node@v4
         with:
@@ -48,6 +48,7 @@ jobs:
             ontology-reasoner-worker/target/*-exec.jar \
             ontology-data-migrator/target/*-exec.jar \
             ontology-gateway/target/gateway-1.0.0.jar \
+            ontology-swrl/target/ontology-swrl-1.0.0.jar \
             ontology-desktop/target/ontology-desktop-1.0.0.jar \
             --report licence-report.json
       - uses: actions/upload-artifact@v4

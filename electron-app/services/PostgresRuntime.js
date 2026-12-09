@@ -72,11 +72,15 @@ function runWithInput(bin, args, input, { timeoutMs = 120000, env = process.env 
     });
 }
 
+function sandboxArgs(mas = process.mas) {
+    return mas ? ['-c', 'dynamic_shared_memory_type=mmap'] : [];
+}
+
 async function runSql(root, dataDir, sql, { timeoutMs = 60000, database = 'postgres' } = {}) {
     const lines = Array.isArray(sql) ? sql : [sql];
     const input = lines.map((l) => l.replace(/\s*\n\s*/g, ' ')).join('\n') + '\n';
     const result = await runWithInput(binPath(root, 'postgres'),
-        ['--single', '-D', dataDir, '-c', 'log_min_messages=error', database], input, { timeoutMs });
+        ['--single', '-D', dataDir, '-c', 'log_min_messages=error', ...sandboxArgs(), database], input, { timeoutMs });
     return result;
 }
 
@@ -215,6 +219,7 @@ function serverArgs(dataDir, port, sharedBuffers) {
         '-c', 'max_connections=60',
         '-c', 'log_min_messages=fatal',
         '-c', 'log_line_prefix=%m ',
+        ...sandboxArgs(),
     ];
 }
 
@@ -286,6 +291,7 @@ module.exports = {
     EMPTY_CLUSTER_DIRS,
     applyPassword,
     serverArgs,
+    sandboxArgs,
     probe,
     waitUntilAccepting,
     jdbcUrl,

@@ -138,7 +138,7 @@ exit /b 0
 :step_swrl
 echo [swrl] Building swrl.jar...
 cd /d "%SCRIPT_DIR%"
-call mvn package -pl ontology-swrl -DskipTests -q
+call mvn package -pl "shared/swrlapi-clean,ontology-swrl" -DskipTests -q
 if errorlevel 1 ( echo FAILED & exit /b 1 )
 set "SRC=%SCRIPT_DIR%\ontology-swrl\target\ontology-swrl-%SWRL_VERSION%.jar"
 if not exist "!SRC!" ( echo ERROR: JAR not found & exit /b 1 )

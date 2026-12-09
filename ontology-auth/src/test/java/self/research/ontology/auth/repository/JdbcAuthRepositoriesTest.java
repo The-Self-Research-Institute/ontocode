@@ -323,7 +323,6 @@ class JdbcAuthRepositoriesTest {
 
         workspace("w-other", "u3");
 
-        assertEquals(3, workspaces.findAllUserWorkspaces("u1").size());
         List<Workspace> active = workspaces.findAllActiveUserWorkspaces("u1");
         assertEquals(2, active.size());
         assertEquals(1, workspaces.findDeletedUserWorkspaces("u1").size());
@@ -461,7 +460,6 @@ class JdbcAuthRepositoriesTest {
         assertEquals(2, projects.findByOwnerId("u1").size());
         assertEquals(1, projects.findByOwnerIdAndStatus("u1", "ARCHIVED").size());
         assertEquals(1, projects.findByMembers_UserId("u1").size());
-        assertTrue(projects.findActiveByProjectId("p3").isEmpty());
         assertTrue(projects.findByProjectId("p3").isPresent());
         assertEquals(1, projects.findAllByIsDeletedTrueAndDeletedAtBefore(now().minusDays(30)).size());
     }
@@ -720,9 +718,9 @@ class JdbcAuthRepositoriesTest {
             downloads.save(e);
         }
 
-        assertEquals(2, downloads.countByPlatformAndEventType("windows-x64", "download"));
-        assertEquals(1, downloads.countByPlatformAndEventType("windows-x64", "page_view"));
-        assertEquals(0, downloads.countByPlatformAndEventType("linux-x64", "download"));
+        assertEquals(2, jdbc.queryForObject("select count(*) from desktop_download_event where platform = ? and event_type = ?", Integer.class, "windows-x64", "download"));
+        assertEquals(1, jdbc.queryForObject("select count(*) from desktop_download_event where platform = ? and event_type = ?", Integer.class, "windows-x64", "page_view"));
+        assertEquals(0, jdbc.queryForObject("select count(*) from desktop_download_event where platform = ? and event_type = ?", Integer.class, "linux-x64", "download"));
     }
 
     @Test

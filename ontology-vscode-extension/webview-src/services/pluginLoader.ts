@@ -1,4 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { localStorage, sessionStorage } from "../utils/appStorage";
+import { isScopedDemo } from "../config/demoPrefix";
+import { demoBuiltinIds, loadDemoBuiltin } from "./demoBuiltinPlugins";
+import React from 'react';
 import apiClient from './apiClient';
 import { getApiBaseUrl } from '../config/deploymentConfig';
 import { isDesktop } from '../utils/desktop';
@@ -87,6 +90,15 @@ class PluginLoaderService {
 
   /** Desktop / first run: register built-in plugins locally without a marketplace call. */
   ensureDefaultBuiltInPlugins(): void {
+    if (isScopedDemo()) {
+      for (const id of demoBuiltinIds) {
+        if (!this.installedPlugins.has(id)) this.installedPlugins.set(id, {
+          id, manifest: this.defaultBuiltinManifest(id), component: null, loaded: false,
+        });
+      }
+      this.notifyListeners();
+      return;
+    }
     let added = false;
     for (const pluginId of BUILTIN_PLUGIN_IDS) {
       if (!this.installedPlugins.has(pluginId)) {
@@ -122,6 +134,7 @@ class PluginLoaderService {
    * @param version optional specific version to install (for rollback / pinned install)
    */
   async installPlugin(pluginId: string, version?: string): Promise<void> {
+    if (isScopedDemo()) throw new Error('Dynamic plugins are unavailable in the playground');
     try {
       // Check if this is a built-in plugin (already registered in pluginManager)
       // Built-in plugins don't have .vsix files - they're compiled into the extension
@@ -295,6 +308,17 @@ class PluginLoaderService {
    * This would typically use dynamic import() in production
    */
   async loadPlugin(pluginId: string): Promise<React.ComponentType<any> | null> {
+    if (isScopedDemo()) {
+      if (!demoBuiltinIds.includes(pluginId)) return null;
+      const plugin = this.installedPlugins.get(pluginId);
+      if (!plugin) return null;
+      if (!plugin.component) {
+        plugin.component = await loadDemoBuiltin(pluginId, getPluginApiBaseUrl(), localStorage, sessionStorage);
+        plugin.loaded = true;
+        this.notifyListeners();
+      }
+      return plugin.component;
+    }
     const plugin = this.installedPlugins.get(pluginId);
     if (!plugin) {
       console.error(`[PluginLoader] Plugin not found: ${pluginId}`);
@@ -426,6 +450,7 @@ class PluginLoaderService {
    * Load installed plugins from localStorage
    */
   loadFromStorage(): void {
+    if (isScopedDemo()) return;
     try {
       const stored = localStorage.getItem('ontocode_installed_plugins');
       if (stored) {
@@ -568,47 +593,3 @@ class PluginLoaderService {
 
 // Singleton instance
 export const pluginLoader = new PluginLoaderService();
-
-/**
- * React Hook for using plugins
- */
-export function usePluginLoader() {
-  const [installedPlugins, setInstalledPlugins] = useState<InstalledPlugin[]>([]);
-
-  useEffect(() => {
-    // Load from storage on mount
-    pluginLoader.loadFromStorage();
-    setInstalledPlugins(pluginLoader.getInstalledPlugins());
-
-    // Subscribe to changes
-    const unsubscribe = pluginLoader.subscribe(() => {
-      setInstalledPlugins(pluginLoader.getInstalledPlugins());
-    });
-
-    return unsubscribe;
-  }, []);
-
-  const installPlugin = useCallback(async (pluginId: string) => {
-    await pluginLoader.installPlugin(pluginId);
-  }, []);
-
-  const uninstallPlugin = useCallback(async (pluginId: string) => {
-    await pluginLoader.uninstallPlugin(pluginId);
-  }, []);
-
-  const loadPlugin = useCallback(async (pluginId: string) => {
-    return await pluginLoader.loadPlugin(pluginId);
-  }, []);
-
-  const isInstalled = useCallback((pluginId: string) => {
-    return pluginLoader.isPluginInstalled(pluginId);
-  }, []);
-
-  return {
-    installedPlugins,
-    installPlugin,
-    uninstallPlugin,
-    loadPlugin,
-    isInstalled
-  };
-}

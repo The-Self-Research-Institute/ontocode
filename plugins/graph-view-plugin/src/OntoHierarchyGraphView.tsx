@@ -15,6 +15,7 @@ import React, {
   useState
 } from 'react';
 import { Network } from 'vis-network';
+import { localStorage, graphApiBaseUrl } from './utils/hostStorage';
 import type { Options, Data, Node, Edge } from 'vis-network';
 import {
   ZoomIn,
@@ -151,7 +152,7 @@ export const OntoHierarchyGraphView: React.FC<OntoHierarchyGraphViewProps> = ({
     setLoading(true);
     setErrorMsg(null);
     try {
-      const baseUrl = (window as unknown as { API_BASE_URL?: string }).API_BASE_URL ?? '';
+      const baseUrl = graphApiBaseUrl((window as unknown as { API_BASE_URL?: string }).API_BASE_URL ?? '');
       const url = `${baseUrl}/api/ontology/${projectId}/graph`;
       const token = typeof localStorage !== 'undefined' ? localStorage.getItem('authToken') : null;
       const response = await fetch(url, {

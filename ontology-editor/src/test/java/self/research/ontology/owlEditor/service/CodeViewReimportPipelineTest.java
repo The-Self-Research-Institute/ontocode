@@ -124,7 +124,8 @@ class CodeViewReimportPipelineTest {
                         anyLong(), any(ImportOptions.class), isNull(), isNull(), eq(false), eq("u1"));
 
         try (MockedStatic<OWLFormatConverter> mocked = mockStatic(OWLFormatConverter.class)) {
-            mocked.when(() -> OWLFormatConverter.sanitizeFileOnDisk(any(Path.class))).thenAnswer(inv -> null);
+            mocked.when(() -> OWLFormatConverter.sanitizeFileOnDisk(any(Path.class), eq(false), eq(RDFFormat.RDFXML)))
+                    .thenAnswer(inv -> null);
             mocked.when(() -> OWLFormatConverter.convertToRDFXML(any(Path.class))).thenReturn(retryConverted);
 
             ReimportResult result = pipeline.reimport(new ReimportRequest(
@@ -159,7 +160,7 @@ class CodeViewReimportPipelineTest {
             pipeline.reimport(new ReimportRequest("proj-1", "turtle", contentFile,
                     false, "u1", "User", null, null, true));
 
-            mocked.verify(() -> OWLFormatConverter.sanitizeFileOnDisk(any(Path.class)), never());
+            mocked.verify(() -> OWLFormatConverter.sanitizeFileOnDisk(any(Path.class), anyBoolean(), any()), never());
         }
     }
 
@@ -171,7 +172,7 @@ class CodeViewReimportPipelineTest {
             pipeline.reimport(new ReimportRequest("proj-1", "turtle", contentFile,
                     false, "u1", "User", null, null, false));
 
-            mocked.verify(() -> OWLFormatConverter.sanitizeFileOnDisk(any(Path.class)));
+            mocked.verify(() -> OWLFormatConverter.sanitizeFileOnDisk(any(Path.class), eq(false), eq(RDFFormat.TURTLE)));
         }
     }
 

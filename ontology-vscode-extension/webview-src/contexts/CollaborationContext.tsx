@@ -1,3 +1,4 @@
+import { localStorage } from "../utils/appStorage";
 import React, { createContext, useState, useEffect, useCallback, useMemo, useRef, ReactNode } from "react";
 import { Client, StompSubscription } from "@stomp/stompjs";
 import { getBaseUrl } from "../services/apiClient";
@@ -5,13 +6,8 @@ import { getAuthHeaders } from "../utils/authenticatedFetch";
 import { useAuth } from "../custom-hook/useAuth";
 import { useCollabSocket } from "../hooks/useCollabSocket";
 import { subscribeGlobalTopics } from "../utils/collabGlobalTopics";
-import {
-  REASONING_TOPIC_PREFIX,
-  attachReasoningSocket,
-  detachReasoningSocket,
-  installReasoningJobWindowBridge,
-  markReasoningDestinationForbidden,
-} from "../services/reasoningJobTopic";
+import { installReasoningJobWindowBridge, markReasoningDestinationForbidden } from "../services/reasoningJobTopic";
+import { attachLiveJobTopics, detachLiveJobTopics } from "../services/liveJobTopics";
 import { isDesktop, getDesktopLicense, DESKTOP_LICENSE_UPDATED_EVENT } from "../utils/desktop";
 import {
   OP_BATCH_MS,
@@ -22,7 +18,6 @@ import {
   summarizeRemoteOps,
 } from "../utils/collabSocketPolicy";
 import { isTrustedMessage } from '../utils/trustedMessage';
-import { readingTimeMs } from "../services/notificationService";
 
 export interface ActiveUser {
   userId: string;
@@ -140,16 +135,7 @@ export const CollaborationProvider: React.FC<{ children: ReactNode }> = ({ child
         forbiddenDest,
         onForbidden: markReasoningDestinationForbidden,
       });
-      attachReasoningSocket((jobId, onMessage) => {
-        const sub = client.subscribe(`${REASONING_TOPIC_PREFIX}${jobId}`, (msg) => {
-          try {
-            onMessage(JSON.parse(msg.body));
-          } catch (e) {
-            console.error("[CollaborationContext] Reasoning job parse error:", e);
-          }
-        });
-        return () => sub.unsubscribe();
-      });
+      attachLiveJobTopics(client);
       if (currentProjectRef.current) {
         joinRef.current(client, currentProjectRef.current);
       }
@@ -158,7 +144,7 @@ export const CollaborationProvider: React.FC<{ children: ReactNode }> = ({ child
       }
     },
     onClosing: (client) => {
-      detachReasoningSocket();
+      detachLiveJobTopics();
       const projectId = currentProjectRef.current;
       if (projectId && client.connected) {
         publishPresence(client, projectId, "USER_LEFT");
@@ -167,7 +153,7 @@ export const CollaborationProvider: React.FC<{ children: ReactNode }> = ({ child
       subscriptionsRef.current.clear();
     },
     onDown: () => {
-      detachReasoningSocket();
+      detachLiveJobTopics();
       setState((prev) => (prev.connected ? { ...prev, connected: false } : prev));
     },
     onGiveUp: () => {
@@ -556,10 +542,6 @@ export const CollaborationProvider: React.FC<{ children: ReactNode }> = ({ child
         notifications: capNotifications([...prev.notifications, { ...notification, id, userColor }]),
       };
     });
-
-    setTimeout(() => {
-      removeNotification(id);
-    }, notification.durationMs ?? readingTimeMs(notification.message, notification.type));
   }, []);
 
   addNotificationRef.current = addNotification;

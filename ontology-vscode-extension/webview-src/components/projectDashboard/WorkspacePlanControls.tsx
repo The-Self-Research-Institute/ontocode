@@ -2,9 +2,11 @@ import React from "react";
 import { Crown, Shield, Sparkles, Zap } from "lucide-react";
 import { isDesktop } from "../../utils/desktop";
 import type { SubscriptionInfo } from "../../utils/projectDashboardTypes";
+import { planPillText, type WorkspaceBilling } from "../../utils/workspacePlanBadge";
 
 interface WorkspacePlanControlsProps {
   subscription: SubscriptionInfo;
+  billing?: WorkspaceBilling | null;
   isWorkspaceOwner: boolean;
   onShowPlanDetails: () => void;
   onOpenSubscriptionPlans?: () => void;
@@ -12,10 +14,14 @@ interface WorkspacePlanControlsProps {
 
 const WorkspacePlanControls: React.FC<WorkspacePlanControlsProps> = ({
   subscription,
+  billing,
   isWorkspaceOwner,
   onShowPlanDetails,
   onOpenSubscriptionPlans,
-}) => (
+}) => {
+  const planText = planPillText(subscription.plan, billing);
+  const endedNote = planText !== subscription.plan.toUpperCase() ? " - Free limits apply until it is renewed" : "";
+  return (
   <>
     {!isDesktop() && (isWorkspaceOwner ? (
       <button
@@ -26,7 +32,7 @@ const WorkspacePlanControls: React.FC<WorkspacePlanControlsProps> = ({
               ? "bg-gradient-to-r from-purple-500 to-blue-500 text-white hover:from-purple-600 hover:to-blue-600"
               : "bg-gray-100 text-gray-700 hover:bg-gray-200"
           }`}
-        title={`Workspace Plan: ${subscription.plan.toUpperCase()} - Click for current plan details`}
+        title={`Workspace Plan: ${planText}${endedNote} - Click for current plan details`}
       >
         {subscription.isEnterprise ? (
           <Crown size={14} />
@@ -35,15 +41,15 @@ const WorkspacePlanControls: React.FC<WorkspacePlanControlsProps> = ({
         ) : (
           <Sparkles size={14} />
         )}
-        {subscription.plan.toUpperCase()}
+        {planText}
       </button>
     ) : (
       <span
-        className="h-8 inline-flex items-center justify-center gap-1.5 px-3 text-[11px] font-semibold rounded-full border border-slate-600/70 bg-slate-800/70 text-slate-300"
-        title={`Workspace Plan: ${subscription.plan.toUpperCase()}`}
+        className="h-7 shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 px-2.5 text-[11px] font-semibold rounded-full border border-slate-600/70 bg-slate-800/70 text-slate-300"
+        title={`Workspace Plan: ${planText}${endedNote}`}
       >
         <Shield size={12} className="text-slate-400" />
-        Plan: {subscription.plan.toUpperCase()}
+        Plan: {planText}
       </span>
     ))}
     {!isDesktop() && isWorkspaceOwner && onOpenSubscriptionPlans && !subscription.isEnterprise && (
@@ -57,6 +63,7 @@ const WorkspacePlanControls: React.FC<WorkspacePlanControlsProps> = ({
       </button>
     )}
   </>
-);
+  );
+};
 
 export default WorkspacePlanControls;

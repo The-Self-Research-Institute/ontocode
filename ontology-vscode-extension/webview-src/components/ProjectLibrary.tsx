@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import apiClient from "../services/apiClient";
 import { formatQueueWait, sanitizeImportMessage } from "../utils/importStatusText";
-import { FILE_UPLOAD_GUIDANCE, fileImportEtaHint, formatFileSize } from "../utils/fileSizeHints";
+import { formatFileSize } from "../utils/fileSizeHints";
 import { useAuth } from "../custom-hook/useAuth";
 import { isDesktop } from "../utils/desktop";
 import { isAppOnline } from "../utils/connectivity";
@@ -33,6 +33,10 @@ import { openFeedbackPage } from "../utils/feedback";
 import { PromptDialog } from "./dashboard-parts/DashboardDialogs";
 import InlineRenameInput from "./InlineRenameInput";
 import { isTrustedMessage } from '../utils/trustedMessage';
+import { markHealthImportCompleted } from "../utils/healthImportMarker";
+import { useLibraryHealthSummaries } from "../hooks/useLibraryHealthSummaries";
+import LibraryHealthBadge from "./healthReport/LibraryHealthBadge";
+import LibraryHealthCheckAll from "./healthReport/LibraryHealthCheckAll";
 
 interface ProjectLibraryProps {
   projectId: string;
@@ -151,6 +155,7 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
 }) => {
   const isMountedRef = useRef(true);
   const [files, setFiles] = useState<FileItem[]>([]);
+  const healthSummaries = useLibraryHealthSummaries(files.map((file) => `${projectId}--${file.id}`));
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
@@ -278,6 +283,7 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
         if (status === "COMPLETED") {
           clearInterval(importPollingRefs.current[file.id]);
           delete importPollingRefs.current[file.id];
+          markHealthImportCompleted(ontologyProjectId);
           const doneMsg = graphSize && graphSize > 0
             ? `${formatTriples(graphSize)} — ready to browse`
             : "Ready to browse";
@@ -500,20 +506,10 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
 
       // Refetch files when import completes or file is ready
       if (message.type === "fileReady" || message.type === "importStatusUpdate") {
-        console.log(
-          "[ProjectLibrary] 📋 Received import completion message:",
-          "projectId:",
-          message.projectId,
-          "uploadedFileId:",
-          message.uploadedFileId,
-          "uploadedFileName:",
-          message.uploadedFileName,
-        );
 
         // Check if the message is for this project
         if (message.projectId === projectId || message.status?.status === "COMPLETED") {
           console.log("[ProjectLibrary] 📋 Refetching files after import completion");
-          console.log("[ProjectLibrary] 📋 Current files count before refresh:", files.length);
 
           // Retry mechanism to ensure newly uploaded file appears in list
           const fetchWithRetry = async (retries = 3, delay = 1000) => {
@@ -603,7 +599,6 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
 
       // Handle both response.data and response.data.files structures
       const fileList = response?.files || response?.data || [];
-      console.log("[ProjectLibrary] Parsed file list:", fileList);
 
       if (response?.userProjectRole) {
         setUserProjectRole(response.userProjectRole);
@@ -776,13 +771,6 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
     if (!validExtensions.includes(fileExtension)) {
       showToast("Invalid file type. Only .owl, .rdf, .ttl, .n3, .nt, .jsonld, .zip files are allowed", "error");
       return;
-    }
-
-    if (file.size > 50 * 1024 * 1024) {
-      showToast(
-        `${formatFileSize(file.size)} file — ${fileImportEtaHint(file.size, isDesktop())}`,
-        "success",
-      );
     }
 
     // Check if file already exists in project
@@ -1094,12 +1082,12 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
                 </label>
               </div>
               <p className="text-xs text-gray-500 max-w-xl text-left sm:text-right w-full sm:w-auto">
-                {FILE_UPLOAD_GUIDANCE}
+                Import time varies by file. Check the file list for progress.
               </p>
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 sm:gap-4">
             <div className="flex-1 relative">
               <Search size={18} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
               <input
@@ -1111,6 +1099,7 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
               />
             </div>
 
+            <LibraryHealthCheckAll projectId={projectId} userId={user?.userId ?? ""} fileIds={files.map((file) => file.id)} />
             <div className="flex items-center gap-2 border border-gray-300 rounded-lg p-1 flex-shrink-0">
               <button
                 onClick={() => setViewMode("grid")}
@@ -1385,6 +1374,7 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
                     </span>
                   </div>
 
+                  <LibraryHealthBadge summary={healthSummaries[`${projectId}--${file.id}`]} onOpen={() => onFileSelect(file.id, file.name)} />
                   {isImportDone ? (
                     <button
                       data-testid="import-open-btn"

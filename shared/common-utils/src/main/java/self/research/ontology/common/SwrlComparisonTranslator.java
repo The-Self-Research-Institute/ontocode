@@ -49,10 +49,6 @@ public final class SwrlComparisonTranslator {
     private SwrlComparisonTranslator() {
     }
 
-    public static boolean isComparison(IRI builtIn) {
-        return operation(builtIn).isPresent();
-    }
-
     public static Optional<OWLAxiom> translate(SWRLRule rule, OWLDataFactory df) {
         List<SWRLAtom> head = rule.head().toList();
         if (head.size() != 1 || !(head.get(0) instanceof SWRLClassAtom headAtom)) {

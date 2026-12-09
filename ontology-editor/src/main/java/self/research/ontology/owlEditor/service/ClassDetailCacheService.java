@@ -7,6 +7,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import self.research.ontology.owlEditor.document.ClassDetailDocument;
 import self.research.ontology.owlEditor.repository.ClassDetailRepository;
+import self.research.ontology.owlEditor.util.AnnotationValueCollector;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -102,6 +103,7 @@ public class ClassDetailCacheService {
 
             Map<String, Map<String, List<String>>> byClass = new LinkedHashMap<>();
             Map<String, String> classLabels = new LinkedHashMap<>();
+            Map<String, List<Map<String, String>>> literalsByClass = new LinkedHashMap<>();
 
             try (TupleQueryResult rs = datasetService.execSelect(projectId, q)) {
                 while (rs.hasNext()) {
@@ -120,6 +122,7 @@ public class ClassDetailCacheService {
                     byClass.computeIfAbsent(cls, k -> new LinkedHashMap<>())
                            .computeIfAbsent(prop, k -> new ArrayList<>())
                            .add(value);
+                    AnnotationValueCollector.addLiteral(literalsByClass.computeIfAbsent(cls, k -> new ArrayList<>()), prop, valueVal);
 
                     if (prop.equals("http://www.w3.org/2000/01/rdf-schema#label")
                             && !classLabels.containsKey(cls)) {
@@ -150,6 +153,8 @@ public class ClassDetailCacheService {
                 partialDetails.put("id", cls);
                 partialDetails.put("label", label);
                 partialDetails.put("annotations", flatAnnotations);
+                partialDetails.put("annotationLiterals", literalsByClass.getOrDefault(cls, List.of()).stream()
+                        .distinct().toList());
 
                 docs.add(new ClassDetailDocument(projectId, cls, partialDetails, true));
             }
@@ -167,10 +172,16 @@ public class ClassDetailCacheService {
     @SuppressWarnings("unchecked")
     private Map<String, Object> extractAnnotations(String classIri, Map<String, Object> details) {
         if (details == null) return Map.of("id", classIri, "label", "", "annotations", Map.of());
-        return Map.of(
-            "id",          details.getOrDefault("id", classIri),
-            "label",       details.getOrDefault("label", ""),
-            "annotations", details.getOrDefault("annotations", Map.of())
-        );
+        Map<String, Object> answer = new LinkedHashMap<>();
+        answer.put("id", details.getOrDefault("id", classIri));
+        answer.put("label", details.getOrDefault("label", ""));
+        answer.put("annotations", details.getOrDefault("annotations", Map.of()));
+        Object literals = details.get("annotationLiterals");
+        if (literals instanceof List<?> literalList) {
+            answer.put("annotationLiterals", literalList.stream().distinct().toList());
+        } else if (literals != null) {
+            answer.put("annotationLiterals", literals);
+        }
+        return answer;
     }
 }

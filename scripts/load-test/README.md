@@ -119,9 +119,8 @@ Env vars (all optional):
 This needs Fuseki reachable in addition to MongoDB (unlike the plain session-creation
 test) — `propose`/`apply` both read and write real document content via
 `StorageManager`/`SparqlDatasetService`, which is backed by the Fuseki dataset configured by
-`FUSEKI_QUERY_ENDPOINT`/`FUSEKI_UPDATE_ENDPOINT`/`FUSEKI_GSP_ENDPOINT`. See
-`scripts/windows/start-hybrid.ps1` for the full local stack (Docker Mongo + Fuseki, Maven
-services), or start Fuseki standalone against a local TDB2 location:
+`FUSEKI_QUERY_ENDPOINT`/`FUSEKI_UPDATE_ENDPOINT`/`FUSEKI_GSP_ENDPOINT`. Start Fuseki
+standalone against a local TDB2 location:
 
 ```
 java -jar fuseki-docker/fuseki-server.jar --port 3030 --update --tdb2 --loc=./databases/ontocode /ontocode

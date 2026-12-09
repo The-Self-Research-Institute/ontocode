@@ -11,16 +11,20 @@ on:
         description: Which GitHub machine builds the Apple silicon app (switch if one is queued for a long time)
         type: choice
         options: [macos-14, macos-15, macos-latest]
-        default: macos-14
+        default: macos-15
       notarize:
         description: Send the app to Apple for notarization (slower, run after signing works)
         type: boolean
         default: false
       target:
-        description: What to build (mas-dev is a sandboxed test app for the Mac App Store feasibility check)
+        description: What to build (mas-dev is a sandboxed test app, mas is the signed App Store installer for TestFlight, Apple silicon only for now)
         type: choice
-        options: [dmg, mas-dev]
+        options: [dmg, mas-dev, mas]
         default: dmg
+      upload:
+        description: With target mas, check the installer with Apple and upload it to App Store Connect for TestFlight
+        type: boolean
+        default: false
 concurrency:
   group: macos-desktop-${{ github.ref }}
   cancel-in-progress: true
@@ -38,15 +42,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        id: j21
-        with: { distribution: temurin, java-version: "21", cache: maven }
-      - uses: actions/setup-java@v4
-        id: j17
-        with: { distribution: temurin, java-version: "17" }
-      - run: |
-          echo "JAVA_HOME_21=${{ steps.j21.outputs.path }}" >> "$GITHUB_ENV"
-          echo "JAVA_HOME_17=${{ steps.j17.outputs.path }}" >> "$GITHUB_ENV"
-          echo "JAVA17_HOME=${{ steps.j17.outputs.path }}" >> "$GITHUB_ENV"
+        id: j25
+        with: { distribution: temurin, java-version: "25", cache: maven }
+      - run: echo "JAVA_HOME_25=${{ steps.j25.outputs.path }}" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -58,11 +56,11 @@ jobs:
             plugins/*/package-lock.json
       - name: Build backend jars
         run: |
-          JAVA_HOME="${{ steps.j17.outputs.path }}" mvn -q -N install -DskipTests
-          JAVA_HOME="${{ steps.j17.outputs.path }}" mvn -q clean install -pl shared/common-models,shared/common-utils,shared/common-db -DskipTests -Djava.version=17 -Dmaven.compiler.source=17 -Dmaven.compiler.target=17 -Dmaven.compiler.release=17
-          JAVA_HOME="${{ steps.j17.outputs.path }}" mvn -q clean package -pl ontology-swrl -DskipTests -Djava.version=17 -Dmaven.compiler.source=17 -Dmaven.compiler.target=17 -Dmaven.compiler.release=17
-          JAVA_HOME="${{ steps.j21.outputs.path }}" mvn -q -pl ontology-editor,ontology-auth,ontology-plugin-service -am clean install -DskipTests -Dgit.commit="$GITHUB_SHA"
-          (cd ontology-desktop && JAVA_HOME="${{ steps.j21.outputs.path }}" mvn -q clean package -DskipTests -Dgit.commit="$GITHUB_SHA")
+          JAVA_HOME="${{ steps.j25.outputs.path }}" mvn -q -N install -DskipTests
+          JAVA_HOME="${{ steps.j25.outputs.path }}" mvn -q clean install -pl shared/common-models,shared/common-utils,shared/common-db,shared/swrlapi-clean -DskipTests
+          JAVA_HOME="${{ steps.j25.outputs.path }}" mvn -q clean package -pl ontology-swrl -DskipTests
+          JAVA_HOME="${{ steps.j25.outputs.path }}" mvn -q -pl ontology-editor,ontology-auth,ontology-plugin-service -am clean install -DskipTests -Dgit.commit="$GITHUB_SHA"
+          (cd ontology-desktop && JAVA_HOME="${{ steps.j25.outputs.path }}" mvn -q clean package -DskipTests -Dgit.commit="$GITHUB_SHA")
       - name: Install web dependencies
         run: |
           for d in electron-app ontology-vscode-extension ontology-vscode-extension/webview-src plugins/*; do
@@ -93,21 +91,51 @@ jobs:
           MAS_CSC_LINK: ${{ secrets.MAS_CSC_LINK }}
           MAS_CSC_KEY_PASSWORD: ${{ secrets.MAS_CSC_KEY_PASSWORD }}
           MAS_PROVISIONING_PROFILE: ${{ secrets.MAS_PROVISIONING_PROFILE }}
+          MAS_DIST_CSC_LINK: ${{ secrets.MAS_DIST_CSC_LINK }}
+          MAS_DIST_CSC_KEY_PASSWORD: ${{ secrets.MAS_DIST_CSC_KEY_PASSWORD }}
+          MAS_INSTALLER_CSC_LINK: ${{ secrets.MAS_INSTALLER_CSC_LINK }}
+          MAS_INSTALLER_CSC_KEY_PASSWORD: ${{ secrets.MAS_INSTALLER_CSC_KEY_PASSWORD }}
+          MAS_DIST_PROVISIONING_PROFILE: ${{ secrets.MAS_DIST_PROVISIONING_PROFILE }}
         run: |
           set -eo pipefail
           script=dist:mac
           targets=dmg
-          if [ "$TARGET" = "mas-dev" ]; then
-            if [ -z "$MAS_CSC_LINK" ] || [ -z "$MAS_CSC_KEY_PASSWORD" ] || [ -z "$MAS_PROVISIONING_PROFILE" ]; then
-              echo "Add the MAS_CSC_LINK, MAS_CSC_KEY_PASSWORD and MAS_PROVISIONING_PROFILE secrets before building the sandbox test app"
+          if [ "$TARGET" = "mas-dev" ] || [ "$TARGET" = "mas" ]; then
+            if [ "$TARGET" = "mas" ]; then
+              if [ "${{ matrix.arch }}" != "arm64" ]; then
+                echo "The App Store build is Apple silicon only for now: run it with arch arm64"
+                exit 1
+              fi
+              if [ -z "$MAS_DIST_CSC_LINK" ] || [ -z "$MAS_DIST_CSC_KEY_PASSWORD" ] || [ -z "$MAS_INSTALLER_CSC_LINK" ] || [ -z "$MAS_INSTALLER_CSC_KEY_PASSWORD" ] || [ -z "$MAS_DIST_PROVISIONING_PROFILE" ]; then
+                echo "Add the MAS_DIST_CSC_LINK, MAS_DIST_CSC_KEY_PASSWORD, MAS_INSTALLER_CSC_LINK, MAS_INSTALLER_CSC_KEY_PASSWORD and MAS_DIST_PROVISIONING_PROFILE secrets before building the App Store installer"
+                exit 1
+              fi
+              echo "Building the App Store installer, build number $GITHUB_RUN_NUMBER"
+              link="$MAS_DIST_CSC_LINK" pass="$MAS_DIST_CSC_KEY_PASSWORD" profile="$MAS_DIST_PROVISIONING_PROFILE"
+              export CSC_INSTALLER_LINK="$MAS_INSTALLER_CSC_LINK" CSC_INSTALLER_KEY_PASSWORD="$MAS_INSTALLER_CSC_KEY_PASSWORD"
+              script=dist:mac:mas
+              args="-c.buildVersion=$GITHUB_RUN_NUMBER"
+            else
+              if [ -z "$MAS_CSC_LINK" ] || [ -z "$MAS_CSC_KEY_PASSWORD" ] || [ -z "$MAS_PROVISIONING_PROFILE" ]; then
+                echo "Add the MAS_CSC_LINK, MAS_CSC_KEY_PASSWORD and MAS_PROVISIONING_PROFILE secrets before building the sandbox test app"
+                exit 1
+              fi
+              echo "Building the sandboxed Mac App Store test app"
+              link="$MAS_CSC_LINK" pass="$MAS_CSC_KEY_PASSWORD" profile="$MAS_PROVISIONING_PROFILE"
+              script=dist:mac:mas-dev
+              args=""
+            fi
+            if ! [[ "${APPLE_TEAM_ID:-}" =~ ^[A-Z0-9]{10}$ ]]; then
+              echo "Add the APPLE_TEAM_ID secret: the database's locks are named after the team's app group"
               exit 1
             fi
-            echo "Building the sandboxed Mac App Store test app"
-            echo "$MAS_PROVISIONING_PROFILE" | base64 --decode > build-assets/embedded.provisionprofile
-            export CSC_LINK="$MAS_CSC_LINK" CSC_KEY_PASSWORD="$MAS_CSC_KEY_PASSWORD"
-            script=dist:mac:mas-dev
+            echo "$profile" | base64 --decode > build-assets/embedded.provisionprofile
+            plist=build-assets/entitlements.mas.plist
+            /usr/libexec/PlistBuddy -c "Delete :com.apple.security.application-groups" "$plist" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Add :com.apple.security.application-groups array" -c "Add :com.apple.security.application-groups:0 string ${APPLE_TEAM_ID}.ocdb" "$plist"
+            export ONTOCODE_MAS=1
+            export CSC_LINK="$link" CSC_KEY_PASSWORD="$pass"
             targets=""
-            args=""
           elif [ -n "$CSC_LINK" ]; then
             echo "Signing with the Developer ID certificate"
             args="-c.mac.hardenedRuntime=true -c.mac.entitlements=build-assets/entitlements.mac.plist -c.mac.entitlementsInherit=build-assets/entitlements.mac.plist -c.mac.gatekeeperAssess=false"
@@ -162,8 +190,16 @@ jobs:
           fi
           grep -rIq "ontocodeapi.selfresearch.org" "$dist" || { echo "The production API address is missing from the web build"; exit 1; }
           echo "The web build points at the production API"
+      - name: Check every program runs on the oldest macOS the app allows
+        working-directory: electron-app
+        run: |
+          set -eo pipefail
+          app=$(ls -d dist-electron/*/*.app | head -1)
+          minimum=$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$app/Contents/Info.plist")
+          echo "$app says it needs macOS $minimum"
+          bash ../scripts/check-macos-minimum.sh "$minimum" "$app"
       - name: Check the app is signed
-        if: inputs.target != 'mas-dev'
+        if: inputs.target == 'dmg'
         working-directory: electron-app
         run: |
           set -e
@@ -184,6 +220,43 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$app"
           codesign -d --entitlements - "$app" 2>&1 | head -30
           ditto -c -k --keepParent "$app" "dist-electron/OntoCode-Studio-mas-dev-${{ matrix.arch }}.zip"
+      - name: Check the App Store installer
+        if: inputs.target == 'mas'
+        working-directory: electron-app
+        run: |
+          set -eo pipefail
+          pkg=$(find dist-electron -maxdepth 2 -name '*.pkg' | head -1)
+          [ -n "$pkg" ] || { echo "No .pkg was built"; exit 1; }
+          pkgutil --check-signature "$pkg"
+          app=$(ls -d dist-electron/mas-*/*.app | head -1)
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -d --entitlements - "$app" 2>&1 | head -40
+          [ -f "$app/Contents/embedded.provisionprofile" ] || { echo "The provisioning profile is missing from the app"; exit 1; }
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" -c "Print :CFBundleVersion" -c "Print :ITSAppUsesNonExemptEncryption" "$app/Contents/Info.plist"
+          out="dist-electron/OntoCode-Studio-appstore-${{ matrix.arch }}-build$GITHUB_RUN_NUMBER.pkg"
+          cp "$pkg" "$out"
+          echo "PKG=$PWD/$out" >> "$GITHUB_ENV"
+      - name: Upload to App Store Connect for TestFlight
+        if: inputs.target == 'mas' && inputs.upload
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+        run: |
+          set -eo pipefail
+          if [ -z "$APPLE_ID" ] || [ -z "$APPLE_APP_SPECIFIC_PASSWORD" ]; then
+            echo "Add the APPLE_ID and APPLE_APP_SPECIFIC_PASSWORD secrets before uploading"
+            exit 1
+          fi
+          xcrun altool --validate-app -f "$PKG" -t macos -u "$APPLE_ID" -p @env:APPLE_APP_SPECIFIC_PASSWORD
+          xcrun altool --upload-app -f "$PKG" -t macos -u "$APPLE_ID" -p @env:APPLE_APP_SPECIFIC_PASSWORD
+          echo "::notice title=TestFlight::Build $GITHUB_RUN_NUMBER uploaded. It shows in App Store Connect > TestFlight after Apple finishes processing (usually 10 to 30 minutes)."
+      - uses: actions/upload-artifact@v4
+        if: inputs.target == 'mas'
+        with:
+          name: ontocode-macos-appstore-${{ matrix.arch }}
+          path: electron-app/dist-electron/OntoCode-Studio-appstore-*.pkg
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: inputs.target == 'mas-dev'
         with:
@@ -192,7 +265,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - uses: actions/upload-artifact@v4
-        if: inputs.target != 'mas-dev'
+        if: inputs.target == 'dmg'
         with:
           name: ontocode-macos-${{ matrix.arch }}
           path: electron-app/dist-electron/*.dmg

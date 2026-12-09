@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Loader2, Clock, Users, CheckCircle2, AlertCircle, RefreshCw, FolderOpen } from "lucide-react";
 import { formatQueueWait, sanitizeImportMessage } from "../../utils/importStatusText";
-import { loadingTimeHint } from "../../utils/fileSizeHints";
 import { isDesktop } from "../../utils/desktop";
 
 const MODAL_FADE_MS = 220;
@@ -231,21 +230,16 @@ export const LoadingDialog = ({
           </div>
 
           <div
-            className="flex items-center justify-between text-xs"
+            className="flex items-center gap-1 text-xs"
             style={{ color: "var(--color-text-secondary, #64748b)" }}
           >
-            <div className="flex items-center gap-1">
-              <Clock size={11} />
-              <span>
-                Running:{" "}
-                <span className="font-mono font-semibold text-purple-400">
-                  {formatElapsed(elapsedSeconds)}
-                </span>
+            <Clock size={11} />
+            <span>
+              Running:{" "}
+              <span className="font-mono font-semibold text-purple-400">
+                {formatElapsed(elapsedSeconds)}
               </span>
-            </div>
-            {!showQueueInfo && !readyToBrowse && (
-              <span className="text-[10px] opacity-60">{loadingTimeHint(isDesktop())}</span>
-            )}
+            </span>
           </div>
 
           {readyToBrowse && (

@@ -1266,3 +1266,214 @@ textarea.code-editor-textarea {
     transition: none !important;
   }
 }
+
+.health-report {
+  --hr-warn-text: #92400e;
+  --hr-warn-bg: rgba(245, 158, 11, 0.16);
+  --hr-info-text: #1d4ed8;
+  --hr-info-bg: rgba(59, 130, 246, 0.12);
+  --hr-ok-text: #047857;
+  --hr-ok-bg: rgba(16, 185, 129, 0.12);
+  --hr-err-text: #b91c1c;
+  --hr-err-bg: rgba(239, 68, 68, 0.1);
+  --hr-link: #1d4ed8;
+}
+
+.dark .health-report {
+  --hr-warn-text: #fcd34d;
+  --hr-warn-bg: rgba(251, 191, 36, 0.18);
+  --hr-info-text: #93c5fd;
+  --hr-info-bg: rgba(96, 165, 250, 0.14);
+  --hr-ok-text: #6ee7b7;
+  --hr-ok-bg: rgba(16, 185, 129, 0.16);
+  --hr-err-text: #fca5a5;
+  --hr-err-bg: rgba(239, 68, 68, 0.16);
+  --hr-link: #93c5fd;
+}
+
+body.health-docked .dashboard-main,
+body.health-docked .dashboard-subtabs {
+  padding-right: var(--health-panel-width, 420px);
+}
+
+.dashboard-main,
+.dashboard-subtabs {
+  transition: padding-right 180ms cubic-bezier(.2, .75, .25, 1);
+}
+
+body.health-panel-dragging,
+body.health-panel-dragging * {
+  cursor: col-resize;
+  user-select: none;
+}
+
+body.health-panel-dragging .dashboard-main,
+body.health-panel-dragging .dashboard-subtabs {
+  transition: none;
+}
+
+.health-report-panel {
+  background: var(--surface-1);
+  border-color: var(--border);
+  color: var(--text-primary);
+  animation: health-panel-enter 180ms cubic-bezier(.2, .75, .25, 1) both;
+}
+
+.health-report-panel[data-layout="drawer"] {
+  --health-entry-offset: 18px;
+  box-shadow: -10px 0 28px rgb(0 0 0 / 20%);
+}
+
+.health-report-panel[data-layout="full"] {
+  --health-entry-y: 8px;
+  border-left: 0;
+}
+
+.health-report-header {
+  background: var(--surface-1);
+}
+
+.health-report-scroll {
+  container-type: inline-size;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+@container (min-width: 440px) {
+  .health-findings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.health-finding {
+  min-width: 0;
+  background: var(--surface-2, var(--surface-1));
+  border-color: var(--border);
+  transition: border-color 130ms ease;
+}
+
+.health-finding:focus-within {
+  border-color: var(--focus-ring);
+}
+
+.health-report-action {
+  transition: box-shadow 130ms ease;
+}
+
+.health-report-action:hover:enabled {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+@keyframes health-panel-enter {
+  from {
+    opacity: 0;
+    translate: var(--health-entry-offset, 6px) var(--health-entry-y, 0px);
+  }
+  to {
+    opacity: 1;
+    translate: none;
+  }
+}
+
+.health-resize-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -9px;
+  width: 18px;
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 1;
+}
+
+.health-resize-handle::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 6px;
+  width: 6px;
+  height: 28px;
+  border-radius: 4px;
+  background: var(--text-tertiary);
+  transform: translateY(-50%);
+}
+
+.health-resize-handle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 8px;
+  width: 2px;
+  background: transparent;
+  transition: background-color 0.15s;
+}
+
+.health-resize-handle:hover::after,
+.health-resize-handle:focus-visible::after,
+body.health-panel-dragging .health-resize-handle::after {
+  background: var(--accent);
+}
+
+@media (pointer: coarse) {
+  .health-resize-handle {
+    left: -36px;
+    width: 44px;
+  }
+
+  .health-resize-handle::before {
+    left: 33px;
+  }
+
+  .health-resize-handle::after {
+    left: 35px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-main,
+  .dashboard-subtabs,
+  .health-finding,
+  .health-report-action {
+    transition: none;
+  }
+
+  .health-report-panel {
+    animation: none;
+  }
+}
+
+.health-report button:focus-visible,
+.health-report summary:focus-visible,
+.health-report [tabindex="-1"]:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Size the installed SWRL plugin to its editor pane, including embedded lessons. */
+.swrl-workspace { container-type: inline-size; }
+.swrl-workspace header > div,
+.swrl-workspace header > div > div,
+.swrl-workspace header > div > div > div { flex-wrap: wrap; row-gap: .4rem; }
+.swrl-workspace main { min-width: 0; }
+.swrl-workspace main > div:first-child:has(> button) { flex-wrap: wrap; }
+
+@container (max-width: 800px) {
+  .swrl-workspace > div { overflow: auto; }
+  .swrl-workspace header { flex: none; }
+  .swrl-workspace header > div { align-items: flex-start; gap: .5rem; }
+  .swrl-workspace div:has(> aside + main) {
+    display: block;
+    flex: none;
+    overflow: visible;
+  }
+  .swrl-workspace aside:has(+ main) {
+    width: 100% !important;
+    max-height: 18rem;
+    overflow: auto;
+  }
+  .swrl-workspace aside:has(+ main) > [role="separator"] { display: none; }
+  .swrl-workspace aside + main { width: 100%; min-height: 24rem; }
+}

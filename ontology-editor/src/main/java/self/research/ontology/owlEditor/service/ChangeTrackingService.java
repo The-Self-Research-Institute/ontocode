@@ -1,6 +1,5 @@
 package self.research.ontology.owlEditor.service;
 
-import org.semanticweb.owlapi.model.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,91 +46,6 @@ public class ChangeTrackingService {
             change.getUsername(), 
             change.getProjectId());
         return saved;
-    }
-
-    /**
-     * Record addition of a class
-     */
-    public OntologyChange recordAddClass(String projectId, String userId, String username,
-                                        OWLClass owlClass, OWLOntology ontology, String sessionId) {
-        String label = getLabel(owlClass, ontology);
-        
-        OntologyChange change = new OntologyChange.Builder(projectId, userId, username, ChangeType.ADD_CLASS)
-            .changeCategory("CLASS")
-            .entityIRI(owlClass.getIRI().toString())
-            .entityLabel(label)
-            .description("Added class: " + label)
-            .sessionId(sessionId)
-            .build();
-        
-        return recordChange(change);
-    }
-
-    /**
-     * Record removal of a class
-     */
-    public OntologyChange recordRemoveClass(String projectId, String userId, String username,
-                                           OWLClass owlClass, OWLOntology ontology, String sessionId) {
-        String label = getLabel(owlClass, ontology);
-        
-        OntologyChange change = new OntologyChange.Builder(projectId, userId, username, ChangeType.REMOVE_CLASS)
-            .changeCategory("CLASS")
-            .entityIRI(owlClass.getIRI().toString())
-            .entityLabel(label)
-            .description("Removed class: " + label)
-            .sessionId(sessionId)
-            .build();
-        
-        return recordChange(change);
-    }
-
-    /**
-     * Record axiom addition
-     */
-    public OntologyChange recordAddAxiom(String projectId, String userId, String username,
-                                        OWLAxiom axiom, OWLOntology ontology, String sessionId) {
-        OntologyChange change = new OntologyChange.Builder(projectId, userId, username, ChangeType.ADD_AXIOM)
-            .changeCategory(determineCategory(axiom))
-            .axiomAfter(axiom.toString())
-            .description("Added axiom: " + formatAxiom(axiom, ontology))
-            .sessionId(sessionId)
-            .build();
-        
-        return recordChange(change);
-    }
-
-    /**
-     * Record axiom removal
-     */
-    public OntologyChange recordRemoveAxiom(String projectId, String userId, String username,
-                                           OWLAxiom axiom, OWLOntology ontology, String sessionId) {
-        OntologyChange change = new OntologyChange.Builder(projectId, userId, username, ChangeType.REMOVE_AXIOM)
-            .changeCategory(determineCategory(axiom))
-            .axiomBefore(axiom.toString())
-            .description("Removed axiom: " + formatAxiom(axiom, ontology))
-            .sessionId(sessionId)
-            .build();
-        
-        return recordChange(change);
-    }
-
-    /**
-     * Record annotation change
-     */
-    public OntologyChange recordAnnotationChange(String projectId, String userId, String username,
-                                                 IRI entityIRI, String oldValue, String newValue,
-                                                 String annotationType, String sessionId) {
-        OntologyChange change = new OntologyChange.Builder(projectId, userId, username, ChangeType.MODIFY_ANNOTATION)
-            .changeCategory("ANNOTATION")
-            .entityIRI(entityIRI.toString())
-            .oldValue(oldValue)
-            .newValue(newValue)
-            .description("Modified " + annotationType + " annotation")
-            .sessionId(sessionId)
-            .metadata("annotationType", annotationType)
-            .build();
-        
-        return recordChange(change);
     }
 
     /**
@@ -273,44 +187,6 @@ public class ChangeTrackingService {
     }
 
     // Helper methods
-
-    private String getLabel(OWLEntity entity, OWLOntology ontology) {
-        return ontology.getAnnotationAssertionAxioms(entity.getIRI()).stream()
-            .filter(a -> a.getProperty().isLabel())
-            .findFirst()
-            .map(a -> a.getValue().asLiteral().map(OWLLiteral::getLiteral).orElse(""))
-            .orElse(getLocalName(entity.getIRI().toString()));
-    }
-
-    private String getLocalName(String iri) {
-        int hashIndex = iri.lastIndexOf('#');
-        int slashIndex = iri.lastIndexOf('/');
-        int splitIndex = Math.max(hashIndex, slashIndex);
-        return splitIndex >= 0 && splitIndex < iri.length() - 1
-            ? iri.substring(splitIndex + 1)
-            : iri;
-    }
-
-    private String formatAxiom(OWLAxiom axiom, OWLOntology ontology) {
-        String axiomString = axiom.toString();
-        // Simplify for readability
-        for (OWLEntity entity : axiom.getSignature()) {
-            String label = getLabel(entity, ontology);
-            if (!label.isEmpty()) {
-                axiomString = axiomString.replace(entity.getIRI().toString(), label);
-            }
-        }
-        return axiomString;
-    }
-
-    private String determineCategory(OWLAxiom axiom) {
-        if (axiom instanceof OWLClassAxiom) return "CLASS";
-        if (axiom instanceof OWLObjectPropertyAxiom) return "OBJECT_PROPERTY";
-        if (axiom instanceof OWLDataPropertyAxiom) return "DATA_PROPERTY";
-        if (axiom instanceof OWLIndividualAxiom) return "INDIVIDUAL";
-        if (axiom instanceof OWLAnnotationAxiom) return "ANNOTATION";
-        return "AXIOM";
-    }
 
     private Map<String, Object> changeToMap(OntologyChange change) {
         Map<String, Object> map = new HashMap<>();

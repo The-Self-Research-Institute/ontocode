@@ -1,4 +1,5 @@
 import { RouteState } from '../hooks/useRouter';
+import { appPath, stripAppPrefix } from './demoPrefix';
 
 export interface RouteConfig {
     path: string;
@@ -76,7 +77,7 @@ export const generateUrlPath = (state: RouteState): string => {
         : window.location.origin;
 
     const withRoute = (path: string): string => {
-        return useHashRouting ? `${baseUrl}#${path}` : `${baseUrl}${path}`;
+        return useHashRouting ? `${baseUrl}#${path}` : `${baseUrl}${appPath(path)}`;
     };
 
     switch (state.view) {
@@ -123,7 +124,7 @@ export const generateUrlPath = (state: RouteState): string => {
             return withRoute(routes.billing.path);
 
         default:
-            return useHashRouting ? `${baseUrl}#/` : `${baseUrl}/`;
+            return useHashRouting ? `${baseUrl}#/` : `${baseUrl}${appPath('/')}`;
     }
 };
 
@@ -144,7 +145,7 @@ export const parseUrlPath = (): Partial<RouteState> | null => {
         sourcePath = path;
         sourceQuery = queryString || '';
     } else {
-        sourcePath = window.location.pathname;
+        sourcePath = stripAppPrefix(window.location.pathname) || '';
         sourceQuery = window.location.search.startsWith('?')
             ? window.location.search.substring(1)
             : window.location.search;
@@ -229,46 +230,4 @@ export const parseUrlPath = (): Partial<RouteState> | null => {
         default:
             return null;
     }
-};
-
-export const getRoutePath = (view: RouteState['view'], params?: Record<string, string>): string => {
-    const routeKey = Object.keys(routes).find(key => routes[key].view === view);
-    if (!routeKey) return '/';
-
-    let path = routes[routeKey].path;
-
-    if (params) {
-        Object.entries(params).forEach(([key, value]) => {
-            path = path.replace(`:${key}`, encodeURIComponent(value));
-        });
-    }
-
-    return path;
-};
-
-export const matchRoute = (path: string, pattern: string): { matches: boolean; params: Record<string, string> } => {
-    const pathParts = path.split('/').filter(p => p);
-    const patternParts = pattern.split('/').filter(p => p);
-
-    if (pathParts.length !== patternParts.length) {
-        return { matches: false, params: {} };
-    }
-
-    const params: Record<string, string> = {};
-
-    for (let i = 0; i < patternParts.length; i++) {
-        const patternPart = patternParts[i];
-        const pathPart = pathParts[i];
-
-        if (patternPart.startsWith(':')) {
-
-            const paramName = patternPart.substring(1);
-            params[paramName] = decodeURIComponent(pathPart);
-        } else if (patternPart !== pathPart) {
-
-            return { matches: false, params: {} };
-        }
-    }
-
-    return { matches: true, params };
 };

@@ -1,3 +1,4 @@
+import { localStorage } from "./appStorage";
 import { isDesktop } from './desktop';
 
 export const DESKTOP_USER_ID = 'desktop-user-local';

@@ -204,9 +204,10 @@ public class WorkspaceService {
             maxMembers = Integer.MAX_VALUE;
         } else {
             planName = owner.getSubscriptionPlanName() != null ? owner.getSubscriptionPlanName().toUpperCase() : "FREE";
-            status = owner.getSubscriptionStatus() != null ? owner.getSubscriptionStatus().toLowerCase() : "active";
-            // Collaboration is only enabled for paid plans that are in good standing
             boolean isPaidPlan = "PRO".equals(planName) || "ENTERPRISE".equals(planName);
+            String ownerStatus = owner.getSubscriptionStatus();
+            status = ownerStatus != null && !ownerStatus.isBlank() ? ownerStatus.toLowerCase()
+                    : (isPaidPlan ? "incomplete" : "active");
             boolean isStatusGood = "active".equals(status) || "trialing".equals(status);
             collaborationEnabled = isPaidPlan && isStatusGood;
             Map<String, PlanFeatureConfig> configs = planFeatureConfigService.getAllByPlanId();
@@ -326,13 +327,6 @@ public class WorkspaceService {
      */
     public List<Workspace> getOwnedWorkspaces(String userId) {
         return workspaceRepository.findActiveByOwnerId(userId);
-    }
-    
-    /**
-     * Get all workspaces for a user including soft-deleted ones
-     */
-    public List<Workspace> getAllUserWorkspaces(String userId) {
-        return workspaceRepository.findAllUserWorkspaces(userId);
     }
     
     /**

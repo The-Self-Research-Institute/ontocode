@@ -36,12 +36,14 @@ export const axiomAnnotationService = {
     entityIri: string,
     relatedIri: string,
     sectionName?: string,
+    detail?: string,
   ): Promise<AxiomAnnotation[]> {
     const params = new URLSearchParams({
       entityIri,
       relatedIri,
     });
     if (sectionName) params.set('sectionName', sectionName);
+    if (detail) params.set('detail', detail);
     appendDraftParams(params);
     const res = await apiClient.get(
       `/api/ontology/${encodeURIComponent(projectId)}/axiom-annotations?${params.toString()}`,
@@ -59,6 +61,7 @@ export const axiomAnnotationService = {
       annotationProperty: string;
       value: string;
       language?: string;
+      detail?: string;
     },
   ): Promise<void> {
     const qs = draftParams().toString();
@@ -76,6 +79,7 @@ export const axiomAnnotationService = {
       sectionName?: string;
       annotationProperty: string;
       value: string;
+      detail?: string;
     },
   ): Promise<void> {
     const params = new URLSearchParams({
@@ -85,6 +89,7 @@ export const axiomAnnotationService = {
       value: payload.value,
     });
     if (payload.sectionName) params.set('sectionName', payload.sectionName);
+    if (payload.detail) params.set('detail', payload.detail);
     appendDraftParams(params);
     await apiClient.delete(
       `/api/ontology/${encodeURIComponent(projectId)}/axiom-annotations?${params.toString()}`,

@@ -36,6 +36,8 @@ public interface ProjectRepository {
 
     void upsertMetadata(String id, Map<String, Object> metadata, String statusOnInsert, Instant now);
 
+    boolean storeHealthImportResolution(String id, long revision, Map<String, Object> evidence);
+
     void setRequireDraftForMembers(String projectId, String parentProjectId, boolean value, Instant now);
 
     boolean isRequireDraftForMembers(String parentProjectId);

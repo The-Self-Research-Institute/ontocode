@@ -16,5 +16,7 @@ public interface StripeEventRepository {
 
     boolean existsByStripeEventId(String stripeEventId);
 
+    boolean claimForRetry(String stripeEventId, LocalDateTime staleBefore);
+
     List<StripeEvent> findByEventTypeAndStatusSince(String eventType, String status, LocalDateTime receivedSince);
 }

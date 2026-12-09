@@ -23,6 +23,11 @@ function announcePublicEditDisabled(err: any): void {
 class ApiClient {
   private isVSCode = typeof window !== 'undefined' && !!window.vscode;
   private pending = new Map<string, { resolve: (v: any) => void; reject: (r?: any) => void }>();
+  private scopedConfig?: { baseUrl: string; storage: Pick<Storage, 'getItem'> };
+
+  configureScopedHost(baseUrl: string, storage: Pick<Storage, 'getItem'>): void {
+    this.scopedConfig = { baseUrl, storage };
+  }
 
   constructor() {
     if (this.isVSCode) {
@@ -77,11 +82,11 @@ class ApiClient {
   }
 
   private async fetchRequest<T>(method: string, url: string, data?: any): Promise<T> {
-    const baseUrl = (window as any).__DESKTOP_API_URL__ || (window as any).__ONTOCODE_CONFIG__?.CLOUD_GATEWAY_URL || window.API_BASE_URL || '';
+    const baseUrl = this.scopedConfig?.baseUrl ?? ((window as any).__DESKTOP_API_URL__ || (window as any).__ONTOCODE_CONFIG__?.CLOUD_GATEWAY_URL || window.API_BASE_URL || '');
     const fullUrl = url.startsWith('http') ? url : `${baseUrl}${url}`;
 
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    const token = localStorage.getItem('authToken');
+    const token = (this.scopedConfig?.storage ?? localStorage).getItem('authToken');
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
     const response = await fetch(fullUrl, {
@@ -122,10 +127,10 @@ class ApiClient {
   }
 
   private async rawRequest(method: string, url: string, body?: FormData): Promise<Response> {
-    const baseUrl = (window as any).__DESKTOP_API_URL__ || (window as any).__ONTOCODE_CONFIG__?.CLOUD_GATEWAY_URL || window.API_BASE_URL || '';
+    const baseUrl = this.scopedConfig?.baseUrl ?? ((window as any).__DESKTOP_API_URL__ || (window as any).__ONTOCODE_CONFIG__?.CLOUD_GATEWAY_URL || window.API_BASE_URL || '');
     const fullUrl = url.startsWith('http') ? url : `${baseUrl}${url}`;
     const headers: Record<string, string> = {};
-    const token = localStorage.getItem('authToken');
+    const token = (this.scopedConfig?.storage ?? localStorage).getItem('authToken');
     if (token) headers['Authorization'] = `Bearer ${token}`;
     const response = await fetch(fullUrl, { method, headers, body });
     if (!response.ok) {

@@ -76,6 +76,15 @@ public class JdbcStripeEventRepository implements StripeEventRepository {
     }
 
     @Override
+    public boolean claimForRetry(String stripeEventId, LocalDateTime staleBefore) {
+        return AuthSql.update(jdbc,
+                "update stripe_event set status = 'processing', error_message = null, processed_at = null, "
+                        + "received_at = ? where stripe_event_id = ? and (status = 'failed' "
+                        + "or (status = 'processing' and received_at < ?))",
+                AuthSql.db(LocalDateTime.now()), stripeEventId, AuthSql.db(staleBefore)) > 0;
+    }
+
+    @Override
     public List<StripeEvent> findByEventTypeAndStatusSince(String eventType, String status,
                                                            LocalDateTime receivedSince) {
         return jdbc.query("select * from stripe_event where event_type = ? and status = ? and received_at >= ? "

@@ -94,6 +94,26 @@ class FreeViewOnlyInterceptorTest {
     }
 
     @Test
+    void freePlanUserCanStartAndStopAHealthCheckOfAllFiles() throws Exception {
+        assertTrue(interceptor.preHandle(postRequest("/api/ontology/health-report/batch", "FREE"), new MockHttpServletResponse(), new Object()));
+        MockHttpServletRequest stop = postRequest("/api/ontology/health-report/batch", "FREE");
+        stop.setMethod("DELETE");
+        assertTrue(interceptor.preHandle(stop, new MockHttpServletResponse(), new Object()));
+    }
+
+    @Test
+    void freePlanUserCanStopARunningHealthCheck() throws Exception {
+        assertTrue(interceptor.preHandle(postRequest("/api/ontology/proj-9/health-report/r1/stop", "FREE"),
+                new MockHttpServletResponse(), new Object()));
+    }
+
+    @Test
+    void freePlanUserCanReadTheShapeRuleSummary() throws Exception {
+        assertTrue(interceptor.preHandle(postRequest("/api/ontology/proj-9/health-shapes/summary", "FREE"),
+                new MockHttpServletResponse(), new Object()));
+    }
+
+    @Test
     void viewerCanRunAllRules() throws Exception {
         when(workspaceOwnershipService.resolveProjectIdFromRequestPath(org.mockito.ArgumentMatchers.startsWith("/api/ontology/proj-9")))
                 .thenReturn(Optional.of("proj-9"));

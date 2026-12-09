@@ -1,5 +1,6 @@
 
 
+import { localStorage } from "../utils/appStorage";
 import apiClient from './apiClient';
 
 const POLL_INTERVAL_MS = 3000;

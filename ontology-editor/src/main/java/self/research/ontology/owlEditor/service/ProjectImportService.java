@@ -100,9 +100,6 @@ public class ProjectImportService {
     private TopLevelClassCacheService topLevelClassCacheService;
 
     @Autowired(required = false) @Nullable
-    private org.springframework.cache.CacheManager cacheManager;
-
-    @Autowired(required = false) @Nullable
     private OntologySpringCacheEvictionService cacheEvictionService;
 
     @Autowired(required = false) @Nullable
@@ -153,7 +150,7 @@ public class ProjectImportService {
         this.indexService = indexService;
         this.metadataService = metadataService;
         this.storageManager = storageManager;
-        this.importSources = new ImportSourceResolver(storageManager, this::detectFormat);
+        this.importSources = new ImportSourceResolver(storageManager, ProjectImportService::detectFormat);
         this.messagingTemplate = messagingTemplate;
         this.queueManager = queueManager;
         this.timeEstimator = timeEstimator;
@@ -517,7 +514,7 @@ public class ProjectImportService {
                         projectId, fileSizeForSanitize / (1024 * 1024));
             }
             try {
-                OWLFormatConverter.sanitizeFileOnDisk(owlFile, owlApiFirst && desktopOntologyLoader != null);
+                OWLFormatConverter.sanitizeFileOnDisk(owlFile, owlApiFirst && desktopOntologyLoader != null, format);
                 log.info("[Import {}] [TIMING] Sanitization: {} ms", projectId, elapsedMillis(stageStart));
             } catch (Exception sanitizeEx) {
                 log.warn("[Import {}] File sanitization failed: {}", projectId, sanitizeEx.getMessage());
@@ -526,7 +523,7 @@ public class ProjectImportService {
             if (owlApiFirst && desktopOntologyLoader != null) {
                 boolean opened = completeOwlApiFirstImport(projectId, owlFile, filename, format, importStart, importMarkedCompleted);
                 if (!opened && Files.size(owlFile) <= 50L * 1024 * 1024) {
-                    OWLFormatConverter.sanitizeFileOnDisk(owlFile);
+                    OWLFormatConverter.sanitizeFileOnDisk(owlFile, false, format);
                     opened = completeOwlApiFirstImport(projectId, owlFile, filename, format, importStart, importMarkedCompleted);
                 }
                 if (opened) {
@@ -846,6 +843,7 @@ public class ProjectImportService {
 
             // GraphDB ingest done — editor may still be building the class tree (OWLAPI warm)
             long durationMs = elapsedMillis(importStart);
+            long healthImportRevision = metadataService.getMainGraphRevision(projectId);
             metadataService.writeStatus(projectId, ProjectStatus.completed(filename));
             importMarkedCompleted.set(true);  // Prevent catch block from overwriting to ERROR
 
@@ -980,6 +978,7 @@ public class ProjectImportService {
                     Map<String, Object> importResolution = Map.of();
                     try {
                         importResolution = resolveOwlImports(projectId, filename, owlFile.getParent());
+                        HealthImportEvidence.persist(metadataService, projectId, healthImportRevision, importResolution);
                     } catch (Exception importResolutionEx) {
                         log.warn("[Import {}] owl:imports resolution failed (continuing): {}",
                                 projectId, importResolutionEx.getMessage());
@@ -1108,7 +1107,9 @@ public class ProjectImportService {
         }
     }
 
-    private RDFFormat detectFormat(Path file) {
+    private static final int SNIFF_BYTES = 8192;
+
+    static RDFFormat detectFormat(Path file) {
         String fileName = file.getFileName().toString().toLowerCase(Locale.ROOT);
         
         // Unambiguous extensions - trust the extension
@@ -1139,12 +1140,11 @@ public class ProjectImportService {
      * @param file The file to inspect
      * @return Detected format or null if unable to detect
      */
-    private RDFFormat detectFormatByContent(Path file) {
+    private static RDFFormat detectFormatByContent(Path file) {
         try {
-            // Read only the first 2KB to detect format (not the entire file)
             byte[] header;
             try (InputStream fis = Files.newInputStream(file)) {
-                header = fis.readNBytes(2048);
+                header = fis.readNBytes(SNIFF_BYTES);
             }
             int readLength = header.length;
             
@@ -1162,10 +1162,24 @@ public class ProjectImportService {
                 offset++;
             }
             
-            String content = new String(header, offset, Math.min(readLength - offset, 1024), 
+            while (offset < readLength && header[offset] == '#') {
+                while (offset < readLength && header[offset] != '\n') {
+                    offset++;
+                }
+                while (offset < readLength && Character.isWhitespace(header[offset])) {
+                    offset++;
+                }
+            }
+
+            String content = new String(header, offset, Math.min(readLength - offset, 1024),
                                        java.nio.charset.StandardCharsets.UTF_8);
             String contentLower = content.toLowerCase(Locale.ROOT);
-            
+
+            if (contentLower.startsWith("<?xml") || contentLower.startsWith("<!--")
+                    || contentLower.startsWith("<!doctype")) {
+                return RDFFormat.RDFXML;
+            }
+
             log.info("[Format Detection] File content preview (first 200 chars): {}", 
                     content.substring(0, Math.min(200, content.length())));
             
@@ -1347,7 +1361,7 @@ public class ProjectImportService {
                     try {
                         try {
                             log.warn("[Import {}] Sanitizing import file on disk: {}", projectId, importTempFile);
-                            OWLFormatConverter.sanitizeFileOnDisk(importTempFile);
+                            OWLFormatConverter.sanitizeFileOnDisk(importTempFile, false, detectFormat(importTempFile));
                         } catch (Exception sanitizeEx) {
                             log.warn("[Import {}] Sanitization of import {} failed: {}",
                                     projectId, importUri, sanitizeEx.getMessage());

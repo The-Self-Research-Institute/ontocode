@@ -1,3 +1,4 @@
+import { sessionStorage, storageKeys } from '../utils/hostStorage';
 const GRAPH_CACHE_PREFIX = 'ontocode:graphView:';
 const MUTATED_EVENT = 'ontology:mutated';
 const COMMITTED_EVENT = 'ontocode:committed-change';
@@ -11,7 +12,7 @@ export function clearGraphSessionCache(projectId?: string): void {
       sessionStorage.removeItem(`${GRAPH_CACHE_PREFIX}${projectId}:draft`);
       return;
     }
-    Object.keys(sessionStorage)
+    storageKeys(sessionStorage)
       .filter((key) => key.startsWith(GRAPH_CACHE_PREFIX))
       .forEach((key) => sessionStorage.removeItem(key));
   } catch {

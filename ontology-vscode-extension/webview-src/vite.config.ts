@@ -22,12 +22,16 @@ const zlibShimPath = path.resolve(__dirname, '../src/zlib-shim.js');
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', '');
+  const demoPrefix = (env.VITE_ONTOCODE_DEMO_PREFIX || '').replace(/\/+$/, '');
+  if (demoPrefix && !/^\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/.test(demoPrefix)) {
+    throw new Error('VITE_ONTOCODE_DEMO_PREFIX must be an absolute path of simple segments');
+  }
 
   const prodSafe = (v?: string) =>
     mode === 'production' && v && /^https?:\/\/(localhost|127\.0\.0\.1)([:/]|$)/i.test(v) ? '' : v || '';
   return {
 
-    base: mode === 'production' ? '/' : './',
+    base: demoPrefix ? `${demoPrefix}/` : mode === 'production' ? '/' : './',
     server: {
       port: 3001,
       host: '0.0.0.0',
@@ -67,6 +71,7 @@ export default defineConfig(({ mode }) => {
 
       '__ONTOCODE_CONFIG__': JSON.stringify({
         IS_WEB_EXTENSION: true,
+        DEMO_SAME_ORIGIN: env.VITE_ONTOCODE_DEMO === 'true' ? 'true' : '',
         CLOUD_GATEWAY_URL: prodSafe(env.VITE_CLOUD_GATEWAY_URL),
         CLOUD_EDITOR_URL: prodSafe(env.VITE_CLOUD_EDITOR_URL),
         CLOUD_PLUGIN_URL: prodSafe(env.VITE_CLOUD_PLUGIN_URL),
@@ -74,8 +79,16 @@ export default defineConfig(({ mode }) => {
       }),
     },
     resolve: {
+      dedupe: demoPrefix ? [
+        'react', 'react-dom', 'lucide-react', 'd3', 'graphology',
+        'graphology-communities-louvain', 'graphology-layout-forceatlas2',
+        'graphology-layout-noverlap', 'graphology-types', 'n3', 'sigma', 'vis-network',
+      ] : [],
       alias: {
         '@': path.resolve(__dirname, '.'),
+        ...(demoPrefix ? {
+          './demoBuiltinPlugins': path.resolve(__dirname, 'services/scopedDemoBuiltinPlugins.ts'),
+        } : {}),
         ...(existsSync(zlibShimPath) ? { zlib: zlibShimPath } : {}),
       }
     },

@@ -77,8 +77,14 @@ public class OntologyMetadataService {
     private ExactChangeRecorder exactRecorder;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    @org.springframework.context.annotation.Lazy
-    private DesktopOwlApiMutationService desktopOwlApi;
+    private org.springframework.beans.factory.ObjectProvider<DesktopOwlApiMutationService> desktopProvider;
+
+    private DesktopOwlApiMutationService desktopService() {
+        return desktopProvider == null ? null : desktopProvider.getIfAvailable();
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private HealthShapesWriteGuard shapesGuard;
 
     public OntologyMetadataService(SparqlDatasetService datasetService,
                                    ProjectMetadataService projectMetadataService,
@@ -143,7 +149,7 @@ public class OntologyMetadataService {
                     FastPathCounts.tasks(metrics, projectId, cached, liveModel(projectId).isPresent(), datasetService.graphLooksLarge(projectId, FastPathCounts.LARGE_TRIPLES))));
 
             metrics.overlayLiveDesktopEntityCounts(projectId, metadata, ontologyCache);
-            LiveOntologyHeaderOverlay.apply(metadata, projectId, ontologyCache, desktopOwlApi);
+            LiveOntologyHeaderOverlay.apply(metadata, projectId, ontologyCache, desktopService());
             return metadata;
             }
             if (hasCounts) {
@@ -185,7 +191,7 @@ public class OntologyMetadataService {
         metadata.put("imports", live.isPresent() ? live.get().importsDeclarations().map(d -> d.getIRI().toString()).collect(java.util.stream.Collectors.toList()) : getOntologyImports(projectId));
         metadata.put("axioms", live.isPresent() ? GeneralClassAxioms.describe(live.get()) : getGeneralClassAxioms(projectId));
         if (!hasDraft) {
-            LiveOntologyHeaderOverlay.apply(metadata, projectId, ontologyCache, desktopOwlApi);
+            LiveOntologyHeaderOverlay.apply(metadata, projectId, ontologyCache, desktopService());
         }
 
         // Save to cache for future fast loading — but never from a drafter's request, or their
@@ -323,9 +329,6 @@ public class OntologyMetadataService {
         return annotations;
     }
 
-    /**
-     * Add an ontology annotation
-     */
     public void addOntologyAnnotation(String projectId, String propertyIri, String value, String language, String datatype) {
         addOntologyAnnotation(projectId, propertyIri, value, language, datatype, false, null, null);
     }
@@ -333,9 +336,10 @@ public class OntologyMetadataService {
     public void addOntologyAnnotation(String projectId, String propertyIri, String value, String language, String datatype,
                                       boolean draft, String userId, String username) {
         Map<String, Object> record = DraftRecords.annotation(propertyIri, null, null, value, language, datatype);
+        HealthShapesWriteGuard.Write shapes = HealthShapesWriteGuard.Write.add(projectId, draft, userId, propertyIri);
         DraftRecords.run(draftTracking, draft, projectId, userId, username, DraftRecords.ADD_ANNOTATION, record,
-                () -> record.put("iri", writeOntologyAnnotation(projectId, propertyIri, value, language, datatype, draft,
-                        userId, username)));
+                () -> record.put("iri", HealthShapesWriteGuard.guard(shapesGuard, shapes, () -> writeOntologyAnnotation(
+                        projectId, propertyIri, value, language, datatype, draft, userId, username))));
     }
 
     private String writeOntologyAnnotation(String projectId, String propertyIri, String value, String language,
@@ -370,9 +374,6 @@ public class OntologyMetadataService {
         return plainIri;
     }
 
-    /**
-     * Update an ontology annotation
-     */
         public void updateOntologyAnnotation(
                         String projectId,
                         String propertyIri,
@@ -398,9 +399,12 @@ public class OntologyMetadataService {
                     String username) {
         Map<String, Object> record = DraftRecords.annotation(propertyIri, originalPropertyIri, oldValue, newValue,
                 language, datatype);
+        HealthShapesWriteGuard.Write shapes = HealthShapesWriteGuard.Write.replace(projectId, draft, userId, propertyIri,
+                originalPropertyIri, oldValue);
         DraftRecords.run(draftTracking, draft, projectId, userId, username, DraftRecords.UPDATE_ANNOTATION, record,
-                () -> record.put("iri", rewriteOntologyAnnotation(projectId, propertyIri, oldValue, newValue, language,
-                        datatype, originalPropertyIri, draft, userId, username)));
+                () -> record.put("iri", HealthShapesWriteGuard.guard(shapesGuard, shapes, () -> rewriteOntologyAnnotation(
+                        projectId, propertyIri, oldValue, newValue, language, datatype, originalPropertyIri, draft,
+                        userId, username))));
     }
 
     private String rewriteOntologyAnnotation(String projectId, String propertyIri, String oldValue, String newValue,
@@ -1075,6 +1079,7 @@ public class OntologyMetadataService {
     }
 
     private java.util.Optional<org.semanticweb.owlapi.model.OWLOntology> liveModel(String projectId) {
+        DesktopOwlApiMutationService desktopOwlApi = desktopService();
         boolean live = desktopOwlApi != null && ontologyCache != null && desktopOwlApi.isAuthoritative(projectId);
         return live ? ontologyCache.get(projectId).map(entry -> entry.ontology()) : java.util.Optional.empty();
     }
@@ -1165,7 +1170,7 @@ public class OntologyMetadataService {
         //    so cached prefixes are always in sync. Skipping the expensive
         //    SPARQL namespace-usage query avoids running it twice during import.
         if (!hasCachedPrefixes) {
-            Map<String, String> live = hasDraft ? Map.of() : LivePrefixes.of(ontologyCache, desktopOwlApi, projectId);
+            Map<String, String> live = hasDraft ? Map.of() : LivePrefixes.of(ontologyCache, desktopService(), projectId);
             prefixMap.putAll(live);
             if (live.isEmpty()) {
                 log.debug("No cached prefixes in the database, querying GraphDB for project {}", projectId);

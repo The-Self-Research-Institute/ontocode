@@ -56,7 +56,7 @@ final class ImportSourceResolver {
 
         try {
             try {
-                OWLFormatConverter.sanitizeFileOnDisk(tempFile);
+                OWLFormatConverter.sanitizeFileOnDisk(tempFile, false, detectFormat.apply(tempFile));
             } catch (Exception sanitizeEx) {
                 log.warn("[Import {}] Sanitization of manual import {} failed: {}",
                         projectId, importIri, sanitizeEx.getMessage());

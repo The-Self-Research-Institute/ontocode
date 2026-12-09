@@ -2,15 +2,16 @@
 
 # OntoCode Studio — Ontology Editing Platform
 
-A **microservices-based ontology editing platform** with a **VS Code extension** and **web editor** for ontology authoring, visualization, reasoning, and collaboration.
+A **microservices-based ontology editing platform** with **web, desktop, and VS Code** editors for ontology authoring, visualization, reasoning, and collaboration.
 
-[![Report a bug](https://img.shields.io/badge/Report%20a%20bug-d73a4a)](https://ontocode.selfresearch.org/report-bug) [![Request a feature](https://img.shields.io/badge/Request%20a%20feature-0e8a16)](https://ontocode.selfresearch.org/request-feature) [![Sponsor](https://img.shields.io/badge/Sponsor-%E2%9D%A4-red)](https://github.com/sponsors/The-Self-Research-Institute) [![Donate](https://img.shields.io/badge/Donate-selfresearch.org-blueviolet)](https://selfresearch.org/donate) [![VS Code Marketplace](https://img.shields.io/badge/VS%20Code-Marketplace-blue?logo=visualstudiocode)](https://marketplace.visualstudio.com/items?itemName=SelfResearchInstitute.ontocode-studio)
+[![Open Playground](https://img.shields.io/badge/▶%20Playground-6D28D9)](https://ontocodedev.selfresearch.org/try/) [![Report a bug](https://img.shields.io/badge/Report%20a%20bug-d73a4a)](https://ontocode.selfresearch.org/report-bug) [![Request a feature](https://img.shields.io/badge/Request%20a%20feature-0e8a16)](https://ontocode.selfresearch.org/request-feature) [![Sponsor](https://img.shields.io/badge/Sponsor-%E2%9D%A4-red)](https://github.com/sponsors/The-Self-Research-Institute) [![Donate](https://img.shields.io/badge/Donate-selfresearch.org-blueviolet)](https://selfresearch.org/donate) [![VS Code Marketplace](https://img.shields.io/badge/VS%20Code-Marketplace-blue?logo=visualstudiocode)](https://marketplace.visualstudio.com/items?itemName=SelfResearchInstitute.ontocode-studio)
 
 ---
 
 ## Table of Contents
 
 - [Overview](#overview)
+- [Try it without an account](#try-it-without-an-account)
 - [Features](#features)
   - [Multi-Format Code Editor](#multi-format-code-editor)
   - [Reasoner Engine](#reasoner-engine)
@@ -24,9 +25,6 @@ A **microservices-based ontology editing platform** with a **VS Code extension**
   - [Built-in User Guide](#built-in-user-guide)
 - [Architecture](#architecture)
 - [Quick Start](#quick-start)
-  - [Docker-Only Mode](#docker-only-mode)
-  - [Hybrid Mode](#hybrid-mode)
-  - [Desktop App](#desktop-app)
 - [Local Development Setup](#local-development-setup)
   - [Backend Services](#1-backend-services)
   - [Web Editor (VS Code Extension)](#2-web-editor-vs-code-extension)
@@ -41,7 +39,13 @@ A **microservices-based ontology editing platform** with a **VS Code extension**
 
 ## Overview
 
-OntoCode provides a modular environment for **building, editing, managing, and collaborating** on OWL ontologies. It consists of multiple Java microservices, a rule management service for SWRL, a plugin system with graph visualization, and a React-based web editor that runs inside VS Code or as a standalone web application.
+OntoCode provides a modular environment for **building, editing, managing, and collaborating** on OWL ontologies. It consists of multiple Java services, a rule management service for SWRL, a plugin system with graph visualization, and a React-based editor available on the web, on desktop, and inside VS Code.
+
+## Try it without an account
+
+**[Open the Playground](https://ontocodedev.selfresearch.org/try/)** to try SHACL, Code View, Graph, SWRL, Entities, Merge, and Ontology Import in the real web editor. No account is required. Each session uses a private, temporary copy of a research-publications ontology; changes are not permanent.
+
+[Browse the example OWL file](test-data/research-papers-demo.owl) or [run the sandbox locally](examples/ontology-demo-sandbox/README.md).
 
 ---
 
@@ -67,11 +71,12 @@ Edit ontologies in **6 serialization formats** with real-time synchronization:
 
 ### Reasoner Engine
 
-Run OWL reasoning directly from the editor with support for **3 reasoners**:
+Run OWL reasoning directly from the editor with support for:
 
 - **HermiT** (default) — Full OWL 2 DL reasoning
 - **ELK** — Optimized for OWL 2 EL ontologies
 - **Structural Reasoner** — Lightweight structural checks
+- **JFact** — Available through the reasoner worker
 
 **Capabilities:**
 
@@ -84,15 +89,14 @@ Run OWL reasoning directly from the editor with support for **3 reasoners**:
 
 ### Plugin System
 
-Extensible architecture with **3 built-in plugins**:
+Extensible architecture with plugins for:
 
 1. **Graph View Plugin** — D3.js force-directed visualization with VOWL notation
-   - Handles 100k+ nodes with viewport virtualization and level-of-detail rendering
+   - Viewport virtualization and level-of-detail rendering for larger graphs
    - Hierarchical, radial, and circular layouts
    - Smart search with path visualization
    - Export to SVG, PNG, OWL, RDF, JSON-LD, GraphML, Cypher
    - Minimap and fish-eye lens zoom
-   - 60 FPS with viewport culling on large graphs
 
 2. **SWRL Editor Plugin** — Visual rule editor with syntax validation and execution
    - Dynamic template generation from ontology schema
@@ -100,9 +104,10 @@ Extensible architecture with **3 built-in plugins**:
    - SQWRL query support (SELECT, aggregate functions)
 
 3. **Fuzzy Ontology Plugin** — Fuzzy membership functions and degree-based inference
+4. **SPARQL Query Plugin** — Query ontologies using SPARQL
+5. **Spreadsheet Import Plugin** — Import tabular data into ontologies
 
-- Dynamic install/uninstall without restart
-- Plugin isolation: each maintains independent state and storage
+Plugins can be installed and managed through the plugin system.
 
 ### Collaboration
 
@@ -117,7 +122,7 @@ Extensible architecture with **3 built-in plugins**:
 
 - **Project Dashboard**: Create, list, and manage projects with descriptions
 - **Project Library**: Grid/list views of project files with search and filtering
-- **File management**: Upload, download, and delete files with GridFS storage
+- **File management**: Upload, download, and delete project files
 - **Access control**: Per-project roles (Owner, Admin, Member, Viewer)
 
 ### Import and Export
@@ -166,89 +171,35 @@ Interactive guide accessible from the editor covering 9 sections: workspace crea
 | **OWL Editor**        | Core ontology editing and operations     | `8083`  |
 | **SWRL Service**      | SWRL rules engine                        | `8084`  |
 | **Plugin Service**    | Plugin management and execution          | `8087`  |
+| **Reasoner Worker**   | Isolated ontology reasoning              | `8088`  |
 | **Fuseki**            | RDF triple store (Apache Jena Fuseki)    | `3030`  |
-| **MongoDB**           | Metadata, version control, collaboration | `27017` |
+| **PostgreSQL**        | Metadata, history, users and workspaces  | `5432`  |
 | **Web App**           | Browser-based editor UI                  | `3000`  |
 | **VS Code Extension** | Desktop editor client                    | —       |
 
-**Data flow:** Fuseki stores RDF triples (primary). MongoDB stores metadata, collaboration data, and change history. Changes sync automatically between the two.
+Fuseki stores ontology triples in project, draft, and history graphs. PostgreSQL stores application data such as users, projects, and change history; uploaded files use blob storage. The reasoner worker is a separate service and is not included in the default Compose file.
 
 ---
 
 ## Quick Start
 
-### Docker-Only Mode
+To try OntoCode without installing anything, use the [Playground](https://ontocodedev.selfresearch.org/try/).
 
-Everything runs in Docker. **Only Docker is required.**
+For a local stack, install Docker with Compose and clone this repository:
 
-**Windows:**
+1. Copy `.env.example` to `.env`.
+2. Set `POSTGRES_PASSWORD`, `JWT_SECRET`, and `FUSEKI_ADMIN_PASSWORD` in `.env`. The JWT secret must be valid Base64 encoding at least 32 bytes. Keep these values private and do not commit `.env`.
+3. From the repository root, run:
 
-```cmd
-docker-install.bat
-```
+   ```sh
+   docker compose up -d
+   ```
 
-**PowerShell:**
+4. Open [http://localhost:3000](http://localhost:3000). Stop the services with `docker compose stop`.
 
-```powershell
-.\docker-install.ps1
-```
+The Compose configuration uses published service images and builds Fuseki locally. See [PostgreSQL deployment notes](docs/postgres-deployment.md) before upgrading an existing database or deploying beyond local development.
 
-**Linux/Mac:**
-
-```bash
-chmod +x docker-install.sh
-./docker-install.sh
-```
-
-Access the editor at **http://localhost:3000**
-
----
-
-### Hybrid Mode
-
-Backend in Docker, VS Code extension runs locally with hot-reload. Requires Node.js.
-
-**Windows:**
-
-```cmd
-install-and-run.bat
-```
-
-**PowerShell:**
-
-```powershell
-.\install-and-run.ps1
-```
-
-**Linux/Mac:**
-
-```bash
-chmod +x install-and-run.sh
-./install-and-run.sh
-```
-
-Scripts auto-detect whether Node.js is available and choose the best mode.
-
----
-
-### Desktop App
-
-Native desktop launchers are available:
-
-- **Windows**: `OntoCodeLauncher.exe` — auto-detects Docker, pulls images, creates desktop shortcuts
-- **macOS**: `OntoCode.app` bundle with native launcher script
-
-See [LAUNCHER_README.md](LAUNCHER_README.md) for details.
-
----
-
-### Docker Compose (Manual)
-
-```bash
-docker compose up -d
-```
-
-See [INSTALLATION_GUIDE.md](INSTALLATION_GUIDE.md) for detailed comparison of all installation modes.
+The desktop app lives in [electron-app](electron-app/); see the [desktop PostgreSQL notes](docs/postgres-desktop-notes.md).
 
 ---
 
@@ -258,55 +209,42 @@ See [INSTALLATION_GUIDE.md](INSTALLATION_GUIDE.md) for detailed comparison of al
 
 #### Prerequisites
 
-- **JDK 21**
-- **Maven 3.8+**
-- **MongoDB 6.0+**
-- **Apache Jena Fuseki** with a dataset named `ontocode`
+- **JDK 25**
+- **Maven 3.9+**
+- **PostgreSQL** and **Apache Jena Fuseki**
 
-#### Setup Fuseki
+After preparing `.env` as described above, start the databases:
 
-```bash
-docker compose up -d fuseki mongo
+```sh
+docker compose up -d postgres fuseki
 ```
 
-Fuseki comes up pre-configured with the `ontocode` dataset — no manual setup needed. Available at http://localhost:3030.
+The Compose configuration sets up the `ontocode` Fuseki dataset at http://localhost:3030. Services running outside Docker need the database and Fuseki settings from `.env.example` configured in their environment.
 
-#### Build and Run
+#### Build and Test
 
-```bash
-mvn clean install
-./scripts/start-services.sh
+```sh
+mvn -pl ontology-editor -am test
 ```
 
 ---
 
 ### 2. Web Editor (VS Code Extension)
 
-1. **Install dependencies**
+With Node.js 22 installed, install and build the extension and webview:
 
-   ```bash
-   cd ontology-vscode-extension
-   npm i
-   cd webview-src
-   npm i
-   ```
+```sh
+cd ontology-vscode-extension
+npm ci
+npm run compile
+cd webview-src
+npm ci
+npm run typecheck
+npm test
+npm run build
+```
 
-2. **Build the webview**
-
-   ```bash
-   npm run build
-   ```
-
-3. **Launch in VS Code**
-
-   ```bash
-   cd ..
-   code .
-   ```
-
-   Open `extension.ts`, press **F5** to start debugging.
-
-4. **Test**: A new Extension Development Host window opens. Open an `.owl` file and run the **OntoCode: Edit** command.
+The extension source is in [ontology-vscode-extension/src](ontology-vscode-extension/src/); the React UI is in [webview-src](ontology-vscode-extension/webview-src/).
 
 ---
 
@@ -317,13 +255,17 @@ ontocode/
 ├── ontology-gateway/              # API Gateway
 ├── ontology-auth/                 # Authentication service
 ├── ontology-editor/               # OWL editing service
-├── ontology-swrl-service/         # SWRL rules engine
+├── ontology-swrl/                 # SWRL rules engine
 ├── ontology-plugin-service/       # Plugin management service
+├── ontology-reasoner-worker/      # Isolated reasoning
+├── ontology-data-migrator/        # Legacy data migration
 ├── shared/                        # Shared libraries
 │   ├── common-models/
-│   └── common-utils/
+│   ├── common-utils/
+│   └── common-db/
 ├── ontology-vscode-extension/     # VS Code extension
 │   └── webview-src/               # React-based web editor UI
+├── electron-app/                  # Desktop client
 ├── docker-compose.yml             # Docker orchestration
 ├── Dockerfile.*                   # Service-specific Dockerfiles
 └── *.bat / *.sh / *.ps1           # Installation and build scripts
@@ -337,15 +279,15 @@ ontocode/
 # Build all backend services
 mvn clean install
 
-# Build a specific service
-cd ontology-editor
-mvn clean package
+# Build the editor and its shared modules
+mvn -pl ontology-editor -am package
 
-# Build webview UI
+# Build webview UI (from the repository root)
 cd ontology-vscode-extension/webview-src
 npm run build
 
-# Bundle VS Code extension
+# Bundle VS Code extension (from the repository root)
+cd ../..
 cd ontology-vscode-extension
 npm run bundle:extension
 ```
@@ -354,10 +296,10 @@ npm run bundle:extension
 
 ## Dependencies
 
-- **Java 21+**
-- **Maven 3.8+**
-- **Node.js 18+**
-- **MongoDB 6.0+**
+- **Java 25**
+- **Maven 3.9+**
+- **Node.js 22** for frontend development
+- **PostgreSQL**
 - **Apache Jena Fuseki**
 - **Docker** (for containerized deployment)
 - **VS Code** (for extension development)

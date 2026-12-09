@@ -1,11 +1,12 @@
 
 
 import type { OntologyNode, OntologyEdge } from '../types';
+import { localStorage, graphApiBaseUrl } from '../utils/hostStorage';
 
 export class GraphMutationService {
   private pendingOperations: Set<string> = new Set();
 
-  constructor(private baseUrl: string = `${(window as any).API_BASE_URL || 'http://localhost:8082'}/api/ontology`) {}
+  constructor(private baseUrl: string = `${graphApiBaseUrl((window as any).API_BASE_URL || 'http://localhost:8082')}/api/ontology`) {}
 
   async createNode(projectId: string, node: Partial<OntologyNode>): Promise<OntologyNode> {
     const operationId = `create-node-${Date.now()}`;

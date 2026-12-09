@@ -1,3 +1,4 @@
+import { localStorage } from "../utils/appStorage";
 import React, { useState, useEffect, useRef, useImperativeHandle, forwardRef, useCallback } from 'react';
 import { Users, Wifi, WifiOff, Circle, ChevronRight, ChevronDown, Activity, GripVertical, ExternalLink } from 'lucide-react';
 import { useCollaboration } from '../contexts/CollaborationContext';

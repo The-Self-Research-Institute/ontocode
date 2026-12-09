@@ -76,11 +76,12 @@ export function summarizeRemoteOps(ops: any[]): RemoteOpSummary[] {
   }
   return [...byUser.entries()].map(([userId, list]) => {
     const last = list[list.length - 1];
-    const who = last?.username || "Someone";
+    const username = typeof last?.username === "string" && last.username ? last.username : "Someone";
+    const who = username.split("@")[0];
     const message = list.length === 1
       ? `${who} ${getEditActionDescription(last.type, last)}`
       : `${list.length} changes by ${who}`;
-    return { userId, username: last?.username, message, timestamp: last?.timestamp || Date.now() };
+    return { userId, username, message, timestamp: last?.timestamp || Date.now() };
   });
 }
 

@@ -96,7 +96,7 @@ function Ensure-Jdk([int]$Major) {
 
     Write-Warn "JDK $Major missing - attempting auto-install..."
     $wingetId = "Microsoft.OpenJDK.$Major"
-    $chocoName = if ($Major -eq 17) { "microsoft-openjdk17" } else { "microsoft-openjdk21" }
+    $chocoName = "microsoft-openjdk$Major"
 
     $installed = Install-WingetPackage -Id $wingetId -Label "JDK $Major"
     if (-not $installed) {
@@ -153,8 +153,7 @@ if ($node -and $npm) {
 }
 
 # JDKs (auto-install when requested)
-$null = Ensure-Jdk 17
-$null = Ensure-Jdk 21
+$null = Ensure-Jdk 25
 
 # Maven
 $mvn = Get-Command mvn -ErrorAction SilentlyContinue
@@ -203,8 +202,7 @@ if ($failed.Count -gt 0) {
     if ($AutoInstall) {
         Write-Host "Auto-install was attempted but some items still failed (often needs Admin / UAC)." -ForegroundColor Yellow
         Write-Host "Re-run this CMD as Administrator, or install manually:" -ForegroundColor Yellow
-        Write-Host "  winget install -e --id Microsoft.OpenJDK.17" -ForegroundColor Yellow
-        Write-Host "  winget install -e --id Microsoft.OpenJDK.21" -ForegroundColor Yellow
+        Write-Host "  winget install -e --id Microsoft.OpenJDK.25" -ForegroundColor Yellow
     }
     if (-not $Soft) { exit 1 }
     exit 0

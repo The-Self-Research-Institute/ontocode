@@ -35,3 +35,12 @@ test('the module names are read from the release file', () => {
     const dir = jreWith(['java.base', 'jdk.net']);
     assert.deepEqual(jreModules.installedModules(dir), ['java.base', 'jdk.net']);
 });
+
+test('the Java feature version is read from the release file', () => {
+    const dir = jreWith(['java.base']);
+    assert.equal(jreModules.javaMajor(dir), 21);
+});
+
+test('a Java runtime without a release file has no known version', () => {
+    assert.equal(jreModules.javaMajor(jreWith(null)), null);
+});

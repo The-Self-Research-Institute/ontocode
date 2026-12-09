@@ -72,6 +72,9 @@ public class OntologyMergeService {
     @Value("${auth.service.url:http://localhost:8086}")
     private String authServiceUrl;
 
+    @Value("${ontocode.demo.max-triples:0}")
+    private int demoMaxTriples;
+
     private final RestTemplate restTemplate = new RestTemplate();
 
     private final Map<OWLOntology, OWLOntologyID> headers = Collections.synchronizedMap(new WeakHashMap<>());
@@ -367,6 +370,17 @@ public class OntologyMergeService {
                     
                 default:
                     throw new IllegalArgumentException("Unknown merge strategy: " + options.getStrategy());
+            }
+
+            if (demoMaxTriples > 0) {
+                ByteArrayOutputStream rdf = new ByteArrayOutputStream();
+                manager.saveOntology(targetOntology, new RDFXMLDocumentFormat(), rdf);
+                var graph = org.eclipse.rdf4j.rio.Rio.parse(new ByteArrayInputStream(rdf.toByteArray()), "",
+                        org.eclipse.rdf4j.rio.RDFFormat.RDFXML);
+                if (graph.size() > demoMaxTriples) {
+                    throw new org.springframework.web.server.ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE,
+                            "The merged ontology would exceed the demo limit of " + demoMaxTriples + " asserted triples.");
+                }
             }
 
             if (draft && intoExisting) {
@@ -1891,10 +1905,6 @@ public class OntologyMergeService {
             log.warn("[DRAFT-MERGE] Could not tidy the unnamed ontology header: {}", e.getMessage());
             return rdfXml;
         }
-    }
-
-    public void removeEntityFromOntology(OWLOntology ontology, IRI entityIRI) {
-        removeDefiningAxioms(ontology, entityIRI, ontology.getOWLOntologyManager());
     }
 
     /**

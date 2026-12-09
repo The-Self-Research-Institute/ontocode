@@ -535,13 +535,8 @@ public class OntologyMutationService {
                 + "<" + op.iri() + "> <" + op.property() + "> " + object + " .\n"
                 + "}";
         } else if (type.equals("updateAnnotation")) {
-            String whereClause = op.oldValue() != null && !op.oldValue().isBlank()
-                ? "{ <" + op.iri() + "> <" + op.property() + "> ?oldValue . FILTER(STR(?oldValue) = " + literal(op.oldValue())
-                    + " && LCASE(lang(?oldValue)) = \"" + (op.language() == null ? "" : op.language().trim().toLowerCase()) + "\") }"
-                : "{ <" + op.iri() + "> <" + op.property() + "> ?oldValue }";
-            return "DELETE { <" + op.iri() + "> <" + op.property() + "> ?oldValue }\n"
-                + "INSERT { <" + op.iri() + "> <" + op.property() + "> " + annotationLiteral(op.value(), op.language(), op.datatype()) + " }\n"
-                + "WHERE  " + whereClause;
+            return AnnotationUpdateSparql.build(op, literal(op.oldValue()), literal(op.value()),
+                annotationLiteral(op.value(), op.language(), op.datatype()));
         } else if (type.equals("deleteAnnotation")) {
             if (op.language() != null || op.datatype() != null) {
 
@@ -926,8 +921,7 @@ public class OntologyMutationService {
                 + annotationLiteral(op.value(), op.language(), op.datatype()) + " .\n"
                 + "}";
         } else if (type.equals("deleteDataPropertyAssertion")) {
-            return "DELETE { <" + op.iri() + "> <" + op.property() + "> ?v } WHERE { <" + op.iri() + "> <" + op.property()
-                + "> ?v . FILTER(isLiteral(?v) && STR(?v) = " + literal(op.value()) + ") }";
+            return IndividualDataSparql.deleteData(op.iri(), op.property(), literal(op.value()), op.language(), op.datatype());
         } else if (type.equals("addNegativeObjectPropertyAssertion")) {
             String npaIri = negativePropertyAssertionIri(op, true);
             return "INSERT DATA {\n"
@@ -944,10 +938,10 @@ public class OntologyMutationService {
                 + "<" + npaIri + "> a owl:NegativePropertyAssertion ;\n"
                 + "  owl:sourceIndividual <" + op.iri() + "> ;\n"
                 + "  owl:assertionProperty <" + op.property() + "> ;\n"
-                + "  owl:targetValue " + literal(op.value()) + " .\n"
+                + "  owl:targetValue " + annotationLiteral(op.value(), op.language(), op.datatype()) + " .\n"
                 + "}";
         } else if (type.equals("deleteNegativeDataPropertyAssertion")) {
-            return IndividualDeleteSparql.deleteNegativeData(op.iri(), op.property(), literal(op.value()));
+            return IndividualDataSparql.deleteNegativeData(op.iri(), op.property(), literal(op.value()), op.language(), op.datatype());
         } else if (type.equals("addSameIndividual")) {
             return "INSERT DATA {\n"
                 + "<" + op.iri() + "> owl:sameAs <" + op.target() + "> .\n"
@@ -1037,7 +1031,7 @@ public class OntologyMutationService {
     private String annotationLiteral(String value, String language, String datatype) {
         String base = literal(value);
         if (language != null && !language.isBlank()) {
-            return base + "@" + language.trim().toLowerCase();
+            return base + "@" + language.trim().toLowerCase().replaceAll("[^a-z0-9-]", "");
         }
         if (datatype != null && !datatype.isBlank()) {
 
@@ -1050,7 +1044,7 @@ public class OntologyMutationService {
     private String negativePropertyAssertionIri(MutationOp op, boolean isObjectTarget) {
         String raw = isObjectTarget
             ? "%s|%s|%s".formatted(op.iri(), op.property(), op.target())
-            : "%s|%s|%s".formatted(op.iri(), op.property(), op.value());
+            : "%s|%s|%s".formatted(op.iri(), op.property(), IndividualDataSparql.valueKey(op.value(), op.language(), op.datatype()));
 
         String hash = sha256Hex(raw);
         return "http://ontocode.org/axiom/negativePropertyAssertion/" + hash;

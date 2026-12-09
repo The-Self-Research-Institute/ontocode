@@ -331,11 +331,8 @@ class ReservationLedgerTest {
     void budgetContextPropagatesThroughExecutorAndBlocksNestedWaiting() throws Exception {
         ReservationLedger ledger = ledger(Fakes.props(1, 1, 5));
         ExecutorService raw = Executors.newFixedThreadPool(2);
-        ContextPropagatingExecutor executor = new ContextPropagatingExecutor(raw);
         try (Reservation parent = ledger.tryReserve("u", "load", 100).reservation();
                 BudgetContext.Scope scope = BudgetContext.enter(parent)) {
-            Reservation seen = executor.submit(() -> BudgetContext.current().orElse(null)).get(5, TimeUnit.SECONDS);
-            assertEquals(parent, seen);
             Reservation viaWrap = raw.submit(BudgetContext.wrap(() -> BudgetContext.current().orElse(null)))
                     .get(5, TimeUnit.SECONDS);
             assertEquals(parent, viaWrap);

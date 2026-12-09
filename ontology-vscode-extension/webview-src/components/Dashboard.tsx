@@ -1,5 +1,8 @@
+import { localStorage, sessionStorage } from "../utils/appStorage";
+import { appPath, isScopedDemo } from "../config/demoPrefix";
 import { formatSkippedImports, formatUpdatedImports, type SkippedImport, type UpdatedImport } from "../utils/importWarnings";
-import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import React, { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
+import { scrollToEntityDetails } from "../utils/scrollToEntityDetails";
 import {
   ChevronRight,
   ChevronDown,
@@ -60,6 +63,10 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import apiClient, { ApiError, getBaseUrl } from "../services/apiClient";
+import { isDemoBuild } from "../config/deploymentConfig";
+import { pickDemoTab } from "../utils/demoTab";
+
+const showFileLoadingToasts = () => !isDemoBuild() || window.parent === window;
 import ontologyMutationService from "../services/ontologyMutationService";
 import expressionService, { isManchesterClassExpression, isSimpleOntologyIri } from "../services/expressionService";
 import { useOntologyUndoRedo, type UndoMenu } from "../hooks/useOntologyUndoRedo";
@@ -157,12 +164,7 @@ import { useTheme } from "../contexts/ThemeContext";
 import { useSubscription } from "../hooks/useSubscription";
 import { useProjectDraftSettings } from "../hooks/useProjectDraftSettings";
 import EntityHierarchy from "./EntityHierarchy";
-import ClassEditor from "./details/ClassEditor";
-import PropertyEditor from "./details/PropertyEditor";
-import IndividualEditor from "./details/IndividualEditor";
-import DatatypeEditor from "./details/DatatypeEditor";
-import AnnotationPropertyEditor from "./details/AnnotationPropertyEditor";
-import { Panel, AnnotationsDisplay, AxiomRow } from "./details/common";
+import { Panel, AxiomRow } from "./details/common";
 import { ProjectSelector } from "./ProjectSelector";
 import CollaborationPanel, { CollaborationPanelRef } from "./CollaborationPanel";
 import HistoryPanel from "./HistoryPanel";
@@ -199,9 +201,7 @@ import {
   AddImportDialog,
   EditOntologyIRIDialog,
   EditEntityIRIDialog,
-  PrefixDialog,
 } from "./dialogs";
-import { useKeyboardShortcuts, DEFAULT_SHORTCUTS, KeyboardShortcut } from "../hooks/useKeyboardShortcuts";
 import { useDebouncedVisible } from "../hooks/useDebouncedVisible";
 import { usePullPending } from "../hooks/usePullPending";
 import { TabCountBadge } from "./dashboard-parts/TabCountBadge";
@@ -266,14 +266,10 @@ import {
   type FileInfo,
   findParentNode,
   DATATYPE_IRI_MAP,
-  REASONER_ID_MAP,
-  REASONER_OPTIONS,
   normalizeReasonerType,
   pollErrorMessage,
-  buildHierarchyTree,
   extractResponseData,
   normalizePrefixMappings,
-  normalizeOntologyAnnotation,
   normalizeOntologyAnnotations,
   mapAnnotationProperty,
   buildAnnotationPropertyHierarchy,
@@ -294,6 +290,8 @@ import {
 } from "../utils/annotationLiterals";
 import PRsModal from "./PRsModal";
 import DraftPRPanel from "./DraftPRPanel";
+import HealthReport from "./healthReport/HealthReport";
+import { sendNativeNotification } from "../utils/nativeNotification";
 import RevertPrDialog from "./RevertPrDialog";
 import PullPreviewDialog from "./PullPreviewDialog";
 
@@ -553,7 +551,7 @@ const TopMenuBar = ({
               >
                 {item === "Tools" ? (
                   <div className="py-1">
-                    <button
+                    {!isScopedDemo() && <button
                       onClick={() => {
                         onOpenPluginMarketplace();
                         setOpenMenu(null);
@@ -568,7 +566,7 @@ const TopMenuBar = ({
                           title="Updates available"
                         />
                       )}
-                    </button>
+                    </button>}
                   </div>
                 ) : item === "Edit" ? (
                   <UndoEditMenuItems menu={undoMenu} onClose={() => setOpenMenu(null)} />
@@ -1263,16 +1261,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         timestamp: Date.now(),
       });
 
-      if (window.vscode) {
-        window.vscode.postMessage({
-          type: "showNotification",
-          notification: {
-            type,
-            title: "OntoCode Studio",
-            message,
-          },
-        });
-      }
+      sendNativeNotification({ type, title: "OntoCode Studio", message }, true);
     },
     [user?.email, user?.username],
   );
@@ -1398,6 +1387,30 @@ const Dashboard: React.FC<DashboardProps> = ({
     setEntitySearch(current => current.searchQuery === query ? current : { ...current, searchQuery: query });
   }, []);
   const [selectedItem, setSelectedItem] = useState<SelectableItem | null>(null);
+  const dashboardMainRef = useRef<HTMLElement>(null);
+  const entityDetailsRef = useRef<HTMLElement>(null);
+  const entityDetailsScrollRef = useRef<HTMLDivElement>(null);
+  const [revealEntityDetails, setRevealEntityDetails] = useState(0);
+  const openEntityDetails = useCallback((item: SelectableItem) => {
+    setSelectedItem(item);
+    const main = dashboardMainRef.current;
+    if (main && window.getComputedStyle(main).flexDirection === "column") {
+      setRevealEntityDetails((request) => request + 1);
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    const main = dashboardMainRef.current;
+    const details = entityDetailsRef.current;
+    if (!revealEntityDetails || !main || !details) {
+      return;
+    }
+    if (entityDetailsScrollRef.current) {
+      entityDetailsScrollRef.current.scrollTop = 0;
+    }
+    return scrollToEntityDetails(main, details);
+  }, [revealEntityDetails]);
+
   const [expandedNodes, setExpandedNodes] = useState<string[]>(["http://www.w3.org/2002/07/owl#Thing"]);
   const expandedNodesRef = useRef<string[]>(["http://www.w3.org/2002/07/owl#Thing"]);
   useEffect(() => { expandedNodesRef.current = expandedNodes; }, [expandedNodes]);
@@ -2002,7 +2015,7 @@ const Dashboard: React.FC<DashboardProps> = ({
     import("../utils/appVersion").then(({ getAppVersion }) => {
       getAppVersion().then((v) => {
         setAppVersion(v || "");
-        if (!v) return;
+        if (!v || isDemoBuild()) return;
         const lastSeen = localStorage.getItem("ontocode_release_notes_seen") || "";
         if (lastSeen !== v) {
           setIsReleaseNotesOpen(true);
@@ -2021,6 +2034,7 @@ const Dashboard: React.FC<DashboardProps> = ({
   }, [subscription, isCloudDeployment, showCollaborationPanel]);
 
   const [visibleMainTabs, setVisibleMainTabs] = useState([
+    ...(isDemoBuild() ? ["Graph", "SWRL"] : []),
     "ActiveOntology",
     "Entities",
     "IndividualsByClass",
@@ -2029,6 +2043,9 @@ const Dashboard: React.FC<DashboardProps> = ({
     "Reasoner",
     "CodeView",
   ]);
+  useEffect(() => {
+    document.querySelector('[data-main-tab-active="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [mainTab, visibleMainTabs]);
   const [showCodeAssistant, setShowCodeAssistant] = useState(false);
   const [showLabelOverlay, setShowLabelOverlayState] = useState(getStoredShowLabelOverlay);
   const setShowLabelOverlay = useCallback((value: boolean) => {
@@ -4332,7 +4349,7 @@ const Dashboard: React.FC<DashboardProps> = ({
               if (topLevelClasses.length > 0) {
                 setLoadingStatusMessage("");
                 setIsHierarchyLoading(false);
-                notificationService.success("Ready", "Class tree is available.");
+                if (showFileLoadingToasts()) notificationService.success("Ready", "Class tree is available.");
               } else if (tlTotal === 0) {
                 setLoadingStatusMessage("");
                 setIsHierarchyLoading(false);
@@ -4383,7 +4400,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                   setLoadingStatusMessage("");
                   setIsHierarchyLoading(false);
                   setIsInitialLoading(false);
-                  notificationService.success("Ready", "Class tree is available.");
+                  if (showFileLoadingToasts()) notificationService.success("Ready", "Class tree is available.");
                   return;
                 }
               } catch {
@@ -6291,7 +6308,8 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
 
       console.log("[Dashboard] 🧹 Cleaning up previous file state...");
       setIsInitialLoading(true);
-      setMainTab("Entities");
+      const demoTab = isDemoBuild() ? pickDemoTab(window.location.search, sessionStorage.getItem("ontocodeDemoTab")) : null;
+      setMainTab(demoTab ?? "Entities");
       setEntitiesTab("Classes");
 
       setHasUserSelectedFile(true);
@@ -8352,8 +8370,7 @@ const updateItemInState = useCallback(
 
       void loadClassInstancesRef.current();
 
-      const rollbackUser = detail.username || "Someone";
-      const originalAuthor = detail.originalAuthor || "Unknown";
+      const rollbackUser = String(detail.username || "Someone").split("@")[0];
       const oldValue = detail.oldValue;
       const newValue = detail.newValue;
       handleRefreshIndividuals();
@@ -8362,7 +8379,7 @@ const updateItemInState = useCallback(
       codeViewDirtyRef.current = true;
       silentRefreshMetadata();
 
-      let message = `${rollbackUser} ${detail.direction === "REDO" ? "redid" : detail.direction === "UNDO" ? "undid" : "rolled back"} change by ${originalAuthor}`;
+      let message = `${rollbackUser} ${detail.direction === "REDO" ? "redid" : detail.direction === "UNDO" ? "undid" : "rolled back"} change${detail.originalAuthor ? ` by ${String(detail.originalAuthor).split("@")[0]}` : ""}`;
       if (oldValue && newValue) {
         message += ` (from "${oldValue}" back to "${newValue}")`;
       } else if (newValue) {
@@ -9209,7 +9226,7 @@ const updateItemInState = useCallback(
               `[Dashboard] [PERF] GraphDB cache check: ${Date.now() - loadFilePerfStart}ms (HIT: ${graphCheck.graphSize} triples)`,
             );
             console.log(`[Dashboard] ⚡ File already in GraphDB (${graphCheck.graphSize} triples), loading directly`);
-            notificationService.info("Loading", `Loading ${fileName} from cache...`);
+            if (showFileLoadingToasts()) notificationService.info("Loading", `Loading ${fileName} from cache...`);
             await fetchData(ontologyProjectId, false, initialProjectId, true);
             setShowLoadingChoice(false);
             setShowQueueStatus(false);
@@ -9237,7 +9254,7 @@ const updateItemInState = useCallback(
           return;
         }
 
-        notificationService.info("Loading File", `Loading ${fileName}...`);
+        if (showFileLoadingToasts()) notificationService.info("Loading File", `Loading ${fileName}...`);
 
         console.log("[Dashboard] 🔄 Resetting state for new file...");
         setClassHierarchy([]);
@@ -9303,7 +9320,7 @@ const updateItemInState = useCallback(
         if (isDesktop() && poll) poll(ontologyProjectId);
 
         setIsExpectingFileReady(true);
-        notificationService.info("Loading", `Loading ${fileName}...`);
+        if (showFileLoadingToasts()) notificationService.info("Loading", `Loading ${fileName}...`);
       } catch (error: any) {
         console.error("[Dashboard] ❌ Failed to load project file:", error);
         notificationService.error("Load Failed", error?.message || "Failed to load file");
@@ -9593,7 +9610,7 @@ const updateItemInState = useCallback(
         if (!isEntityAnnotation) {
           await refreshOntologyAnnotations();
         }
-        showNotification("Failed to update annotation. See console for details.", "error");
+        showNotification((error as any)?.reason === "nothingChanged" ? "Nothing was changed" : "Failed to update annotation. See console for details.", "error");
       }
     },
     [
@@ -11650,6 +11667,36 @@ const updateItemInState = useCallback(
     setGlobalSearchSeed(text ?? "");
     setGlobalSearchOpen(true);
   }, []);
+
+  const openOntologyImports = useCallback(() => {
+    setMainTab("ActiveOntology");
+    setActiveOntologySubTab("imports");
+  }, []);
+
+  const [demoHealthRequest, setDemoHealthRequest] = useState<number>();
+  useEffect(() => {
+    if (!isDemoBuild() || window.parent === window || !projectId || isInitialLoading) return;
+    const openTool = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.source !== window.parent ||
+          event.data?.type !== "demo:open") return;
+      const tool = event.data.tool;
+      if (!["Graph", "CodeView", "SWRL", "Entities", "Import", "Merge", "Health"].includes(tool)) return;
+      setMergeWizardOpen(tool === "Merge" && !isViewOnlyMember);
+      setIsImportDialogOpen(false);
+      setDemoHealthRequest(value => tool === "Health" ? (value ?? 0) + 1 : 0);
+      if (tool === "Import") {
+        openOntologyImports();
+      } else if (tool === "Merge") {
+        if (!isViewOnlyMember && !initialProjectId) void fetchProjectFiles(projectId);
+      } else if (tool !== "Health") {
+        setMainTab(tool);
+        if (tool === "Entities") setEntitiesTab("Classes");
+      }
+    };
+    window.addEventListener("message", openTool);
+    window.parent.postMessage({ type: "demo:ready" }, window.location.origin);
+    return () => window.removeEventListener("message", openTool);
+  }, [projectId, isInitialLoading, isViewOnlyMember, initialProjectId, fetchProjectFiles, openOntologyImports]);
 
   const navigateToSearchHit = useCallback(
     async (hit: FlatHit, ancestors: EntitySearchAncestor[]) => {
@@ -14712,6 +14759,7 @@ const updateItemInState = useCallback(
               <div className="flex-1 min-h-0">
                 <SparqlPluginComponent
                   projectId={projectId}
+                  storage={isScopedDemo() ? localStorage : undefined}
                   draftMode={pluginDraftMode}
                   prefixes={(metadata as any)?.prefixes || []}
                   context={{
@@ -14808,8 +14856,10 @@ const updateItemInState = useCallback(
 
         if (plugin?.component && projectId) {
           const PluginComponent = plugin.component;
-          return <PluginComponent key={swrlDraftRevision} projectId={projectId} draftMode={pluginDraftMode}
-            draftUserId={pluginDraftMode ? readerUserId(user) : undefined} />;
+          return <div className="swrl-workspace h-full min-w-0">
+            <PluginComponent key={swrlDraftRevision} projectId={projectId} draftMode={pluginDraftMode}
+              draftUserId={pluginDraftMode ? readerUserId(user) : undefined} />
+          </div>;
         }
 
         return (
@@ -16260,14 +16310,14 @@ const updateItemInState = useCallback(
                                                   projectId,
                                                   selectedClassIndividualDetails.id,
                                                   assertion.propertyIri,
-                                                  value,
+                                                  value, undefined, undefined, assertion,
                                                 );
                                               } else {
                                                 await ontologyMutationService.deleteDataPropertyAssertion(
                                                   projectId,
                                                   selectedClassIndividualDetails.id,
                                                   assertion.propertyIri,
-                                                  value,
+                                                  value, undefined, undefined, assertion,
                                                 );
                                               }
                                             }
@@ -17764,8 +17814,12 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                 return (
                   <button
                     key={tabId}
-                    className={`flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium border-b-2 whitespace-nowrap ${mainTab === tabId ? "text-purple-600 border-purple-600" : "text-gray-500 hover:text-gray-800 border-transparent"}`}
-                    onClick={() => setMainTab(tabId)}
+                    data-main-tab-active={mainTab === tabId ? "true" : undefined}
+                    className={`flex items-center gap-1.5 px-2 py-1.5 text-xs font-medium border-b-2 whitespace-nowrap shrink-0 ${mainTab === tabId ? "text-purple-600 border-purple-600" : "text-gray-500 hover:text-gray-800 border-transparent"}`}
+                    onClick={() => {
+                      if (isDemoBuild()) sessionStorage.setItem("ontocodeDemoTab", tabId);
+                      setMainTab(tabId);
+                    }}
                   >
                     <tab.icon size={14} /> {tab.label}
                   </button>
@@ -17822,7 +17876,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                 </button>
               )}
               < span className="text-xs text-gray-600 hidden md:inline truncate max-w-[12rem] lg:max-w-none">
-              Welcome, {user?.username || "Guest"}
+              Welcome, {(user?.username || "Guest").split("@")[0]}
               { activeFileName && (
                 <span className="ml-2 px-2 py-0.5 bg-purple-100 text-purple-700 rounded text-[10px] font-medium">
                   {` ${activeFileName}`}
@@ -17869,6 +17923,18 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                   <Trash2 size={12} />
                   <span className="hidden sm:inline">Discard</span>
                 </button>
+              )}
+              {projectId && (
+                <HealthReport
+                  demoRequest={demoHealthRequest}
+                  projectId={projectId}
+                  ready={!isInitialLoading && !showLoadingChoice && !isExpectingFileReady}
+                  draftMode={draftControlsVisible(syncMode, isDesktop())}
+                  canEdit={!isViewOnlyMember}
+                  userId={resolveMutationActor(user?.userId || user?.email, user?.username).userId}
+                  onOpenEntity={navigateToSearchHit}
+                  onOpenImports={openOntologyImports} onShapesSaved={() => void refreshOntologyAnnotations()}
+                />
               )}
               {showPRButton && (
                 <button
@@ -17917,7 +17983,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
 
               {!isDesktop() && (
                 <a
-                  href="/desktop"
+                  href={appPath("/desktop")}
                   onClick={(e) => { e.preventDefault(); window.dispatchEvent(new CustomEvent('navigate-desktop-download')); }}
                   className="flex items-center gap-1.5 text-xs text-purple-600 hover:text-purple-700 hover:bg-purple-50 p-2 rounded-md cursor-pointer"
                   title="Download OntoCode Studio"
@@ -17940,7 +18006,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
         </div>
 
         {mainTab === "Entities" && (
-          <div className="bg-gray-100 border-b border-gray-200 px-4 flex-shrink-0">
+          <div className="dashboard-subtabs bg-gray-100 border-b border-gray-200 px-4 flex-shrink-0">
             <div className="flex items-center flex-wrap gap-1">
               {entitiesTabs.map((tab) => (
                 <button
@@ -17979,7 +18045,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
           />
         )}
 
-        <main className="flex flex-1 flex-col overflow-y-auto md:flex-row min-h-0">
+        <main ref={dashboardMainRef} className="dashboard-main flex flex-1 flex-col overflow-y-auto md:flex-row min-h-0">
           {mainTab === "Entities" ? (
             <>
               <div className="w-full md:w-auto flex-shrink-0 flex flex-col min-h-[75dvh] max-h-[80dvh] md:min-h-[600px] md:max-h-none md:h-full overflow-hidden">
@@ -17991,6 +18057,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                   searchQuery={searchQuery}
                   onSearchQueryChange={setSearchQuery}
                   onSelectItem={setSelectedItem}
+                  onOpenItemDetails={openEntityDetails}
                   onToggleNode={toggleNode}
                   onAddItem={handleAddItem}
                   onDeleteItem={handleDeleteItem}
@@ -18031,8 +18098,8 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                 />
               </div>
 
-              <section className="flex-1 min-w-0 min-h-[90dvh] md:min-h-[600px] overflow-hidden p-2 bg-slate-200 flex flex-col">
-                <div className="flex-1 min-w-0 min-h-0 overflow-y-auto flex flex-col">
+              <section ref={entityDetailsRef} className="flex-1 min-w-0 min-h-[90dvh] md:min-h-[600px] overflow-hidden p-2 bg-slate-200 flex flex-col">
+                <div ref={entityDetailsScrollRef} className="flex-1 min-w-0 min-h-0 overflow-y-auto flex flex-col">
                   <DetailsPanel
                     key={entityDetailsRefreshKey}
                     selectedItem={selectedItem}
@@ -18737,13 +18804,13 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
         />
       )}
 
-      <PluginMarketplace
+      {!isScopedDemo() && <PluginMarketplace
         isOpen={showPluginMarketplace}
         onClose={() => setShowPluginMarketplace(false)}
         onInstall={handleInstallPlugin}
         onUninstall={handleUninstallPlugin}
         installedPlugins={installedPlugins}
-      />
+      />}
 
       <QueueStatusIndicator
         projectId={projectId || pendingImportProjectId || ""}

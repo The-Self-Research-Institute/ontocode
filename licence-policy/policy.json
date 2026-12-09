@@ -51,10 +51,19 @@
       "openllet/",
       "com/github/galigator/openllet/",
       "com/clarkparsia/pellet/",
-      "org/mindswap/pellet/"
+      "org/mindswap/pellet/",
+      "org/nfunk/"
     ]
   },
   "curations": [
+    {
+      "package": "commons-codec:commons-codec",
+      "version": "1.10",
+      "ecosystem": "maven",
+      "licence": "Apache-2.0",
+      "evidence": "Not a separate jar: the commons-codec 1.10 pom is embedded in org.apache.httpcomponents:httpclient-osgi 4.5.5 (Apache-2.0, pulled in by owlapi 4.x in ontology-swrl). Apache Commons Codec is Apache-2.0 (https://commons.apache.org/proper/commons-codec/)",
+      "reviewer": "pending"
+    },
     {
       "package": "edu.stanford.swrl:swrlapi",
       "version": "2.1.3",

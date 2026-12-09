@@ -3,6 +3,7 @@ import { Search } from 'lucide-react';
 import apiClient from '../../services/apiClient';
 import { COMMITTED_CHANGE_EVENT, type CommittedChange } from '../../utils/committedChange';
 import { withDraftScope } from '../../utils/draftScope';
+import { classUsageNavType } from '../../utils/propertyUsage';
 
 interface UsageItem {
   type: string;
@@ -36,7 +37,8 @@ const ClassUsageTab: React.FC<{
   projectId: string;
   label: string;
   active: boolean;
-}> = ({ classIri, projectId, label, active }) => {
+  onNavigate?: (iri: string, type: string) => void;
+}> = ({ classIri, projectId, label, active, onNavigate }) => {
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -242,7 +244,14 @@ const ClassUsageTab: React.FC<{
                 <div className="flex items-start gap-2">
                   <span className="text-xs font-semibold text-orange-600 uppercase min-w-[80px]">{usage.type}</span>
                   <div className="flex-1 text-xs">
-                    <div className="font-mono text-purple-700">{usage.subjectLabel || usage.subject}</div>
+                    {onNavigate && classUsageNavType(usage.type, usage.subject) ? (
+                      <button type="button" className="font-mono text-purple-700 hover:underline text-left"
+                        onClick={() => onNavigate(usage.subject, classUsageNavType(usage.type, usage.subject)!)}>
+                        {usage.subjectLabel || usage.subject}
+                      </button>
+                    ) : (
+                      <div className="font-mono text-purple-700">{usage.subjectLabel || usage.subject}</div>
+                    )}
                     {usage.context && <div className="text-gray-600 mt-1">{usage.context}</div>}
                   </div>
                 </div>

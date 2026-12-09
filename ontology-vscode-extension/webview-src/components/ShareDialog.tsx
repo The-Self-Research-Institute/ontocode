@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Link as LinkIcon, Mail, Trash2, Copy, Check, Loader2 } from 'lucide-react';
 import apiClient from '../services/apiClient';
+import { appPath } from '../config/demoPrefix';
 
 interface ShareDialogProps {
   isOpen: boolean;
@@ -149,7 +150,7 @@ const ShareDialog: React.FC<ShareDialogProps> = ({ isOpen, onClose, projectId })
   const copyLink = () => {
     if (!shareData) return;
     
-    const fullLink = `${window.location.origin}/share/${shareData.shareLink}`;
+    const fullLink = `${window.location.origin}${appPath(`/share/${shareData.shareLink}`)}`;
     navigator.clipboard.writeText(fullLink).then(() => {
       setIsCopied(true);
       setTimeout(() => setIsCopied(false), 2000);

@@ -2,6 +2,8 @@ import apiClient from './apiClient';
 import { resolveMutationActor } from '../utils/mutationActor';
 import { announceMutationApplied } from '../utils/committedChange';
 import { withNewEntityAnnotations } from '../utils/newEntityAnnotations';
+import { throwIfNothingChanged } from '../utils/nothingChanged';
+import { literalKind, type LiteralParts } from '../utils/assertionLiteral';
 import { isPublicEditDisabled, PUBLIC_EDIT_DISABLED_EVENT } from '../utils/publicEditDisabled';
 
 export interface MutationOp {
@@ -109,22 +111,16 @@ export const ontologyMutationService = {
       throw e;
     }
 
-    console.log(`[MutationService] 🔄 Applying mutations to ${projectId}`,ops, {
-      opsCount: ops.length,
-      draft: useDraft,
-      realTimeSyncEnabled,
-      ops: ops.map(o => o.type)
-    });
+    console.log(`[MutationService] 🔄 Applying mutations to ${projectId}`, ops, { draft: useDraft, realTimeSyncEnabled });
 
     try {
-      const response = await apiClient.post<{ changeSetId?: string } | undefined>(`/api/ontology/mutations/${projectId}?draft=${useDraft}`, {
+      const response = await apiClient.post<{ changeSetId?: string; changed?: boolean } | undefined>(`/api/ontology/mutations/${projectId}?draft=${useDraft}`, {
         ops,
         userId: actor.userId,
         username: actor.username,
         sessionId: sessionId || `session_${Date.now()}`
       });
-      // Let open views (e.g. Graph View plugin) know the ontology changed so they
-      // can drop their caches and refetch.
+      throwIfNothingChanged(ops, response);
       announceMutationApplied(projectId, ops, response?.changeSetId, useDraft);
     } catch (err: any) {
       const publicOff = publicEditDisabledError(err);
@@ -768,8 +764,8 @@ export const ontologyMutationService = {
   /**
    * Delete a data property assertion from an individual
    */
-  async deleteDataPropertyAssertion(projectId: string, individualIri: string, propertyIri: string, literalValue: string, userId?: string, username?: string): Promise<void> {
-    await this.applyMutations(projectId, [{ type: 'deleteDataPropertyAssertion', iri: individualIri, property: propertyIri, value: literalValue }], undefined, userId, username);
+  async deleteDataPropertyAssertion(projectId: string, individualIri: string, propertyIri: string, literalValue: string, userId?: string, username?: string, exact?: LiteralParts): Promise<void> {
+    await this.applyMutations(projectId, [{ type: 'deleteDataPropertyAssertion', iri: individualIri, property: propertyIri, value: literalValue, ...(exact && literalKind(exact)) }], undefined, userId, username);
   },
 
   /**
@@ -820,13 +816,13 @@ export const ontologyMutationService = {
     propertyIri: string,
     literalValue: string,
     userId?: string,
-    username?: string
+    username?: string, language?: string, datatype?: string
   ): Promise<void> {
     await this.applyMutations(projectId, [{
       type: 'addNegativeDataPropertyAssertion',
       iri: individualIri,
       property: propertyIri,
-      value: literalValue
+      value: literalValue, language, datatype
     }], undefined, userId, username);
   },
 
@@ -839,13 +835,13 @@ export const ontologyMutationService = {
     propertyIri: string,
     literalValue: string,
     userId?: string,
-    username?: string
+    username?: string, exact?: LiteralParts
   ): Promise<void> {
     await this.applyMutations(projectId, [{
       type: 'deleteNegativeDataPropertyAssertion',
       iri: individualIri,
       property: propertyIri,
-      value: literalValue
+      value: literalValue, ...(exact && literalKind(exact))
     }], undefined, userId, username);
   },
 

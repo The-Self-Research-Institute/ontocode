@@ -7,7 +7,8 @@ import datatypeDefinitionService, { DatatypeDefinition } from '../../services/da
 import type { Datatype} from '../../types';
 import ontologyMutationService from '../../services/ontologyMutationService';
 import { notificationService } from '../../services/notificationService';
-import { DatatypeDefinitionDialog, IRIEditorDialog } from '../dialogs';
+import DescriptionTab from './DatatypeDescriptionTab';
+import { IRIEditorDialog } from '../dialogs';
 import { useCollaboration } from '../../contexts/CollaborationContext';
 interface UsageItem {
   type: string;
@@ -112,153 +113,6 @@ const UsageTab: React.FC<{
           </div>
         )}
       </div>
-    </div>
-  );
-};
-
-const DescriptionTab: React.FC<{
-  item: Datatype;
-  projectId: string;
-  onUpdate: (item: Datatype) => void;
-}> = ({ item, projectId, onUpdate }) => {
-  const [definitions, setDefinitions] = useState<DatatypeDefinition[]>([]);
-  const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
-  const [isLoadingDefinitions, setIsLoadingDefinitions] = useState(false);
-  const [deletingDefId, setDeletingDefId] = useState<string | null>(null);
-
-  useEffect(() => {
-    let isActive = true;
-    const loadDefinitions = async () => {
-      if (!projectId || !item?.id) return;
-      setIsLoadingDefinitions(true);
-      try {
-        const data = await datatypeDefinitionService.listDefinitions(projectId, item.id);
-        if (isActive) {
-          setDefinitions(data || []);
-        }
-      } catch (error) {
-        console.error('Failed to load datatype definitions:', error);
-        if (isActive) {
-          setDefinitions([]);
-        }
-      } finally {
-        if (isActive) {
-          setIsLoadingDefinitions(false);
-        }
-      }
-    };
-
-    loadDefinitions();
-    return () => {
-      isActive = false;
-    };
-  }, [item?.id, projectId]);
-
-  // Auto-reload when a collaborator modifies this datatype's definitions
-  useEffect(() => {
-    const handleRemoteEdit = (e: Event) => {
-      const edit = (e as CustomEvent).detail;
-      if (!edit || edit.nodeId !== item?.id) return;
-      if (edit.type === "CLASS_MODIFIED" || edit.type === "CLASS_ADDED" || edit.type === "CLASS_DELETED") {
-        datatypeDefinitionService.listDefinitions(projectId, item.id)
-          .then(data => setDefinitions(data || []))
-          .catch(() => {});
-      }
-    };
-    window.addEventListener("remoteEditReceived", handleRemoteEdit);
-    return () => window.removeEventListener("remoteEditReceived", handleRemoteEdit);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item?.id, projectId]);
-
-  const handleAddDefinition = () => {
-    setIsAddDialogOpen(true);
-  };
-
-  const handleConfirmDefinition = async (expression: string, type: 'builtin' | 'expression') => {
-    try {
-      const defType = type === 'builtin' ? 'builtin' :
-        expression.includes('[') ? 'restriction' :
-          expression.includes('{') ? 'enumeration' :
-            expression.includes('or') ? 'union' : 'intersection';
-
-      const newDef = await datatypeDefinitionService.createDefinition(
-        projectId,
-        item.id,
-        expression,
-        defType
-      );
-
-      setDefinitions(prev => [newDef, ...prev]);
-    } catch (error) {
-      console.error('Failed to add datatype definition:', error);
-    }
-  };
-
-  const handleDeleteDefinition = async (id: string) => {
-    setDeletingDefId(id);
-    try {
-      await datatypeDefinitionService.deleteDefinition(projectId, id);
-      setDefinitions(prev => prev.filter(d => d.id !== id));
-    } catch (error) {
-      console.error('Failed to delete datatype definition:', error);
-    } finally {
-      setDeletingDefId(null);
-    }
-  };
-
-  return (
-    <div className="space-y-3">
-      {/* Datatype Definitions Panel */}
-      <Panel
-        title="Datatype Definitions"
-        defaultOpen={true}
-        themeColor="bg-gradient-to-b from-blue-50 to-blue-100 text-blue-800 border-blue-200"
-        actions={
-          <button
-            onClick={handleAddDefinition}
-            className="p-1 rounded hover:bg-blue-200 transition-colors"
-            title="Add datatype definition"
-          >
-            <Plus size={14} />
-          </button>
-        }
-      >
-        <div className="space-y-2">
-          {isLoadingDefinitions ? (
-            <div className="text-xs text-gray-500 italic p-2 bg-gray-50 rounded border border-gray-200">
-              Loading datatype definitions...
-            </div>
-          ) : definitions.length === 0 ? (
-            <div className="text-xs text-gray-500 italic p-2 bg-gray-50 rounded border border-gray-200">
-              No datatype definitions. Click + to add a restriction, enumeration, or range.
-            </div>
-          ) : (
-            definitions.map(def => (
-              <div key={def.id} className={`flex items-center justify-between p-2 bg-white border border-gray-200 rounded text-xs hover:bg-gray-50 transition-opacity duration-300 ${deletingDefId === def.id ? 'opacity-40' : ''}`}>
-                <div className="flex-1">
-                  <div className="font-mono text-gray-800">{def.expression}</div>
-                  <div className="text-[10px] text-gray-500 mt-1">{def.definitionType}</div>
-                </div>
-                <button
-                  onClick={() => handleDeleteDefinition(def.id)}
-                  className="p-1 rounded hover:bg-red-100 text-red-600 transition-colors ml-2"
-                  title="Delete definition"
-                  disabled={deletingDefId === def.id}
-                >
-                  {deletingDefId === def.id ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
-                </button>
-              </div>
-            ))
-          )}
-        </div>
-      </Panel>
-
-      {/* Add Definition Dialog */}
-      <DatatypeDefinitionDialog
-        isOpen={isAddDialogOpen}
-        onClose={() => setIsAddDialogOpen(false)}
-        onConfirm={handleConfirmDefinition}
-      />
     </div>
   );
 };
@@ -424,7 +278,7 @@ const previousId = item.id;
         )}
 
         {activeTab === 'description' && (
-          <DescriptionTab item={item} projectId={projectId} onUpdate={onUpdate} />
+          <DescriptionTab item={item} projectId={projectId} onUpdate={onUpdate} isViewOnly={isViewOnly} onViewOnlyAction={onViewOnlyAction} />
         )}
       </div>
                   <IRIEditorDialog

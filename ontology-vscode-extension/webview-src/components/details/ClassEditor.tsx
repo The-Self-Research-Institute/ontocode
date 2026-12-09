@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import ClassUsageTab from './ClassUsageTab';
 import { Plus, Trash2, ExternalLink, AlertCircle, Edit3, User } from 'lucide-react';
-import { Panel, AnnotationsDisplay, AxiomSubsection, CollaboratorPresenceBar } from './common';
+import { AnnotationsDisplay, AxiomSubsection, CollaboratorPresenceBar } from './common';
 import { annotationLiteralsOf } from '../../utils/annotationLiterals';
 import { ClassExpressionDialog, MultiClassSelectorDialog, MultiPropertySelectorDialog, IRIEditorDialog, IndividualSelectorDialog, RestrictionData } from '../dialogs';
 import GCIEditorDialog from '../dialogs/GCIEditorDialog';
@@ -15,7 +15,7 @@ import { withDraftScope, withDraftAndUser, draftBodyFields } from '../../utils/d
 import { useCommittedChangeRefresh } from '../../hooks/useCommittedChangeRefresh';
 import { useAuth } from '../../custom-hook/useAuth';
 import { useCollaboration } from '../../contexts/CollaborationContext';
-import type { TreeNode, Axiom, ClassUsage, AxiomUsage, Individual, SelectableItem } from '../../types';
+import type { TreeNode, Axiom, Individual, SelectableItem } from '../../types';
 import { dispatchCollaborationNavigate } from '../../utils/collaborationNavigation';
 import { readerUserId } from '../../utils/mutationActor';
 import { buildLabelLookup, describeInheritance, type AncestorEntry } from '../../utils/ancestorInheritance';
@@ -328,7 +328,7 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
         const annData = annResp?.data?.data || annResp?.data || annResp;
         const latestItem = itemRef.current;
         if (annData?.annotations && latestItem.id === item.id && latestItem.annotations === annotationsAtFetchStart) {
-          onUpdate({ ...latestItem, annotations: annData.annotations } as TreeNode);
+          onUpdate({ ...latestItem, annotations: annData.annotations, ...(annData.annotationLiterals && { annotationLiterals: annData.annotationLiterals }) } as TreeNode);
         }
       } catch (e) {
         if (alive) console.warn('[ClassEditor] Could not load annotations', e);
@@ -510,6 +510,7 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
   const loadClassDetails = async (signal?: AbortSignal, afterMutation?: boolean): Promise<any | null> => {
     const loadGen = ++detailsLoadGenRef.current;
     const annotationsAtStart = itemRef.current.annotations;
+    const labelAtStart = itemRef.current.label;
     setLoadingDetails(true);
     setLoadingDetailsElapsed(0);
     const elapsedTimer = setInterval(() => {
@@ -597,6 +598,8 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
       const latestItem = itemRef.current;
       const updatedItem: TreeNode = {
         ...latestItem,
+        label: latestItem.label === labelAtStart && typeof details.label === "string" && details.label.trim()
+          ? details.label : latestItem.label,
         annotations: latestItem.annotations === annotationsAtStart
           ? details.annotations || latestItem.annotations
           : latestItem.annotations,
@@ -1902,7 +1905,7 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
       <div className="flex-1 overflow-y-auto bg-gray-50 p-3 min-h-0">
         <div className={activeTab !== "usage" ? "hidden" : ""}>
           <ClassUsageTab key={entityScopeKey} classIri={item.id} projectId={projectId} label={item.label}
-            active={activeTab === "usage"} />
+            active={activeTab === "usage"} onNavigate={handleNavigate} />
         </div>
 
         {activeTab === "annotations" && (

@@ -1,5 +1,6 @@
 package self.research.ontology.owlEditor.util;
 
+import org.eclipse.rdf4j.rio.RDFFormat;
 import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.formats.*;
 import org.semanticweb.owlapi.model.*;
@@ -10,7 +11,6 @@ import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -65,51 +65,6 @@ public class OWLFormatConverter {
             }
             return null;
         });
-    }
-    
-    /**
-     * Check if a file needs format conversion by attempting to detect its format
-     * Returns true if the file is in a format that needs conversion to RDF/XML
-     */
-    public static boolean needsConversion(Path filePath) {
-        try {
-            OWLOntologyManager manager = createManagerWithSilentImports();
-            
-            // Try to load and detect format
-            OWLOntology ontology = manager.loadOntologyFromOntologyDocument(SharedFileDocumentSource.of(filePath));
-            OWLDocumentFormat format = manager.getOntologyFormat(ontology);
-            
-            if (format == null) {
-                log.info("Could not detect format for {}, assuming conversion needed", filePath.getFileName());
-                return true;
-            }
-            
-            // Check if it's already in RDF/XML format
-            boolean isRdfXml = format instanceof RDFXMLDocumentFormat;
-            boolean isTurtle = format instanceof TurtleDocumentFormat;
-            boolean isNTriples = format instanceof NTriplesDocumentFormat;
-            
-            if (isRdfXml) {
-                log.info("File {} is already in RDF/XML format", filePath.getFileName());
-                return false;
-            }
-            
-            if (isTurtle || isNTriples) {
-                log.info("File {} is in {} format (supported by GraphDB)", 
-                    filePath.getFileName(), format.getClass().getSimpleName());
-                return false;
-            }
-            
-            // Any other format (Functional, Manchester, OBO, etc.) needs conversion
-            log.info("File {} is in {} format, needs conversion to RDF/XML", 
-                filePath.getFileName(), format.getClass().getSimpleName());
-            return true;
-            
-        } catch (OWLOntologyCreationException e) {
-            log.warn("Failed to detect format for {}: {}. Will attempt conversion.", 
-                filePath.getFileName(), e.getMessage());
-            return true;
-        }
     }
     
     /**
@@ -394,6 +349,10 @@ public class OWLFormatConverter {
     }
 
     public static void sanitizeFileOnDisk(Path filePath, boolean keepCleanRdfXml) throws IOException {
+        sanitizeFileOnDisk(filePath, keepCleanRdfXml, null);
+    }
+
+    public static void sanitizeFileOnDisk(Path filePath, boolean keepCleanRdfXml, RDFFormat format) throws IOException {
         long fileSize = Files.size(filePath);
         long fileSizeMB = fileSize / (1024 * 1024);
         boolean isLargeFile = fileSize > 50 * 1024 * 1024; // >50MB
@@ -413,7 +372,7 @@ public class OWLFormatConverter {
         }
         if (!isLargeFile) {
             fixMalformedRdfXml(filePath);
-            sanitizeNTriplesIRIs(filePath);
+            sanitizeNTriplesIRIs(filePath, format);
             reserializeWithOwlApi(filePath);
         } else {
             log.info("[PERFORMANCE] Large file sanitization complete (prefix check only; skipped RDF/XML fixup and OWL API re-serialization)");
@@ -959,232 +918,11 @@ public class OWLFormatConverter {
         return sb.toString().trim();
     }
     
-    /**
-     * Convert an OWL input stream to RDF/XML and write to output stream
-     * Useful for in-memory conversion without file I/O
-     * 
-     * @param inputStream Input stream containing OWL data in any format
-     * @param outputStream Output stream to write RDF/XML data
-     * @throws OWLOntologyCreationException if input cannot be parsed
-     * @throws OWLOntologyStorageException if conversion fails
-     */
-    public static void convertToRDFXML1(InputStream inputStream, OutputStream outputStream)
-            throws OWLOntologyCreationException, OWLOntologyStorageException {
-        
-        log.info("Converting OWL stream to RDF/XML");
-        
-        // Create OWL API manager
-        OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
-        
-        // Load ontology from stream
-        OWLOntology ontology = manager.loadOntologyFromOntologyDocument(inputStream);
-        log.info("Loaded ontology. Axioms: {}", ontology.getAxiomCount());
-        
-        // Get original format info
-        OWLDocumentFormat originalFormat = manager.getOntologyFormat(ontology);
-        log.info("Source format: {}", 
-            originalFormat != null ? originalFormat.getClass().getSimpleName() : "Unknown");
-        
-        // Configure RDF/XML format
-        RDFXMLDocumentFormat rdfXmlFormat = new RDFXMLDocumentFormat();
-        
-        // Preserve prefixes
-        if (originalFormat != null && originalFormat.isPrefixOWLDocumentFormat()) {
-            PrefixDocumentFormat prefixFormat = originalFormat.asPrefixOWLDocumentFormat();
-            prefixFormat.getPrefixName2PrefixMap().forEach(rdfXmlFormat::setPrefix);
-        }
-        
-        // Save as RDF/XML to output stream
-        manager.saveOntology(ontology, rdfXmlFormat, outputStream);
-        
-        log.info("✓ Converted to RDF/XML successfully");
+    public static void sanitizeNTriplesIRIs(Path filePath) throws IOException {
+        TurtleIriSanitizer.sanitizeFile(filePath);
     }
 
-    /**
-     * Sanitize IRIs in N-Triples and Turtle files by encoding spaces and special characters.
-     * This fixes "IRI included an unencoded space" errors during RDF parsing.
-     * 
-     * Handles:
-     * - Spaces: ' ' → '%20'
-     * - Brackets: '[', ']', '{', '}' → percent-encoded
-     * - Special chars: '|', '\', '^', '`', '(', ')' → percent-encoded
-     * - Non-ASCII Unicode characters → UTF-8 percent-encoded
-     * 
-     * @param filePath Path to N-Triples/Turtle file to sanitize in-place
-     * @throws IOException if file I/O fails
-     */
-    public static void sanitizeNTriplesIRIs(Path filePath) throws IOException {
-        long fileSize = Files.size(filePath);
-        
-        // Quick check: read first 8KB to detect format
-        byte[] headerBuf;
-        try (InputStream fis = Files.newInputStream(filePath)) {
-            headerBuf = fis.readNBytes((int) Math.min(8192, fileSize));
-        }
-        String headerSample = new String(headerBuf, java.nio.charset.StandardCharsets.ISO_8859_1);
-        String lowerHeader = headerSample.toLowerCase();
-        boolean isNTriples = headerSample.matches("(?s).*<https?://[^>]+>\\s+<[^>]+>\\s+.*");
-        boolean isTurtle = lowerHeader.contains("@prefix") || lowerHeader.contains("@base");
-        
-        if (!isNTriples && !isTurtle) {
-            log.info("File does not look like N-Triples/Turtle, skipping IRI sanitization");
-            return;
-        }
-        
-        log.info("Sanitizing IRIs in N-Triples/Turtle file: {} ({} MB)", filePath.getFileName(), fileSize / (1024 * 1024));
-        
-        // Stream-based processing: read line by line, write to temp file
-        Path tempFile = filePath.getParent().resolve("sanitized-" + filePath.getFileName());
-        int fixedCount = 0;
-        
-        try (BufferedReader reader = Files.newBufferedReader(filePath, java.nio.charset.StandardCharsets.UTF_8);
-             BufferedWriter writer = Files.newBufferedWriter(tempFile, java.nio.charset.StandardCharsets.UTF_8)) {
-            
-            String line;
-            while ((line = reader.readLine()) != null) {
-                // Skip comment lines
-                if (line.isEmpty() || line.charAt(0) == '#') {
-                    writer.write(line);
-                    writer.newLine();
-                    continue;
-                }
-                
-                // Fast check: does this line contain any problematic chars inside < >?
-                boolean needsProcessing = false;
-                boolean inIri = false;
-                for (int i = 0; i < line.length(); i++) {
-                    char c = line.charAt(i);
-                    if (c == '<') inIri = true;
-                    else if (c == '>') inIri = false;
-                    else if (inIri && (c < 0x20 || c == 0x7F
-                            || c == ' ' || c == '[' || c == ']' || c == '{' || c == '}'
-                            || c == '|' || c == '\\' || c == '^' || c == '`'
-                            || c == '(' || c == ')' || c > 127)) {
-                        needsProcessing = true;
-                        break;
-                    }
-                }
-                
-                if (!needsProcessing) {
-                    writer.write(line);
-                    writer.newLine();
-                    continue;
-                }
-                
-                // Process IRIs on this line
-                StringBuilder processedLine = new StringBuilder(line.length() + 128);
-                int pos = 0;
-                
-                while (pos < line.length()) {
-                    int iriStart = line.indexOf('<', pos);
-                    if (iriStart < 0) {
-                        processedLine.append(line.substring(pos));
-                        break;
-                    }
-                    
-                    int iriEnd = line.indexOf('>', iriStart + 1);
-                    if (iriEnd < 0) {
-                        processedLine.append(line.substring(pos));
-                        break;
-                    }
-                    
-                    processedLine.append(line, pos, iriStart + 1);
-                    
-                    String iri = line.substring(iriStart + 1, iriEnd);
-                    String sanitizedIri = sanitizeIri(iri);
-                    
-                    if (!sanitizedIri.equals(iri)) {
-                        fixedCount++;
-                    }
-                    
-                    processedLine.append(sanitizedIri);
-                    processedLine.append('>');
-                    
-                    pos = iriEnd + 1;
-                }
-                
-                writer.write(processedLine.toString());
-                writer.newLine();
-            }
-        } catch (java.nio.charset.MalformedInputException e) {
-            // Non-UTF-8 file — skip IRI sanitization (RDF/XML files are not N-Triples)
-            log.info("File contains non-UTF-8 bytes, skipping IRI sanitization");
-            Files.deleteIfExists(tempFile);
-            return;
-        }
-        
-        if (fixedCount > 0) {
-            AtomicFiles.replaceOrDiscard(tempFile, filePath);
-            log.info("✓ Sanitized {} IRIs with encoding issues in: {}", fixedCount, filePath.getFileName());
-        } else {
-            Files.deleteIfExists(tempFile);
-            log.info("No IRI encoding issues found in: {}", filePath.getFileName());
-        }
-    }
-    
-    /**
-     * Sanitize a single IRI by percent-encoding problematic characters.
-     * 
-     * @param iri IRI string (without angle brackets)
-     * @return Sanitized IRI with special characters percent-encoded
-     */
-    private static String sanitizeIri(String iri) {
-        if (iri == null || iri.isEmpty()) {
-            return iri;
-        }
-        
-        // Fast check: scan for any character that needs encoding
-        boolean needsEncoding = false;
-        for (int i = 0; i < iri.length(); i++) {
-            char c = iri.charAt(i);
-            if (c < 0x20 || c == 0x7F
-                    || c == '[' || c == ']' || c == '{' || c == '}' || c == '|'
-                    || c == '\\' || c == '^' || c == '`' || c == ' '
-                    || c == '(' || c == ')' || c > 127) {
-                needsEncoding = true;
-                break;
-            }
-        }
-        
-        if (!needsEncoding) {
-            return iri;
-        }
-        
-        // Encode problematic characters
-        StringBuilder sb = new StringBuilder(iri.length() + 40);
-        for (int i = 0; i < iri.length(); i++) {
-            char c = iri.charAt(i);
-            // Control characters (0x00-0x1F, 0x7F) — GraphDB rejects these
-            if (c < 0x20 || c == 0x7F) {
-                sb.append('%');
-                sb.append(Character.toUpperCase(Character.forDigit((c >> 4) & 0xF, 16)));
-                sb.append(Character.toUpperCase(Character.forDigit(c & 0xF, 16)));
-            }
-            else if (c == '[') sb.append("%5B");
-            else if (c == ']') sb.append("%5D");
-            else if (c == '{') sb.append("%7B");
-            else if (c == '}') sb.append("%7D");
-            else if (c == '|') sb.append("%7C");
-            else if (c == '\\') sb.append("%5C");
-            else if (c == '^') sb.append("%5E");
-            else if (c == '`') sb.append("%60");
-            else if (c == ' ') sb.append("%20");
-            else if (c == '(') sb.append("%28");
-            else if (c == ')') sb.append("%29");
-            else if (c > 127) {
-                // Percent-encode non-ASCII (Unicode) characters
-                byte[] utf8 = String.valueOf(c).getBytes(java.nio.charset.StandardCharsets.UTF_8);
-                for (byte b : utf8) {
-                    sb.append('%');
-                    sb.append(Character.toUpperCase(Character.forDigit((b >> 4) & 0xF, 16)));
-                    sb.append(Character.toUpperCase(Character.forDigit(b & 0xF, 16)));
-                }
-            }
-            else {
-                sb.append(c);
-            }
-        }
-        
-        return sb.toString();
+    public static void sanitizeNTriplesIRIs(Path filePath, RDFFormat format) throws IOException {
+        TurtleIriSanitizer.sanitizeFile(filePath, format);
     }
 }

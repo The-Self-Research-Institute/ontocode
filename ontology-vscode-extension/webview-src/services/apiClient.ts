@@ -1,6 +1,7 @@
+import { localStorage } from "../utils/appStorage";
 // services/apiClient.ts
 import axios, { AxiosError, AxiosInstance, AxiosRequestConfig } from 'axios';
-import { getGatewayUrl, getStoredDeploymentType, type DeploymentType } from '../config/deploymentConfig';
+import { getGatewayUrl, type DeploymentType } from '../config/deploymentConfig';
 import { isDesktop } from '../utils/desktop';
 import { resolveMutationUserId } from '../utils/mutationActor';
 import { isTrustedMessage } from '../utils/trustedMessage';

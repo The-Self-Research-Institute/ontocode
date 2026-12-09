@@ -105,9 +105,10 @@ VALIDITY_PERIOD_AND_RENEWAL_GUIDE.md
 pranesh_*.txt
 open-source-libraries.csv
 
-# Planning HTML docs in docs/
-docs/*.html
-docs/diagrams/
+# Internal docs and handover notes, kept on disk only
+/docs/*
+!/docs/ontocode-logo.png
+/local-docs/
 
 # Load-test scripts and outputs
 scripts/load-test/
@@ -117,9 +118,9 @@ electron-app/resources/backend/plugin-bundles/
 # Markdown docs, repo-wide — keep only README.md (any folder), CONTRIBUTING.md
 # and THIRD_PARTY_NOTICES.md (root only), CHANGELOG.md for the VS Code extension
 # (Marketplace auto-detects it by filename for the listing's changelog tab —
-# functional, not just internal notes), and the three docs/ files linked directly
-# from README.md. Everything else is internal notes, kept on disk locally but
-# never tracked.
+# functional, not just internal notes), and the licence decisions cited by
+# THIRD_PARTY_NOTICES.md. Everything else is internal notes, kept on disk locally
+# but never tracked.
 *.md
 !README.md
 !/CONTRIBUTING.md
@@ -127,9 +128,7 @@ electron-app/resources/backend/plugin-bundles/
 !/SECURITY.md
 !/CHANGELOG.md
 !/ontology-vscode-extension/CHANGELOG.md
-!/docs/LAUNCHER_README.md
-!/docs/INSTALLATION_GUIDE.md
-!/docs/CITATIONS.md
+!/licenses/licence-decisions.md
 !/THIRD_PARTY_NOTICES.md
 
 # One-off personal/ops scripts (account admin, diagnostics, cleanup) — not part of the product
@@ -197,8 +196,6 @@ temp-runimport.txt
 # Architecture diagram sources (internal design docs, not part of the product)
 /DESKTOP_SYNC_DIAGRAM.drawio
 /architecture.drawio
-docs/logging_architecture.drawio
-docs/ontocode-desktop.drawio
 
 # Plugin internal docs / local test notes (keep on disk, not in repo). READMEs stay tracked.
 plugins/*/TESTING.md

@@ -27,7 +27,7 @@ export function useCollabSocket(
       return;
     }
     gaveUpRef.current = false;
-    const url = new URL("/ws", getBaseUrl() || window.location.origin).toString();
+    const url = `${(getBaseUrl() || window.location.origin).replace(/\/$/, "")}/ws`;
     const { client, stop } = createCollabClient(url, () => ({
       ...handlersRef.current,
       onGiveUp: (code) => {

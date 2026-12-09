@@ -181,11 +181,6 @@ public class JdbcProjectRepository implements ProjectRepository {
     }
 
     @Override
-    public Optional<Project> findActiveByProjectId(String projectId) {
-        return projectId == null ? Optional.empty() : one("p.project_id = ? and " + NOT_DELETED, projectId);
-    }
-
-    @Override
     public List<Project> findAllActiveByProjectId(String projectId) {
         return projectId == null ? List.of() : query("p.project_id = ? and " + NOT_DELETED, projectId);
     }

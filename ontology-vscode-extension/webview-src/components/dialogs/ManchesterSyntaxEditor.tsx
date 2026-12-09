@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { X, Check, HelpCircle, AlertCircle } from 'lucide-react';
-import apiClient from '../../services/apiClient';
 
 interface ManchesterSyntaxEditorProps {
   isOpen: boolean;

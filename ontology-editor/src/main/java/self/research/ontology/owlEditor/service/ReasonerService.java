@@ -251,28 +251,6 @@ public class ReasonerService {
         return acquire(ontology, type, Warmup.NONE, oneShot);
     }
 
-    public Optional<ReasonerLease> borrowCachedReasoner(OWLOntology ontology) {
-        for (ReasonerType type : ReasonerType.values()) {
-            Entry entry = reasonerCache.getIfPresent(new Key(ontology, type));
-            if (entry == null || !entry.future.isDone() || entry.future.isCompletedExceptionally()
-                    || !entry.tryBorrow()) {
-                continue;
-            }
-            boolean locked = false;
-            try {
-                locked = entry.useLock.tryLock(0, TimeUnit.MILLISECONDS);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-            if (!locked) {
-                entry.release();
-                continue;
-            }
-            return Optional.of(new ReasonerLease(this, entry, entry.future.join(), true, false));
-        }
-        return Optional.empty();
-    }
-
     private String ownerFor(OWLOntology ontology) {
         if (org.springframework.web.context.request.RequestContextHolder.getRequestAttributes() != null) {
             return HeavyWorkAdmission.ownerKey(null);
@@ -779,21 +757,6 @@ public class ReasonerService {
             
         } catch (Exception e) {
             log.error("Error generating inferred axioms", e);
-            return Collections.emptySet();
-        }
-    }
-
-    /**
-     * Explain why a class is unsatisfiable
-     */
-    public Set<OWLAxiom> explainUnsatisfiability(OWLOntology ontology, OWLClass owlClass, ReasonerType type) {
-        try {
-            Set<OWLClassAxiom> explanation = ontology.getAxioms(owlClass);
-            log.info("Found {} axioms in explanation for {}", explanation.size(), owlClass.getIRI());
-            return new HashSet<>(explanation);
-            
-        } catch (Exception e) {
-            log.error("Error explaining unsatisfiability", e);
             return Collections.emptySet();
         }
     }

@@ -1,5 +1,7 @@
 
 
+import { localStorage } from "../utils/appStorage";
+import { demoPrefix, isScopedDemo } from "./demoPrefix";
 export type DeploymentType = 'self-hosted' | 'cloud';
 
 declare const __ONTOCODE_CONFIG__:
@@ -12,11 +14,7 @@ const isLocalhost = typeof window !== 'undefined' &&
 
 const DEFAULTS = {
     CLOUD_GATEWAY_URL: 'https://ontocodeapi.selfresearch.org',
-    CLOUD_EDITOR_URL: 'https://ontocodeapi.selfresearch.org',
-    CLOUD_PLUGIN_URL: 'https://ontocodeapi.selfresearch.org:8087',
     SELF_HOSTED_GATEWAY_URL: 'http://localhost:80',
-    SELF_HOSTED_EDITOR_URL: 'http://localhost:80',
-    SELF_HOSTED_PLUGIN_URL: 'http://localhost:8087',
     DEFAULT_DEPLOYMENT_TYPE: 'cloud' as DeploymentType,
 } as const;
 
@@ -25,6 +23,10 @@ function getConfig(): Record<string, string> | undefined {
         return __ONTOCODE_CONFIG__;
     }
     return (window as any).__ONTOCODE_CONFIG__;
+}
+
+export function isDemoBuild(): boolean {
+    return isScopedDemo() || getConfig()?.DEMO_SAME_ORIGIN === 'true';
 }
 
 export function getStoredDeploymentType(): DeploymentType {
@@ -45,6 +47,8 @@ export function getStoredDeploymentType(): DeploymentType {
 }
 
 export function getGatewayUrl(type?: DeploymentType): string {
+    if (isScopedDemo()) { return window.location.origin + demoPrefix; }
+    if (getConfig()?.DEMO_SAME_ORIGIN === 'true') return window.location.origin;
 
     if (typeof window !== 'undefined' && (window as any).__DESKTOP_API_URL__) {
         return (window as any).__DESKTOP_API_URL__;
@@ -72,25 +76,9 @@ export function getGatewayUrl(type?: DeploymentType): string {
 }
 
 export function getRemoteApiBaseUrl(): string {
+    if (isScopedDemo()) { return window.location.origin + demoPrefix; }
+    if (getConfig()?.DEMO_SAME_ORIGIN === 'true') return window.location.origin;
     return getConfig()?.CLOUD_GATEWAY_URL || DEFAULTS.CLOUD_GATEWAY_URL;
-}
-
-export function getEditorUrl(type?: DeploymentType): string {
-    const deploymentType = type ?? getStoredDeploymentType();
-    const config = getConfig();
-    if (deploymentType === 'cloud') {
-        return config?.CLOUD_EDITOR_URL || DEFAULTS.CLOUD_EDITOR_URL;
-    }
-    return config?.SELF_HOSTED_EDITOR_URL || DEFAULTS.SELF_HOSTED_EDITOR_URL;
-}
-
-export function getPluginUrl(type?: DeploymentType): string {
-    const deploymentType = type ?? getStoredDeploymentType();
-    const config = getConfig();
-    if (deploymentType === 'cloud') {
-        return config?.CLOUD_PLUGIN_URL || DEFAULTS.CLOUD_PLUGIN_URL;
-    }
-    return config?.SELF_HOSTED_PLUGIN_URL || DEFAULTS.SELF_HOSTED_PLUGIN_URL;
 }
 
 export function getApiBaseUrl(): string {
@@ -100,9 +88,3 @@ export function getApiBaseUrl(): string {
 export function isCloudDeployment(type?: DeploymentType): boolean {
     return (type ?? getStoredDeploymentType()) === 'cloud';
 }
-
-export function isSelfHostedDeployment(type?: DeploymentType): boolean {
-    return (type ?? getStoredDeploymentType()) === 'self-hosted';
-}
-
-export { DEFAULTS as DEPLOYMENT_DEFAULTS };

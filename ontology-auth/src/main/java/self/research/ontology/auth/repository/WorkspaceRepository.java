@@ -12,6 +12,8 @@ public interface WorkspaceRepository {
 
     List<Workspace> findAll();
 
+    List<Workspace> findActivePaidEndedBefore(LocalDateTime cutoff);
+
     Workspace save(Workspace workspace);
 
     void delete(Workspace workspace);
@@ -31,8 +33,6 @@ public interface WorkspaceRepository {
     List<Workspace> findByMembers_UserId(String userId);
 
     List<Workspace> findActiveByMemberEmail(String email);
-
-    List<Workspace> findAllUserWorkspaces(String userId);
 
     List<Workspace> findAllActiveUserWorkspaces(String userId);
 

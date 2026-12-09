@@ -161,7 +161,7 @@ public class DesktopHierarchyService {
             .orElse(Collections.emptyMap());
     }
 
-    private Map<String, Object> buildClassAnnotations(OWLOntology ont, String classIri) {
+    Map<String, Object> buildClassAnnotations(OWLOntology ont, String classIri) {
         OWLDataFactory df = ont.getOWLOntologyManager().getOWLDataFactory();
         OWLClass cls = df.getOWLClass(IRI.create(classIri));
         org.semanticweb.owlapi.model.parameters.Imports imp = org.semanticweb.owlapi.model.parameters.Imports.EXCLUDED;
@@ -174,12 +174,12 @@ public class DesktopHierarchyService {
                 AnnotationValueCollector.add(annotations, prop, iri.toString()));
         });
         String rdfsLabel = "http://www.w3.org/2000/01/rdf-schema#label";
-        String label = annotations.getOrDefault(rdfsLabel, List.of())
-            .stream().findFirst().orElse(cls.getIRI().getShortForm());
+        String label = annotations.getOrDefault(rdfsLabel, List.of()).stream().findFirst().orElse(cls.getIRI().getShortForm());
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("id", classIri);
         result.put("label", label);
         result.put("annotations", annotations);
+        result.put("annotationLiterals", AnnotationValueCollector.literalsOf(ont.annotationAssertionAxioms(cls.getIRI(), imp)));
         return result;
     }
 
@@ -208,10 +208,10 @@ public class DesktopHierarchyService {
                 annotations.put(prop, values);
             }
         });
-        String label = multiAnnotations.getOrDefault("http://www.w3.org/2000/01/rdf-schema#label", List.of())
-                .stream().findFirst().orElse(null);
+        String label = multiAnnotations.getOrDefault("http://www.w3.org/2000/01/rdf-schema#label", List.of()).stream().findFirst().orElse(null);
         details.put("label", label != null ? label : cls.getIRI().getShortForm());
         details.put("annotations", annotations);
+        details.put("annotationLiterals", AnnotationValueCollector.literalsOf(ont.annotationAssertionAxioms(cls.getIRI(), imp)));
 
         // subClassOfAxioms: ALL superclasses (named + restrictions) with Manchester syntax definition
         List<OWLClassExpression> subClassExprs = ont.subClassAxiomsForSubClass(cls)

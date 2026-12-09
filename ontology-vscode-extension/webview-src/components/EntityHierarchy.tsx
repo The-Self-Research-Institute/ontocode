@@ -37,6 +37,7 @@ interface EntityHierarchyProps {
   searchQuery: string;
   onSearchQueryChange: (query: string) => void;
   onSelectItem: (item: SelectableItem) => void;
+  onOpenItemDetails?: (item: SelectableItem) => void;
   onToggleNode: (nodeId: string) => void;
   onAddItem: (type: 'subclass' | 'sibling' | 'individual') => void;
   onDeleteItem: () => void;
@@ -99,6 +100,7 @@ const EntityHierarchy = ({
   searchQuery,
   onSearchQueryChange,
   onSelectItem,
+  onOpenItemDetails = onSelectItem,
   onToggleNode,
   onAddItem,
   onDeleteItem,
@@ -435,7 +437,7 @@ const EntityHierarchy = ({
           } ${isDragging ? "opacity-50" : ""}`}
         style={{ paddingLeft: `${level * 16 + 4}px` }}
         onClick={() => {
-          onSelectItem(item);
+          onOpenItemDetails(item);
           publishCursor(item.id, item.label);
         }}
         onContextMenu={(e) => handleContextMenu(e, item)}
@@ -570,11 +572,11 @@ const EntityHierarchy = ({
 
         {/* Active User Cursors */}
         {usersViewingNode.length > 0 && (
-          <div className="flex items-center gap-1 ml-2">
+          <div className="flex items-center gap-1 ml-2 min-w-0 max-w-[5.5rem] shrink">
             {usersViewingNode.map(user => (
               <div
                 key={user.userId}
-                className="flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium"
+                className="flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium min-w-0"
                 style={{
                   backgroundColor: `${user.color}20`,
                   border: `1px solid ${user.color}`,
@@ -582,8 +584,8 @@ const EntityHierarchy = ({
                 }}
                 title={`${user.username} is viewing this item`}
               >
-                <MousePointer2 size={10} />
-                <span>{user.username}</span>
+                <MousePointer2 size={10} className="shrink-0" />
+                <span className="truncate">{user.username.split('@')[0]}</span>
               </div>
             ))}
           </div>

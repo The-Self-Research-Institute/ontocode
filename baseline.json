@@ -765,28 +765,6 @@
     },
     {
       "rule": "section-3-file-size",
-      "file": "ontology-vscode-extension/webview-src/components/dashboard-parts/MainContentRouter.tsx",
-      "category": "react-component",
-      "measuredNonblankLines": 1655,
-      "reviewThreshold": 300,
-      "blobSha": "ca8ada885f06336715307d0228cc6740df6fe3fa",
-      "reason": "Pre-existing file already over the section 3 review threshold when this baseline was captured; not touched by the change that introduced this registry.",
-      "owner": "unassigned",
-      "removalCondition": "Remove this entry once the file is refactored/split to a nonblank line count at or below reviewThreshold, or replace with an explicit reviewer-approved exception entry."
-    },
-    {
-      "rule": "section-3-file-size",
-      "file": "ontology-vscode-extension/webview-src/components/dashboard-parts/hooks/useDashboardInit.ts",
-      "category": "custom-hook",
-      "measuredNonblankLines": 3348,
-      "reviewThreshold": 150,
-      "blobSha": "f149b4e9ee86dcaa6fb617fd0e97a5e8e9a5ca26",
-      "reason": "Pre-existing file already over the section 3 review threshold when this baseline was captured; not touched by the change that introduced this registry.",
-      "owner": "unassigned",
-      "removalCondition": "Remove this entry once the file is refactored/split to a nonblank line count at or below reviewThreshold, or replace with an explicit reviewer-approved exception entry."
-    },
-    {
-      "rule": "section-3-file-size",
       "file": "ontology-vscode-extension/webview-src/components/details/AnnotationPropertyEditor.tsx",
       "category": "react-component",
       "measuredNonblankLines": 438,
@@ -963,17 +941,6 @@
     },
     {
       "rule": "section-3-file-size",
-      "file": "ontology-vscode-extension/webview-src/custom-hook/useSwrlRules.ts",
-      "category": "custom-hook",
-      "measuredNonblankLines": 183,
-      "reviewThreshold": 150,
-      "blobSha": "ea26d345d68f5d4f4fcd29318c5ecc282672ef3b",
-      "reason": "Pre-existing file already over the section 3 review threshold when this baseline was captured; not touched by the change that introduced this registry.",
-      "owner": "unassigned",
-      "removalCondition": "Remove this entry once the file is refactored/split to a nonblank line count at or below reviewThreshold, or replace with an explicit reviewer-approved exception entry."
-    },
-    {
-      "rule": "section-3-file-size",
       "file": "ontology-vscode-extension/webview-src/hooks/useKeyboardShortcuts.ts",
       "category": "custom-hook",
       "measuredNonblankLines": 228,
@@ -1084,17 +1051,6 @@
     },
     {
       "rule": "section-3-file-size",
-      "file": "plugins/fuzzy-ontology-plugin/src/FuzzyEditor.tsx",
-      "category": "react-component",
-      "measuredNonblankLines": 560,
-      "reviewThreshold": 300,
-      "blobSha": "dbcc3c36b7ad1f9670a263595d7c6a40608de508",
-      "reason": "Pre-existing file already over the section 3 review threshold when this baseline was captured; not touched by the change that introduced this registry.",
-      "owner": "unassigned",
-      "removalCondition": "Remove this entry once the file is refactored/split to a nonblank line count at or below reviewThreshold, or replace with an explicit reviewer-approved exception entry."
-    },
-    {
-      "rule": "section-3-file-size",
       "file": "plugins/fuzzy-ontology-plugin/src/FuzzyEditorEnhanced.tsx",
       "category": "react-component",
       "measuredNonblankLines": 1529,
@@ -1111,39 +1067,6 @@
       "measuredNonblankLines": 8865,
       "reviewThreshold": 300,
       "blobSha": "552becc8b69f8595a419265bad0bad0722dad6fb",
-      "reason": "Pre-existing file already over the section 3 review threshold when this baseline was captured; not touched by the change that introduced this registry.",
-      "owner": "unassigned",
-      "removalCondition": "Remove this entry once the file is refactored/split to a nonblank line count at or below reviewThreshold, or replace with an explicit reviewer-approved exception entry."
-    },
-    {
-      "rule": "section-3-file-size",
-      "file": "plugins/graph-view-plugin/src/CollaborativeD3GraphView.tsx",
-      "category": "react-component",
-      "measuredNonblankLines": 598,
-      "reviewThreshold": 300,
-      "blobSha": "a1073b2b7798752a9d70a631975ad5ae01ff49bf",
-      "reason": "Pre-existing file already over the section 3 review threshold when this baseline was captured; not touched by the change that introduced this registry.",
-      "owner": "unassigned",
-      "removalCondition": "Remove this entry once the file is refactored/split to a nonblank line count at or below reviewThreshold, or replace with an explicit reviewer-approved exception entry."
-    },
-    {
-      "rule": "section-3-file-size",
-      "file": "plugins/graph-view-plugin/src/CollaborativeGraphView.tsx",
-      "category": "react-component",
-      "measuredNonblankLines": 533,
-      "reviewThreshold": 300,
-      "blobSha": "cf671d7a4c1db91f199c5de052fd002115bfb177",
-      "reason": "Pre-existing file already over the section 3 review threshold when this baseline was captured; not touched by the change that introduced this registry.",
-      "owner": "unassigned",
-      "removalCondition": "Remove this entry once the file is refactored/split to a nonblank line count at or below reviewThreshold, or replace with an explicit reviewer-approved exception entry."
-    },
-    {
-      "rule": "section-3-file-size",
-      "file": "plugins/graph-view-plugin/src/GraphView.tsx",
-      "category": "react-component",
-      "measuredNonblankLines": 617,
-      "reviewThreshold": 300,
-      "blobSha": "713de7ae394652cebe38fd74afe9214e7a51b502",
       "reason": "Pre-existing file already over the section 3 review threshold when this baseline was captured; not touched by the change that introduced this registry.",
       "owner": "unassigned",
       "removalCondition": "Remove this entry once the file is refactored/split to a nonblank line count at or below reviewThreshold, or replace with an explicit reviewer-approved exception entry."
@@ -1293,17 +1216,6 @@
     },
     {
       "rule": "section-3-file-size",
-      "file": "plugins/reasoner-plugin/src/ReasonerPlugin.tsx",
-      "category": "react-component",
-      "measuredNonblankLines": 1488,
-      "reviewThreshold": 300,
-      "blobSha": "954f2fd0838c02dd621f0296beaa50707a4c7108",
-      "reason": "Pre-existing file already over the section 3 review threshold when this baseline was captured; not touched by the change that introduced this registry.",
-      "owner": "unassigned",
-      "removalCondition": "Remove this entry once the file is refactored/split to a nonblank line count at or below reviewThreshold, or replace with an explicit reviewer-approved exception entry."
-    },
-    {
-      "rule": "section-3-file-size",
       "file": "plugins/reasoner-plugin/src/ReasonerPluginView.tsx",
       "category": "react-component",
       "measuredNonblankLines": 1988,
@@ -1320,17 +1232,6 @@
       "measuredNonblankLines": 735,
       "reviewThreshold": 300,
       "blobSha": "a90cdb40e716dc7bbb354fcf5ea60a650751a007",
-      "reason": "Pre-existing file already over the section 3 review threshold when this baseline was captured; not touched by the change that introduced this registry.",
-      "owner": "unassigned",
-      "removalCondition": "Remove this entry once the file is refactored/split to a nonblank line count at or below reviewThreshold, or replace with an explicit reviewer-approved exception entry."
-    },
-    {
-      "rule": "section-3-file-size",
-      "file": "plugins/swrl-editor-plugin/src/SWRLEditor.backup.tsx",
-      "category": "react-component",
-      "measuredNonblankLines": 2132,
-      "reviewThreshold": 300,
-      "blobSha": "356f27feb922c31448e806c200856761c6b5782e",
       "reason": "Pre-existing file already over the section 3 review threshold when this baseline was captured; not touched by the change that introduced this registry.",
       "owner": "unassigned",
       "removalCondition": "Remove this entry once the file is refactored/split to a nonblank line count at or below reviewThreshold, or replace with an explicit reviewer-approved exception entry."

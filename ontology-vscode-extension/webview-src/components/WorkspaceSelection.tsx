@@ -1,3 +1,4 @@
+import { localStorage } from "../utils/appStorage";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Loader2, Plus, Users, Crown, Building2, ChevronRight, Trash, AlertTriangle, Bug, ListOrdered, CreditCard, Mail, CheckCircle, XCircle } from "lucide-react";
 import apiClient from "../services/apiClient";
@@ -7,6 +8,7 @@ import { useAuth } from "../custom-hook/useAuth";
 import { SUPPRESS_WORKSPACE_AUTO_OPEN_KEY } from "../utils/sessionCleanup";
 import { OntoCodeLogo } from "./OntoCodeLogo";
 import { AppVersionBadge } from "./AppVersionBadge";
+import { workspacePlanBadge } from "../utils/workspacePlanBadge";
 
 // ─── Local storage helpers ───────────────────────────────────────────────────
 
@@ -41,13 +43,6 @@ interface Workspace {
   members: WorkspaceMember[];
   createdAt: string;
   updatedAt: string;
-}
-
-function workspacePlanBadge(planName: string | undefined): { label: string; cls: string } {
-  const plan = (planName || "FREE").toUpperCase();
-  if (plan === "ENTERPRISE") return { label: "ENTERPRISE", cls: "bg-amber-500/20 text-amber-300 border border-amber-500/30" };
-  if (plan === "PRO") return { label: "PRO", cls: "bg-purple-500/20 text-purple-300 border border-purple-500/30" };
-  return { label: "FREE", cls: "bg-white/5 text-gray-400 border border-white/10" };
 }
 
 interface WorkspaceSelectionProps {
@@ -679,8 +674,8 @@ const WorkspaceSelection: React.FC<WorkspaceSelectionProps> = ({
                                 {workspace.memberCount} member{workspace.memberCount !== 1 ? "s" : ""}
                               </span>
                             </span>
-                            <span className={`text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full font-bold ${workspacePlanBadge(workspace.subscriptionPlan).cls}`}>
-                              {workspacePlanBadge(workspace.subscriptionPlan).label}
+                            <span className={`text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full font-bold ${workspacePlanBadge(workspace.subscriptionPlan, workspace.billingStatus).cls}`}>
+                              {workspacePlanBadge(workspace.subscriptionPlan, workspace.billingStatus).label}
                             </span>
                           </div>
                           {isPending && (
