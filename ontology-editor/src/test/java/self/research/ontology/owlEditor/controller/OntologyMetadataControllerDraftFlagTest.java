@@ -64,6 +64,20 @@ class OntologyMetadataControllerDraftFlagTest {
     }
 
     @Test
+    void failedShapeWritesReturnServerErrorWithoutBroadcasting() {
+        String prop = "urn:ontocode:health:shacl-shapes";
+        org.mockito.Mockito.doThrow(new IllegalStateException()).when(metadata).addOntologyAnnotation(
+                anyString(), anyString(), anyString(), any(), any(), anyBoolean(), any(), any());
+        org.mockito.Mockito.doThrow(new IllegalStateException()).when(metadata).updateOntologyAnnotation(
+                anyString(), anyString(), any(), anyString(), any(), any(), any(), anyBoolean(), any(), any());
+        assertEquals(500, status(controller.addAnnotation("p1", Map.of("propertyIri", prop, "value", "v1"),
+                new MockHttpServletRequest())));
+        assertEquals(500, status(controller.updateAnnotation("p1",
+                Map.of("propertyIri", prop, "oldValue", "v1", "newValue", "v2"), new MockHttpServletRequest())));
+        verifyNoInteractions(messaging);
+    }
+
+    @Test
     void aStaleShapeRuleSaveAnswersConflictAndTellsNobody() {
         String shapes = "urn:ontocode:health:shacl-shapes";
         org.mockito.Mockito.doThrow(new HealthShapesWriteGuard.ShapesChanged()).when(metadata).addOntologyAnnotation(

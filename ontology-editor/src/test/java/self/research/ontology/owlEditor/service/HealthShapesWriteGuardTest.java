@@ -87,6 +87,18 @@ class HealthShapesWriteGuardTest {
     }
 
     @Test
+    void webContextWithoutDesktopBeanUsesStoredShapeRules() {
+        try (var context = new org.springframework.context.annotation.AnnotationConfigApplicationContext()) {
+            context.registerBean(ProjectWriteLockRegistry.class);
+            context.registerBean(SparqlDatasetService.class, () -> datasets);
+            context.registerBean(HealthShapesWriteGuard.class);
+            context.refresh();
+            stored.add("saved");
+            assertEquals(List.of("saved"), context.getBean(HealthShapesWriteGuard.class).current(add()));
+        }
+    }
+
+    @Test
     void otherAnnotationsAreWrittenWithoutAnyCheck() {
         assertEquals("ok", HealthShapesWriteGuard.guard(guard, HealthShapesWriteGuard.Write.add(P, false, null, TITLE),
                 () -> "ok"));
@@ -174,7 +186,8 @@ class HealthShapesWriteGuardTest {
         when(desktop.isAuthoritative(P)).thenReturn(true);
         ProjectOntologyCache cache = mock(ProjectOntologyCache.class);
         when(cache.get(P)).thenReturn(Optional.of(new ProjectOntologyCache.CachedOntology(ontology, null, manager, true)));
-        ReflectionTestUtils.setField(guard, "desktopOwlApi", desktop);
+        ReflectionTestUtils.setField(guard, "desktopProvider", new org.springframework.beans.factory.support.StaticListableBeanFactory(
+                java.util.Map.of("desktop", desktop)).getBeanProvider(DesktopOwlApiMutationService.class));
         ReflectionTestUtils.setField(guard, "ontologyCache", cache);
 
         assertEquals(List.of("desktop rules"), guard.current(add()));

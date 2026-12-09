@@ -27,9 +27,11 @@ public class HealthShapesWriteGuard {
     private final SparqlDatasetService datasetService;
 
     @Autowired(required = false)
-    @Lazy
-    @Nullable
-    private DesktopOwlApiMutationService desktopOwlApi;
+    private org.springframework.beans.factory.ObjectProvider<DesktopOwlApiMutationService> desktopProvider;
+
+    private DesktopOwlApiMutationService desktopService() {
+        return desktopProvider == null ? null : desktopProvider.getIfAvailable();
+    }
 
     @Autowired(required = false)
     @Nullable
@@ -53,6 +55,7 @@ public class HealthShapesWriteGuard {
     }
 
     List<String> current(Write write) {
+        DesktopOwlApiMutationService desktopOwlApi = desktopService();
         if (!write.draft() && desktopOwlApi != null && desktopOwlApi.isAuthoritative(write.projectId())) {
             OWLOntology ontology = ontologyCache == null ? null
                     : ontologyCache.get(write.projectId()).map(ProjectOntologyCache.CachedOntology::ontology).orElse(null);
