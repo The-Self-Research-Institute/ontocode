@@ -25,8 +25,6 @@ import java.util.UUID;
 @Component
 @ConditionalOnProperty(name = "ontocode.desktop.owlapi-first", havingValue = "true")
 class DesktopSavedHealthGraph {
-    private static final int MAX_BYTES = 4 * 1024 * 1024;
-    private static final int MAX_STATEMENTS = 50_000;
     private static final String GRAPH = "urn:ontocode:health:saved";
 
     private final StorageManager storage;
@@ -58,14 +56,26 @@ class DesktopSavedHealthGraph {
 
     static OntologyValidationService.HealthFindings inspectFile(OntologyValidationService validation, SavedFile file,
                                                                 HealthScanOptions options) {
+        return inspectFile(validation, file, options, HealthFileLimits.current(), HealthFileLimits.maxNotes());
+    }
+
+    static OntologyValidationService.HealthFindings inspectFile(OntologyValidationService validation, SavedFile file,
+                                                                HealthScanOptions options, HealthFileLimits limits, int maxNotes) {
         long deadline = options.deadlineNanos();
         RDFFormat format = Rio.getParserFormatForFileName(file.path().getFileName().toString()).orElse(RDFFormat.RDFXML);
         if (!List.of(RDFFormat.RDFXML, RDFFormat.TURTLE, RDFFormat.NTRIPLES).contains(format)) {
             return unavailable("UNSUPPORTED_SAVED_FORMAT", options);
         }
+        try {
+            if (Files.size(file.path()) > limits.maxBytes()) {
+                return HealthStreamScan.inspect(file.path(), format, options, maxNotes);
+            }
+        } catch (IOException e) {
+            return unavailable("SAVED_GRAPH_UNAVAILABLE", options);
+        }
         try (var stream = Files.newInputStream(file.path())) {
-            byte[] source = stream.readNBytes(MAX_BYTES + 1);
-            if (source.length > MAX_BYTES) return unavailable("SAVED_INPUT_LIMIT", options);
+            byte[] source = stream.readNBytes(limits.maxBytes() + 1);
+            if (source.length > limits.maxBytes()) return HealthStreamScan.inspect(file.path(), format, options, maxNotes);
             var repository = new SailRepository(new MemoryStore());
             try (var conn = repository.getConnection()) {
                 var context = SimpleValueFactory.getInstance().createIRI(GRAPH);
@@ -75,7 +85,7 @@ class DesktopSavedHealthGraph {
 
                     @Override
                     public void handleStatement(Statement statement) {
-                        if (++count > MAX_STATEMENTS) throw new FileLimit();
+                        if (++count > limits.maxStatements()) throw new FileLimit();
                         if (System.nanoTime() >= deadline) throw new QueryInterruptedException("Health check deadline");
                         conn.add(statement, context);
                     }
@@ -91,7 +101,7 @@ class DesktopSavedHealthGraph {
                 repository.shutDown();
             }
         } catch (FileLimit e) {
-            return unavailable("SAVED_INPUT_LIMIT", options);
+            return HealthStreamScan.inspect(file.path(), format, options, maxNotes);
         } catch (QueryInterruptedException e) {
             return settled("NOT_RUN", HealthScanOptions.TIME_LIMIT, options);
         } catch (IOException | RuntimeException e) {
