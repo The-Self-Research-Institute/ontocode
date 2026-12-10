@@ -50,8 +50,9 @@
   },
   "overrides": {
     "@noble/hashes": "^1.7.0",
-    "minimatch@^9.0.0": "11.0.9",
-    "minimatch@^10.0.0": "11.0.9",
+    "minimatch@^9.0.0": "11.0.10",
+    "minimatch@^10.0.0": "11.0.10",
+    "tar": "^8.0.2",
     "plist": "5.0.1"
   }
 }
