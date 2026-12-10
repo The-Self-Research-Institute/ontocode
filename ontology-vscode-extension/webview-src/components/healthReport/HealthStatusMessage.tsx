@@ -1,6 +1,6 @@
 import React from "react";
 import type { HealthScope } from "../../services/healthReportTypes";
-import { isNotPicked, unfinishedSummary } from "../../utils/healthReportLabels";
+import { allTooBigToRead, isNotPicked, unfinishedSummary } from "../../utils/healthReportLabels";
 import {
   finishedChecks,
   formatCheckedAgo,
@@ -78,6 +78,13 @@ export function healthMessage(view: HealthView, now: number, scope: HealthScope 
       }
       if (isRunning(page)) {
         return { tone: "info", title: `Checking ${target}…` };
+      }
+      if (page.status === "INCOMPLETE" && allTooBigToRead(page.checks)) {
+        return {
+          tone: "warn",
+          title: "Not checked: this file is too big for Health on this computer.",
+          detail: "Health reads the saved file in memory. Use the web app, or split the ontology into smaller files.",
+        };
       }
       if (page.status === "INCOMPLETE") {
         const unfinished = unfinishedSummary(page.checks);
