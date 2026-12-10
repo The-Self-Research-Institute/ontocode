@@ -8,13 +8,21 @@ export type ShapesLoad =
   | { kind: "ready"; values: string[] }
   | { kind: "error"; error: ShapesErrorKind };
 
+export interface ShapesFailure {
+  kind: ShapesErrorKind;
+  detail?: string;
+}
+
 export interface HealthShapesState {
   load: ShapesLoad;
   reload: () => void;
-  save: (previous: string | null, next: string) => Promise<ShapesErrorKind | null>;
+  save: (previous: string | null, next: string) => Promise<ShapesFailure | null>;
 }
 
 const kindOf = (error: unknown): ShapesErrorKind => (error instanceof ShapesError ? error.kind : "FAILED");
+
+const failureOf = (error: unknown): ShapesFailure =>
+  error instanceof ShapesError ? { kind: error.kind, detail: error.detail } : { kind: "FAILED" };
 
 export function useHealthShapes(projectId: string, draft: boolean, open: boolean): HealthShapesState {
   const [load, setLoad] = useState<ShapesLoad>({ kind: "closed" });
@@ -58,7 +66,7 @@ export function useHealthShapes(projectId: string, draft: boolean, open: boolean
   }, [open, projectId, draft, reload]);
 
   const save = useCallback(
-    async (previous: string | null, next: string): Promise<ShapesErrorKind | null> => {
+    async (previous: string | null, next: string): Promise<ShapesFailure | null> => {
       const g = ++gen.current;
       try {
         await saveShapes(projectId, draft, previous, next);
@@ -67,7 +75,7 @@ export function useHealthShapes(projectId: string, draft: boolean, open: boolean
         }
         return null;
       } catch (error) {
-        return kindOf(error);
+        return failureOf(error);
       }
     },
     [projectId, draft],

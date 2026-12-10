@@ -1,0 +1,27 @@
+:root{--bg:#ffffff;--ink:#1c1f26;--muted:#5b6472;--line:#cfd4dc;--field:#ffffff;--brand:#6d28d9;--brand-ink:#ffffff;--ok:#15803d;--info:#1d4ed8;--warn:#b45309;--bad:#b91c1c;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#14161b;--ink:#e8eaee;--muted:#a0a8b6;--line:#3a404c;--field:#1c2027;--brand:#a78bfa;--brand-ink:#14161b;--ok:#4ade80;--info:#93c5fd;--warn:#fbbf24;--bad:#f87171}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,"Segoe UI",sans-serif}
+main{max-width:520px;margin:0 auto;padding:40px 20px 64px}
+.eyebrow{margin:0 0 6px;color:var(--brand);font-weight:700;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+h1{margin:0 0 10px;font-size:clamp(26px,6vw,34px);line-height:1.15}
+.lead{margin:0 0 24px;color:var(--muted);font-size:17px}
+.field{margin:0 0 16px}
+label{display:block;margin:0 0 4px;font-weight:600;font-size:15px}
+.optional{color:var(--muted);font-weight:400}
+input[type=email],input[type=text],textarea{width:100%;padding:11px 12px;min-height:44px;background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:8px;font:inherit}
+textarea{resize:vertical}
+input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.fine{margin:0 0 14px;color:var(--muted);font-size:13.5px}
+a{color:var(--brand)}
+.check{display:flex;align-items:flex-start;gap:10px;margin:0 0 18px;font-weight:500;min-height:44px}
+.check input{width:20px;height:20px;margin:2px 0 0;flex:none}
+button{width:100%;min-height:46px;padding:11px 16px;background:var(--brand);color:var(--brand-ink);border:0;border-radius:8px;font:inherit;font-weight:700;cursor:pointer}
+button:disabled{opacity:.6;cursor:not-allowed}
+#status{margin:0 0 16px;min-height:1.6em;font-weight:600}
+#status.ok{color:var(--ok)}
+#status.info{color:var(--info)}
+#status.warn{color:var(--warn)}
+#status.error{color:var(--bad)}
+[hidden]{display:none!important}

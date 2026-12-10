@@ -36,6 +36,7 @@ const MATH: BuiltInInfo[] = [
   b('integerDivide', 'Whole-number division: how many times the third value fits into the second.', '?result, ?x, ?y', 'swrlb:integerDivide(?q, ?x, 2)', 'ok', 'The answer is cut towards zero: 7 divided by 2 gives 3, and -7 divided by 2 gives -3.'),
   b('mod', 'Remainder after dividing the second value by the third.', '?result, ?x, ?y', 'swrlb:mod(?rem, ?x, 2)'),
   b('pow', 'Raises the second value to the power of the third.', '?result, ?x, ?y', 'swrlb:pow(?square, ?x, 2)'),
+  b('sqrt', 'Square root (OntoCode compatibility alias for swrlm:sqrt).', '?result, ?x', 'swrlb:sqrt(?root, ?val)'),
   b('unaryPlus', 'Copies a number unchanged.', '?result, ?x', 'swrlb:unaryPlus(?same, ?x)'),
   b('unaryMinus', 'Changes the sign of a number.', '?result, ?x', 'swrlb:unaryMinus(?neg, ?x)'),
   b('abs', 'Absolute value (drops the minus sign).', '?result, ?x', 'swrlb:abs(?pos, ?val)'),

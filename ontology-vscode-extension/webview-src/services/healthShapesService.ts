@@ -4,10 +4,10 @@ import { draftBodyFields } from "../utils/draftScope";
 export const SHAPES_PROPERTY = "urn:ontocode:health:shacl-shapes";
 export const SHAPES_MAX_CHARS = 32768;
 
-export type ShapesErrorKind = "NO_ACCESS" | "BUSY" | "LOADING" | "STALE" | "FAILED";
+export type ShapesErrorKind = "NO_ACCESS" | "BUSY" | "LOADING" | "STALE" | "INVALID" | "FAILED";
 
 export class ShapesError extends Error {
-  constructor(public kind: ShapesErrorKind) {
+  constructor(public kind: ShapesErrorKind, public detail?: string) {
     super(kind);
   }
 }
@@ -25,6 +25,10 @@ const toShapesError = (error: unknown): ShapesError => {
   }
   if (status === 429) {
     return new ShapesError("BUSY");
+  }
+  if (status === 422) {
+    const message = (error as { data?: { message?: unknown } })?.data?.message;
+    return new ShapesError("INVALID", typeof message === "string" ? message : undefined);
   }
   return new ShapesError(status === 409 ? "STALE" : "FAILED");
 };
@@ -98,6 +102,7 @@ export interface ShapeSummary {
   status: "COMPLETE" | "FAILED" | "EMPTY" | "DISABLED";
   reason: string | null;
   rules: ShapeRuleSummary[];
+  warnings?: string[];
 }
 
 export async function fetchShapeSummary(projectId: string, text: string): Promise<ShapeSummary> {

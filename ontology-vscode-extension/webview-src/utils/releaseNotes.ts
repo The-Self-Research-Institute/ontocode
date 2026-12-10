@@ -18,6 +18,21 @@ export interface ReleaseNote {
 export const RELEASE_NOTES: ReleaseNote[] = [
 
   {
+    version: "1.2.12",
+    webVersion: "1.2.12",
+    date: "December 10, 2026",
+    title: "Health report and SWRL math fixes",
+    highlights: [
+      "Health — The new Health report checks your ontology and lists problems in plain words, with the item that has the issue so you can go straight to it. You choose which checks to run, every check shows a clear result (passed, found issues, or could not run), and Check again refreshes the list after you fix something.",
+      "Health — Classes and properties without a label can be fixed from the report with Add label, and the report opens a Shape rules summary (SHACL) with a tabbed rules dialog and findings grouped by item. Shape rules appear when the feature is turned on for your server.",
+      "Health — The Health panel fits narrow side panels, and Check all files in the library lists Shape rules as a choice.",
+      "SWRL — sin, cos and tan give full-precision answers for whole numbers and decimals, swrlb:sqrt works as an alias of swrlm:sqrt, and a rule that supplies an answer, such as swrlb:sin(0.479425538604203, 0.5), now matches at the precision you typed.",
+      "Entities — Editing a label keeps its language tag, and OntoCode tells you when an edit changed nothing.",
+    ],
+    videoUrl: "",
+  },
+
+  {
     version: "1.2.11",
     webVersion: "1.2.11",
     date: "December 2, 2026",

@@ -85,6 +85,7 @@ ontology-vscode-extension/e2e/
 # Electron — bundled Java runtime
 electron-app/Java
 electron-app/resources/backend/jre17/
+electron-app/resources/backend/postgres-legacy/
 
 # Electron — local build docs
 electron-app/BUILD_COMMANDS.md

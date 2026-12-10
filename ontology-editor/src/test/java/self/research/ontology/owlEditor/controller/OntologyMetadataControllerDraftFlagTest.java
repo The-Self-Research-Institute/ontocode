@@ -128,4 +128,27 @@ class OntologyMetadataControllerDraftFlagTest {
         verify(metadata).updatePrefix(eq("p1"), eq("ex"), eq("http://ex.org/#"), any(), eq(true), eq("u1"), eq("u1"), any());
         verify(metadata, never()).updatePrefix(anyString(), anyString(), anyString(), any(), eq(false), any(), any(), any());
     }
+
+    @Test
+    void unreadableShapeRulesAreAnswered422WithTheReasonAndNothingIsBroadcast() {
+        String prop = "urn:ontocode:health:shacl-shapes";
+        org.mockito.Mockito.doAnswer((call) -> HealthShapesWriteGuard.Write.add("p1", false, null, prop, "not turtle"))
+                .when(metadata).addOntologyAnnotation(anyString(), anyString(), anyString(), any(), any(), anyBoolean(), any(), any());
+        org.mockito.Mockito.doAnswer((call) -> HealthShapesWriteGuard.Write.replace("p1", false, null, prop, prop, "v1", "not turtle"))
+                .when(metadata).updateOntologyAnnotation(anyString(), anyString(), any(), anyString(), any(), any(), any(), anyBoolean(), any(), any());
+
+        org.springframework.http.ResponseEntity<?> added = (org.springframework.http.ResponseEntity<?>) controller.addAnnotation("p1",
+                Map.of("propertyIri", prop, "value", "not turtle"), new MockHttpServletRequest());
+        org.springframework.http.ResponseEntity<?> updated = (org.springframework.http.ResponseEntity<?>) controller.updateAnnotation("p1",
+                Map.of("propertyIri", prop, "oldValue", "v1", "newValue", "not turtle"), new MockHttpServletRequest());
+
+        for (org.springframework.http.ResponseEntity<?> response : java.util.List.of(added, updated)) {
+            assertEquals(422, response.getStatusCode().value());
+            Map<?, ?> body = (Map<?, ?>) response.getBody();
+            assertEquals("SHAPES_INVALID", body.get("error"));
+            assertEquals(false, body.get("success"));
+            org.junit.jupiter.api.Assertions.assertTrue(body.get("message").toString().contains("not valid Turtle"));
+        }
+        verifyNoInteractions(messaging);
+    }
 }

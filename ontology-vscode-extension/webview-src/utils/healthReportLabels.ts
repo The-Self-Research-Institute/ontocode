@@ -54,6 +54,9 @@ const REASON_TEXT: Record<string, string> = {
   TOO_BIG: "Too big to check",
   CHECK_FAILED: "Failed",
   SAVED_GRAPH_SCOPE_UNVERIFIED: "Couldn't read this file's graphs",
+  SAVED_INPUT_LIMIT: "Too big to read on this computer",
+  UNSUPPORTED_SAVED_FORMAT: "Saved file format isn't supported by Health",
+  SAVED_GRAPH_UNAVAILABLE: "Couldn't read the saved file",
   SHAPES_LIMIT: "Shape rules exceed the size limit",
   SHAPES_UNSUPPORTED: "Shape rules use a feature Health doesn't support",
   SHACL_DATA_LIMIT: "Too big for shape rules",
@@ -64,8 +67,19 @@ const REASON_TEXT: Record<string, string> = {
 
 export const isNotPicked = (check: HealthCheckResult): boolean => check.status === "NOT_RUN" && !check.reason;
 
+const NEVER_WORTH_RETRYING = new Set([
+  "SAVED_INPUT_LIMIT", "UNSUPPORTED_SAVED_FORMAT", "TOO_BIG", "SHAPES_LIMIT", "SHAPES_UNSUPPORTED", "SHAPES_INVALID",
+  "SHACL_DATA_LIMIT", "SHACL_DATA_FORMAT",
+]);
+
 export const canRetryCheck = (check: HealthCheckResult): boolean =>
-  !isSettledCheck(check) && !isNotPicked(check) && check.status !== "PENDING" && check.status !== "RUNNING";
+  !isSettledCheck(check) && !isNotPicked(check) && check.status !== "PENDING" && check.status !== "RUNNING"
+  && !NEVER_WORTH_RETRYING.has(check.reason ?? "");
+
+export const allTooBigToRead = (checks: HealthCheckResult[]): boolean => {
+  const picked = checks.filter((check) => !isNotPicked(check));
+  return picked.length > 0 && picked.every((check) => check.reason === "SAVED_INPUT_LIMIT");
+};
 
 export function checkStatusText(check: HealthCheckResult): string {
   if (check.reason && REASON_TEXT[check.reason]) {
@@ -111,7 +125,10 @@ export function unfinishedSummary(checks: HealthCheckResult[]): string {
     .join(", ");
 }
 
-const shortIri = (raw: string): string => {
+const shortIri = (raw: string | null | undefined): string => {
+  if (!raw) {
+    return "";
+  }
   const iri = raw.replace(/^<(.*)>$/, "$1");
   const cut = Math.max(iri.lastIndexOf("#"), iri.lastIndexOf("/"));
   return cut >= 0 && cut < iri.length - 1 ? iri.slice(cut + 1) : iri;
@@ -122,6 +139,9 @@ export function issueTitle(issue: HealthIssue): { name: string; kind: string } {
   if (target.type === "ONTOLOGY_IMPORTS") {
     return { name: shortIri(target.importIri), kind: "Import" };
   }
+  if (target.type === "NONE") {
+    return { name: target.entityLabel || shortIri(target.entityIri) || "Unnamed item", kind: "Item" };
+  }
   return { name: target.entityLabel || shortIri(target.entityIri), kind: entityTypeName(target.entityType) };
 }
 
@@ -129,6 +149,9 @@ export function openLabel(issue: HealthIssue): string {
   const target = issue.navigationTarget;
   if (target.type === "ONTOLOGY_IMPORTS") {
     return "Open Active Ontology › Imports";
+  }
+  if (target.type === "NONE") {
+    return "";
   }
   return `Open ${entityTypeName(target.entityType).toLowerCase()}`;
 }
@@ -172,7 +195,7 @@ export function shaclDetail(issue: HealthIssue): string | null {
   if (!result) {
     return null;
   }
-  const parts = [`Shape: ${result.shapeLabel || shortIri(result.shapeIri)}`];
+  const parts = [`Shape: ${result.shapeLabel || shortIri(result.shapeIri) || "unnamed rule"}`];
   if (result.path) {
     parts.push(`property: ${shortIri(result.path)}`);
   }

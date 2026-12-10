@@ -105,7 +105,7 @@ export default function HealthFindingRow({ issue, dimmed, draftMode, group, onOp
         <HealthLabelFix entityIri={target.entityIri} onSave={save} onCancel={() => setFixing(false)} />
       ) : (
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          {onOpenTarget && (
+          {onOpenTarget && target.type !== "NONE" && (
             <button
               type="button"
               onClick={() => void open()}

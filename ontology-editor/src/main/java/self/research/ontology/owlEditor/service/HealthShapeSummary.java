@@ -66,7 +66,7 @@ final class HealthShapeSummary {
             return new Summary("FAILED", "SHAPES_INVALID", List.of());
         }
         try {
-            return new Summary("COMPLETE", null, rules(graph));
+            return new Summary("COMPLETE", null, rules(graph), HealthShapeWarnings.of(graph));
         } finally {
             graph.close();
         }

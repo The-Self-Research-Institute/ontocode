@@ -1,7 +1,9 @@
 import React, { useCallback, useId, useState } from "react";
-import { useHealthShapes } from "../../hooks/useHealthShapes";
+import { useHealthShapes, type ShapesFailure } from "../../hooks/useHealthShapes";
 import { SHAPES_MAX_CHARS, type ShapesErrorKind } from "../../services/healthShapesService";
 import { isDesktop } from "../../utils/desktop";
+import type { ShapeCardState } from "../../utils/healthShapeCard";
+import HealthShapeStatusCard from "./HealthShapeStatusCard";
 import HealthShapeSummaryList from "./HealthShapeSummaryList";
 import ShapeRulesDialog from "./ShapeRulesDialog";
 import ShapeRulesPanel from "./ShapeRulesPanel";
@@ -11,6 +13,7 @@ interface HealthShapeEditorProps {
   projectId: string;
   draft: boolean;
   editable: boolean;
+  state: ShapeCardState;
   onSaved?: () => void;
   onCheck: () => void;
 }
@@ -24,6 +27,7 @@ export const SHAPE_MESSAGES: Record<ShapesErrorKind, string> = {
   BUSY: "The server is busy. Try again in a moment.",
   LOADING: "The ontology is still loading. Try again in a moment.",
   STALE: "The shape rules changed since you opened them. Reload them and try again.",
+  INVALID: "These shape rules can't be saved because they can't be read. Your text is still here.",
   FAILED: "Couldn't save the shape rules. Your text is still here.",
 };
 
@@ -32,10 +36,11 @@ const LOAD_MESSAGES: Record<ShapesErrorKind, string> = {
   BUSY: "The server is busy. Try again in a moment.",
   LOADING: "The ontology is still loading. Try again in a moment.",
   STALE: "Couldn't load the shape rules.",
+  INVALID: "Couldn't load the shape rules.",
   FAILED: "Couldn't load the shape rules.",
 };
 
-export default function HealthShapeEditor({ projectId, draft, editable, onSaved, onCheck }: HealthShapeEditorProps) {
+export default function HealthShapeEditor({ projectId, draft, editable, state, onSaved, onCheck }: HealthShapeEditorProps) {
   const desktop = isDesktop();
   const [open, setOpen] = useState(false);
   const closeDialog = useCallback(() => setOpen(false), []);
@@ -43,7 +48,7 @@ export default function HealthShapeEditor({ projectId, draft, editable, onSaved,
   const [text, setText] = useState<string | null>(null);
   const [base, setBase] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<ShapesErrorKind | null>(null);
+  const [error, setError] = useState<ShapesFailure | null>(null);
   const [saved, setSaved] = useState(false);
   const [tab, setTab] = useState<ShapeTab>("plain");
   const [copied, setCopied] = useState(false);
@@ -115,12 +120,12 @@ export default function HealthShapeEditor({ projectId, draft, editable, onSaved,
           {(text ?? "").length.toLocaleString()} of {SHAPES_MAX_CHARS.toLocaleString()} characters
           {tooLong ? ". Shorten the rules before saving." : ""}
         </div>
-        {error && <p className="m-0" role="alert" style={{ color: "var(--hr-err-text)" }}>{SHAPE_MESSAGES[error]}</p>}
+        {error && <p className="m-0" role="alert" style={{ color: "var(--hr-err-text)" }}>{error.kind === "INVALID" && error.detail ? error.detail : SHAPE_MESSAGES[error.kind]}</p>}
         <div className="flex flex-wrap gap-2">
           <button type="button" className={buttonClass} style={primaryStyle} disabled={saving || tooLong || !(text ?? "").trim()} onClick={() => void submit()}>
             {saving ? "Saving…" : "Save shape rules"}
           </button>
-          {error === "STALE" ? (
+          {error?.kind === "STALE" ? (
             <button type="button" className={buttonClass} style={buttonStyle} onClick={reloadAfterStale}>Reload</button>
           ) : (
             <button type="button" className={buttonClass} style={buttonStyle} disabled={saving} onClick={leaveEdit}>Cancel</button>
@@ -193,15 +198,9 @@ export default function HealthShapeEditor({ projectId, draft, editable, onSaved,
     <ShapeRulesTabs tab={tab} editable={editable} dirty={dirty} onSelect={(value) => (value === "edit" && text === null ? startEdit() : setTab(value))} />
   );
   return (
-    <div className="flex flex-col gap-2 rounded-md border px-3 py-2.5 text-[13px]" style={{ borderColor: "var(--border)", color: "var(--text-secondary)" }}>
-      <div className="flex min-w-0 flex-col">
-        <span className="font-medium" style={{ color: "var(--text-primary)" }}>{title}</span>
-        <span className="text-xs" style={{ color: "var(--text-tertiary)" }}>The checks your data must pass</span>
-      </div>
-      <button type="button" className={`${buttonClass} w-full`} style={buttonStyle} aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        {editable ? "View and edit rules" : "View rules"}
-      </button>
+    <>
+      <HealthShapeStatusCard title={title} state={state} editable={editable} onOpen={() => setOpen(true)} />
       {open && <ShapeRulesDialog title={title} tabs={tabs} onClose={closeDialog}><div>{body()}</div></ShapeRulesDialog>}
-    </div>
+    </>
   );
 }

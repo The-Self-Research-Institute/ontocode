@@ -148,6 +148,16 @@ describe("shape rules service", () => {
     post.mockRejectedValue(apiError(409));
     await expect(saveShapes("p1", false, null, NEW)).rejects.toMatchObject({ kind: "STALE" });
   });
+
+  it("carries the server's reason when the rules cannot be read", async () => {
+    const reason = "The shape rules are not valid Turtle: Unexpected end of file";
+    annotationsSequence(shapes(OLD));
+    put.mockRejectedValue(apiError(422, { success: false, error: "SHAPES_INVALID", message: reason }));
+    await expect(saveShapes("p1", false, OLD, "x")).rejects.toMatchObject({ kind: "INVALID", detail: reason });
+    annotationsSequence(shapes());
+    post.mockRejectedValue(apiError(422, { success: false, error: "SHAPES_INVALID" }));
+    await expect(saveShapes("p1", false, null, "x")).rejects.toMatchObject({ kind: "INVALID", detail: undefined });
+  });
 });
 
 describe("shape rules in the Health panel", () => {
@@ -173,6 +183,41 @@ describe("shape rules in the Health panel", () => {
     expect(host.textContent).toContain("Health · out of date");
     await act(async () => byText(dialog(), "Check again")!.click());
     expect(post).toHaveBeenCalledWith("/api/ontology/p1/health-report", { retryFailed: true });
+  });
+
+  it("keeps the text and shows the server's reason when the rules cannot be read", async () => {
+    const reason = "The shape rules are not valid Turtle: Unexpected end of file";
+    annotationsSequence(shapes(OLD), shapes(OLD));
+    put.mockRejectedValue(apiError(422, { success: false, error: "SHAPES_INVALID", message: reason }));
+    const changes: CommittedChange[] = [];
+    const off = subscribeCommittedChange((change) => changes.push(change));
+    const onShapesSaved = vi.fn();
+    await openShapes({ onShapesSaved });
+    await act(async () => byText(dialog(), "Edit shape rules")!.click());
+    setText(dialog().querySelector("textarea")!, "ex:S a sh:NodeShape ; sh:property [");
+    await wait();
+    await act(async () => byText(dialog(), "Save shape rules")!.click());
+    await wait();
+    off();
+    expect(dialog().querySelector("[role='alert']")?.textContent).toBe(reason);
+    expect(dialog().querySelector("textarea")!.value).toBe("ex:S a sh:NodeShape ; sh:property [");
+    expect(dialog().textContent).not.toContain("Shape rules saved");
+    expect(changes).toEqual([]);
+    expect(onShapesSaved).not.toHaveBeenCalled();
+    expect(byText(dialog(), "Save shape rules")).toBeDefined();
+  });
+
+  it("falls back to a plain sentence when the server gives no reason", async () => {
+    annotationsSequence(shapes(OLD), shapes(OLD));
+    put.mockRejectedValue(apiError(422, { success: false, error: "SHAPES_INVALID" }));
+    await openShapes();
+    await act(async () => byText(dialog(), "Edit shape rules")!.click());
+    setText(dialog().querySelector("textarea")!, "broken");
+    await wait();
+    await act(async () => byText(dialog(), "Save shape rules")!.click());
+    await wait();
+    expect(dialog().querySelector("[role='alert']")?.textContent)
+      .toBe("These shape rules can't be saved because they can't be read. Your text is still here.");
   });
 
   it("keeps the text and explains a stale save", async () => {
