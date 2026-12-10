@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Activity } from "lucide-react";
+import { useHealthAutoCheck } from "../../hooks/useHealthAutoCheck";
 import { useHealthCheckChoice } from "../../hooks/useHealthCheckChoice";
 import { useHealthDraftReport } from "../../hooks/useHealthDraftReport";
 import { useHealthReport } from "../../hooks/useHealthReport";
@@ -12,6 +13,7 @@ import { isDraftScopeActive } from "../../utils/draftScope";
 import { announceMutationApplied } from "../../utils/committedChange";
 import { resolveHealthEntity } from "../../utils/healthReportNavigation";
 import { buttonLabel, buttonTone, type HealthTone, type HealthView } from "../../utils/healthReportState";
+import { shapeCardState } from "../../utils/healthShapeCard";
 import { subscribeOpenPrHealth } from "../../utils/prHealthBridge";
 import HealthReportPanel from "./HealthReportPanel";
 import HealthShapeEditor from "./HealthShapeEditor";
@@ -63,6 +65,14 @@ export default function HealthReport(props: HealthReportProps) {
   const active = activeScope === "PR" ? pr.machine : activeScope === "DRAFT" ? draft.machine : machine;
   const canWrite = activeScope !== "PR" && (activeScope === "DRAFT" ? draftMode : canEdit && !draftMode);
   const choice = useHealthCheckChoice(userId, checksOf(shown));
+  useHealthAutoCheck({
+    open,
+    key: `${projectId}:${activeScope}`,
+    ready,
+    enabled: activeScope !== "PR" && choice.picked.length > 0,
+    view: shown,
+    start: () => active.start(false, choice.request),
+  });
   const [now, setNow] = useState(() => Date.now());
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [panelTop, setPanelTop] = useState(0);
@@ -221,9 +231,9 @@ export default function HealthReport(props: HealthReportProps) {
           top={panelTop}
           resize={panelSize}
           onAddLabel={canWrite ? addLabel : undefined}
-          footer={activeScope === "PR" ? null : (
+          shapes={activeScope === "PR" ? null : (
             <HealthShapeEditor key={`${projectId}:${activeScope}`} projectId={projectId} draft={activeScope === "DRAFT"}
-              editable={canWrite} onSaved={onShapesSaved} onCheck={() => active.start(true, choice.request)} />
+              editable={canWrite} state={shapeCardState(shown)} onSaved={onShapesSaved} onCheck={() => active.start(true, choice.request)} />
           )}
         />
       )}

@@ -44,6 +44,7 @@ export interface HealthCheckResult {
   status: HealthCheckStatus | string;
   reason: string | null;
   durationMs?: number | null;
+  unmatchedRules?: string[] | null;
 }
 
 export type HealthNavigationTarget =

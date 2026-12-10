@@ -10,6 +10,7 @@ vi.mock("../services/apiClient", () => ({
 
 import HealthReport from "../components/healthReport/HealthReport";
 import { emitCommittedChange } from "../utils/committedChange";
+import { saveCheckChoice } from "../utils/healthCheckChoice";
 import { markHealthImportCompleted } from "../utils/healthImportMarker";
 import { issue, notFound, page, problems } from "./healthReportFixtures";
 
@@ -43,6 +44,7 @@ beforeEach(() => {
   root = createRoot(host);
   get.mockReset();
   post.mockReset();
+  localStorage.clear();
   onOpenEntity.mockReset();
   onOpenImports.mockReset();
 });
@@ -53,7 +55,7 @@ afterEach(() => {
 });
 
 describe("Health button on an ordinary open", () => {
-  it("looks up the latest report, shows Not checked yet and keeps the panel closed", async () => {
+  it("looks up the latest report, keeps the panel closed, and checks by itself when it is opened", async () => {
     get.mockRejectedValue(notFound());
     await render();
     await wait();
@@ -61,13 +63,21 @@ describe("Health button on an ordinary open", () => {
     expect(button().getAttribute("aria-expanded")).toBe("false");
     expect(dialog()).toBeNull();
     expect(post).not.toHaveBeenCalled();
-    await openPanel();
-    expect(dialog()?.textContent).toContain("Not checked yet.");
     post.mockResolvedValue(page());
-    await act(async () => byText(dialog()!, "Check now")!.click());
-    await wait();
+    await openPanel();
     expect(post).toHaveBeenCalledTimes(1);
     expect(button().textContent).toContain("Health · no problems");
+  });
+
+  it("keeps Check now and does not check by itself when no checks are ticked", async () => {
+    saveCheckChoice("u1", []);
+    get.mockRejectedValue(notFound());
+    await render();
+    await wait();
+    await openPanel();
+    expect(post).not.toHaveBeenCalled();
+    expect(dialog()?.textContent).toContain("Not checked yet.");
+    expect(byText(dialog()!, "Pick at least one check")?.hasAttribute("disabled")).toBe(true);
   });
 
   it("sends nothing until the editor is ready", async () => {
