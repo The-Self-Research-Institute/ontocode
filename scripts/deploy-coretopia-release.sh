@@ -466,7 +466,7 @@ branch_web_remote_build() {
     write_webview_env "$m" "${API[$m]}" "$webapp_env"
     check_release_addresses "$m" "$webapp_env" || { rm -f "$webapp_env"; return 1; }
     echo "[progress][$m-web] webview .env.production for this run → ${API[$m]}"
-    rsync_paths+=(ontology-vscode-extension/package.json ontology-vscode-extension/webview-src/ plugins/)
+    rsync_paths+=(ontology-vscode-extension/package.json ontology-vscode-extension/webview-src/ plugins/ examples/ontology-demo-sandbox/paused/)
   fi
   if [[ " ${SERVICES[*]} " == *" plugin-init "* ]]; then
     rsync_paths+=(plugins/ scripts/package.json scripts/manage-plugins.js scripts/lib/)
