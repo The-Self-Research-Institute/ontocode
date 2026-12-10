@@ -336,7 +336,7 @@ public class OntologyMetadataService {
     public void addOntologyAnnotation(String projectId, String propertyIri, String value, String language, String datatype,
                                       boolean draft, String userId, String username) {
         Map<String, Object> record = DraftRecords.annotation(propertyIri, null, null, value, language, datatype);
-        HealthShapesWriteGuard.Write shapes = HealthShapesWriteGuard.Write.add(projectId, draft, userId, propertyIri);
+        HealthShapesWriteGuard.Write shapes = HealthShapesWriteGuard.Write.add(projectId, draft, userId, propertyIri, value);
         DraftRecords.run(draftTracking, draft, projectId, userId, username, DraftRecords.ADD_ANNOTATION, record,
                 () -> record.put("iri", HealthShapesWriteGuard.guard(shapesGuard, shapes, () -> writeOntologyAnnotation(
                         projectId, propertyIri, value, language, datatype, draft, userId, username))));
@@ -400,7 +400,7 @@ public class OntologyMetadataService {
         Map<String, Object> record = DraftRecords.annotation(propertyIri, originalPropertyIri, oldValue, newValue,
                 language, datatype);
         HealthShapesWriteGuard.Write shapes = HealthShapesWriteGuard.Write.replace(projectId, draft, userId, propertyIri,
-                originalPropertyIri, oldValue);
+                originalPropertyIri, oldValue, newValue);
         DraftRecords.run(draftTracking, draft, projectId, userId, username, DraftRecords.UPDATE_ANNOTATION, record,
                 () -> record.put("iri", HealthShapesWriteGuard.guard(shapesGuard, shapes, () -> rewriteOntologyAnnotation(
                         projectId, propertyIri, oldValue, newValue, language, datatype, originalPropertyIri, draft,

@@ -16,29 +16,25 @@ const statusColor = (check: HealthCheckResult): string => {
   return "var(--hr-warn-text)";
 };
 
-interface HealthChecksListProps {
+export interface HealthCheckRowsProps {
   checks: HealthCheckResult[];
   codes: string[];
   picked: string[];
   durations: Record<string, number>;
   running: boolean;
-  defaultOpen: boolean;
   onPick: (codes: string[]) => void;
   onRetry: (code: string) => void;
 }
 
 const LINK = "font-medium hover:underline disabled:opacity-50 disabled:no-underline min-h-[44px] sm:min-h-0";
 
-export default function HealthChecksList(props: HealthChecksListProps) {
-  const { checks, codes, picked, durations, running, defaultOpen, onPick, onRetry } = props;
+export default function HealthCheckRows(props: HealthCheckRowsProps) {
+  const { checks, codes, picked, durations, running, onPick, onRetry } = props;
   const quick = codes.filter((code) => typeof durations[code] === "number" && durations[code] < QUICK_CHECK_MS);
   const toggle = (code: string) => onPick(picked.includes(code) ? picked.filter((item) => item !== code) : [...picked, code]);
 
   return (
-    <details open={defaultOpen} className="text-[13px]" style={{ color: "var(--text-secondary)" }}>
-      <summary className="cursor-pointer min-h-[44px] sm:min-h-[32px] flex items-center" style={{ color: "var(--text-primary)" }}>
-        Health checks to run · {picked.length} of {codes.length} selected
-      </summary>
+    <>
       <div className="flex flex-wrap gap-x-3 mb-1" role="group" aria-label="Pick checks">
         <button type="button" className={LINK} style={{ color: "var(--hr-link)" }} disabled={running} onClick={() => onPick(codes)}>
           All
@@ -79,6 +75,6 @@ export default function HealthChecksList(props: HealthChecksListProps) {
         })}
       </ul>
       {picked.length === 0 && <div className="mt-1" role="status">Pick at least one check.</div>}
-    </details>
+    </>
   );
 }

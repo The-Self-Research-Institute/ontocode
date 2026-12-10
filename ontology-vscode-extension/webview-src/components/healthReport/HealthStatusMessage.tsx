@@ -1,6 +1,6 @@
 import React from "react";
 import type { HealthScope } from "../../services/healthReportTypes";
-import { isNotPicked, unfinishedSummary } from "../../utils/healthReportLabels";
+import { allTooBigToRead, isNotPicked, unfinishedSummary } from "../../utils/healthReportLabels";
 import {
   finishedChecks,
   formatCheckedAgo,
@@ -79,6 +79,13 @@ export function healthMessage(view: HealthView, now: number, scope: HealthScope 
       if (isRunning(page)) {
         return { tone: "info", title: `Checking ${target}…` };
       }
+      if (page.status === "INCOMPLETE" && allTooBigToRead(page.checks)) {
+        return {
+          tone: "warn",
+          title: "Not checked: this file is too big for Health on this computer.",
+          detail: "Health reads the saved file in memory. Use the web app, or split the ontology into smaller files.",
+        };
+      }
       if (page.status === "INCOMPLETE") {
         const unfinished = unfinishedSummary(page.checks);
         const notPicked = page.checks.filter(isNotPicked).length;
@@ -109,15 +116,47 @@ export function healthMessage(view: HealthView, now: number, scope: HealthScope 
   }
 }
 
-export default function HealthStatusMessage({ view, now, scope }: { view: HealthView; now: number; scope?: HealthScope }) {
+export interface ChecksLink {
+  label: string;
+  selected: string;
+  onClick: () => void;
+  linkRef?: React.Ref<HTMLButtonElement>;
+}
+
+interface HealthStatusMessageProps {
+  view: HealthView;
+  now: number;
+  scope?: HealthScope;
+  checksLink?: ChecksLink;
+}
+
+function ChecksButton({ link }: { link: ChecksLink }) {
+  return (
+    <button
+      ref={link.linkRef}
+      type="button"
+      onClick={link.onClick}
+      aria-label={`Choose checks, ${link.selected}`}
+      className="health-report-action shrink-0 whitespace-nowrap rounded-md px-1.5 text-[13px] font-semibold min-h-[44px] sm:min-h-[32px]"
+      style={{ color: "var(--hr-link)" }}
+    >
+      {link.label} ›
+    </button>
+  );
+}
+
+export default function HealthStatusMessage({ view, now, scope, checksLink }: HealthStatusMessageProps) {
   const message = healthMessage(view, now, scope);
   if (!message) {
-    return null;
+    return checksLink ? <div className="flex justify-end"><ChecksButton link={checksLink} /></div> : null;
   }
   return (
-    <div role="status" className="rounded-lg px-3 py-2 text-[13px]" style={TONE_STYLES[message.tone]}>
-      <strong style={{ color: STRONG_COLORS[message.tone] }}>{message.title}</strong>
-      {message.detail && <div className="mt-0.5">{message.detail}</div>}
+    <div className="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-[13px]" style={TONE_STYLES[message.tone]}>
+      <div role="status" className="min-w-0">
+        <strong style={{ color: STRONG_COLORS[message.tone] }}>{message.title}</strong>
+        {message.detail && <div className="mt-0.5">{message.detail}</div>}
+      </div>
+      {checksLink && <ChecksButton link={checksLink} />}
     </div>
   );
 }

@@ -32,17 +32,35 @@ FROM nginx:alpine
 # Copy built assets
 COPY --from=builder /app/dist /usr/share/nginx/html
 COPY --from=builder /api-origin.txt /tmp/api-origin.txt
+COPY examples/ontology-demo-sandbox/paused /usr/share/nginx/html/try
 
 RUN echo 'add_header X-Content-Type-Options "nosniff" always; add_header Referrer-Policy "no-referrer" always; add_header X-Frame-Options "DENY" always; add_header Content-Security-Policy "default-src '"'"'self'"'"'; script-src '"'"'self'"'"' https://js.stripe.com __API_ORIGIN__; style-src '"'"'self'"'"' '"'"'unsafe-inline'"'"'; img-src '"'"'self'"'"' data: blob: https:; font-src '"'"'self'"'"' data:; worker-src '"'"'self'"'"' blob:; connect-src '"'"'self'"'"' https: wss: https://api.stripe.com; frame-src https://js.stripe.com https://hooks.stripe.com; object-src '"'"'none'"'"'; base-uri '"'"'self'"'"'; form-action '"'"'self'"'"'; frame-ancestors '"'"'none'"'"'" always;' > /etc/nginx/security-headers.conf
 RUN sed -i "s#__API_ORIGIN__#$(cat /tmp/api-origin.txt)#" /etc/nginx/security-headers.conf
 
 # nginx config for SPA routing
-RUN echo 'server { \
+RUN echo 'map $http_x_forwarded_proto $try_proto { default $scheme; https https; http http; } \
+server { \
     listen 3000; \
     listen [::]:3000; \
     root /usr/share/nginx/html; \
     index index.html; \
     include /etc/nginx/security-headers.conf; \
+    location = /try { absolute_redirect off; return 308 /try/; } \
+    location ^~ /try/ { try_files $uri $uri/ =404; include /etc/nginx/security-headers.conf; add_header Cache-Control "no-cache"; } \
+    location /api/playground/ { \
+        client_max_body_size 4k; \
+        set_real_ip_from 10.0.0.0/8; \
+        set_real_ip_from 172.16.0.0/12; \
+        set_real_ip_from 192.168.0.0/16; \
+        real_ip_header X-Forwarded-For; \
+        real_ip_recursive on; \
+        proxy_pass http://auth:8086/api/playground/; \
+        proxy_http_version 1.1; \
+        proxy_set_header Host $http_host; \
+        proxy_set_header X-Real-IP $remote_addr; \
+        proxy_set_header X-Forwarded-For $remote_addr; \
+        proxy_set_header X-Forwarded-Proto $try_proto; \
+    } \
     location /api/billing/ { \
         proxy_pass http://auth:8086/api/billing/; \
         proxy_http_version 1.1; \

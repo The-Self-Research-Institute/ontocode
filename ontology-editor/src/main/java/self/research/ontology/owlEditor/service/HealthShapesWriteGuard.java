@@ -86,14 +86,26 @@ public class HealthShapesWriteGuard {
     public record Write(String projectId, boolean draft, String userId, String property, String replacedProperty,
                         String oldValue, boolean replace) {
 
-        public static Write add(String projectId, boolean draft, String userId, String property) {
+        public static Write add(String projectId, boolean draft, String userId, String property, String text) {
+            rejectInvalid(property, text);
             return new Write(projectId, draft, userId, property, null, null, false);
         }
 
         public static Write replace(String projectId, boolean draft, String userId, String property,
-                                    String originalProperty, String oldValue) {
+                                    String originalProperty, String oldValue, String newText) {
+            rejectInvalid(property, newText);
             String replaced = originalProperty == null || originalProperty.isBlank() ? property : originalProperty;
             return new Write(projectId, draft, userId, property, replaced, oldValue, true);
+        }
+
+        private static void rejectInvalid(String property, String text) {
+            if (!PROPERTY.equals(property)) {
+                return;
+            }
+            HealthShapeSaveCheck.Problem problem = HealthShapeSaveCheck.inspect(text);
+            if (problem != null) {
+                throw new ShapesInvalid(problem.reason(), problem.message());
+            }
         }
 
         boolean touchesShapes() {
@@ -108,12 +120,40 @@ public class HealthShapesWriteGuard {
         }
     }
 
-    public static final class ShapesChanged extends RuntimeException {
+    public abstract static class ShapesRejected extends RuntimeException {
+
+        ShapesRejected(String message) {
+            super(message);
+        }
+
+        public abstract ResponseEntity<Map<String, Object>> response();
+    }
+
+    public static final class ShapesInvalid extends ShapesRejected {
+
+        private final String reason;
+        private final String detail;
+
+        ShapesInvalid(String reason, String detail) {
+            super("SHAPES_INVALID");
+            this.reason = reason;
+            this.detail = detail;
+        }
+
+        @Override
+        public ResponseEntity<Map<String, Object>> response() {
+            return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(Map.of("success", false,
+                    "error", "SHAPES_INVALID", "reason", reason, "message", detail));
+        }
+    }
+
+    public static final class ShapesChanged extends ShapesRejected {
 
         public ShapesChanged() {
             super("SHAPES_CHANGED");
         }
 
+        @Override
         public ResponseEntity<Map<String, Object>> response() {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("success", false, "error", "SHAPES_CHANGED",
                     "message", "The shape rules changed since you opened them. Reload them and try again."));

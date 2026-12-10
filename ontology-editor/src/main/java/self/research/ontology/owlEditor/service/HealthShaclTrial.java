@@ -43,6 +43,7 @@ class HealthShaclTrial {
     private static final int DATA_ROWS = 20_000;
     private static final int DATA_BYTES = 4 * 1024 * 1024;
     static final int SHAPE_CHARS = 32_768;
+    private static final int UNMATCHED_SHOWN = 10;
     static final String CODE = "SHACL_SHAPES";
     private static final List<String> EXCLUDED = List.of("sparql", "select", "ask", "js", "jsFunctionName",
             "jsLibrary", "jsLibraryURL", "rule", "target", "nodeValidator", "propertyValidator", "validator",
@@ -86,9 +87,11 @@ class HealthShaclTrial {
                     .errorHandler(ErrorHandlerFactory.errorHandlerNoLogging).parse(new StreamRDFBase() {
                 @Override public void triple(Triple triple) {
                     String predicate = triple.getPredicate().getURI();
-                    if (predicate.equals(OWL_IMPORTS) || (predicate.startsWith(SH)
-                            && EXCLUDED.contains(predicate.substring(SH.length())))) {
-                        throw new TrialLimit("SHAPES_UNSUPPORTED");
+                    if (predicate.equals(OWL_IMPORTS)) {
+                        throw new TrialLimit("SHAPES_UNSUPPORTED", "owl:imports");
+                    }
+                    if (predicate.startsWith(SH) && EXCLUDED.contains(predicate.substring(SH.length()))) {
+                        throw new TrialLimit("SHAPES_UNSUPPORTED", "sh:" + predicate.substring(SH.length()));
                     }
                     if (shapes.size() >= 512) throw new TrialLimit("SHAPES_LIMIT");
                     shapes.add(triple);
@@ -108,9 +111,12 @@ class HealthShaclTrial {
             shapes = parseShapes(text);
             var parsed = Shapes.parse(shapes);
             var findings = new java.util.ArrayList<Issue>();
+            var unmatched = new java.util.LinkedHashSet<String>();
             boolean unstable = false;
             for (var shape : parsed.getTargetShapes()) {
+                boolean matched = false;
                 for (Node focus : VLib.focusNodes(data, shape)) {
+                    matched = true;
                     checkTime(deadline);
                     var focusContext = ValidationContext.create(parsed, data, event -> checkTime(deadline));
                     VLib.validateShape(focusContext, data, shape, focus);
@@ -122,9 +128,10 @@ class HealthShaclTrial {
                         findings.add(issue(entry, shapes, data));
                     }
                 }
+                if (!matched && !shape.deactivated()) unmatched.add(HealthShapeNames.name(shapes, shape.getShapeNode()));
             }
-            return new TrialResult(new CheckResult(CODE, "COMPLETE",
-                    unstable ? "SHACL_IDENTITY_UNVERIFIED" : null), findings.stream().distinct().toList());
+            return new TrialResult(new CheckResult(CODE, "COMPLETE", unstable ? "SHACL_IDENTITY_UNVERIFIED" : null, null,
+                    HealthShapeNames.capped(unmatched, UNMATCHED_SHOWN)), findings.stream().distinct().toList());
         } catch (TrialLimit e) {
             return stopped(e);
         } catch (RuntimeException | StackOverflowError e) {
@@ -240,8 +247,9 @@ class HealthShaclTrial {
         String constraint = entry.sourceConstraintComponent() != null && entry.sourceConstraintComponent().isURI()
                 ? entry.sourceConstraintComponent().getLocalName() : "Constraint";
         String type = entityType(data, focus);
-        Target target = type == null ? new Target("NONE", null, null, null, null)
-                : new Target("ENTITY", focus.getURI(), type, label(data, focus), null);
+        Target target = type != null ? new Target("ENTITY", focus.getURI(), type, label(data, focus), null)
+                : focus.isURI() ? new Target("NONE", focus.getURI(), null, label(data, focus), null)
+                : new Target("NONE", null, null, null, null);
         String identity = java.util.Objects.toString(source) + "|" + focus + "|" + entry.resultPath() + "|"
                 + constraint + "|" + entry.value();
         String severityIri = entry.severity().level().getURI();
@@ -293,6 +301,15 @@ class HealthShaclTrial {
 
     record TrialResult(CheckResult check, List<Issue> findings) {}
     static final class TrialLimit extends RuntimeException {
-        TrialLimit(String reason) { super(reason); }
+        private final String detail;
+
+        TrialLimit(String reason) { this(reason, null); }
+
+        TrialLimit(String reason, String detail) {
+            super(reason);
+            this.detail = detail;
+        }
+
+        String detail() { return detail; }
     }
 }

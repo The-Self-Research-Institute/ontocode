@@ -19,6 +19,7 @@ const rule = (over: Record<string, unknown> = {}) => ({
   unsummarized: [], severity: "error", deactivated: false, message: null, ...over,
 });
 const complete = (...rules: unknown[]) => ({ status: "COMPLETE", reason: null, rules });
+const withWarnings = (warnings: string[], ...rules: unknown[]) => ({ status: "COMPLETE", reason: null, rules, warnings });
 
 let host: HTMLElement;
 let root: Root;
@@ -165,5 +166,35 @@ describe("shapeSummaryNote", () => {
     expect(shapeSummaryNote("SHAPES_LIMIT")).toContain("size limit");
     expect(shapeSummaryNote("SHAPES_INVALID")).toContain("could not be read");
     expect(shapeSummaryNote(null)).toContain("Couldn't summarise");
+  });
+
+  it("lists likely mistakes above the rules and names each one", async () => {
+    post.mockResolvedValue({ data: withWarnings(["sh:minCnt is not a SHACL term, so it has no effect. Check the spelling.", "sh:targetClas is not a SHACL term, so it has no effect. Check the spelling."], rule()) });
+    await render("rules");
+    await settle();
+    const warnings = host.querySelector("section[aria-label='Check these']");
+    expect(warnings).not.toBeNull();
+    expect(warnings!.textContent).toContain("Check these");
+    expect(warnings!.querySelectorAll("li")).toHaveLength(2);
+    expect(warnings!.textContent).toContain("sh:minCnt is not a SHACL term");
+    expect(host.textContent).toContain("What these rules say");
+  });
+
+  it("says Check this for a single warning", async () => {
+    post.mockResolvedValue({ data: withWarnings(["sh:minCnt is not a SHACL term, so it has no effect. Check the spelling."], rule()) });
+    await render("rules");
+    await settle();
+    expect(host.querySelector("section[aria-label='Check these'] h4")?.textContent).toBe("Check this");
+  });
+
+  it("shows no warning box when there are none, or when the server sends none at all", async () => {
+    post.mockResolvedValue({ data: withWarnings([], rule()) });
+    await render("rules");
+    await settle();
+    expect(host.querySelector("section[aria-label='Check these']")).toBeNull();
+    post.mockResolvedValue({ data: complete(rule()) });
+    await render("rules again");
+    await settle();
+    expect(host.querySelector("section[aria-label='Check these']")).toBeNull();
   });
 });

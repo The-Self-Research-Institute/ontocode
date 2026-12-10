@@ -2,6 +2,19 @@
 
 All notable changes to OntoCode Studio are listed here, newest first. The same notes appear in the app under What's new.
 
+## [1.2.12] - 2026-12-10
+
+**Health**
+
+- Health — The new Health report checks your ontology and lists problems in plain words, with the item that has the issue so you can go straight to it. You choose which checks to run, every check shows a clear result (passed, found issues, or could not run), and Check again refreshes the list after you fix something.
+- Health — Classes and properties without a label can be fixed from the report with Add label, and the report opens a Shape rules summary (SHACL) with a tabbed rules dialog and findings grouped by item. Shape rules appear when the feature is turned on for your server.
+- Health — The Health panel fits narrow side panels, and Check all files in the library lists Shape rules as a choice.
+
+**SWRL and entities**
+
+- SWRL — sin, cos and tan give full-precision answers for whole numbers and decimals, swrlb:sqrt works as an alias of swrlm:sqrt, and a rule that supplies an answer, such as swrlb:sin(0.479425538604203, 0.5), now matches at the precision you typed.
+- Entities — Editing a label keeps its language tag, and OntoCode tells you when an edit changed nothing.
+
 ## [1.2.11] - 2026-12-02
 
 **Expressions**

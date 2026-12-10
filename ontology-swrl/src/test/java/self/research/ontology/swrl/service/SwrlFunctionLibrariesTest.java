@@ -498,11 +498,10 @@ class SwrlFunctionLibrariesTest {
             OntologyClientService real = new OntologyClientService(new RestTemplateBuilder(), "http://127.0.0.1:" + server.getAddress().getPort());
             service = newService(real);
             OntologyClientService cached = Mockito.mock(OntologyClientService.class);
-            OWLOntology shared = real.fetchOntologyWithStamp("p1", null).ontology();
             Mockito.when(cached.currentStamp(Mockito.anyString(), Mockito.any())).thenReturn("s1");
-            Mockito.when(cached.fetchOntology(Mockito.anyString())).thenReturn(shared);
+            Mockito.when(cached.fetchOntology(Mockito.anyString())).thenAnswer(i -> real.fetchOntology(i.getArgument(0)));
             Mockito.when(cached.fetchOntologyWithStamp(Mockito.anyString(), Mockito.any()))
-                    .thenReturn(new OntologyClientService.FetchedOntology(shared, 1L, null));
+                    .thenAnswer(i -> real.fetchOntologyWithStamp(i.getArgument(0), i.getArgument(1)));
             Mockito.when(cached.maxAxioms()).thenReturn(1000000L);
             validator = newService(cached);
             ExecutorService pool = Executors.newFixedThreadPool(8);

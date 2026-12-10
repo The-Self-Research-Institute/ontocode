@@ -95,6 +95,18 @@ final class HealthGraphScan {
         return new HealthFindings(List.copyOf(scan.findings), List.copyOf(scan.checks));
     }
 
+    static HealthFindings runStreaming(HealthStreamFacts facts, HealthImportEvidence evidence, HealthScanOptions options) {
+        var scan = new HealthGraphScan(null, options);
+        scan.inspect("SUBCLASS_CYCLE", () -> HealthStreamChecks.cycles(facts, scan.current, scan.room()));
+        scan.inspect("MISSING_LABEL", () -> HealthStreamChecks.missingLabels(facts, scan.current, scan.room()));
+        scan.inspect("IMPORT_RESOLUTION", () -> HealthStreamChecks.imports(facts, evidence, scan.current));
+        scan.inspect(HealthTermQueries.DEPRECATED_IN_USE, () -> HealthStreamChecks.deprecatedInUse(facts, scan.current, scan.room()));
+        scan.inspect("UNUSED_PROPERTY", () -> HealthStreamChecks.unusedProperties(facts, scan.current, scan.room()));
+        scan.inspect(HealthTermQueries.LABEL_LANGUAGE, () -> HealthStreamChecks.labelLanguages(facts, scan.current, scan.room()));
+        scan.inspect("ISOLATED_CLASS", () -> HealthStreamChecks.isolatedClasses(facts, scan.current, scan.room()));
+        return new HealthFindings(List.copyOf(scan.findings), List.copyOf(scan.checks));
+    }
+
     private void inspect(String code, Supplier<String> check) {
         var skipped = options.skip(code);
         if (skipped != null) {

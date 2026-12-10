@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: ['postgres:19']
+        image: ['postgres:19', 'eclipse-temurin:25-jre', 'eclipse-temurin:25-jre-alpine', 'nginx:alpine']
     steps:
       - uses: actions/checkout@v4
 

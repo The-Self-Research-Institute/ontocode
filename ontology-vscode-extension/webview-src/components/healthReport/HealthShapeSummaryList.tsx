@@ -3,6 +3,7 @@ import type { ShapeRuleSummary } from "../../services/healthShapesService";
 import { useShapeSummary } from "../../hooks/useShapeSummary";
 import { shapeSummaryNote } from "../../utils/healthReportLabels";
 import ShapeRuleCard, { type NumberedRule } from "./ShapeRuleCard";
+import ShapeWarnings from "./ShapeWarnings";
 
 interface HealthShapeSummaryListProps {
   projectId: string;
@@ -70,11 +71,14 @@ export default function HealthShapeSummaryList({ projectId, text }: HealthShapeS
     return <section aria-label="What these rules say" className="flex flex-col gap-1">{heading}<p className="m-0 text-xs">{shapeSummaryNote(summary.reason)}</p></section>;
   }
   return (
-    <details open aria-label="What these rules say" className="flex flex-col gap-1">
-      <summary className="cursor-pointer text-[13px] font-semibold" style={{ color: "var(--text-primary)" }}>
-        What these rules say &middot; {summary.rules.length} {summary.rules.length === 1 ? "rule" : "rules"}
-      </summary>
-      <div className="mt-1"><RuleGroups rules={summary.rules} idPrefix="live-rules" /></div>
-    </details>
+    <div className="flex flex-col gap-2">
+      <ShapeWarnings warnings={summary.warnings} />
+      <details open aria-label="What these rules say" className="flex flex-col gap-1">
+        <summary className="cursor-pointer text-[13px] font-semibold" style={{ color: "var(--text-primary)" }}>
+          What these rules say &middot; {summary.rules.length} {summary.rules.length === 1 ? "rule" : "rules"}
+        </summary>
+        <div className="mt-1"><RuleGroups rules={summary.rules} idPrefix="live-rules" /></div>
+      </details>
+    </div>
   );
 }

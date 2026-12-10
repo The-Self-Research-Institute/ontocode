@@ -4,6 +4,7 @@ import type { ShapeRuleSummary } from "../../services/healthShapesService";
 import { shapeSummaryNote } from "../../utils/healthReportLabels";
 import { groupBySubject, RuleGroups } from "./HealthShapeSummaryList";
 import { SEVERITY_STYLE } from "./ShapeRuleCard";
+import ShapeWarnings from "./ShapeWarnings";
 
 type Filter = "all" | ShapeRuleSummary["severity"];
 
@@ -57,6 +58,7 @@ export default function ShapeRulesPanel({ projectId, text }: { projectId: string
 
   return (
     <div className="flex flex-col gap-3">
+      <ShapeWarnings warnings={summary.warnings} />
       <div className="flex flex-wrap items-center gap-1.5">
         <span className={chipClass} style={{ background: "var(--surface-2, var(--surface-1))", border: "1px solid var(--border)" }}>{rules.length} {rules.length === 1 ? "rule" : "rules"}</span>
         {count("error") > 0 && <span className={chipClass} style={SEVERITY_STYLE.error}>{count("error")} {count("error") === 1 ? "error" : "errors"}</span>}

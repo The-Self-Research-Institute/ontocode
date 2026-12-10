@@ -12,7 +12,7 @@ vi.mock("../services/apiClient", () => ({
   },
 }));
 
-import HealthChecksList from "../components/healthReport/HealthChecksList";
+import HealthCheckRows from "../components/healthReport/HealthCheckRows";
 import LibraryHealthCheckAll from "../components/healthReport/LibraryHealthCheckAll";
 import { attachHealthSocket, detachHealthSocket, resetHealthTopicState, subscribeHealthProgress } from "../services/healthReportTopic";
 import { HEALTH_CHECK_ORDER, loadCheckChoice, pickedOf, saveCheckChoice } from "../utils/healthCheckChoice";
@@ -58,10 +58,10 @@ describe("check picker", () => {
       { code: "MISSING_LABEL", status: "NOT_RUN", reason: null },
     ];
     act(() => root.render(
-      <HealthChecksList checks={checks} codes={checks.map((c) => c.code)} picked={["SUBCLASS_CYCLE", "ISOLATED_CLASS"]}
-        durations={{ SUBCLASS_CYCLE: 400, ISOLATED_CLASS: 90_000 }} running={false} defaultOpen onPick={onPick} onRetry={onRetry} />,
+      <HealthCheckRows checks={checks} codes={checks.map((c) => c.code)} picked={["SUBCLASS_CYCLE", "ISOLATED_CLASS"]}
+        durations={{ SUBCLASS_CYCLE: 400, ISOLATED_CLASS: 90_000 }} running={false} onPick={onPick} onRetry={onRetry} />,
     ));
-    expect(host.textContent).toContain("Health checks to run · 2 of 3 selected");
+    expect(boxes().filter((box) => box.checked)).toHaveLength(2);
     expect(host.textContent).toContain("under 1 s");
     expect(host.textContent).toContain("Time limit reached");
     expect(host.textContent).toContain("Not picked");
@@ -77,7 +77,7 @@ describe("check picker", () => {
 
   it("locks the boxes while a run is going", () => {
     act(() => root.render(
-      <HealthChecksList checks={[]} codes={HEALTH_CHECK_ORDER} picked={[]} durations={{}} running defaultOpen
+      <HealthCheckRows checks={[]} codes={HEALTH_CHECK_ORDER} picked={[]} durations={{}} running
         onPick={vi.fn()} onRetry={vi.fn()} />,
     ));
     expect(boxes().every((box) => box.disabled)).toBe(true);
