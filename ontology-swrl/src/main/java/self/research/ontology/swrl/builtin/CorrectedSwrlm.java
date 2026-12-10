@@ -30,7 +30,11 @@ public class CorrectedSwrlm extends AbstractSWRLBuiltInLibrary {
     public boolean sqrt(List<SWRLBuiltInArgument> a) throws SWRLBuiltInException {
         checkNumberOfArgumentsAtLeast(2, a.size());
         checkForUnboundNonFirstArguments(a);
-        return decimalResult(a, BigDecimalMath.sqrt(getArgumentAsADecimal(1, a), PRECISION));
+        return decimalResult(a, sqrtValue(getArgumentAsADecimal(1, a)));
+    }
+
+    static BigDecimal sqrtValue(BigDecimal value) {
+        return BigDecimalMath.sqrt(value, PRECISION);
     }
 
     public boolean log(List<SWRLBuiltInArgument> a) throws SWRLBuiltInException {
@@ -83,7 +87,7 @@ public class CorrectedSwrlm extends AbstractSWRLBuiltInLibrary {
             a.get(0).asVariable().setBuiltInResult(createLiteralBuiltInArgument(result));
             return true;
         }
-        return getArgumentAsADecimal(0, a).equals(result);
+        return BoundDecimalMatch.matches(getArgumentAsADecimal(0, a), result);
     }
 
     private double number(int i, List<SWRLBuiltInArgument> a) throws SWRLBuiltInException {

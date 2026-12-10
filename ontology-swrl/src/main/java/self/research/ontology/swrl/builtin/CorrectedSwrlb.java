@@ -1,5 +1,6 @@
 package self.research.ontology.swrl.builtin;
 
+import ch.obermuhlner.math.big.BigDecimalMath;
 import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.model.OWLLiteral;
 import org.swrlapi.builtins.arguments.SWRLBuiltInArgument;
@@ -23,6 +24,7 @@ import java.util.regex.PatternSyntaxException;
 public class CorrectedSwrlb extends org.swrlapi.builtins.swrlb.SWRLBuiltInLibraryImpl {
 
     private static final String XSD = "http://www.w3.org/2001/XMLSchema#";
+    private static final MathContext TRIG_PRECISION = new MathContext(100);
 
     private static final Set<String> INTEGER_TYPES = Set.of("integer", "int", "long", "short", "byte", "nonNegativeInteger", "positiveInteger",
             "nonPositiveInteger", "negativeInteger", "unsignedLong", "unsignedInt", "unsignedShort", "unsignedByte");
@@ -32,6 +34,7 @@ public class CorrectedSwrlb extends org.swrlapi.builtins.swrlb.SWRLBuiltInLibrar
     public CorrectedSwrlb() {
         names.addAll(super.getBuiltInNames());
         names.add("subtractDateTimesYieldingDayTimeDuration");
+        names.add("sqrt");
     }
 
     @Override
@@ -207,6 +210,54 @@ public class CorrectedSwrlb extends org.swrlapi.builtins.swrlb.SWRLBuiltInLibrar
             return processResultArgument(a, 0, rounded.doubleValue());
         }
         return processResultArgument(a, 0, rounded);
+    }
+
+    @Override
+    public boolean sin(List<SWRLBuiltInArgument> a) throws SWRLBuiltInException {
+        return trig(a, "sin");
+    }
+
+    @Override
+    public boolean cos(List<SWRLBuiltInArgument> a) throws SWRLBuiltInException {
+        return trig(a, "cos");
+    }
+
+    @Override
+    public boolean tan(List<SWRLBuiltInArgument> a) throws SWRLBuiltInException {
+        return trig(a, "tan");
+    }
+
+    private boolean trig(List<SWRLBuiltInArgument> a, String function) throws SWRLBuiltInException {
+        shape(a, 2);
+        checkThatArgumentIsNumeric(1, a);
+        if (isDoubleKind(1, a)) {
+            return switch (function) {
+                case "sin" -> super.sin(a);
+                case "cos" -> super.cos(a);
+                default -> super.tan(a);
+            };
+        }
+        BigDecimal value = getArgumentAsADecimal(1, a);
+        BigDecimal result = switch (function) {
+            case "sin" -> BigDecimalMath.sin(value, TRIG_PRECISION);
+            case "cos" -> BigDecimalMath.cos(value, TRIG_PRECISION);
+            default -> BigDecimalMath.tan(value, TRIG_PRECISION);
+        };
+        return decimalMathResult(a, result);
+    }
+
+    public boolean sqrt(List<SWRLBuiltInArgument> a) throws SWRLBuiltInException {
+        shape(a, 2);
+        checkThatArgumentIsNumeric(1, a);
+        return decimalMathResult(a, CorrectedSwrlm.sqrtValue(getArgumentAsADecimal(1, a)));
+    }
+
+    private boolean decimalMathResult(List<SWRLBuiltInArgument> a, BigDecimal result) throws SWRLBuiltInException {
+        if (isUnboundArgument(0, a)) {
+            return processResultArgument(a, 0, result);
+        }
+        checkThatArgumentIsNumeric(0, a);
+        return BoundDecimalMatch.matches(getArgumentAsADecimal(0, a), result);
     }
 
     @Override
