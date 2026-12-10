@@ -11,7 +11,11 @@ public class HealthShapeSummaryService {
     public record Rule(String shape, String appliesTo, String path, List<String> sentences,
                        List<String> unsummarized, String severity, boolean deactivated, String message) {}
 
-    public record Summary(String status, String reason, List<Rule> rules) {}
+    public record Summary(String status, String reason, List<Rule> rules, List<String> warnings) {
+        public Summary(String status, String reason, List<Rule> rules) {
+            this(status, reason, rules, List.of());
+        }
+    }
 
     private final boolean enabled;
 

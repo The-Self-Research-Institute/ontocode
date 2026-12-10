@@ -139,7 +139,7 @@ public class OntologyMetadataController {
                 broadcastMetadataChange(projectId, EditOperation.OperationType.ONTOLOGY_ANNOTATION_ADDED, propertyIri, httpRequest);
             }
             return ResponseEntity.ok(Map.of("success", true));
-        } catch (HealthShapesWriteGuard.ShapesChanged e) {
+        } catch (HealthShapesWriteGuard.ShapesRejected e) {
             return e.response();
         } catch (Exception e) {
             log.error("Error adding annotation", e);
@@ -167,7 +167,7 @@ public class OntologyMetadataController {
                 broadcastMetadataChange(projectId, EditOperation.OperationType.ONTOLOGY_ANNOTATION_MODIFIED, propertyIri, httpRequest);
             }
             return ResponseEntity.ok(Map.of("success", true));
-        } catch (HealthShapesWriteGuard.ShapesChanged e) {
+        } catch (HealthShapesWriteGuard.ShapesRejected e) {
             return e.response();
         } catch (Exception e) {
             log.error("Error updating annotation", e);

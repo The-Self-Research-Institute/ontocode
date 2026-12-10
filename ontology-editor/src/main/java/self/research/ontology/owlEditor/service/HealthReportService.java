@@ -1,6 +1,7 @@
 package self.research.ontology.owlEditor.service;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -339,9 +340,14 @@ public class HealthReportService {
 
     public enum Severity { ERROR, WARNING, INFO }
 
-    public record CheckResult(String code, String status, String reason, Long durationMs) {
+    public record CheckResult(String code, String status, String reason, Long durationMs,
+                              @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> unmatchedRules) {
+        public CheckResult(String code, String status, String reason, Long durationMs) {
+            this(code, status, reason, durationMs, List.of());
+        }
+
         public CheckResult(String code, String status, String reason) {
-            this(code, status, reason, null);
+            this(code, status, reason, null, List.of());
         }
     }
 

@@ -46,6 +46,9 @@ class HealthShapesWriteGuardTest {
     private static final String P = "p1";
     private static final String SHAPES = HealthShapesWriteGuard.PROPERTY;
     private static final String TITLE = "http://purl.org/dc/terms/title";
+    private static final String VALID = "@prefix sh: <http://www.w3.org/ns/shacl#> .\n"
+            + "@prefix ex: <urn:fixture:> .\n"
+            + "ex:S a sh:NodeShape ; sh:targetClass ex:Person ; sh:property [ sh:path ex:name ; sh:minCount 1 ] .";
 
     private final SparqlDatasetService datasets = mock(SparqlDatasetService.class);
     private final List<String> stored = new CopyOnWriteArrayList<>();
@@ -79,11 +82,11 @@ class HealthShapesWriteGuardTest {
     }
 
     private static HealthShapesWriteGuard.Write add() {
-        return HealthShapesWriteGuard.Write.add(P, false, null, SHAPES);
+        return HealthShapesWriteGuard.Write.add(P, false, null, SHAPES, VALID);
     }
 
     private static HealthShapesWriteGuard.Write replace(String oldValue) {
-        return HealthShapesWriteGuard.Write.replace(P, false, null, SHAPES, SHAPES, oldValue);
+        return HealthShapesWriteGuard.Write.replace(P, false, null, SHAPES, SHAPES, oldValue, VALID);
     }
 
     @Test
@@ -100,10 +103,10 @@ class HealthShapesWriteGuardTest {
 
     @Test
     void otherAnnotationsAreWrittenWithoutAnyCheck() {
-        assertEquals("ok", HealthShapesWriteGuard.guard(guard, HealthShapesWriteGuard.Write.add(P, false, null, TITLE),
+        assertEquals("ok", HealthShapesWriteGuard.guard(guard, HealthShapesWriteGuard.Write.add(P, false, null, TITLE, "x"),
                 () -> "ok"));
         assertEquals("ok", HealthShapesWriteGuard.guard(guard,
-                HealthShapesWriteGuard.Write.replace(P, false, null, TITLE, null, "gone"), () -> "ok"));
+                HealthShapesWriteGuard.Write.replace(P, false, null, TITLE, null, "gone", "x"), () -> "ok"));
         assertEquals("ok", HealthShapesWriteGuard.guard(null, add(), () -> "ok"));
         verify(datasets, never()).execSelect(anyString(), anyString());
     }
@@ -131,14 +134,14 @@ class HealthShapesWriteGuardTest {
 
     @Test
     void movingAnotherAnnotationIntoTheShapeRulesCountsAsAnAdd() {
-        HealthShapesWriteGuard.Write move = HealthShapesWriteGuard.Write.replace(P, false, null, SHAPES, TITLE, "title");
+        HealthShapesWriteGuard.Write move = HealthShapesWriteGuard.Write.replace(P, false, null, SHAPES, TITLE, "title", VALID);
         assertEquals("saved", HealthShapesWriteGuard.guard(guard, move, () -> "saved"));
         stored.add("v1");
         assertThrows(HealthShapesWriteGuard.ShapesChanged.class, () -> HealthShapesWriteGuard.guard(guard, move, () -> "saved"));
 
-        HealthShapesWriteGuard.Write out = HealthShapesWriteGuard.Write.replace(P, false, null, TITLE, SHAPES, "v1");
+        HealthShapesWriteGuard.Write out = HealthShapesWriteGuard.Write.replace(P, false, null, TITLE, SHAPES, "v1", "x");
         assertEquals("saved", HealthShapesWriteGuard.guard(guard, out, () -> "saved"));
-        HealthShapesWriteGuard.Write blank = HealthShapesWriteGuard.Write.replace(P, false, null, SHAPES, " ", "v1");
+        HealthShapesWriteGuard.Write blank = HealthShapesWriteGuard.Write.replace(P, false, null, SHAPES, " ", "v1", VALID);
         assertEquals(SHAPES, blank.replacedProperty());
     }
 
@@ -153,7 +156,7 @@ class HealthShapesWriteGuardTest {
             return rows(List.of());
         });
 
-        HealthShapesWriteGuard.guard(guard, HealthShapesWriteGuard.Write.add(P, true, "u1", SHAPES), () -> "saved");
+        HealthShapesWriteGuard.guard(guard, HealthShapesWriteGuard.Write.add(P, true, "u1", SHAPES, VALID), () -> "saved");
 
         assertEquals("u1", seenUser.get());
         assertTrue(seenDraft.get());
@@ -200,7 +203,7 @@ class HealthShapesWriteGuardTest {
         ReflectionTestUtils.setField(guard, "ontologyCache", null);
         assertThrows(HealthShapesWriteGuard.ShapesChanged.class, () -> guard.current(add()));
 
-        assertEquals(List.of(), guard.current(HealthShapesWriteGuard.Write.add(P, true, "u1", SHAPES)));
+        assertEquals(List.of(), guard.current(HealthShapesWriteGuard.Write.add(P, true, "u1", SHAPES, VALID)));
     }
 
     @Test
@@ -240,5 +243,51 @@ class HealthShapesWriteGuardTest {
         assertEquals(409, response.getStatusCode().value());
         assertEquals(false, response.getBody().get("success"));
         assertEquals("SHAPES_CHANGED", response.getBody().get("error"));
+    }
+
+    @Test
+    void invalidRuleTextIsRefusedBeforeTheLockOrAnyWriteHappens() {
+        String unclosed = "@prefix sh: <http://www.w3.org/ns/shacl#> .\nsh:S a sh:NodeShape ; sh:property [ sh:path sh:x ;";
+        HealthShapesWriteGuard.ShapesInvalid added = assertThrows(HealthShapesWriteGuard.ShapesInvalid.class,
+                () -> HealthShapesWriteGuard.Write.add(P, false, null, SHAPES, unclosed));
+        HealthShapesWriteGuard.ShapesInvalid replaced = assertThrows(HealthShapesWriteGuard.ShapesInvalid.class,
+                () -> HealthShapesWriteGuard.Write.replace(P, false, null, SHAPES, SHAPES, "v1", unclosed));
+        HealthShapesWriteGuard.ShapesInvalid moved = assertThrows(HealthShapesWriteGuard.ShapesInvalid.class,
+                () -> HealthShapesWriteGuard.Write.replace(P, false, null, SHAPES, TITLE, "title", unclosed));
+        for (HealthShapesWriteGuard.ShapesInvalid refused : List.of(added, replaced, moved)) {
+            ResponseEntity<Map<String, Object>> response = refused.response();
+            assertEquals(422, response.getStatusCode().value());
+            assertEquals(false, response.getBody().get("success"));
+            assertEquals("SHAPES_INVALID", response.getBody().get("error"));
+            assertEquals("SHAPES_INVALID", response.getBody().get("reason"));
+            assertTrue(response.getBody().get("message").toString().contains("not valid Turtle"));
+        }
+        verify(datasets, never()).execSelect(anyString(), anyString());
+        assertTrue(stored.isEmpty());
+    }
+
+    @Test
+    void refusedTextNeverReachesTheStoredRulesEvenWhenAnEditorRetries() {
+        stored.add("v1");
+        for (String bad : new String[]{"", "   ", "not turtle at all", "{ \"@id\": \"urn:x\" }"}) {
+            assertThrows(HealthShapesWriteGuard.ShapesInvalid.class,
+                    () -> HealthShapesWriteGuard.Write.replace(P, false, null, SHAPES, SHAPES, "v1", bad));
+        }
+        assertEquals(List.of("v1"), stored);
+    }
+
+    @Test
+    void validTextStillSavesThroughTheSameGuardWithTheSameConflictRules() {
+        assertEquals("saved", save(add(), "v1"));
+        assertThrows(HealthShapesWriteGuard.ShapesChanged.class, () -> save(add(), "second"));
+        assertEquals("saved", save(replace("v1"), "v2"));
+        assertEquals(List.of("v2"), stored);
+    }
+
+    @Test
+    void invalidAndChangedAreTheSameFamilySoOneCatchHandlesBoth() {
+        assertTrue(HealthShapesWriteGuard.ShapesRejected.class.isAssignableFrom(HealthShapesWriteGuard.ShapesInvalid.class));
+        assertTrue(HealthShapesWriteGuard.ShapesRejected.class.isAssignableFrom(HealthShapesWriteGuard.ShapesChanged.class));
+        assertEquals(409, new HealthShapesWriteGuard.ShapesChanged().response().getStatusCode().value());
     }
 }

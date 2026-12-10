@@ -447,28 +447,32 @@ class DraftMetadataRecordsTest {
         }
         ReflectionTestUtils.setField(metadata, "shapesGuard", new HealthShapesWriteGuard(new ProjectWriteLockRegistry(), datasets));
 
-        metadata.addOntologyAnnotation(P, shapes, "v1", null, null, true, USER, NAME);
+        metadata.addOntologyAnnotation(P, shapes, rules("v1"), null, null, true, USER, NAME);
         int edits = entries.size();
         assertThrows(HealthShapesWriteGuard.ShapesChanged.class,
-                () -> metadata.addOntologyAnnotation(P, shapes, "second", null, null, true, USER, NAME));
+                () -> metadata.addOntologyAnnotation(P, shapes, rules("second"), null, null, true, USER, NAME));
         assertThrows(HealthShapesWriteGuard.ShapesChanged.class,
-                () -> metadata.updateOntologyAnnotation(P, shapes, "stale", "v2", null, null, shapes, true, USER, NAME));
-        assertEquals(List.of("v1"), draftShapes());
+                () -> metadata.updateOntologyAnnotation(P, shapes, "stale", rules("v2"), null, null, shapes, true, USER, NAME));
+        assertEquals(List.of(rules("v1")), draftShapes());
         assertEquals(edits, entries.size());
         assertEquals(1, pending().size());
 
-        metadata.updateOntologyAnnotation(P, shapes, "v1", "v2", null, null, shapes, true, USER, NAME);
-        assertEquals(List.of("v2"), draftShapes());
+        metadata.updateOntologyAnnotation(P, shapes, rules("v1"), rules("v2"), null, null, shapes, true, USER, NAME);
+        assertEquals(List.of(rules("v2")), draftShapes());
         assertEquals(2, pending().size());
         try (RepositoryConnection c = repository.getConnection()) {
             c.remove(VF.createIRI(ONTOLOGY), VF.createIRI(shapes), null, VF.createIRI(GRAPH));
-            c.add(VF.createIRI(ONTOLOGY), VF.createIRI(shapes), VF.createLiteral("v1"), VF.createIRI(GRAPH));
+            c.add(VF.createIRI(ONTOLOGY), VF.createIRI(shapes), VF.createLiteral(rules("v1")), VF.createIRI(GRAPH));
         }
         assertThrows(HealthShapesWriteGuard.ShapesChanged.class,
-                () -> metadata.updateOntologyAnnotation(P, shapes, "v2", "v3", null, null, shapes, true, USER, NAME));
-        assertEquals(List.of("v1"), draftShapes());
+                () -> metadata.updateOntologyAnnotation(P, shapes, rules("v2"), rules("v3"), null, null, shapes, true, USER, NAME));
+        assertEquals(List.of(rules("v1")), draftShapes());
         assertNull(SparqlQueryContext.getUserId());
         assertFalse(SparqlQueryContext.wantsDraft());
+    }
+
+    private static String rules(String name) {
+        return "@prefix sh: <http://www.w3.org/ns/shacl#> .\n<urn:rules:" + name + "> a sh:NodeShape .";
     }
 
     private List<String> draftShapes() {

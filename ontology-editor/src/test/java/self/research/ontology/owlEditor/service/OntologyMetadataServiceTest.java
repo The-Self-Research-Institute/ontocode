@@ -439,4 +439,18 @@ class OntologyMetadataServiceTest {
         verify(historyService).recordEdit(eq("proj-1"), eq("anonymous"), eq("System"), eq("prefixAdded"), any(), any(),
                 any(), any(), any(), any(), any(), eq(false), any());
     }
+
+    @Test
+    void shapeRulesThatCannotBeReadAreRefusedBeforeAnythingIsWrittenOrRecorded() {
+        String property = "urn:ontocode:health:shacl-shapes";
+        String unclosed = "@prefix sh: <http://www.w3.org/ns/shacl#> .\nsh:S a sh:NodeShape ; sh:property [ sh:path sh:x ;";
+
+        org.junit.jupiter.api.Assertions.assertThrows(HealthShapesWriteGuard.ShapesInvalid.class,
+                () -> service.addOntologyAnnotation("proj-1", property, unclosed, null, null, false, "u1", "User"));
+        org.junit.jupiter.api.Assertions.assertThrows(HealthShapesWriteGuard.ShapesInvalid.class,
+                () -> service.updateOntologyAnnotation("proj-1", property, "old", unclosed, null, null, property, true,
+                        "u1", "User"));
+
+        org.mockito.Mockito.verifyNoInteractions(datasetService, mutationService, historyService);
+    }
 }
