@@ -65,7 +65,7 @@ export default function HealthShapeItemCard({ issues, dimmed, statusOf, onOpenTa
         })}
       </ul>
       <div className="mt-1 flex flex-wrap items-center gap-2">
-        {onOpenTarget && (
+        {onOpenTarget && first.navigationTarget.type !== "NONE" && (
           <button
             type="button"
             onClick={() => void open()}

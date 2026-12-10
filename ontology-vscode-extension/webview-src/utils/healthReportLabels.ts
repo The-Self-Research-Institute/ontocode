@@ -111,7 +111,10 @@ export function unfinishedSummary(checks: HealthCheckResult[]): string {
     .join(", ");
 }
 
-const shortIri = (raw: string): string => {
+const shortIri = (raw: string | null | undefined): string => {
+  if (!raw) {
+    return "";
+  }
   const iri = raw.replace(/^<(.*)>$/, "$1");
   const cut = Math.max(iri.lastIndexOf("#"), iri.lastIndexOf("/"));
   return cut >= 0 && cut < iri.length - 1 ? iri.slice(cut + 1) : iri;
@@ -122,6 +125,9 @@ export function issueTitle(issue: HealthIssue): { name: string; kind: string } {
   if (target.type === "ONTOLOGY_IMPORTS") {
     return { name: shortIri(target.importIri), kind: "Import" };
   }
+  if (target.type === "NONE") {
+    return { name: target.entityLabel || shortIri(target.entityIri) || "Unnamed item", kind: "Item" };
+  }
   return { name: target.entityLabel || shortIri(target.entityIri), kind: entityTypeName(target.entityType) };
 }
 
@@ -129,6 +135,9 @@ export function openLabel(issue: HealthIssue): string {
   const target = issue.navigationTarget;
   if (target.type === "ONTOLOGY_IMPORTS") {
     return "Open Active Ontology › Imports";
+  }
+  if (target.type === "NONE") {
+    return "";
   }
   return `Open ${entityTypeName(target.entityType).toLowerCase()}`;
 }
@@ -172,7 +181,7 @@ export function shaclDetail(issue: HealthIssue): string | null {
   if (!result) {
     return null;
   }
-  const parts = [`Shape: ${result.shapeLabel || shortIri(result.shapeIri)}`];
+  const parts = [`Shape: ${result.shapeLabel || shortIri(result.shapeIri) || "unnamed rule"}`];
   if (result.path) {
     parts.push(`property: ${shortIri(result.path)}`);
   }

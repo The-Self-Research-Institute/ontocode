@@ -247,8 +247,9 @@ class HealthShaclTrial {
         String constraint = entry.sourceConstraintComponent() != null && entry.sourceConstraintComponent().isURI()
                 ? entry.sourceConstraintComponent().getLocalName() : "Constraint";
         String type = entityType(data, focus);
-        Target target = type == null ? new Target("NONE", null, null, null, null)
-                : new Target("ENTITY", focus.getURI(), type, label(data, focus), null);
+        Target target = type != null ? new Target("ENTITY", focus.getURI(), type, label(data, focus), null)
+                : focus.isURI() ? new Target("NONE", focus.getURI(), null, label(data, focus), null)
+                : new Target("NONE", null, null, null, null);
         String identity = java.util.Objects.toString(source) + "|" + focus + "|" + entry.resultPath() + "|"
                 + constraint + "|" + entry.value();
         String severityIri = entry.severity().level().getURI();

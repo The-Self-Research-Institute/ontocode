@@ -143,6 +143,9 @@ export default function HealthReport(props: HealthReportProps) {
         onOpenImports();
         return true;
       }
+      if (target.type === "NONE") {
+        return false;
+      }
       const found = await resolveHealthEntity(projectId, target, { userId, draft: isDraftScopeActive() });
       if (!found) {
         return false;

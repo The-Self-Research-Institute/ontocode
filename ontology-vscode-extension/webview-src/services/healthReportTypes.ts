@@ -49,7 +49,8 @@ export interface HealthCheckResult {
 
 export type HealthNavigationTarget =
   | { type: "ENTITY"; entityIri: string; entityType: HealthEntityType | string; entityLabel: string | null }
-  | { type: "ONTOLOGY_IMPORTS"; importIri: string };
+  | { type: "ONTOLOGY_IMPORTS"; importIri: string }
+  | { type: "NONE"; entityIri: string | null; entityType: null; entityLabel: string | null };
 
 export interface HealthIssue {
   id: string;
@@ -64,7 +65,7 @@ export interface HealthIssue {
 }
 
 export interface HealthShaclResult {
-  shapeIri: string;
+  shapeIri: string | null;
   shapeLabel: string | null;
   path: string | null;
   value: string | null;
