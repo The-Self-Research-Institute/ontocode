@@ -50,7 +50,7 @@ class HealthShaclTrial {
             "function", "expression", "pattern");
     private final boolean enabled;
 
-    HealthShaclTrial(@org.springframework.beans.factory.annotation.Value("${ontocode.health.shacl-trial:false}") boolean enabled) {
+    HealthShaclTrial(@org.springframework.beans.factory.annotation.Value("${ontocode.health.shacl-trial:true}") boolean enabled) {
         this.enabled = enabled;
     }
 
