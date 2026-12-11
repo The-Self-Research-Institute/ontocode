@@ -1,4 +1,4 @@
-import type { OntologyNode, OntologyEdge } from '../types';
+import type { NodeType, OntologyNode, OntologyEdge } from '../types';
 
 export interface CircularLayoutOptions {
   width: number;
@@ -29,8 +29,8 @@ export function applyCircularLayout(
 
   let sortedNodes = [...nodes];
   if (sortBy === 'type') {
-    const typeOrder = { class: 0, property: 1, objectProperty: 2, dataProperty: 3, individual: 4, annotation: 5, datatype: 6 };
-    sortedNodes.sort((a, b) => (typeOrder[a.type] || 99) - (typeOrder[b.type] || 99));
+    const typeOrder: Record<NodeType, number> = { class: 0, property: 1, objectProperty: 2, dataProperty: 3, individual: 4, annotation: 5, datatype: 6, setOperator: 7 };
+    sortedNodes.sort((a, b) => (typeOrder[a.type] ?? 99) - (typeOrder[b.type] ?? 99));
   } else if (sortBy === 'name') {
     sortedNodes.sort((a, b) => a.label.localeCompare(b.label));
   }

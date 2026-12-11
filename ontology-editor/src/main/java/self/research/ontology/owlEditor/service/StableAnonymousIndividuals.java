@@ -15,6 +15,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -74,12 +75,33 @@ final class StableAnonymousIndividuals {
             }
         }
         drain(queue);
-        for (var id : new ArrayList<>(byNode.keySet())) {
+        for (var id : looseOrder()) {
             if (!names.containsKey(id)) {
                 queue.add(new String[]{id, "loose|" + signature(id, 0)});
                 drain(queue);
             }
         }
+    }
+
+    private List<String> looseOrder() {
+        var children = new HashSet<String>();
+        for (var list : byNode.values()) {
+            for (var axiom : list) {
+                if (axiom instanceof OWLObjectPropertyAssertionAxiom a && unstable(a.getObject())) {
+                    children.add(a.getObject().asOWLAnonymousIndividual().getID().getID());
+                }
+            }
+        }
+        var roots = new ArrayList<String>();
+        var inCycles = new ArrayList<String>();
+        for (var id : byNode.keySet()) {
+            (children.contains(id) ? inCycles : roots).add(id);
+        }
+        Comparator<String> byContent = Comparator.comparing(id -> signature(id, 0));
+        roots.sort(byContent);
+        inCycles.sort(byContent);
+        roots.addAll(inCycles);
+        return roots;
     }
 
     private void drain(ArrayDeque<String[]> queue) {

@@ -102,6 +102,52 @@ public class FreeViewOnlyInterceptor implements HandlerInterceptor {
         this.recoveryLockService = recoveryLockService;
     }
 
+    private static boolean replacesProjectData(HttpServletRequest request, String path) {
+        return PATH.match("/**/reload/**", path)
+                || ("replace".equals(request.getParameter("action")) && PATH.match("/**/upload-by-file-ref/**", path));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static String routeProjectId(HttpServletRequest request) {
+        Object variables = request.getAttribute(
+                org.springframework.web.servlet.HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE);
+        Object id = variables instanceof Map<?, ?> map ? ((Map<String, String>) map).get("projectId") : null;
+        return id instanceof String text && !text.isBlank() ? text : null;
+    }
+
+    private boolean isRecoveryLocked(String projectId) {
+        int separator = projectId.indexOf("--");
+        return recoveryLockService.isLocked(projectId)
+                || (separator > 0 && recoveryLockService.isLocked(projectId.substring(0, separator)));
+    }
+
+    private boolean mayReplaceProjectData(HttpServletRequest request, HttpServletResponse response, String path)
+            throws java.io.IOException {
+        String projectId = routeProjectId(request);
+        if (projectId == null) {
+            projectId = resolveProjectId(request, path);
+        }
+        if (projectId != null && isRecoveryLocked(projectId)) {
+            response.setStatus(423);
+            response.setContentType("application/json");
+            response.getWriter().write(RECOVERY_LOCKED_BODY);
+            return false;
+        }
+        String[] jwtClaims = JwtClaimUtils.extractPlanAndUserId(request.getHeader("Authorization"));
+        if (projectId == null || jwtClaims == null) {
+            return true;
+        }
+        String userId = jwtClaims[1];
+        if (workspaceOwnershipService.isViewerInProject(userId, projectId)
+                || workspaceOwnershipService.isDraftEditorInProject(userId, projectId)) {
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            response.setContentType("application/json");
+            response.getWriter().write("{\"error\":\"You have view-only access to this project.\",\"viewOnly\":true}");
+            return false;
+        }
+        return true;
+    }
+
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response,
                              Object handler) throws Exception {
@@ -115,7 +161,9 @@ public class FreeViewOnlyInterceptor implements HandlerInterceptor {
 
         if ("POST".equals(method)) {
             for (String pattern : READ_ONLY_POST_PATTERNS) {
-                if (PATH.match(pattern, path)) return true;
+                if (PATH.match(pattern, path)) {
+                    return !replacesProjectData(request, path) || mayReplaceProjectData(request, response, path);
+                }
             }
         }
 

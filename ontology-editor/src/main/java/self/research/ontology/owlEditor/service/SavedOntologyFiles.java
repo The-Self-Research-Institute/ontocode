@@ -21,7 +21,7 @@ final class SavedOntologyFiles {
         return Stream.of("ontology.current.ttl", "ontology.current.owl", "ontology.original.ofn",
                         "ontology.original.ttl", "ontology.original.nt", "ontology.original.owl")
                 .map(projectDir::resolve)
-                .filter(Files::exists)
+                .filter(path -> path.toFile().isFile() && path.toFile().length() > 0)
                 .max(Comparator.comparingLong(path -> path.toFile().lastModified()));
     }
 }
