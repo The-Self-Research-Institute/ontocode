@@ -107,6 +107,18 @@ public final class JustificationRendering {
         return null;
     }
 
+    public static final String DERIVED_BY_RULES_PREFIX = "(derived by SWRL rules) ";
+
+    public static Set<OWLAxiom> ruleDerived(OWLOntology original, OWLOntology ruleAugmented) {
+        if (ruleAugmented == null || ruleAugmented == original) {
+            return Set.of();
+        }
+        return ruleAugmented.getAxioms().stream()
+            .filter(ax -> ax.getAxiomType() != AxiomType.SWRL_RULE)
+            .filter(ax -> !original.containsAxiom(ax))
+            .collect(Collectors.toSet());
+    }
+
     public static OWLOntology stripSwrlRules(OWLOntology ontology) {
         Set<OWLAxiom> axioms = ontology.getAxioms().stream()
             .filter(ax -> ax.getAxiomType() != AxiomType.SWRL_RULE)

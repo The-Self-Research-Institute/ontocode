@@ -64,7 +64,7 @@ class CorrectedMathTest {
             "swrlb:sin, integer, 2", "swrlb:cos, integer, 2", "swrlb:tan, integer, 2",
             "swrlb:sin, decimal, 0.5", "swrlb:cos, decimal, 0.5", "swrlb:tan, decimal, 0.5"
     })
-    void trigResultsOnExactNumbersAreOrdinaryDoubles(String function, String type, String input) throws Exception {
+    void trigResultsOnExactNumbersAreOrdinaryDecimals(String function, String type, String input) throws Exception {
         OWLOntology ontology = ontology(type, input, function);
         BuiltInLibraries.createRuleEngine(ontology).infer();
         var literals = ontology.getAxioms(AxiomType.DATA_PROPERTY_ASSERTION).stream()
@@ -72,7 +72,8 @@ class CorrectedMathTest {
                 .map(axiom -> axiom.getObject())
                 .toList();
         assertEquals(1, literals.size());
-        assertTrue(literals.get(0).getDatatype().isDouble());
+        assertTrue(literals.get(0).getDatatype().isDouble() == false);
+        assertEquals(org.semanticweb.owlapi.vocab.OWL2Datatype.XSD_DECIMAL.getIRI(), literals.get(0).getDatatype().getIRI());
         assertTrue(literals.get(0).getLiteral().length() <= 24, literals.get(0).getLiteral());
     }
 

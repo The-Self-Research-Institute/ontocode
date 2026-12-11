@@ -223,6 +223,7 @@ public class ReasoningJobExecutor {
                     ? job.getExplanationMode() : "regular";
 
             boolean isConsistent = session.reasoner().isConsistent();
+            OWLOntology ruleAugmented = session.reasoner().getRootOntology();
 
             explanation.put("success", true);
             explanation.put("isConsistent", isConsistent);
@@ -286,8 +287,8 @@ public class ReasoningJobExecutor {
 
             try {
                 List<Map<String, Object>> justifications = "laconic".equals(mode)
-                        ? findLaconicJustifications(ontology, maxJustifications)
-                        : findJustifications(ontology, maxJustifications);
+                        ? findLaconicJustifications(ontology, ruleAugmented, maxJustifications)
+                        : findJustifications(ontology, ruleAugmented, maxJustifications);
                 if (!justifications.isEmpty()) {
                     Map<String, Object> cause = new HashMap<>();
                     cause.put("type", "JUSTIFICATIONS");
@@ -764,8 +765,8 @@ public class ReasoningJobExecutor {
         return violation;
     }
 
-    private List<Map<String, Object>> findJustifications(OWLOntology ontology, int limit) {
-        OWLOntology reasoningOntology = JustificationRendering.stripSwrlRules(ontology);
+    private List<Map<String, Object>> findJustifications(OWLOntology ontology, OWLOntology ruleAugmented, int limit) {
+        OWLOntology reasoningOntology = JustificationRendering.stripSwrlRules(ruleAugmented);
         InconsistentOntologyExplanationGeneratorFactory factory =
                 new InconsistentOntologyExplanationGeneratorFactory(
                         new LenientHermitReasonerFactory(), EXPLANATION_DATA_FACTORY, OWLManager::createOWLOntologyManager, justificationTimeoutMs);
@@ -774,11 +775,11 @@ public class ReasoningJobExecutor {
         OWLAxiom entailment = EXPLANATION_DATA_FACTORY.getOWLSubClassOfAxiom(
                 EXPLANATION_DATA_FACTORY.getOWLThing(), EXPLANATION_DATA_FACTORY.getOWLNothing());
         Set<Explanation<OWLAxiom>> explanations = generator.getExplanations(entailment, limit);
-        return renderJustifications(explanations, ontology);
+        return renderJustifications(explanations, ontology, JustificationRendering.ruleDerived(ontology, ruleAugmented));
     }
 
-    private List<Map<String, Object>> findLaconicJustifications(OWLOntology ontology, int limit) {
-        OWLOntology reasoningOntology = JustificationRendering.stripSwrlRules(ontology);
+    private List<Map<String, Object>> findLaconicJustifications(OWLOntology ontology, OWLOntology ruleAugmented, int limit) {
+        OWLOntology reasoningOntology = JustificationRendering.stripSwrlRules(ruleAugmented);
 
         InconsistentOntologyExplanationGeneratorFactory baseFactory =
                 new InconsistentOntologyExplanationGeneratorFactory(
@@ -792,10 +793,15 @@ public class ReasoningJobExecutor {
         OWLAxiom entailment = EXPLANATION_DATA_FACTORY.getOWLSubClassOfAxiom(
                 EXPLANATION_DATA_FACTORY.getOWLThing(), EXPLANATION_DATA_FACTORY.getOWLNothing());
         Set<Explanation<OWLAxiom>> explanations = generator.getExplanations(entailment, limit);
-        return renderJustifications(explanations, ontology);
+        return renderJustifications(explanations, ontology, JustificationRendering.ruleDerived(ontology, ruleAugmented));
     }
 
     private List<Map<String, Object>> renderJustifications(Set<Explanation<OWLAxiom>> explanations, OWLOntology ontology) {
+        return renderJustifications(explanations, ontology, Set.of());
+    }
+
+    private List<Map<String, Object>> renderJustifications(Set<Explanation<OWLAxiom>> explanations, OWLOntology ontology,
+                                                           Set<OWLAxiom> derivedByRules) {
         if (explanations.isEmpty()) {
             return Collections.emptyList();
         }
@@ -817,7 +823,10 @@ public class ReasoningJobExecutor {
                         .count();
 
                 Map<String, Object> entry = new HashMap<>();
-                entry.put("text", JustificationRendering.renderAxiom(axiom, ontology, this::label));
+                boolean derived = derivedByRules.contains(axiom);
+                entry.put("text", (derived ? JustificationRendering.DERIVED_BY_RULES_PREFIX : "")
+                        + JustificationRendering.renderAxiom(axiom, ontology, this::label));
+                entry.put("derivedByRules", derived);
                 entry.put("membershipNote",
                         membershipCount == allAxiomSets.size() ? "In ALL other justifications"
                         : membershipCount == 1 ? "In NO other justifications"
