@@ -126,6 +126,7 @@ export interface RuleSummaryData {
 }
 
 export interface ExecutionResponse {
+  fullPrecision?: boolean;
   attributionComplete?: boolean;
   success: boolean;
   executionTimeMs: number;
