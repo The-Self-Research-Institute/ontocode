@@ -1831,7 +1831,7 @@ public class OntologyMergeService {
         OWLOntology clone = cloneAsAnonymousOntology(manager, loaded);
         headers.put(clone, loaded.getOntologyID());
         manager.removeOntology(loaded);
-        return StableAnonymousNodes.stabilise(clone);
+        return StableErrorNames.stabilise(StableAnonymousIndividuals.stabilise(StableAnonymousNodes.stabilise(clone)));
     }
 
     public OWLOntologyID headerOf(OWLOntology ontology) {
