@@ -29,6 +29,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       "SWRL — sin, cos and tan now give real answers for whole numbers (on desktop they came out as 0). A Full precision checkbox shows them to 100 digits when a rule uses them.",
       "SWRL — swrlb:sqrt works as an alias of swrlm:sqrt, and a rule that supplies an answer now matches at the precision you typed.",
       "Shape rules — Saving shape rules while your draft is still preparing now asks you to wait instead of showing an error.",
+      "Desktop — Saving right after an edit no longer drops that edit.",
       "Health — On desktop, Health can now read very large saved files in one pass instead of refusing them, and says plainly when a file is too big for this computer.",
       "Pull from public — Pulling and publishing no longer show false conflicts on shape rules and other nested values you did not change.",
       "Entities — Editing a label keeps its language tag, and OntoCode tells you when an edit changed nothing.",
