@@ -1,6 +1,7 @@
 package self.research.ontology.owlEditor.service;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import self.research.ontology.owlEditor.model.DraftCopyStatus;
@@ -8,6 +9,7 @@ import self.research.ontology.owlEditor.model.DraftSession;
 import self.research.ontology.owlEditor.repository.DraftSessionRepository;
 
 import java.time.LocalDateTime;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Slf4j
 @Service
@@ -18,6 +20,7 @@ public class DraftCopyService {
     private final MainGraphRevisionService revisionService;
     private final ImportQueueManager importQueueManager;
     private final DraftPublishMergeService publishMergeService;
+    private final ConcurrentHashMap<String, Object> startLocks = new ConcurrentHashMap<>();
 
     public DraftCopyService(SparqlDatasetService datasetService,
                             DraftSessionRepository sessionRepository,
@@ -39,6 +42,13 @@ public class DraftCopyService {
     ) {}
 
     public InitiateResult initiateCopy(String projectId, String userId) {
+        Object lock = startLocks.computeIfAbsent(projectId + '\u0000' + userId, key -> new Object());
+        synchronized (lock) {
+            return startCopy(projectId, userId);
+        }
+    }
+
+    private InitiateResult startCopy(String projectId, String userId) {
         if (isReady(projectId, userId)) {
             long existingRevision = getMainRevisionAtCopy(projectId, userId);
             log.info("[DRAFT-COPY] Resuming existing ready draft session for project {} user {} (baseline revision {}) — not re-copying, would discard pending draft edits",
@@ -47,8 +57,7 @@ public class DraftCopyService {
         }
 
         if (getStatus(projectId, userId) == DraftCopyStatus.COPYING) {
-            return new InitiateResult(false,
-                    "A draft copy is already in progress for this project — please wait for it to finish.", 0, 0);
+            return alreadyStarting(projectId, userId);
         }
 
         var stats = importQueueManager.getQueueStats();
@@ -74,7 +83,13 @@ public class DraftCopyService {
             log.warn("[DRAFT-COPY] Could not capture baseline snapshot for project {} user {}: {}",
                     projectId, userId, e.getMessage());
         }
-        sessionRepository.save(session);
+        try {
+            sessionRepository.save(session);
+        } catch (DuplicateKeyException e) {
+            log.info("[DRAFT-COPY] Another request created the draft for project {} user {} first - joining it",
+                    projectId, userId);
+            return alreadyStarting(projectId, userId);
+        }
 
  try {
             datasetService.clearDraftGraph(projectId, userId);
@@ -93,6 +108,13 @@ public class DraftCopyService {
         log.info("[DRAFT-COPY] Initiated copy for project {} user {} — {} triples, revision {}",
                 projectId, userId, tripleCount, revision);
         return new InitiateResult(true, null, tripleCount, revision);
+    }
+
+    private InitiateResult alreadyStarting(String projectId, String userId) {
+        DraftSession existing = sessionRepository.findByProjectIdAndUserId(projectId, userId).orElse(null);
+        long triples = existing == null ? 0 : existing.getBaselineMainTripleCount();
+        long revision = existing == null ? 0 : existing.getBaselineMainRevision();
+        return new InitiateResult(true, "Draft copy already in progress", triples, revision);
     }
 
     @Async("draftCopyExecutor")
