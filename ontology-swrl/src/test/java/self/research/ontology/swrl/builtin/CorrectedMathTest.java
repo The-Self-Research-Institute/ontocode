@@ -59,6 +59,44 @@ class CorrectedMathTest {
         assertEquals(expected, values.get(0), 1e-14);
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            "swrlb:sin, integer, 2", "swrlb:cos, integer, 2", "swrlb:tan, integer, 2",
+            "swrlb:sin, decimal, 0.5", "swrlb:cos, decimal, 0.5", "swrlb:tan, decimal, 0.5"
+    })
+    void trigResultsOnExactNumbersAreOrdinaryDoubles(String function, String type, String input) throws Exception {
+        OWLOntology ontology = ontology(type, input, function);
+        BuiltInLibraries.createRuleEngine(ontology).infer();
+        var literals = ontology.getAxioms(AxiomType.DATA_PROPERTY_ASSERTION).stream()
+                .filter(axiom -> axiom.getProperty().asOWLDataProperty().getIRI().getShortForm().equals("output"))
+                .map(axiom -> axiom.getObject())
+                .toList();
+        assertEquals(1, literals.size());
+        assertTrue(literals.get(0).getDatatype().isDouble());
+        assertTrue(literals.get(0).getLiteral().length() <= 24, literals.get(0).getLiteral());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "swrlb:sin, integer, 2", "swrlb:cos, integer, 2", "swrlb:tan, integer, 2",
+            "swrlb:sin, decimal, 0.5", "swrlb:cos, decimal, 0.5"
+    })
+    void aFullPrecisionRequestKeepsTheLongAnswer(String function, String type, String input) throws Exception {
+        OWLOntology ontology = ontology(type, input, function);
+        self.research.ontology.common.FullPrecisionRequest.set(true);
+        try {
+            BuiltInLibraries.createRuleEngine(ontology).infer();
+        } finally {
+            self.research.ontology.common.FullPrecisionRequest.clear();
+        }
+        var literals = ontology.getAxioms(AxiomType.DATA_PROPERTY_ASSERTION).stream()
+                .filter(axiom -> axiom.getProperty().asOWLDataProperty().getIRI().getShortForm().equals("output"))
+                .map(axiom -> axiom.getObject())
+                .toList();
+        assertEquals(1, literals.size());
+        assertTrue(literals.get(0).getLiteral().length() > 60, literals.get(0).getLiteral());
+    }
+
     @Test
     void squareRootAliasIsRegisteredForRulesAndQueries() throws Exception {
         assertTrue(BuiltInLibraries.createRuleEngine(ontology("integer", "4", "swrlb:sqrt"))
