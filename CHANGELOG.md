@@ -17,6 +17,7 @@ All notable changes to OntoCode Studio are listed here, newest first. The same n
 - SWRL — sin, cos and tan now give real answers for whole numbers (on desktop they came out as 0). A Full precision checkbox shows them to 100 digits when a rule uses them.
 - SWRL — swrlb:sqrt works as an alias of swrlm:sqrt, and a rule that supplies an answer now matches at the precision you typed.
 - Shape rules — Saving shape rules while your draft is still preparing now asks you to wait instead of showing an error.
+- Desktop — Saving right after an edit no longer drops that edit.
 - Entities — Editing a label keeps its language tag, and OntoCode tells you when an edit changed nothing.
 
 ## [1.2.11] - 2026-12-02

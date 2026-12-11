@@ -244,7 +244,7 @@ public class CorrectedSwrlb extends org.swrlapi.builtins.swrlb.SWRLBuiltInLibrar
             default -> BigDecimalMath.tan(value, TRIG_PRECISION);
         };
         if (isUnboundArgument(0, a) && !self.research.ontology.common.FullPrecisionRequest.requested()) {
-            return processResultArgument(a, 0, result.doubleValue());
+            return processResultArgument(a, 0, new BigDecimal(result.round(new java.math.MathContext(15)).toPlainString()));
         }
         return decimalMathResult(a, result);
     }

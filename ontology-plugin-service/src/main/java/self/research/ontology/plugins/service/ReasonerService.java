@@ -1048,7 +1048,12 @@ public class ReasonerService {
 
     public List<Map<String, Object>> findInconsistencyJustifications(
             OWLOntology ontology, ReasonerType type, int limit, String mode) {
-        OWLOntology reasoningOntology = JustificationRendering.stripSwrlRules(ontology);
+        return findInconsistencyJustifications(ontology, ontology, type, limit, mode);
+    }
+
+    public List<Map<String, Object>> findInconsistencyJustifications(
+            OWLOntology ontology, OWLOntology ruleAugmented, ReasonerType type, int limit, String mode) {
+        OWLOntology reasoningOntology = JustificationRendering.stripSwrlRules(ruleAugmented);
         OWLReasonerFactory reasonerFactory = getReasonerFactory(type);
         Supplier<OWLOntologyManager> ontologyManagerSupplier = OWLManager::createOWLOntologyManager;
         OWLAxiom inconsistencyEntailment = DATA_FACTORY.getOWLSubClassOfAxiom(
@@ -1064,7 +1069,7 @@ public class ReasonerService {
         ExplanationGenerator<OWLAxiom> generator = factory.createExplanationGenerator(reasoningOntology, monitor);
         Set<Explanation<OWLAxiom>> explanations =
             runWithTimeout(() -> generator.getExplanations(inconsistencyEntailment, limit), monitor, JUSTIFICATION_TIMEOUT_MS);
-        return buildJustificationsResult(explanations, ontology);
+        return buildJustificationsResult(explanations, ontology, JustificationRendering.ruleDerived(ontology, ruleAugmented));
     }
 
     private Set<Explanation<OWLAxiom>> runWithTimeout(
@@ -1118,6 +1123,11 @@ public class ReasonerService {
 
     private List<Map<String, Object>> buildJustificationsResult(
             Set<Explanation<OWLAxiom>> explanations, OWLOntology ontology) {
+        return buildJustificationsResult(explanations, ontology, Set.of());
+    }
+
+    private List<Map<String, Object>> buildJustificationsResult(
+            Set<Explanation<OWLAxiom>> explanations, OWLOntology ontology, Set<OWLAxiom> derivedByRules) {
         if (explanations.isEmpty()) {
             return Collections.emptyList();
         }
@@ -1139,7 +1149,10 @@ public class ReasonerService {
                     .count();
 
                 Map<String, Object> entry = new HashMap<>();
-                entry.put("text", JustificationRendering.renderAxiom(axiom, ontology, this::getLabel));
+                boolean derived = derivedByRules.contains(axiom);
+                entry.put("text", (derived ? JustificationRendering.DERIVED_BY_RULES_PREFIX : "")
+                    + JustificationRendering.renderAxiom(axiom, ontology, this::getLabel));
+                entry.put("derivedByRules", derived);
                 entry.put("membershipNote",
                     membershipCount == allAxiomSets.size() ? "In ALL other justifications"
                     : membershipCount == 1 ? "In NO other justifications"
@@ -1539,8 +1552,9 @@ public class ReasonerService {
      * Returns detailed information about contradictions and problematic axioms
      */
     public Map<String, Object> explainInconsistency(OWLOntology ontology, ReasonerType type, int maxJustifications, String mode) {
-        OWLOntology reasoningOntology = JustificationRendering.stripSwrlRules(ontology);
+        OWLOntology reasoningOntology = type == ReasonerType.HERMIT ? ontology : JustificationRendering.stripSwrlRules(ontology);
         OWLReasoner reasoner = createReasoner(reasoningOntology, type);
+        OWLOntology ruleAugmented = reasoner.getRootOntology();
         Map<String, Object> explanation = new HashMap<>();
         
         try {
@@ -1608,7 +1622,7 @@ public class ReasonerService {
 
             try {
                 List<Map<String, Object>> justifications =
-                    findInconsistencyJustifications(ontology, type, maxJustifications, mode);
+                    findInconsistencyJustifications(ontology, ruleAugmented, type, maxJustifications, mode);
                 if (!justifications.isEmpty()) {
                     Map<String, Object> cause = new HashMap<>();
                     cause.put("type", "JUSTIFICATIONS");
