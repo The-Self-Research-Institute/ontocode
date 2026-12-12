@@ -33,6 +33,7 @@ const WAITING_TITLES = {
   IMPORT: "Waiting for the import to finish.",
   SAVED_COPY: "The saved copy of this ontology is not ready yet.",
   DRAFT: "Your draft is not ready to check yet.",
+  EDITS: "Your latest edit is still being saved.",
 };
 
 interface Message {
@@ -47,7 +48,7 @@ const nextAttempt = (retryAt: number | null, now: number): string | undefined =>
 };
 
 export function healthMessage(view: HealthView, now: number, scope: HealthScope = "SAVED"): Message | null {
-  const target = scope === "PR" ? "this pull request" : scope === "DRAFT" ? "your draft" : "the saved version";
+  const target = scope === "PR" ? "this pull request" : scope === "DRAFT" ? "your draft" : scope === "EDITS" ? "your current edits" : "the saved version";
   switch (view.kind) {
     case "idle":
       return { tone: "neutral", title: "Looking for the latest report…" };
@@ -68,13 +69,15 @@ export function healthMessage(view: HealthView, now: number, scope: HealthScope 
     case "expired":
       return { tone: "neutral", title: "This report is no longer available.", detail: `Check again to run the checks on ${target}.` };
     case "unavailable":
-      return { tone: "neutral", title: "This pull request's snapshot is no longer available." };
+      return scope === "EDITS"
+        ? { tone: "neutral", title: "Your unsaved edits are not available to check.", detail: "Make an edit and try again, or check the saved file." }
+        : { tone: "neutral", title: "This pull request's snapshot is no longer available." };
     case "noAccess":
       return { tone: "err", title: "You no longer have access to this project's report." };
     case "report": {
       const page = view.report;
       if (view.stale) {
-        return { tone: "warn", title: `${scope === "PR" ? "This pull request" : scope === "DRAFT" ? "Your draft" : "The saved ontology"} changed after this check.`, detail: "The findings below are from the earlier check. Check again to update them." };
+        return { tone: "warn", title: `${scope === "PR" ? "This pull request" : scope === "DRAFT" ? "Your draft" : scope === "EDITS" ? "Your edits" : "The saved ontology"} changed after this check.`, detail: "The findings below are from the earlier check. Check again to update them." };
       }
       if (isRunning(page)) {
         return { tone: "info", title: `Checking ${target}…` };

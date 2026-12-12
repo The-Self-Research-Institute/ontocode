@@ -8,9 +8,30 @@ import java.util.List;
 import java.util.UUID;
 
 record HealthReportEvaluation(OntologyValidationService validator, DesktopSavedHealthGraph desktopGraph,
-                              HealthReportGraphs graphs, HealthShaclTrial shacl) {
+                              HealthReportGraphs graphs, HealthShaclTrial shacl, DesktopEditsSnapshot edits) {
+
+    HealthReportEvaluation(OntologyValidationService validator, DesktopSavedHealthGraph desktopGraph,
+                           HealthReportGraphs graphs, HealthShaclTrial shacl) {
+        this(validator, desktopGraph, graphs, shacl, null);
+    }
 
     Evaluation evaluate(Key key, HealthScanOptions options) {
+        if (key.scope() != Scope.EDITS) {
+            return evaluateFile(key, options);
+        }
+        boolean shapes = shacl != null && shacl.enabled();
+        try (var copy = edits.copy(key.projectId(), key.file())) {
+            var copied = new Key(key.projectId(), key.revision(), copy.file(), key.scope(), key.graphUser(), key.prId());
+            return evaluateFile(copied, options);
+        } catch (DesktopEditsSnapshot.Unavailable e) {
+            var unavailable = HealthRunResults.codes(shapes).stream()
+                    .map(code -> options.picked(code) ? new CheckResult(code, "UNAVAILABLE", e.reason())
+                            : new CheckResult(code, "NOT_RUN", null)).toList();
+            return new Evaluation(List.of(), unavailable, false);
+        }
+    }
+
+    private Evaluation evaluateFile(Key key, HealthScanOptions options) {
         boolean shapes = shacl != null && shacl.enabled();
         HealthReportGraphs.ReadScope scope = null;
         if (key.file() == null && graphs != null) {

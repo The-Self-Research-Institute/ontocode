@@ -1,9 +1,9 @@
 import type { HealthIssueIds } from "../services/healthReportService";
-import type { HealthIssue, HealthReportPage } from "../services/healthReportTypes";
+import type { HealthCheckResult, HealthIssue, HealthReportPage } from "../services/healthReportTypes";
 
 export type HealthCompareGroup = "NEW" | "ALREADY" | "FIXED";
 
-export type HealthCompareKind = "DRAFT" | "PR";
+export type HealthCompareKind = "DRAFT" | "PR" | "EDITS";
 
 export interface HealthComparison {
   savedReportId: string;
@@ -12,8 +12,12 @@ export interface HealthComparison {
   alreadyIds: Set<string>;
   fixedIds: Set<string> | null;
   soFar: boolean;
+  notCompared: string[];
+  ruleChanges: number;
   kind: HealthCompareKind;
 }
+
+const fromShapeRules = (code: string | undefined) => typeof code === "string" && code.startsWith("SHACL");
 
 export const GROUP_LABELS: Record<HealthCompareGroup, string> = {
   NEW: "New in my draft",
@@ -27,34 +31,79 @@ export const PR_GROUP_LABELS: Record<HealthCompareGroup, string> = {
   FIXED: "Fixed by this PR",
 };
 
-const labelsFor = (kind: HealthCompareKind) => (kind === "PR" ? PR_GROUP_LABELS : GROUP_LABELS);
+export const EDITS_GROUP_LABELS: Record<HealthCompareGroup, string> = {
+  NEW: "New in current edits",
+  ALREADY: "Already there",
+  FIXED: "Resolved in current edits",
+};
+
+const LABELS: Record<HealthCompareKind, Record<HealthCompareGroup, string>> = {
+  DRAFT: GROUP_LABELS,
+  PR: PR_GROUP_LABELS,
+  EDITS: EDITS_GROUP_LABELS,
+};
+
+const labelsFor = (kind: HealthCompareKind) => LABELS[kind];
 
 const SUMMARY_WORDS: Record<HealthCompareKind, { added: string; fixed: string }> = {
   DRAFT: { added: "new in my draft", fixed: "fixed in my draft" },
   PR: { added: "new in this PR", fixed: "fixed by this PR" },
+  EDITS: { added: "new in current edits", fixed: "resolved in current edits" },
 };
 
+type CompareSide = Pick<HealthReportPage, "reportId" | "status"> & { checks?: HealthCheckResult[] };
+
+function finishedChecks(checks: HealthCheckResult[] | undefined): Set<string> | null {
+  if (!checks || checks.length === 0) {
+    return null;
+  }
+  return new Set(checks.filter((check) => check.status === "COMPLETE").map((check) => check.code));
+}
+
+function comparableCodes(saved: CompareSide, draft: CompareSide, savedIds: HealthIssueIds, draftIds: HealthIssueIds) {
+  const before = finishedChecks(saved.checks);
+  const after = finishedChecks(draft.checks);
+  const coded = [...savedIds.ids, ...draftIds.ids].every((entry) => typeof entry.code === "string");
+  if (!before || !after || !coded) {
+    return null;
+  }
+  const shared = new Set([...before].filter((code) => after.has(code)));
+  const all = new Set([...(saved.checks ?? []), ...(draft.checks ?? [])].map((check) => check.code));
+  return { shared, skipped: [...all].filter((code) => !shared.has(code)).sort() };
+}
+
 export function compareReports(
-  saved: Pick<HealthReportPage, "reportId" | "status">,
+  saved: CompareSide,
   savedIds: HealthIssueIds,
-  draft: Pick<HealthReportPage, "reportId" | "status">,
+  draft: CompareSide,
   draftIds: HealthIssueIds,
   kind: HealthCompareKind = "DRAFT",
 ): HealthComparison {
-  const savedSet = new Set(savedIds.ids.map((entry) => entry.id));
-  const draftSet = new Set(draftIds.ids.map((entry) => entry.id));
-  const complete = saved.status === "COMPLETE" && draft.status === "COMPLETE" && savedIds.complete && draftIds.complete;
+  const savedCodes = new Map(savedIds.ids.map((entry) => [entry.id, entry.code]));
+  const draftCodes = new Map(draftIds.ids.map((entry) => [entry.id, entry.code]));
+  const listsWhole = savedIds.complete && draftIds.complete;
+  const perCheck = listsWhole ? comparableCodes(saved, draft, savedIds, draftIds) : null;
+  const wholeReport = saved.status === "COMPLETE" && draft.status === "COMPLETE" && listsWhole;
+  const canClaim = (code: string | undefined) => (perCheck ? code !== undefined && perCheck.shared.has(code) : wholeReport);
   const newIds = new Set<string>();
   const alreadyIds = new Set<string>();
-  draftSet.forEach((id) => {
-    if (savedSet.has(id)) {
+  draftCodes.forEach((code, id) => {
+    if (savedCodes.has(id)) {
       alreadyIds.add(id);
-    } else if (complete) {
+    } else if (canClaim(code)) {
       newIds.add(id);
     }
   });
-  const fixedIds = complete ? new Set([...savedSet].filter((id) => !draftSet.has(id))) : null;
-  return { savedReportId: saved.reportId, draftReportId: draft.reportId, newIds, alreadyIds, fixedIds, soFar: !complete, kind };
+  const comparedAnything = perCheck ? perCheck.shared.size > 0 : wholeReport;
+  const fixedIds = comparedAnything
+    ? new Set([...savedCodes].filter(([id, code]) => !draftCodes.has(id) && canClaim(code)).map(([id]) => id))
+    : null;
+  const notCompared = perCheck ? perCheck.skipped : [];
+  const soFar = perCheck ? notCompared.length > 0 || perCheck.shared.size === 0 : !wholeReport;
+  const ruleChanges =
+    [...newIds].filter((id) => fromShapeRules(draftCodes.get(id))).length +
+    [...(fixedIds ?? [])].filter((id) => fromShapeRules(savedCodes.get(id))).length;
+  return { savedReportId: saved.reportId, draftReportId: draft.reportId, newIds, alreadyIds, fixedIds, soFar, notCompared, ruleChanges, kind };
 }
 
 export function groupOf(comparison: HealthComparison | null, issue: HealthIssue): HealthCompareGroup | null {
@@ -77,9 +126,16 @@ export function comparisonSummary(comparison: HealthComparison): string {
     return `${comparison.alreadyIds.size} already there · new and fixed not known until both checks finish`;
   }
   const words = SUMMARY_WORDS[comparison.kind];
-  return [
+  const parts = [
     `${comparison.newIds.size} ${words.added}`,
     `${comparison.alreadyIds.size} already there`,
     `${comparison.fixedIds.size} ${words.fixed}`,
-  ].join(" · ");
+  ];
+  if (comparison.notCompared.length > 0) {
+    parts.push(`not compared: ${comparison.notCompared.join(", ")} did not finish in both versions`);
+  }
+  if (comparison.kind === "EDITS" && comparison.ruleChanges > 0) {
+    parts.push(`${comparison.ruleChanges} of these come from shape rules, which change when the rules change, even if nothing was fixed`);
+  }
+  return parts.join(" · ");
 }

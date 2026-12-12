@@ -41,7 +41,7 @@ export default function HealthReportHeader(props: HealthReportHeaderProps) {
           <div className="text-xs mt-0.5" style={{ color: "var(--text-tertiary)" }}>
             {checksScreen
               ? selectedText
-              : `${scope === "PR" ? "This pull request" : scope === "DRAFT" ? "My draft" : "Saved version"}${checkedAgo ? ` · ${checkedAgo}` : ""}`}
+              : `${scope === "PR" ? "This pull request" : scope === "DRAFT" ? "My draft" : scope === "EDITS" ? "Current edits" : "Saved version"}${checkedAgo ? ` · ${checkedAgo}` : ""}`}
           </div>
         </div>
         {!full && <button

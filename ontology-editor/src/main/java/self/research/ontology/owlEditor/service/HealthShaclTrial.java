@@ -122,10 +122,9 @@ class HealthShaclTrial {
                     VLib.validateShape(focusContext, data, shape, focus);
                     for (ReportEntry entry : focusContext.generateReport().getEntries()) {
                         if (findings.size() >= maxIssues) return outcome("FAILED", "TOO_MANY");
-                        if (entry.source() == null || entry.source().isBlank() || focus.isBlank()
-                                || (entry.value() != null && entry.value().isBlank())
-                                || (entry.resultPath() != null && !(entry.resultPath() instanceof P_Link))) unstable = true;
-                        findings.add(issue(entry, shapes, data));
+                        Found found = issue(entry, shapes, data);
+                        if (!found.verified()) unstable = true;
+                        findings.add(found.issue());
                     }
                 }
                 if (!matched && !shape.deactivated()) unmatched.add(HealthShapeNames.name(shapes, shape.getShapeNode()));
@@ -238,7 +237,9 @@ class HealthShaclTrial {
         throw new TrialLimit("SHACL_DATA_FORMAT");
     }
 
-    private static Issue issue(ReportEntry entry, Graph shapes, Graph data) {
+    private record Found(Issue issue, boolean verified) { }
+
+    private static Found issue(ReportEntry entry, Graph shapes, Graph data) {
         Node source = entry.source(), focus = entry.focusNode();
         String shape = source != null && source.isURI() ? source.getURI() : null;
         String label = source == null ? null : label(shapes, source);
@@ -250,13 +251,16 @@ class HealthShaclTrial {
         Target target = type != null ? new Target("ENTITY", focus.getURI(), type, label(data, focus), null)
                 : focus.isURI() ? new Target("NONE", focus.getURI(), null, label(data, focus), null)
                 : new Target("NONE", null, null, null, null);
-        String identity = java.util.Objects.toString(source) + "|" + focus + "|" + entry.resultPath() + "|"
-                + constraint + "|" + entry.value();
+        String sourceKey = ShaclNodeKeys.of(shapes, source), focusKey = ShaclNodeKeys.of(data, focus),
+                valueKey = ShaclNodeKeys.of(data, entry.value());
+        boolean verified = sourceKey != null && focusKey != null && valueKey != null
+                && (entry.resultPath() == null || entry.resultPath() instanceof P_Link);
+        String identity = sourceKey + "|" + focusKey + "|" + entry.resultPath() + "|" + constraint + "|" + valueKey;
         String severityIri = entry.severity().level().getURI();
         Severity severity = severityIri.equals(SH + "Info") ? Severity.INFO
                 : severityIri.equals(SH + "Warning") ? Severity.WARNING : Severity.ERROR;
-        return new Issue(UUID.nameUUIDFromBytes(identity.getBytes(StandardCharsets.UTF_8)).toString(), "SHACL_RESULT",
-                severity, limited(entry.message()), target, null, false, new ShaclDetails(shape, label, path, value, constraint), null);
+        return new Found(new Issue(UUID.nameUUIDFromBytes(identity.getBytes(StandardCharsets.UTF_8)).toString(), "SHACL_RESULT",
+                severity, limited(entry.message()), target, null, false, new ShaclDetails(shape, label, path, value, constraint), null), verified);
     }
 
     private static String entityType(Graph data, Node focus) {

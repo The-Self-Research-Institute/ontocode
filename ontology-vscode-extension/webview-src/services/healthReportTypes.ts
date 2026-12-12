@@ -2,9 +2,9 @@ export type HealthSeverity = "ERROR" | "WARNING" | "INFO";
 
 export const HEALTH_SEVERITIES: HealthSeverity[] = ["ERROR", "WARNING", "INFO"];
 
-export type HealthScope = "SAVED" | "DRAFT" | "PR";
+export type HealthScope = "SAVED" | "DRAFT" | "PR" | "EDITS";
 
-export type HealthTarget = "SAVED" | "DRAFT" | { scope: "PR"; prId: string };
+export type HealthTarget = "SAVED" | "DRAFT" | "EDITS" | { scope: "PR"; prId: string };
 
 export const targetScope = (target: HealthTarget): HealthScope => (typeof target === "string" ? target : target.scope);
 
@@ -105,6 +105,7 @@ export type HealthErrorKind =
   | "IMPORT_NOT_READY"
   | "SAVED_GRAPH_NOT_READY"
   | "DRAFT_NOT_READY"
+  | "EDITS_NOT_READY"
   | "SNAPSHOT_UNAVAILABLE"
   | "BUSY"
   | "STALE"

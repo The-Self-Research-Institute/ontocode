@@ -4,19 +4,25 @@ import { useHealthAutoCheck } from "../../hooks/useHealthAutoCheck";
 import { useHealthCheckChoice } from "../../hooks/useHealthCheckChoice";
 import { useHealthDraftReport } from "../../hooks/useHealthDraftReport";
 import { useHealthReport } from "../../hooks/useHealthReport";
+import { useHealthVersionRun } from "../../hooks/useHealthVersionRun";
+import { useHealthWorkingCopy } from "../../hooks/useHealthWorkingCopy";
 import { useHealthPanelWidth } from "../../hooks/useHealthPanelWidth";
 import { usePrHealthReport } from "../../hooks/usePrHealthReport";
 import type { HealthCheckResult, HealthIssue, HealthNavigationTarget, HealthScope } from "../../services/healthReportTypes";
 import { classifyHealthError, fixHealthIssue } from "../../services/healthReportService";
 import type { EntitySearchAncestor, FlatHit } from "../../services/searchApi";
+import { isDesktop } from "../../utils/desktop";
 import { isDraftScopeActive } from "../../utils/draftScope";
 import { announceMutationApplied } from "../../utils/committedChange";
 import { resolveHealthEntity } from "../../utils/healthReportNavigation";
-import { buttonLabel, buttonTone, type HealthTone, type HealthView } from "../../utils/healthReportState";
+import { buttonLabel, buttonTone, isRunning, type HealthTone, type HealthView } from "../../utils/healthReportState";
 import { shapeCardState } from "../../utils/healthShapeCard";
 import { subscribeOpenPrHealth } from "../../utils/prHealthBridge";
 import HealthReportPanel from "./HealthReportPanel";
 import HealthShapeEditor from "./HealthShapeEditor";
+import HealthRulesNotice from "./HealthRulesNotice";
+import { useHealthRules } from "../../hooks/useHealthRules";
+import HealthVersionPicker, { VERSION_ACTION, type HealthVersion } from "./HealthVersionPicker";
 
 interface HealthReportProps {
   demoRequest?: number;
@@ -58,18 +64,25 @@ export default function HealthReport(props: HealthReportProps) {
   const [scope, setScope] = useState<HealthScope>("SAVED");
   const [prTarget, setPrTarget] = useState<{ prId: string; version: string } | null>(null);
   const prId = prTarget?.prId ?? null;
-  const activeScope: HealthScope = prId ? "PR" : draftMode ? scope : "SAVED";
-  const draft = useHealthDraftReport(projectId, open && activeScope === "DRAFT", view);
+  const unsaved = useHealthWorkingCopy(projectId, open);
+  const editsOn = isDesktop() && !draftMode && !prId && unsaved.unsavedEdits;
+  const draft = useHealthDraftReport(projectId, open && draftMode && scope === "DRAFT" && !prId, view);
+  const edits = useHealthDraftReport(projectId, open && editsOn, view, "EDITS");
+  const rules = useHealthRules(projectId, open, editsOn ? "FILE" : draftMode && !prId ? "DRAFT" : null);
   const pr = usePrHealthReport(projectId, prId, open && !!prId, prTarget?.version);
-  const shown = activeScope === "PR" ? pr.view : activeScope === "DRAFT" ? draft.view : view;
-  const active = activeScope === "PR" ? pr.machine : activeScope === "DRAFT" ? draft.machine : machine;
+  const [picked, setPicked] = useState<HealthVersion>("SAVED");
+  const version: HealthVersion = editsOn ? picked : "SAVED";
+  const activeScope: HealthScope = prId ? "PR" : draftMode ? scope : version !== "SAVED" ? "EDITS" : "SAVED";
+  const shown = activeScope === "PR" ? pr.view : activeScope === "DRAFT" ? draft.view : activeScope === "EDITS" ? edits.view : view;
+  const active = activeScope === "PR" ? pr.machine : activeScope === "DRAFT" ? draft.machine : activeScope === "EDITS" ? edits.machine : machine;
   const canWrite = activeScope !== "PR" && (activeScope === "DRAFT" ? draftMode : canEdit && !draftMode);
   const choice = useHealthCheckChoice(userId, checksOf(shown));
+  const versionRun = useHealthVersionRun({ projectId, version, editsAvailable: editsOn, saved: { view, machine }, edits, picked: choice.picked, request: choice.request });
   useHealthAutoCheck({
     open,
     key: `${projectId}:${activeScope}`,
     ready,
-    enabled: activeScope !== "PR" && choice.picked.length > 0,
+    enabled: activeScope !== "PR" && activeScope !== "EDITS" && choice.picked.length > 0,
     view: shown,
     start: () => active.start(false, choice.request),
   });
@@ -191,6 +204,11 @@ export default function HealthReport(props: HealthReportProps) {
     }
     return view.issues.filter((issue) => fixed.has(issue.id));
   }, [draft.comparison, view]);
+  const scanning = versionRun.checkingSaved || shown.kind === "starting" || (shown.kind === "report" && !shown.stale && isRunning(shown.report));
+  const editsFixed = useMemo(() => {
+    const fixed = edits.comparison?.fixedIds;
+    return fixed && view.kind === "report" ? view.issues.filter((issue) => fixed.has(issue.id)) : [];
+  }, [edits.comparison, view]);
 
   return (
     <span className="health-report">
@@ -216,26 +234,28 @@ export default function HealthReport(props: HealthReportProps) {
       <span className="sr-only" aria-live="polite">{view.kind === "idle" ? "" : label}</span>
       {open && (
         <HealthReportPanel
-          view={shown}
+          view={versionRun.checkingSaved ? view : shown}
           now={now}
           draftMode={draftMode}
-          scope={activeScope}
+          scope={versionRun.checkingSaved ? "SAVED" : activeScope}
           onScope={setScope}
-          comparison={activeScope === "PR" ? pr.comparison : draft.comparison}
-          fixedIssues={activeScope === "PR" ? [] : fixedIssues}
+          comparison={activeScope === "PR" ? pr.comparison : activeScope === "EDITS" ? edits.comparison : draft.comparison}
+          fixedIssues={activeScope === "PR" ? [] : activeScope === "EDITS" ? editsFixed : fixedIssues}
           onClose={close}
-          onCheck={() => active.start(true, choice.request)}
+          onCheck={activeScope === "EDITS" || (editsOn && version === "SAVED") ? versionRun.run : () => active.start(true, choice.request)}
           onRetry={(code) => active.start(true, [code])}
-          onStop={() => active.stop()}
+          onStop={activeScope === "EDITS" ? versionRun.stop : () => active.stop()}
+          checkLabel={editsOn ? VERSION_ACTION[version] : undefined}
+          versionPicker={editsOn || draftMode ? <><HealthRulesNotice rules={rules} webDraft={!editsOn} />{editsOn && <HealthVersionPicker rulesChanged={rules.change === "DIFFER"} version={version} disabled={scanning} onChange={setPicked} note={versionRun.checkingSaved ? "Step 1 of 2: checking the saved file. Your edits are checked next." : undefined} />}</> : undefined}
           choice={choice}
           onShowMore={() => active.showMore()}
           onCode={(code) => active.setCode(code)}
           onOpenTarget={activeScope === "PR" ? undefined : openTarget}
           top={panelTop}
           resize={panelSize}
-          onAddLabel={canWrite ? addLabel : undefined}
+          onAddLabel={canWrite && activeScope !== "EDITS" ? addLabel : undefined}
           shapes={activeScope === "PR" ? null : (
-            <HealthShapeEditor key={`${projectId}:${activeScope}`} projectId={projectId} draft={activeScope === "DRAFT"}
+            <HealthShapeEditor key={`${projectId}:${activeScope === "DRAFT" ? "DRAFT" : "SAVED"}`} projectId={projectId} draft={activeScope === "DRAFT"}
               editable={canWrite} state={shapeCardState(shown)} onSaved={onShapesSaved} onCheck={() => active.start(true, choice.request)} />
           )}
         />

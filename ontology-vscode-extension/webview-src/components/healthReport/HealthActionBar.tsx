@@ -8,6 +8,7 @@ interface HealthActionBarProps {
   onCheck: () => void;
   onStop: () => void;
   onDone: () => void;
+  checkLabel?: string;
 }
 
 export interface CheckAction {
@@ -41,13 +42,13 @@ export function checkAction(view: HealthView): CheckAction | null {
 const PRIMARY: React.CSSProperties = { background: "var(--accent)", borderColor: "var(--accent)", color: "var(--on-accent)" };
 const SECONDARY: React.CSSProperties = { background: "var(--surface-1)", borderColor: "var(--border)", color: "var(--hr-link)" };
 
-export default function HealthActionBar({ view, canCheck, checksScreen, onCheck, onStop, onDone }: HealthActionBarProps) {
+export default function HealthActionBar({ view, canCheck, checksScreen, onCheck, onStop, onDone, checkLabel }: HealthActionBarProps) {
   const stoppable = view.kind === "report" && isRunning(view.report) && !view.stale;
   const action = checkAction(view);
   if (!checksScreen && !stoppable && !action) {
     return null;
   }
-  const label = checksScreen ? "Done" : stoppable ? "Stop" : !canCheck ? "Pick at least one check" : action!.label;
+  const label = checksScreen ? "Done" : stoppable ? "Stop" : !canCheck ? "Pick at least one check" : checkLabel && !action!.busy ? checkLabel : action!.label;
   const primary = checksScreen || (!stoppable && canCheck && !!action?.primary);
   const disabled = !checksScreen && !stoppable && (!canCheck || !!action?.busy);
   const onClick = checksScreen ? onDone : stoppable ? onStop : onCheck;
