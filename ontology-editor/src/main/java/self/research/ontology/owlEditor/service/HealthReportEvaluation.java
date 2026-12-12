@@ -55,7 +55,7 @@ record HealthReportEvaluation(OntologyValidationService validator, DesktopSavedH
                 checks.add(skipped);
             } else {
                 options.listener().started(HealthShaclTrial.CODE);
-                var trial = shacl.inspect(scope, key.file() == null ? null : key.file().path(), options);
+                var trial = shacl.inspect(scope, key.file() == null ? null : key.file().path(), options, key.rulesOverride());
                 checks.add(trial.check());
                 issues.addAll(trial.findings());
                 options.listener().finished(trial.check(), List.of());
@@ -68,7 +68,7 @@ record HealthReportEvaluation(OntologyValidationService validator, DesktopSavedH
 
     private OntologyValidationService.HealthFindings inspect(Key key, HealthReportGraphs.ReadScope scope,
                                                              HealthScanOptions options) {
-        if (key.file() != null && key.scope() == Scope.SAVED) {
+        if (key.file() != null && (key.scope() == Scope.SAVED || key.scope() == Scope.SAVED_EDIT_RULES)) {
             return desktopGraph.inspect(key.file(), options);
         }
         if (key.file() != null) {

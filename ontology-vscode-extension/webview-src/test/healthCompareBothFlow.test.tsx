@@ -6,6 +6,7 @@ import { useHealthVersionRun } from "../hooks/useHealthVersionRun";
 import { announceMutationApplied } from "../utils/committedChange";
 import { flush, renderHook } from "./hookHarness";
 import { page, running } from "./healthReportFixtures";
+import type { HealthView } from "../utils/healthReportState";
 
 const api = vi.hoisted(() => ({
   start: vi.fn(),
@@ -29,6 +30,8 @@ vi.mock("../services/healthReportTopic", () => ({ subscribeHealthProgress: () =>
 
 const SAVED = page({ reportId: "saved-1", scope: "SAVED", revision: "7" });
 const EDITS = page({ reportId: "edits-1", scope: "EDITS", revision: "9" });
+const RULES = page({ reportId: "rules-1", scope: "SAVED_EDIT_RULES", revision: "7|rules:x" });
+const IDLE: HealthView = { kind: "idle" };
 const coded = (...entries: Array<[string, string]>) => ({
   ids: entries.map(([id, code]) => ({ id, code, severity: "WARNING" as const })),
   complete: true,
@@ -41,10 +44,25 @@ function mountFlow(version: "SAVED" | "EDITS" | "BOTH") {
     ({ v }: { v: "SAVED" | "EDITS" | "BOTH" }) => {
       const saved = useHealthReport("p", true);
       const edits = useHealthDraftReport("p", true, saved.view, "EDITS");
-      const run = useHealthVersionRun({ projectId: "p", version: v, editsAvailable: true, saved, edits, picked: ["MISSING_LABEL"], request: null });
+      const run = useHealthVersionRun({ projectId: "p", version: v, editsAvailable: true, saved, compareSaved: saved, edits, picked: ["MISSING_LABEL"], request: null });
       return { saved, edits, run };
     },
     { v: version },
+  );
+  mounted.push(hook);
+  return hook;
+}
+
+function mountRulesFlow() {
+  const hook = renderHook(
+    () => {
+      const saved = useHealthReport("p", true);
+      const rules = useHealthDraftReport("p", true, IDLE, "SAVED_EDIT_RULES");
+      const edits = useHealthDraftReport("p", true, rules.view, "EDITS", "SAVED_EDIT_RULES");
+      const run = useHealthVersionRun({ projectId: "p", version: "BOTH", editsAvailable: true, saved, compareSaved: rules, edits, picked: ["MISSING_LABEL"], request: null });
+      return { saved, rules, edits, run };
+    },
+    {},
   );
   mounted.push(hook);
   return hook;
@@ -56,8 +74,9 @@ beforeEach(() => {
     if (target === "SAVED") return SAVED;
     throw Object.assign(new Error("none"), { status: 404, data: { code: "REPORT_NOT_FOUND" } });
   });
-  api.start.mockImplementation(async (_p: string, _r: boolean, target: string) => (target === "EDITS" ? EDITS : SAVED));
-  api.read.mockImplementation(async (_p: string, reportId: string) => (reportId === "edits-1" ? EDITS : SAVED));
+  api.start.mockImplementation(async (_p: string, _r: boolean, target: string) =>
+    (target === "EDITS" ? EDITS : target === "SAVED_EDIT_RULES" ? RULES : SAVED));
+  api.read.mockImplementation(async (_p: string, reportId: string) => (reportId === "edits-1" ? EDITS : reportId === "rules-1" ? RULES : SAVED));
   api.ids.mockImplementation(async (_p: string, reportId: string) =>
     reportId === "edits-1" ? coded(["label-b", "MISSING_LABEL"]) : coded(["label-a", "MISSING_LABEL"], ["label-b", "MISSING_LABEL"]));
 });
@@ -167,5 +186,46 @@ describe("Compare both versions with the real report machines", () => {
     expect(api.stop).toHaveBeenCalledWith("p", "saved-2", "SAVED");
     expect(api.start.mock.calls.map((call) => call[2])).toEqual(["SAVED"]);
     expect(hook.result.current.run.checkingSaved).toBe(false);
+  });
+});
+
+describe("Compare both versions when the shape rules are not saved yet", () => {
+  it("checks the saved file with the current rules first, then the edits, and says the rules were shared", async () => {
+    const hook = mountRulesFlow();
+    await flush();
+
+    act(() => hook.result.current.run.run());
+    await flush(30);
+
+    expect(api.start.mock.calls.map((call) => call[2])).toEqual(["SAVED_EDIT_RULES", "EDITS"]);
+    const comparison = hook.result.current.edits.comparison;
+    expect(comparison).not.toBeNull();
+    expect(comparison?.sharedRules).toBe(true);
+    expect(api.ids).toHaveBeenCalledWith("p", "rules-1", "SAVED_EDIT_RULES");
+    expect(hook.result.current.run.checkingSaved).toBe(false);
+  });
+
+  it("never uses the normal saved report as the starting point", async () => {
+    const hook = mountRulesFlow();
+    await flush();
+
+    act(() => hook.result.current.run.run());
+    await flush(30);
+
+    expect(api.start.mock.calls.map((call) => call[2])).not.toContain("SAVED");
+    expect(api.ids).not.toHaveBeenCalledWith("p", "saved-1", "SAVED");
+  });
+
+  it("restarts the first check when the rules are edited during it", async () => {
+    api.start.mockImplementationOnce(async () => running({ reportId: "rules-2", scope: "SAVED_EDIT_RULES", revision: "7|rules:y" }));
+    const hook = mountRulesFlow();
+    await flush();
+
+    act(() => hook.result.current.run.run());
+    await flush();
+    act(edit);
+    await flush(30);
+
+    expect(api.start.mock.calls.map((call) => call[2])).toEqual(["SAVED_EDIT_RULES", "SAVED_EDIT_RULES", "EDITS"]);
   });
 });

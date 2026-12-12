@@ -32,6 +32,10 @@ class DesktopEditsSnapshot {
     private final StorageManager storage;
     private final DesktopEditJournal journal;
     private final DesktopDraftSaver saver;
+    private final java.util.Map<String, CachedRules> rulesCache = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private record CachedRules(String revision, DesktopSavedShapes.Rules rules) {
+    }
 
     DesktopEditsSnapshot(StorageManager storage, DesktopEditJournal journal, DesktopDraftSaver saver) {
         this.storage = storage;
@@ -70,6 +74,17 @@ class DesktopEditsSnapshot {
         }
         SavedFile file = draft(projectId);
         return new Key(projectId, file.revision(), file, Scope.EDITS, null, null);
+    }
+
+    DesktopSavedShapes.Rules rules(String projectId) {
+        SavedFile file = draft(projectId);
+        var cached = rulesCache.get(projectId);
+        if (cached != null && cached.revision().equals(file.revision())) {
+            return cached.rules();
+        }
+        var rules = DesktopSavedShapes.read(file.path());
+        rulesCache.put(projectId, new CachedRules(file.revision(), rules));
+        return rules;
     }
 
     private SavedFile draft(String projectId) {

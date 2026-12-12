@@ -48,7 +48,7 @@ const nextAttempt = (retryAt: number | null, now: number): string | undefined =>
 };
 
 export function healthMessage(view: HealthView, now: number, scope: HealthScope = "SAVED"): Message | null {
-  const target = scope === "PR" ? "this pull request" : scope === "DRAFT" ? "your draft" : scope === "EDITS" ? "your current edits" : "the saved version";
+  const target = scope === "PR" ? "this pull request" : scope === "DRAFT" ? "your draft" : scope === "EDITS" ? "your current edits" : scope === "SAVED_EDIT_RULES" ? "the saved file with your current rules" : "the saved version";
   switch (view.kind) {
     case "idle":
       return { tone: "neutral", title: "Looking for the latest report…" };
@@ -69,6 +69,9 @@ export function healthMessage(view: HealthView, now: number, scope: HealthScope 
     case "expired":
       return { tone: "neutral", title: "This report is no longer available.", detail: `Check again to run the checks on ${target}.` };
     case "unavailable":
+      if (scope === "SAVED_EDIT_RULES") {
+        return { tone: "neutral", title: "Your shape rules could not be read from your unsaved edits.", detail: "Check the saved file on its own, or fix the shape rules and try again." };
+      }
       return scope === "EDITS"
         ? { tone: "neutral", title: "Your unsaved edits are not available to check.", detail: "Make an edit and try again, or check the saved file." }
         : { tone: "neutral", title: "This pull request's snapshot is no longer available." };

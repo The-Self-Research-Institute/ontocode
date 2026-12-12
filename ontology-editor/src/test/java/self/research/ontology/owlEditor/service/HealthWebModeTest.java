@@ -50,6 +50,20 @@ class HealthWebModeTest {
     }
 
     @Test
+    void theSavedFileWithCurrentRulesCheckIsRefusedAsNotAvailableOnTheWebToo() {
+        for (var call : new Runnable[] {
+                () -> web.startScoped("p", "u", Scope.SAVED_EDIT_RULES, null, false, null),
+                () -> web.latestScoped("p", "u", Scope.SAVED_EDIT_RULES, null),
+                () -> web.readScoped("p", "u", Scope.SAVED_EDIT_RULES, null, "r", null, 50, null, null),
+                () -> web.ids("p", "u", Scope.SAVED_EDIT_RULES, null, "r"),
+        }) {
+            assertEquals(404, assertThrows(ReportError.class, call::run).httpStatus());
+        }
+        verifyNoInteractions(validator, admission, imports);
+        assertTrue(tasks.isEmpty());
+    }
+
+    @Test
     void theDesktopConstructorStillBuildsWithoutAnyDesktopPieces() {
         var service = new HealthReportService(metadata, imports, validator, admission, Optional.empty());
 

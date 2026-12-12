@@ -57,6 +57,10 @@ class HealthShaclTrial {
     boolean enabled() { return enabled; }
 
     TrialResult inspect(HealthReportGraphs.ReadScope scope, Path file, HealthScanOptions options) {
+        return inspect(scope, file, options, null);
+    }
+
+    TrialResult inspect(HealthReportGraphs.ReadScope scope, Path file, HealthScanOptions options, String rulesOverride) {
         long deadline = options.deadlineNanos();
         Graph data = ModelFactory.createDefaultModel().getGraph();
         try {
@@ -67,7 +71,7 @@ class HealthShaclTrial {
                 loadGraph(scope, data, deadline);
             } else {
                 loadFile(file, data, deadline);
-                shapes = localShapes(data);
+                shapes = rulesOverride == null ? localShapes(data) : rulesOverride.isBlank() ? null : rulesOverride;
                 if (shapes == null) return outcome("SKIPPED", "NO_SHAPES");
             }
             return validate(shapes, data, deadline, options.maxIssues());

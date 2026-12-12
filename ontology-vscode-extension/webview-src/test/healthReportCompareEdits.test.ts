@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareReports, comparisonSummary, groupLabel } from "../utils/healthReportCompare";
+import { comparedVersions, compareReports, comparisonSummary, groupLabel } from "../utils/healthReportCompare";
 import { issue, page } from "./healthReportFixtures";
 
 type Entry = [id: string, code: string];
@@ -30,9 +30,7 @@ describe("comparing the saved file with the current edits", () => {
     expect([...result.alreadyIds]).toEqual(["label-a"]);
     expect([...(result.fixedIds ?? [])]).toEqual(["rule-1"]);
     expect(result.soFar).toBe(false);
-    expect(comparisonSummary(result)).toBe(
-      "1 new in current edits · 1 already there · 1 resolved in current edits · 2 of these come from shape rules, which change when the rules change, even if nothing was fixed",
-    );
+    expect(comparisonSummary(result)).toBe("1 new in current edits · 1 already there · 1 resolved in current edits");
     expect(groupLabel(result, issue("rule-2"))).toBe("New in current edits");
     expect(groupLabel(result, issue("label-a"))).toBe("Already there");
   });
@@ -128,7 +126,7 @@ describe("telling apart fixes from rule changes", () => {
     expect(comparisonSummary(result)).toBe("0 new in current edits · 0 already there · 1 resolved in current edits");
   });
 
-  it("counts only the shape-rule findings among the changes and says why they can change", () => {
+  it("still counts the shape-rule findings among the changes but no longer blames the rules, since both versions use the same ones", () => {
     const result = compareReports(
       saved,
       coded([["label-a", "MISSING_LABEL"], ["rule-1", "SHACL_SHAPES"], ["rule-2", "SHACL_SHAPES"]]),
@@ -138,7 +136,7 @@ describe("telling apart fixes from rule changes", () => {
     );
 
     expect(result.ruleChanges).toBe(3);
-    expect(comparisonSummary(result)).toContain("3 of these come from shape rules");
+    expect(comparisonSummary(result)).not.toContain("come from shape rules");
   });
 
   it("does not count shape-rule findings that are unchanged", () => {
@@ -154,5 +152,31 @@ describe("telling apart fixes from rule changes", () => {
 
     expect(comparisonSummary(draft)).toBe("0 new in my draft · 0 already there · 1 fixed in my draft");
     expect(comparisonSummary(pr)).toBe("0 new in this PR · 0 already there · 1 fixed by this PR");
+  });
+});
+
+describe("naming the two versions that were compared", () => {
+  it("says the saved file was compared with the current edits using the same shape rules", () => {
+    const text = comparedVersions("EDITS")!;
+    expect(text).toContain("Last saved file");
+    expect(text).toContain("Current edits");
+    expect(text).toContain("Both versions use the same shape rules");
+  });
+
+  it("says your current rules were used on both versions when the rules were not saved yet", () => {
+    const text = comparedVersions("EDITS", true)!;
+    expect(text).toContain("Last saved file with your current shape rules");
+    expect(text).toContain("The same shape rules were used on both versions");
+    expect(text).toContain("only from your ontology edits");
+  });
+
+  it("names the saved version and the draft for web", () => {
+    const text = comparedVersions("DRAFT")!;
+    expect(text).toContain("Saved version");
+    expect(text).toContain("My draft");
+  });
+
+  it("adds nothing for a pull request comparison", () => {
+    expect(comparedVersions("PR")).toBeNull();
   });
 });

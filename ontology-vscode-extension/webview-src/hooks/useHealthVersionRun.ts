@@ -13,6 +13,7 @@ interface Args {
   version: HealthVersion;
   editsAvailable: boolean;
   saved: Side;
+  compareSaved?: Side;
   edits: Side;
   picked: string[];
   request: string[] | null;
@@ -36,7 +37,8 @@ function coversPicked(view: HealthView, picked: string[]): boolean {
   return picked.every((code) => finished.has(code));
 }
 
-export function useHealthVersionRun({ projectId, version, editsAvailable, saved, edits, picked, request }: Args): HealthVersionRun {
+export function useHealthVersionRun({ projectId, version, editsAvailable, saved, compareSaved: compareArg, edits, picked, request }: Args): HealthVersionRun {
+  const compareSaved = compareArg ?? saved;
   const [checkingSaved, setCheckingSaved] = useState(false);
   const pending = useRef(false);
 
@@ -51,17 +53,17 @@ export function useHealthVersionRun({ projectId, version, editsAvailable, saved,
     if (!pending.current) {
       return;
     }
-    if (freshReport(saved.view)) {
+    if (freshReport(compareSaved.view)) {
       pending.current = false;
       setCheckingSaved(false);
       edits.machine.start(true, request ?? undefined);
-    } else if (saved.view.kind === "report" && saved.view.stale) {
-      saved.machine.start(true, request ?? undefined);
-    } else if (saved.view.kind === "error" || saved.view.kind === "expired") {
+    } else if (compareSaved.view.kind === "report" && compareSaved.view.stale) {
+      compareSaved.machine.start(true, request ?? undefined);
+    } else if (compareSaved.view.kind === "error" || compareSaved.view.kind === "expired") {
       pending.current = false;
       setCheckingSaved(false);
     }
-  }, [saved.view, saved.machine, edits.machine, request]);
+  }, [compareSaved.view, compareSaved.machine, edits.machine, request]);
 
   const run = useCallback(() => {
     if (pending.current) {
@@ -69,24 +71,24 @@ export function useHealthVersionRun({ projectId, version, editsAvailable, saved,
     }
     if (!editsAvailable || version === "SAVED") {
       saved.machine.start(true, request ?? undefined);
-    } else if (version === "EDITS" || coversPicked(saved.view, picked)) {
+    } else if (version === "EDITS" || coversPicked(compareSaved.view, picked)) {
       edits.machine.start(true, request ?? undefined);
     } else {
       pending.current = true;
       setCheckingSaved(true);
-      saved.machine.start(true, request ?? undefined);
+      compareSaved.machine.start(true, request ?? undefined);
     }
-  }, [editsAvailable, version, saved, edits.machine, picked, request]);
+  }, [editsAvailable, version, saved, compareSaved, edits.machine, picked, request]);
 
   const stop = useCallback(() => {
     if (pending.current) {
       pending.current = false;
       setCheckingSaved(false);
-      saved.machine.stop();
+      compareSaved.machine.stop();
       return;
     }
     (editsAvailable && version !== "SAVED" ? edits.machine : saved.machine).stop();
-  }, [editsAvailable, version, saved.machine, edits.machine]);
+  }, [editsAvailable, version, saved.machine, compareSaved.machine, edits.machine]);
 
   return { checkingSaved, run, stop };
 }

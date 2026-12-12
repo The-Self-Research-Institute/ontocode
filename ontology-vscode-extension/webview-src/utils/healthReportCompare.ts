@@ -15,6 +15,7 @@ export interface HealthComparison {
   notCompared: string[];
   ruleChanges: number;
   kind: HealthCompareKind;
+  sharedRules?: boolean;
 }
 
 const fromShapeRules = (code: string | undefined) => typeof code === "string" && code.startsWith("SHACL");
@@ -121,6 +122,17 @@ export function groupLabel(comparison: HealthComparison | null, issue: HealthIss
   return group ? labelsFor(comparison?.kind ?? "DRAFT")[group] : null;
 }
 
+const COMPARED_VERSIONS: Partial<Record<HealthCompareKind, string>> = {
+  EDITS: "Compared: Last saved file \u2192 Current edits. Both versions use the same shape rules.",
+  DRAFT: "Compared: Saved version \u2192 My draft. Each version is checked with the shape rules stored in its own copy.",
+};
+
+const SHARED_RULES_NOTE =
+  "Compared: Last saved file with your current shape rules \u2192 Current edits. The same shape rules were used on both versions, so a difference comes only from your ontology edits.";
+
+export const comparedVersions = (kind: HealthCompareKind, sharedRules = false): string | null =>
+  kind === "EDITS" && sharedRules ? SHARED_RULES_NOTE : COMPARED_VERSIONS[kind] ?? null;
+
 export function comparisonSummary(comparison: HealthComparison): string {
   if (!comparison.fixedIds) {
     return `${comparison.alreadyIds.size} already there · new and fixed not known until both checks finish`;
@@ -133,9 +145,6 @@ export function comparisonSummary(comparison: HealthComparison): string {
   ];
   if (comparison.notCompared.length > 0) {
     parts.push(`not compared: ${comparison.notCompared.join(", ")} did not finish in both versions`);
-  }
-  if (comparison.kind === "EDITS" && comparison.ruleChanges > 0) {
-    parts.push(`${comparison.ruleChanges} of these come from shape rules, which change when the rules change, even if nothing was fixed`);
   }
   return parts.join(" · ");
 }

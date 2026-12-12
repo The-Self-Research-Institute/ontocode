@@ -1,6 +1,6 @@
 import React from "react";
 import type { HealthIssue, HealthNavigationTarget, HealthScope } from "../../services/healthReportTypes";
-import { comparisonSummary, EDITS_GROUP_LABELS, GROUP_LABELS, PR_GROUP_LABELS, type HealthComparison } from "../../utils/healthReportCompare";
+import { comparedVersions, comparisonSummary, EDITS_GROUP_LABELS, GROUP_LABELS, PR_GROUP_LABELS, type HealthComparison } from "../../utils/healthReportCompare";
 import { isRunning, totalFound, type HealthView } from "../../utils/healthReportState";
 import HealthFindingRow from "./HealthFindingRow";
 import HealthFindingsList from "./HealthFindingsList";
@@ -45,8 +45,13 @@ export default function HealthResults(props: HealthResultsProps) {
         </div>
       )}
       {compared && (
-        <div role="status" className="text-[13px] font-medium" style={{ color: "var(--text-secondary)" }}>
-          {comparisonSummary(compared)}
+        <div role="status" className="flex flex-col gap-0.5">
+          {comparedVersions(compared.kind, compared.sharedRules) && (
+            <div className="text-xs" style={{ color: "var(--text-tertiary)" }}>{comparedVersions(compared.kind, compared.sharedRules)}</div>
+          )}
+          <div className="text-[13px] font-medium" style={{ color: "var(--text-secondary)" }}>
+            {comparisonSummary(compared)}
+          </div>
         </div>
       )}
       <HealthStatusMessage view={view} now={now} scope={scope} checksLink={checksLink} />

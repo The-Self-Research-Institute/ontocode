@@ -26,3 +26,23 @@ describe("errors from the current edits check", () => {
     expect(healthMessage({ kind: "starting" }, 0, "EDITS")?.title).toBe("Checking your current edits…");
   });
 });
+
+describe("the first step of Compare both when the shape rules are not saved yet", () => {
+  it("says the saved file is checked with your current rules", () => {
+    const message = healthMessage({ kind: "starting" }, 0, "SAVED_EDIT_RULES");
+    expect(message?.title).toBe("Checking the saved file with your current rules…");
+  });
+});
+
+describe("rules that cannot be read from the unsaved edits", () => {
+  it("is treated as the edits not being available, not as a general failure", () => {
+    const error = classifyHealthError(apiError(409, { code: "EDIT_RULES_UNKNOWN" }));
+    expect(error.kind).toBe("SNAPSHOT_UNAVAILABLE");
+  });
+
+  it("explains that the rules could not be read when the first step of Compare both cannot run", () => {
+    const message = healthMessage({ kind: "unavailable" }, 0, "SAVED_EDIT_RULES");
+    expect(message?.title).toContain("shape rules could not be read");
+    expect(message?.detail).toContain("Check the saved file on its own");
+  });
+});

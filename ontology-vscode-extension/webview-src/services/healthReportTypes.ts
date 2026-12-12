@@ -2,9 +2,9 @@ export type HealthSeverity = "ERROR" | "WARNING" | "INFO";
 
 export const HEALTH_SEVERITIES: HealthSeverity[] = ["ERROR", "WARNING", "INFO"];
 
-export type HealthScope = "SAVED" | "DRAFT" | "PR" | "EDITS";
+export type HealthScope = "SAVED" | "DRAFT" | "PR" | "EDITS" | "SAVED_EDIT_RULES";
 
-export type HealthTarget = "SAVED" | "DRAFT" | "EDITS" | { scope: "PR"; prId: string };
+export type HealthTarget = "SAVED" | "DRAFT" | "EDITS" | "SAVED_EDIT_RULES" | { scope: "PR"; prId: string };
 
 export const targetScope = (target: HealthTarget): HealthScope => (typeof target === "string" ? target : target.scope);
 

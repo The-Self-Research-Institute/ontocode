@@ -25,7 +25,7 @@ export const VERSION_ACTION: Record<HealthVersion, string> = {
 const RULES_USED: Record<HealthVersion, string> = {
   SAVED: "Rules saved in the file",
   EDITS: "Your new rules, not saved yet",
-  BOTH: "Each version uses its own rules",
+  BOTH: "Your current rules on both versions",
 };
 
 export default function HealthVersionPicker({ version, disabled, onChange, note, rulesChanged = false }: HealthVersionPickerProps) {

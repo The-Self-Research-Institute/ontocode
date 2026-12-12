@@ -46,6 +46,7 @@ const TONE_COLORS: Record<HealthTone, string> = {
 };
 
 const NO_CHECKS: HealthCheckResult[] = [];
+const IDLE_VIEW: HealthView = { kind: "idle" };
 
 const checksOf = (view: HealthView): HealthCheckResult[] =>
   view.kind === "report" ? view.report.checks : view.kind === "error" ? view.checks : NO_CHECKS;
@@ -67,8 +68,11 @@ export default function HealthReport(props: HealthReportProps) {
   const unsaved = useHealthWorkingCopy(projectId, open);
   const editsOn = isDesktop() && !draftMode && !prId && unsaved.unsavedEdits;
   const draft = useHealthDraftReport(projectId, open && draftMode && scope === "DRAFT" && !prId, view);
-  const edits = useHealthDraftReport(projectId, open && editsOn, view, "EDITS");
   const rules = useHealthRules(projectId, open, editsOn ? "FILE" : draftMode && !prId ? "DRAFT" : null);
+  const rulesApart = editsOn && rules.change !== "SAME";
+  const savedRules = useHealthDraftReport(projectId, open && rulesApart, IDLE_VIEW, "SAVED_EDIT_RULES");
+  const compareSaved = rulesApart ? savedRules : { view, machine };
+  const edits = useHealthDraftReport(projectId, open && editsOn, compareSaved.view, "EDITS", rulesApart ? "SAVED_EDIT_RULES" : "SAVED");
   const pr = usePrHealthReport(projectId, prId, open && !!prId, prTarget?.version);
   const [picked, setPicked] = useState<HealthVersion>("SAVED");
   const version: HealthVersion = editsOn ? picked : "SAVED";
@@ -77,7 +81,7 @@ export default function HealthReport(props: HealthReportProps) {
   const active = activeScope === "PR" ? pr.machine : activeScope === "DRAFT" ? draft.machine : activeScope === "EDITS" ? edits.machine : machine;
   const canWrite = activeScope !== "PR" && (activeScope === "DRAFT" ? draftMode : canEdit && !draftMode);
   const choice = useHealthCheckChoice(userId, checksOf(shown));
-  const versionRun = useHealthVersionRun({ projectId, version, editsAvailable: editsOn, saved: { view, machine }, edits, picked: choice.picked, request: choice.request });
+  const versionRun = useHealthVersionRun({ projectId, version, editsAvailable: editsOn, saved: { view, machine }, compareSaved, edits, picked: choice.picked, request: choice.request });
   useHealthAutoCheck({
     open,
     key: `${projectId}:${activeScope}`,
@@ -207,8 +211,8 @@ export default function HealthReport(props: HealthReportProps) {
   const scanning = versionRun.checkingSaved || shown.kind === "starting" || (shown.kind === "report" && !shown.stale && isRunning(shown.report));
   const editsFixed = useMemo(() => {
     const fixed = edits.comparison?.fixedIds;
-    return fixed && view.kind === "report" ? view.issues.filter((issue) => fixed.has(issue.id)) : [];
-  }, [edits.comparison, view]);
+    return fixed && compareSaved.view.kind === "report" ? compareSaved.view.issues.filter((issue) => fixed.has(issue.id)) : [];
+  }, [edits.comparison, compareSaved.view]);
 
   return (
     <span className="health-report">
@@ -234,10 +238,10 @@ export default function HealthReport(props: HealthReportProps) {
       <span className="sr-only" aria-live="polite">{view.kind === "idle" ? "" : label}</span>
       {open && (
         <HealthReportPanel
-          view={versionRun.checkingSaved ? view : shown}
+          view={versionRun.checkingSaved ? compareSaved.view : shown}
           now={now}
           draftMode={draftMode}
-          scope={versionRun.checkingSaved ? "SAVED" : activeScope}
+          scope={versionRun.checkingSaved ? (rulesApart ? "SAVED_EDIT_RULES" : "SAVED") : activeScope}
           onScope={setScope}
           comparison={activeScope === "PR" ? pr.comparison : activeScope === "EDITS" ? edits.comparison : draft.comparison}
           fixedIssues={activeScope === "PR" ? [] : activeScope === "EDITS" ? editsFixed : fixedIssues}

@@ -18,7 +18,8 @@ export function useHealthDraftReport(
   projectId: string | null,
   enabled: boolean,
   savedView: HealthView,
-  target: "DRAFT" | "EDITS" = "DRAFT",
+  target: "DRAFT" | "EDITS" | "SAVED_EDIT_RULES" = "DRAFT",
+  baseTarget: "SAVED" | "SAVED_EDIT_RULES" = "SAVED",
 ): HealthDraftReportState {
   const [view, setView] = useState<HealthView>({ kind: "idle" });
   const [machine] = useState(() => createHealthMachine(setView, Date.now, target));
@@ -60,17 +61,17 @@ export function useHealthDraftReport(
       return undefined;
     }
     let cancelled = false;
-    const load = (reportId: string, scope: "SAVED" | "DRAFT" | "EDITS") => {
+    const load = (reportId: string, scope: "SAVED" | "DRAFT" | "EDITS" | "SAVED_EDIT_RULES") => {
       const key = `${scope}:${reportId}`;
       if (!idsRef.current.has(key)) {
         idsRef.current.set(key, healthReportIds(projectId, reportId, scope));
       }
       return idsRef.current.get(key) as Promise<HealthIssueIds>;
     };
-    Promise.all([load(saved.reportId, "SAVED"), load(draft.reportId, target)])
+    Promise.all([load(saved.reportId, baseTarget), load(draft.reportId, target)])
       .then(([savedIds, draftIds]) => {
         if (!cancelled) {
-          setComparison(compareReports(saved, savedIds, draft, draftIds, target));
+          setComparison({ ...compareReports(saved, savedIds, draft, draftIds, target as "DRAFT" | "EDITS"), sharedRules: baseTarget === "SAVED_EDIT_RULES" });
         }
       })
       .catch(() => {
@@ -81,7 +82,7 @@ export function useHealthDraftReport(
     return () => {
       cancelled = true;
     };
-  }, [projectId, saved, draft, target]);
+  }, [projectId, saved, draft, target, baseTarget]);
 
   return { view, machine, comparison };
 }
