@@ -81,6 +81,12 @@ describe("findings list in the panel", () => {
     expect(dialog().textContent).toContain("Showing 3 of 128");
   });
 
+  it("shows the problem filter with a so-far count while the check is still running", async () => {
+    await openWith(page({ status: "RUNNING", totalIssues: 40, groups: GROUPS, issues: [] }));
+    expect(filterHeader()).not.toBeNull();
+    expect(filterHeader()!.textContent).toContain("128 so far");
+  });
+
   it("asks the server for one problem type and pages inside it with the server's cursor", async () => {
     await openWith(page({ totalIssues: 128, groups: GROUPS, nextCursor: "c2", issues: [named("m1", "MeatTopping"), named("i1", "Orphan", isolated)] }));
     get.mockResolvedValue(page({ totalIssues: 128, groups: GROUPS, nextCursor: "k1", issues: [named("i1", "Orphan", isolated)] }));

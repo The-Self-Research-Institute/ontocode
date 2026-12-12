@@ -34,7 +34,7 @@ export default function HealthProblemFilter({ rows, pressed, onCode }: HealthPro
   }, [open]);
 
   return (
-    <div role="group" aria-label="Filter by problem" className="health-problem-filter overflow-hidden rounded-md border" style={{ borderColor: "var(--border)" }}>
+    <div role="group" aria-label="Filter by problem" className="health-problem-filter shrink-0 overflow-hidden rounded-md border" style={{ borderColor: "var(--border)" }}>
       <button
         ref={header}
         type="button"

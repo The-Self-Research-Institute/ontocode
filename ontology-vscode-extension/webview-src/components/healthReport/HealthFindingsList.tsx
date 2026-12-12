@@ -54,8 +54,8 @@ export default function HealthFindingsList(props: HealthFindingsListProps) {
   const pressed = active?.code ?? null;
   const of = active ? active.count : Math.max(total, issues.length);
   const biggest = Math.max(1, ...groups.map((group) => group.count));
-  const chips: ProblemRow[] = settled && !stale && groups.length > 1
-    ? [{ code: null, name: "All problems", count: `${total}${soFar}`, share: null },
+  const chips: ProblemRow[] = !stale && groups.length > 1
+    ? [{ code: null, name: "All problems", count: settled ? `${total}${soFar}` : `${groups.reduce((sum, group) => sum + group.count, 0)} so far`, share: null },
       ...groups.map((group) => ({ code: group.code as string | null, name: issueName(group.code), count: String(group.count), share: Math.max(3, Math.round((group.count / biggest) * 100)) }))]
     : [];
   const headed = !active && groups.length > 1;

@@ -9,7 +9,7 @@ const OPTIONS: Array<[boolean, string]> = [[true, "By item"], [false, "One per f
 
 export default function HealthViewControl({ grouped, onChange }: HealthViewControlProps) {
   return (
-    <div className="flex items-center gap-2.5 self-start">
+    <div className="flex shrink-0 items-center gap-2.5 self-start">
       <span className="text-[11px] uppercase tracking-wide" style={{ color: "var(--text-tertiary)" }}>View</span>
       <div role="group" aria-label="View" className="inline-flex overflow-hidden rounded-md border" style={{ borderColor: "var(--border)" }}>
         {OPTIONS.map(([value, label], index) => (
