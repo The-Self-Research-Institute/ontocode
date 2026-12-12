@@ -241,6 +241,7 @@ import { configureNewEntityAnnotations } from "../utils/newEntityAnnotations";
 import { requestChangeAssistantTab } from "../utils/changeAssistantNav";
 import { keepPendingChildren } from "../utils/treeChildren";
 import { useCommittedChangeRefresh } from "../hooks/useCommittedChangeRefresh";
+import { useUnsavedOnHeaderWrite } from "../hooks/useUnsavedOnHeaderWrite";
 import { useViewOnlyBlockedPrompt } from "../hooks/useViewOnlyBlockedPrompt";
 import { DRAFT_COPY_MAX_MISSING, DRAFT_COPY_MAX_WAIT_MS, ROLLBACK_REFRESH_DELAY_MS } from "../utils/refreshTiming";
 import { useLastCallTimer } from "../hooks/useLastCallTimer";
@@ -8924,6 +8925,7 @@ const updateItemInState = useCallback(
       autoSyncSettleRef.current?.noteEdit();
     }
   }, [updateDraftCount, isReasonerSynced, isReasonerRunning, projectId, user]);
+  useUnsavedOnHeaderWrite(projectId, markAsUnsaved);
 
   const handleSave = useCallback(async (options?: {
     force?: boolean;
