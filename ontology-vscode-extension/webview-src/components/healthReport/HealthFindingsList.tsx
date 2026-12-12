@@ -4,7 +4,8 @@ import { groupLabel, type HealthComparison } from "../../utils/healthReportCompa
 import { issueName } from "../../utils/healthReportLabels";
 import HealthFindingRow from "./HealthFindingRow";
 import HealthShapeItemCard from "./HealthShapeItemCard";
-import { chipStyle } from "./HealthReportHeader";
+import HealthProblemFilter, { type ProblemRow } from "./HealthProblemFilter";
+import HealthViewControl from "./HealthViewControl";
 
 interface HealthFindingsListProps {
   issues: HealthIssue[];
@@ -52,9 +53,10 @@ export default function HealthFindingsList(props: HealthFindingsListProps) {
   const active = code ? groups.find((group) => group.code === code) ?? null : null;
   const pressed = active?.code ?? null;
   const of = active ? active.count : Math.max(total, issues.length);
-  const chips = settled && !stale && groups.length > 1
-    ? [{ code: null as string | null, label: `All ${total}${soFar}` },
-      ...groups.map((group) => ({ code: group.code as string | null, label: `${issueName(group.code)} ${group.count}` }))]
+  const biggest = Math.max(1, ...groups.map((group) => group.count));
+  const chips: ProblemRow[] = settled && !stale && groups.length > 1
+    ? [{ code: null, name: "All problems", count: `${total}${soFar}`, share: null },
+      ...groups.map((group) => ({ code: group.code as string | null, name: issueName(group.code), count: String(group.count), share: Math.max(3, Math.round((group.count / biggest) * 100)) }))]
     : [];
   const headed = !active && groups.length > 1;
   const canGroup = toUnits(issues).some((unit) => unit.issues.length > 1);
@@ -65,33 +67,8 @@ export default function HealthFindingsList(props: HealthFindingsListProps) {
 
   return (
     <>
-      {chips.length > 0 && (
-        <div role="group" aria-label="Filter by problem" className="flex flex-wrap gap-1.5">
-          {chips.map((chip) => (
-            <button
-              key={chip.code ?? "ALL"}
-              type="button"
-              aria-pressed={pressed === chip.code}
-              onClick={() => onCode(chip.code)}
-              className="rounded-full border px-2.5 py-1.5 text-[13px] font-semibold min-h-[44px] sm:min-h-0"
-              style={chipStyle(pressed === chip.code)}
-            >
-              {chip.label}
-            </button>
-          ))}
-        </div>
-      )}
-      {canGroup && (
-        <button
-          type="button"
-          aria-pressed={grouped}
-          onClick={() => setGrouped((value) => !value)}
-          className="shrink-0 self-start rounded-full border px-3 py-1 text-[13px] min-h-[44px] sm:min-h-0"
-          style={chipStyle(grouped)}
-        >
-          {grouped ? "Grouped by item" : "One card per finding"}
-        </button>
-      )}
+      {chips.length > 0 && <HealthProblemFilter rows={chips} pressed={pressed} onCode={onCode} />}
+      {canGroup && <HealthViewControl grouped={grouped} onChange={setGrouped} />}
       <ul className="health-findings m-0 p-0 list-none grid gap-2" aria-label="Findings">
         {(grouped ? toUnits(issues) : issues.map((one, at) => ({ issues: [one], start: at }))).map((unit) => {
           const issue = unit.issues[0];

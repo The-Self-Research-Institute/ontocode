@@ -19,7 +19,13 @@ let root: Root;
 let host: HTMLDivElement;
 const wait = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 const dialog = () => document.querySelector<HTMLElement>("#health-report-panel")!;
-const chips = () => Array.from(dialog().querySelectorAll("[aria-label='Filter by problem'] button"));
+const filterHeader = () => dialog().querySelector<HTMLButtonElement>("[aria-label='Filter by problem'] > button[aria-expanded]");
+const openFilter = async () => {
+  if (filterHeader()?.getAttribute("aria-expanded") !== "true") {
+    await act(async () => filterHeader()!.click());
+  }
+};
+const chips = () => Array.from(dialog().querySelectorAll("[aria-label='Filter by problem'] > div button"));
 const chip = (text: string) => chips().find((b) => b.textContent === text) as HTMLButtonElement;
 const headings = () => Array.from(dialog().querySelectorAll("[aria-label='Findings'] > li[role='presentation']")).map((li) => li.textContent);
 const rowNames = () => Array.from(dialog().querySelectorAll("[aria-label='Findings'] > li:not([role='presentation'])")).map((li) => li.textContent);
@@ -63,8 +69,12 @@ describe("findings list in the panel", () => {
       issues: [named("m1", "zebra"), named("m2", "Apple"), named("i1", "Orphan", isolated)],
     }));
     expect(get).toHaveBeenCalledWith("/api/ontology/p1/health-report/latest");
-    expect(chips().map((b) => b.textContent)).toEqual(["All 128", "Missing label 98", "Isolated class 30"]);
-    expect(chip("All 128").getAttribute("aria-pressed")).toBe("true");
+    expect(filterHeader()!.textContent).toContain("All problems");
+    expect(filterHeader()!.textContent).toContain("128");
+    expect(filterHeader()!.getAttribute("aria-expanded")).toBe("false");
+    await openFilter();
+    expect(chips().map((b) => b.textContent)).toEqual(["All problems128", "Missing label98", "Isolated class30"]);
+    expect(chip("All problems128").getAttribute("aria-pressed")).toBe("true");
     expect(headings()).toEqual(["Missing label · 98", "Isolated class · 30"]);
     expect(rowNames()[0]).toContain("zebra");
     expect(rowNames()[1]).toContain("Apple");
@@ -74,10 +84,15 @@ describe("findings list in the panel", () => {
   it("asks the server for one problem type and pages inside it with the server's cursor", async () => {
     await openWith(page({ totalIssues: 128, groups: GROUPS, nextCursor: "c2", issues: [named("m1", "MeatTopping"), named("i1", "Orphan", isolated)] }));
     get.mockResolvedValue(page({ totalIssues: 128, groups: GROUPS, nextCursor: "k1", issues: [named("i1", "Orphan", isolated)] }));
-    await act(async () => chip("Isolated class 30").click());
+    await openFilter();
+    await act(async () => chip("Isolated class30").click());
     await wait();
     expect(get).toHaveBeenLastCalledWith("/api/ontology/p1/health-report/r1", { limit: "50", code: "ISOLATED_CLASS" });
-    expect(chip("Isolated class 30").getAttribute("aria-pressed")).toBe("true");
+    expect(filterHeader()!.textContent).toContain("Isolated class");
+    expect(filterHeader()!.getAttribute("aria-expanded")).toBe("false");
+    await openFilter();
+    expect(chip("Isolated class30").getAttribute("aria-pressed")).toBe("true");
+    await act(async () => filterHeader()!.click());
     expect(headings()).toEqual([]);
     expect(dialog().textContent).not.toContain("MeatTopping");
     expect(dialog().textContent).toContain("Showing 1 of 30");
@@ -91,7 +106,8 @@ describe("findings list in the panel", () => {
     expect(moreButton()).toBeUndefined();
 
     get.mockResolvedValue(page({ totalIssues: 128, groups: GROUPS, nextCursor: "c2", issues: [named("m1", "MeatTopping")] }));
-    await act(async () => chip("All 128").click());
+    await openFilter();
+    await act(async () => chip("All problems128").click());
     await wait();
     expect(get).toHaveBeenLastCalledWith("/api/ontology/p1/health-report/r1", { limit: "50" });
     expect(dialog().textContent).toContain("MeatTopping");
@@ -99,7 +115,7 @@ describe("findings list in the panel", () => {
 
   it("shows no chips for a single problem type and no Show more without a cursor", async () => {
     await openWith(page({ totalIssues: 2, groups: [{ code: "MISSING_LABEL", severity: "WARNING", count: 2 }], issues: [named("m1", "A"), named("m2", "B")] }));
-    expect(chips()).toEqual([]);
+    expect(filterHeader()).toBeNull();
     expect(headings()).toEqual([]);
     expect(dialog().textContent).toContain("Showing 2 of 2");
     expect(moreButton()).toBeUndefined();
