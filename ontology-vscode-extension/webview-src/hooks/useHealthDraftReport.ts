@@ -14,9 +14,15 @@ export interface HealthDraftReportState {
 const terminalReport = (view: HealthView) =>
   view.kind === "report" && !view.stale && !isRunning(view.report) ? view.report : null;
 
-export function useHealthDraftReport(projectId: string | null, enabled: boolean, savedView: HealthView): HealthDraftReportState {
+export function useHealthDraftReport(
+  projectId: string | null,
+  enabled: boolean,
+  savedView: HealthView,
+  target: "DRAFT" | "EDITS" | "SAVED_EDIT_RULES" = "DRAFT",
+  baseTarget: "SAVED" | "SAVED_EDIT_RULES" = "SAVED",
+): HealthDraftReportState {
   const [view, setView] = useState<HealthView>({ kind: "idle" });
-  const [machine] = useState(() => createHealthMachine(setView, Date.now, "DRAFT"));
+  const [machine] = useState(() => createHealthMachine(setView, Date.now, target));
   const [comparison, setComparison] = useState<HealthComparison | null>(null);
   const lookedUpRef = useRef<string | null>(null);
   const idsRef = useRef(new Map<string, Promise<HealthIssueIds>>());
@@ -55,17 +61,17 @@ export function useHealthDraftReport(projectId: string | null, enabled: boolean,
       return undefined;
     }
     let cancelled = false;
-    const load = (reportId: string, scope: "SAVED" | "DRAFT") => {
+    const load = (reportId: string, scope: "SAVED" | "DRAFT" | "EDITS" | "SAVED_EDIT_RULES") => {
       const key = `${scope}:${reportId}`;
       if (!idsRef.current.has(key)) {
         idsRef.current.set(key, healthReportIds(projectId, reportId, scope));
       }
       return idsRef.current.get(key) as Promise<HealthIssueIds>;
     };
-    Promise.all([load(saved.reportId, "SAVED"), load(draft.reportId, "DRAFT")])
+    Promise.all([load(saved.reportId, baseTarget), load(draft.reportId, target)])
       .then(([savedIds, draftIds]) => {
         if (!cancelled) {
-          setComparison(compareReports(saved, savedIds, draft, draftIds));
+          setComparison({ ...compareReports(saved, savedIds, draft, draftIds, target as "DRAFT" | "EDITS"), sharedRules: baseTarget === "SAVED_EDIT_RULES" });
         }
       })
       .catch(() => {
@@ -76,7 +82,7 @@ export function useHealthDraftReport(projectId: string | null, enabled: boolean,
     return () => {
       cancelled = true;
     };
-  }, [projectId, saved, draft]);
+  }, [projectId, saved, draft, target, baseTarget]);
 
   return { view, machine, comparison };
 }

@@ -3,7 +3,7 @@ import { VERIFY_GAP_MS } from "./healthReportReads";
 
 export const HEALTH_LIMITS = { startRetries: 5, polls: 400, verifyGapMs: VERIFY_GAP_MS, defaultRetrySeconds: 5 };
 
-export const RETRYABLE: HealthErrorKind[] = ["IMPORT_NOT_READY", "SAVED_GRAPH_NOT_READY", "DRAFT_NOT_READY", "BUSY"];
+export const RETRYABLE: HealthErrorKind[] = ["IMPORT_NOT_READY", "SAVED_GRAPH_NOT_READY", "DRAFT_NOT_READY", "EDITS_NOT_READY", "BUSY"];
 
 export const clampSeconds = (seconds?: number | null): number =>
   Math.min(30, Math.max(2, seconds ?? HEALTH_LIMITS.defaultRetrySeconds));

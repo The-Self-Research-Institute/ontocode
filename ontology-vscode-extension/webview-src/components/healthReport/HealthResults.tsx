@@ -1,6 +1,6 @@
 import React from "react";
 import type { HealthIssue, HealthNavigationTarget, HealthScope } from "../../services/healthReportTypes";
-import { comparisonSummary, GROUP_LABELS, PR_GROUP_LABELS, type HealthComparison } from "../../utils/healthReportCompare";
+import { comparedVersions, comparisonSummary, EDITS_GROUP_LABELS, GROUP_LABELS, PR_GROUP_LABELS, type HealthComparison } from "../../utils/healthReportCompare";
 import { isRunning, totalFound, type HealthView } from "../../utils/healthReportState";
 import HealthFindingRow from "./HealthFindingRow";
 import HealthFindingsList from "./HealthFindingsList";
@@ -24,7 +24,7 @@ interface HealthResultsProps {
 
 export default function HealthResults(props: HealthResultsProps) {
   const { view, now, scope, draftMode, compared, fixedIssues, shapes, checksLink, onShowMore, onCode, onOpenTarget, onAddLabel } = props;
-  const fixedLabel = scope === "PR" ? PR_GROUP_LABELS.FIXED : GROUP_LABELS.FIXED;
+  const fixedLabel = scope === "PR" ? PR_GROUP_LABELS.FIXED : scope === "EDITS" ? EDITS_GROUP_LABELS.FIXED : GROUP_LABELS.FIXED;
   const report = view.kind === "report" ? view : null;
   const page = report?.report ?? null;
   const terminal = !!page && !isRunning(page);
@@ -39,9 +39,19 @@ export default function HealthResults(props: HealthResultsProps) {
             : "You are editing a private draft. This report checks the saved version; your draft edits appear here after they are published."}
         </div>
       )}
+      {scope === "EDITS" && (
+        <div className="rounded-lg px-3 py-2 text-[13px]" style={{ background: "var(--hr-info-bg)" }}>
+          This report checks a snapshot of your unsaved edits. Your saved file is unchanged until you save. Imports are checked as last saved.
+        </div>
+      )}
       {compared && (
-        <div role="status" className="text-[13px] font-medium" style={{ color: "var(--text-secondary)" }}>
-          {comparisonSummary(compared)}
+        <div role="status" className="flex flex-col gap-0.5">
+          {comparedVersions(compared.kind, compared.sharedRules) && (
+            <div className="text-xs" style={{ color: "var(--text-tertiary)" }}>{comparedVersions(compared.kind, compared.sharedRules)}</div>
+          )}
+          <div className="text-[13px] font-medium" style={{ color: "var(--text-secondary)" }}>
+            {comparisonSummary(compared)}
+          </div>
         </div>
       )}
       <HealthStatusMessage view={view} now={now} scope={scope} checksLink={checksLink} />

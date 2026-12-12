@@ -89,7 +89,7 @@ final class HealthRunResults {
         return carried.issues().stream().filter(issue -> kept.contains(checkOf(issue))).toList();
     }
 
-    private static String checkOf(Issue issue) {
+    static String checkOf(Issue issue) {
         return switch (issue.code()) {
             case "BROKEN_IMPORT", HealthGraphScan.IMPORT_NOT_CHECKED -> "IMPORT_RESOLUTION";
             case "SHACL_RESULT" -> HealthShaclTrial.CODE;

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { subscribeHealthProgress } from "../services/healthReportTopic";
 import { subscribeCommittedChange } from "../utils/committedChange";
+import { isDesktop } from "../utils/desktop";
 import { subscribeHealthImportCompleted, takeHealthImportCompleted } from "../utils/healthImportMarker";
 import { createHealthMachine, type HealthMachine } from "../utils/healthReportMachine";
 import type { HealthView } from "../utils/healthReportState";
@@ -55,7 +56,7 @@ export function useHealthReport(projectId: string | null, ready: boolean): Healt
       machine.start(false);
     });
     const offCommitted = subscribeCommittedChange((change) => {
-      if (change.projectId === projectId && !change.draft) {
+      if (change.projectId === projectId && !change.draft && !isDesktop()) {
         machine.markStale();
       }
     });

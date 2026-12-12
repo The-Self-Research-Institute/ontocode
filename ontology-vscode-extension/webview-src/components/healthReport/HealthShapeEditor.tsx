@@ -120,6 +120,7 @@ export default function HealthShapeEditor({ projectId, draft, editable, state, o
           {(text ?? "").length.toLocaleString()} of {SHAPES_MAX_CHARS.toLocaleString()} characters
           {tooLong ? ". Shorten the rules before saving." : ""}
         </div>
+        {desktop && <div className="text-xs" style={{ color: "var(--text-tertiary)" }}>Text you type here is not part of any check until you press Save shape rules.</div>}
         {error && <p className="m-0" role="alert" style={{ color: "var(--hr-err-text)" }}>{error.kind === "INVALID" && error.detail ? error.detail : SHAPE_MESSAGES[error.kind]}</p>}
         <div className="flex flex-wrap gap-2">
           <button type="button" className={buttonClass} style={primaryStyle} disabled={saving || tooLong || !(text ?? "").trim()} onClick={() => void submit()}>
@@ -165,7 +166,7 @@ export default function HealthShapeEditor({ projectId, draft, editable, state, o
       <div className="flex flex-col gap-3">
         {saved && (
           <div role="status" className="flex flex-wrap items-center gap-2" style={{ color: "var(--hr-ok-text)" }}>
-            <span>{desktop ? "Shape rules saved in your working copy. Save the ontology, then check again." : "Shape rules saved. Check again to see the results."}</span>
+            <span>{desktop ? "Shape rules saved in your working copy. Pick Current edits below to see their effect. Your saved file keeps the old rules until you save the ontology." : "Shape rules saved. Check again to see the results."}</span>
             {!desktop && <button type="button" className={buttonClass} style={buttonStyle} onClick={onCheck}>Check again</button>}
           </div>
         )}

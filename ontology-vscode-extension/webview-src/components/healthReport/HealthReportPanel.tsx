@@ -30,6 +30,8 @@ interface HealthReportPanelProps {
   top?: number;
   resize?: HealthPanelResize;
   shapes?: React.ReactNode;
+  versionPicker?: React.ReactNode;
+  checkLabel?: string;
 }
 
 
@@ -163,7 +165,9 @@ export default function HealthReportPanel(props: HealthReportPanelProps) {
             onShowMore={onShowMore} onCode={onCode} onOpenTarget={openTarget} onAddLabel={onAddLabel} />
         )}
       </div>
-      <HealthActionBar view={view} canCheck={canCheck} checksScreen={checksScreen} onCheck={onCheck} onStop={onStop} onDone={backToResults} />
+      {!checksScreen && props.versionPicker}
+      <HealthActionBar view={view} canCheck={canCheck} checksScreen={checksScreen} onCheck={onCheck} onStop={onStop} onDone={backToResults}
+        checkLabel={props.checkLabel} />
     </div>,
     document.body,
   );
