@@ -24,14 +24,28 @@ describe("version picker", () => {
     const radios = [...mounted.container.querySelectorAll<HTMLInputElement>("input[type=radio]")];
     expect(radios.map((radio) => radio.value)).toEqual(["SAVED", "EDITS", "BOTH"]);
     expect(radios.map((radio) => radio.checked)).toEqual([false, true, false]);
-    expect(mounted.container.textContent).toContain("Last saved file");
-    expect(mounted.container.textContent).toContain("Compare both versions");
+    expect(radios.map((radio) => radio.getAttribute("aria-label"))).toEqual(["Last saved file", "Current edits", "Compare both versions"]);
+    expect(mounted.container.textContent).toContain("Saved file");
+    expect(mounted.container.textContent).toContain("Compare");
     expect(mounted.container.textContent).toContain("Your file stays as it is.");
     expect(mounted.container.textContent).toContain("Nothing runs until you press the button.");
     expect(VERSION_ACTION).toEqual({ SAVED: "Check saved file", EDITS: "Check current edits", BOTH: "Compare both versions" });
 
     act(() => radios[2].click());
     expect(onChange).toHaveBeenCalledWith("BOTH");
+    mounted.unmount();
+  });
+
+  it("says which rules each choice uses only when the rules changed", () => {
+    const mounted = mount();
+    mounted.render(<HealthVersionPicker version="BOTH" disabled={false} onChange={() => undefined} rulesChanged />);
+    expect(mounted.container.textContent).toContain("Your current rules on both versions.");
+
+    mounted.render(<HealthVersionPicker version="EDITS" disabled={false} onChange={() => undefined} rulesChanged />);
+    expect(mounted.container.textContent).toContain("Your new rules, not saved yet.");
+
+    mounted.render(<HealthVersionPicker version="EDITS" disabled={false} onChange={() => undefined} />);
+    expect(mounted.container.textContent).not.toContain("Your new rules, not saved yet");
     mounted.unmount();
   });
 
