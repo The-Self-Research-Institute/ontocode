@@ -242,6 +242,9 @@ import { configureNewEntityAnnotations } from "../utils/newEntityAnnotations";
 import { requestChangeAssistantTab } from "../utils/changeAssistantNav";
 import { keepPendingChildren } from "../utils/treeChildren";
 import { useCommittedChangeRefresh } from "../hooks/useCommittedChangeRefresh";
+import { useUnsavedOnHeaderWrite } from "../hooks/useUnsavedOnHeaderWrite";
+import { useUnsavedFromWorkingCopy } from "../hooks/useUnsavedFromWorkingCopy";
+import { hasUnsavedWork } from "../utils/hasUnsavedWork";
 import { useViewOnlyBlockedPrompt } from "../hooks/useViewOnlyBlockedPrompt";
 import { DRAFT_COPY_MAX_MISSING, DRAFT_COPY_MAX_WAIT_MS, ROLLBACK_REFRESH_DELAY_MS } from "../utils/refreshTiming";
 import { useLastCallTimer } from "../hooks/useLastCallTimer";
@@ -8858,7 +8861,7 @@ const updateItemInState = useCallback(
       const stats = await draftTrackingService.getDraftStats(projectId, effectiveUserId);
       console.log("[Dashboard] Draft stats received:", stats);
       setDraftCount(stats.unappliedDrafts);
-      setHasUnsavedChanges(stats.unappliedDrafts > 0);
+      setHasUnsavedChanges(await hasUnsavedWork(projectId, stats.unappliedDrafts));
     } catch (error) {
       console.error("[Dashboard] Failed to update draft count:", error);
     }
@@ -8938,6 +8941,8 @@ const updateItemInState = useCallback(
       autoSyncSettleRef.current?.noteEdit();
     }
   }, [updateDraftCount, isReasonerSynced, isReasonerRunning, projectId, user]);
+  useUnsavedOnHeaderWrite(projectId, markAsUnsaved);
+  useUnsavedFromWorkingCopy(projectId, setHasUnsavedChanges);
 
   const handleSave = useCallback(async (options?: {
     force?: boolean;
@@ -8959,6 +8964,7 @@ const updateItemInState = useCallback(
         setDraftCount(0);
         if (d?.saved) {
           void fetchCodeViewContent(codeViewFormat, false, true);
+          window.dispatchEvent(new CustomEvent("ontologyChangesSaved", { detail: { projectId } }));
         }
         notificationService.success(
           "Saved",

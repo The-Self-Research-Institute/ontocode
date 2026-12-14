@@ -35,7 +35,9 @@ describe("the notice about shape rules that are not saved", () => {
     const mounted = mount();
     mounted.render(<HealthRulesNotice rules={rules("DIFFER", "a", "b")} webDraft={false} />);
 
-    expect(text()).toContain("Your shape rules changed and are not saved to the file");
+    expect(text()).toContain("Shape rules changed, not saved to the file");
+    expect(document.body.querySelector("[role=note]")?.children.length).toBe(2);
+    click(button("See what changed"));
     expect(text()).toContain("The saved file keeps the old rules until you use File > Save.");
     mounted.unmount();
   });
@@ -44,7 +46,8 @@ describe("the notice about shape rules that are not saved", () => {
     const mounted = mount();
     mounted.render(<HealthRulesNotice rules={rules("DIFFER", "a", "b")} webDraft />);
 
-    expect(text()).toContain("Your shape rules changed in this draft and are not published");
+    expect(text()).toContain("Shape rules changed in this draft, not published");
+    click(button("See what changed"));
     expect(text()).toContain("The published version keeps the old rules until you publish your draft.");
     mounted.unmount();
   });
