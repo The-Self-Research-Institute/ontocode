@@ -94,6 +94,9 @@ public class DesktopFusekiSyncScheduler {
             if (Boolean.TRUE.equals(result.get("synced"))) {
                 retryCounts.remove(projectId);
                 log.info("[FusekiBg] Silent sync completed for {}", projectId);
+                if (projectImportService.isFusekiSyncPending(projectId)) {
+                    scheduleAfterMutation(projectId);
+                }
                 return;
             }
             String error = result.get("error") != null ? result.get("error").toString() : "unknown";

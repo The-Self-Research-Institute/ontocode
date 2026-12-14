@@ -19,7 +19,7 @@ public class HealthShapeSummaryService {
 
     private final boolean enabled;
 
-    public HealthShapeSummaryService(@Value("${ontocode.health.shacl-trial:false}") boolean enabled) {
+    public HealthShapeSummaryService(@Value("${ontocode.health.shacl-trial:true}") boolean enabled) {
         this.enabled = enabled;
     }
 

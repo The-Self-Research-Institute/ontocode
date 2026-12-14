@@ -27,7 +27,10 @@ export const targetParams = (target: HealthTarget): Record<string, string> | und
   if (target === "SAVED") {
     return undefined;
   }
-  return target === "DRAFT" ? { scope: "DRAFT" } : { scope: "PR", prId: target.prId };
+  if (typeof target === "string") {
+    return { scope: target };
+  }
+  return { scope: "PR", prId: target.prId };
 };
 
 const scoped = (url: string, target: HealthTarget) => {
@@ -71,8 +74,19 @@ export async function readHealthReport(
   return unwrap(await apiClient.get(`${base(projectId)}/${encodeURIComponent(reportId)}`, params));
 }
 
+export interface HealthWorkingCopy {
+  unsavedEdits: boolean;
+  editsRevision: string | null;
+}
+
+export async function healthWorkingCopy(projectId: string): Promise<HealthWorkingCopy> {
+  const raw: any = await apiClient.get(`${base(projectId)}/working-copy`);
+  const body = raw && typeof raw.unsavedEdits === "boolean" ? raw : raw?.data;
+  return { unsavedEdits: body?.unsavedEdits === true, editsRevision: typeof body?.editsRevision === "string" ? body.editsRevision : null };
+}
+
 export interface HealthIssueIds {
-  ids: Array<{ id: string; severity: HealthSeverity }>;
+  ids: Array<{ id: string; severity: HealthSeverity; code?: string }>;
   complete: boolean;
 }
 
@@ -128,6 +142,10 @@ const CODE_KINDS: Record<string, HealthError["kind"]> = {
   IMPORT_NOT_READY: "IMPORT_NOT_READY",
   SAVED_GRAPH_NOT_READY: "SAVED_GRAPH_NOT_READY",
   DRAFT_NOT_READY: "DRAFT_NOT_READY",
+  EDITS_NOT_READY: "EDITS_NOT_READY",
+  NO_UNSAVED_EDITS: "SNAPSHOT_UNAVAILABLE",
+  EDIT_RULES_UNKNOWN: "SNAPSHOT_UNAVAILABLE",
+  EDITS_NOT_AVAILABLE: "SNAPSHOT_UNAVAILABLE",
   PR_SNAPSHOT_UNAVAILABLE: "SNAPSHOT_UNAVAILABLE",
   HEALTH_REPORT_BUSY: "BUSY",
   STALE_REPORT: "STALE",

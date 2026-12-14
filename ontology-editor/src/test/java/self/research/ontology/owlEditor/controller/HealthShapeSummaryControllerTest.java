@@ -3,16 +3,19 @@ package self.research.ontology.owlEditor.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import self.research.ontology.owlEditor.config.EditorApiAuthInterceptor;
+import self.research.ontology.owlEditor.service.DesktopSavedShapes;
 import self.research.ontology.owlEditor.service.HealthShapeSummaryService;
 import self.research.ontology.owlEditor.service.ProjectAccessService;
 import self.research.ontology.owlEditor.service.ProjectAuthorization;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -28,8 +31,15 @@ class HealthShapeSummaryControllerTest {
     private final ObjectMapper json = new ObjectMapper();
 
     private MockMvc mvc(boolean trialOn) {
+        return mvc(trialOn, null);
+    }
+
+    @SuppressWarnings("unchecked")
+    private MockMvc mvc(boolean trialOn, DesktopSavedShapes desktop) {
+        ObjectProvider<DesktopSavedShapes> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(desktop);
         return MockMvcBuilders.standaloneSetup(new HealthShapeSummaryController(
-                new HealthShapeSummaryService(trialOn), new ProjectAuthorization(access, false), json)).build();
+                new HealthShapeSummaryService(trialOn), new ProjectAuthorization(access, false), json, provider)).build();
     }
 
     @BeforeEach
@@ -88,5 +98,43 @@ class HealthShapeSummaryControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("FAILED"))
                 .andExpect(jsonPath("$.reason").value("SHAPES_LIMIT"));
+    }
+
+    private static final String SAVED_URL = "/api/ontology/sample/health-shapes/saved";
+
+    @Test
+    void savedRulesAreRefusedForAnonymousAndOutsiderRequests() throws Exception {
+        var desktop = mock(DesktopSavedShapes.class);
+        mvc(true, desktop).perform(get(SAVED_URL)).andExpect(status().isUnauthorized());
+        mvc(true, desktop).perform(get(SAVED_URL).requestAttr(VERIFIED, "outsider")).andExpect(status().isForbidden());
+        org.mockito.Mockito.verifyNoInteractions(desktop);
+    }
+
+    @Test
+    void savedRulesDoNotExistOnTheWeb() throws Exception {
+        mvc(true, null).perform(get(SAVED_URL).requestAttr(VERIFIED, "reader")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aReaderOnDesktopGetsTheRulesStoredInTheSavedFileWithoutCaching() throws Exception {
+        var desktop = mock(DesktopSavedShapes.class);
+        when(desktop.read("sample")).thenReturn(new DesktopSavedShapes.Rules(true, "saved rules"));
+
+        mvc(true, desktop).perform(get(SAVED_URL).requestAttr(VERIFIED, "reader"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.known").value(true))
+                .andExpect(jsonPath("$.text").value("saved rules"));
+    }
+
+    @Test
+    void whenTheSavedFileCannotBeReadTheAnswerSaysUnknownInsteadOfGuessing() throws Exception {
+        var desktop = mock(DesktopSavedShapes.class);
+        when(desktop.read("sample")).thenReturn(new DesktopSavedShapes.Rules(false, null));
+
+        mvc(true, desktop).perform(get(SAVED_URL).requestAttr(VERIFIED, "reader"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.known").value(false))
+                .andExpect(jsonPath("$.text").doesNotExist());
     }
 }

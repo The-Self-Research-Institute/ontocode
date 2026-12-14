@@ -959,17 +959,20 @@ public class ProjectController {
                 if (writeBlock.isPresent()) return writeBlock.get();
             }
 
-            // Delete from GraphDB first (best-effort) for each file in the project
+            List<String> graphFileIds = projectForCheck.map(p -> p.getFiles().stream()
+                    .filter(f -> !"DELETED".equals(f.getStatus()))
+                    .map(Project.FileMetadataInfo::getFileId)
+                    .filter(id -> id != null && !id.isEmpty())
+                    .toList()).orElse(List.of());
+
+            projectService.deleteProject(projectId, user.getId());
+
             try {
                 Optional<Project> projectOpt = projectForCheck;
                 if (projectOpt.isPresent()) {
-                    Project project = projectOpt.get();
                     String editorServiceUrl = System.getenv().getOrDefault("ONTOLOGY_EDITOR_URL", "http://localhost:8083");
 
-                    for (Project.FileMetadataInfo fileInfo : project.getFiles()) {
-                        if ("DELETED".equals(fileInfo.getStatus())) continue;
-                        String fileId = fileInfo.getFileId();
-                        if (fileId == null || fileId.isEmpty()) continue;
+                    for (String fileId : graphFileIds) {
 
                         String graphDbProjectId = projectId + "/" + fileId;
                         try {
@@ -998,8 +1001,6 @@ public class ProjectController {
 
             // Capture workspace ID before deletion for broadcast
             String workspaceIdForBroadcast = projectForCheck.map(p -> p.getWorkspaceId()).orElse(null);
-
-            projectService.deleteProject(projectId, user.getId());
 
             // Notify all workspace members via WebSocket (best-effort)
             if (workspaceIdForBroadcast != null) {
@@ -1291,9 +1292,10 @@ public class ProjectController {
         }
     }
 
-    private Optional<FileMetadata> findReplaceTarget(String replaceFileId) {
-        Optional<FileMetadata> byFileId = fileMetadataRepository.findByFileId(replaceFileId);
-        return byFileId.isPresent() ? byFileId : fileMetadataRepository.findById(replaceFileId);
+    private Optional<FileMetadata> findProjectFile(String projectId, String replaceFileId) {
+        return fileMetadataRepository.findByFileId(replaceFileId)
+                .or(() -> fileMetadataRepository.findById(replaceFileId))
+                .filter(meta -> projectId.equals(meta.getProjectId()));
     }
 
     private static String escapeJson(String value) {
@@ -1523,7 +1525,7 @@ public class ProjectController {
 
             // If replacing, subtract old file size
             if (replaceFileId != null && !replaceFileId.isEmpty()) {
-                Optional<FileMetadata> oldFile = findReplaceTarget(replaceFileId);
+                Optional<FileMetadata> oldFile = findProjectFile(projectId, replaceFileId);
                 if (oldFile.isPresent() && oldFile.get().getFileSize() != null) {
                     currentStorageBytes -= oldFile.get().getFileSize();
                 }
@@ -1586,7 +1588,7 @@ public class ProjectController {
             projectService.addFileMetadata(projectId, user.getId(), projectFileInfo);
 
             if (replaceFileId != null && !replaceFileId.isEmpty()) {
-                Optional<FileMetadata> oldFileMeta = findReplaceTarget(replaceFileId);
+                Optional<FileMetadata> oldFileMeta = findProjectFile(projectId, replaceFileId);
                 try {
                     projectService.removeFile(projectId, user.getId(), replaceFileId);
                     oldFileMeta.ifPresent(old -> fileMetadataRepository.deleteById(old.getId()));
@@ -1653,8 +1655,8 @@ public class ProjectController {
                 if (writeBlock.isPresent()) return writeBlock.get();
             }
 
-            // DELETE FROM GRAPHDB FIRST (hierarchical project ID: parentProject/fileId)
-            // This removes all RDF triples for this file from the GraphDB named graph
+            projectService.removeFile(projectId, user.getId(), fileId);
+
             String graphDbProjectId = projectId + "/" + fileId;
             try {
                 String editorServiceUrl = System.getenv().getOrDefault("ONTOLOGY_EDITOR_URL", "http://localhost:8081");
@@ -1670,7 +1672,7 @@ public class ProjectController {
             }
             
             // THEN DELETE FROM THE DATABASE (soft delete file metadata)
-            Optional<FileMetadata> fileMetaOpt = fileMetadataRepository.findByFileId(fileId);
+            Optional<FileMetadata> fileMetaOpt = findProjectFile(projectId, fileId);
             if (fileMetaOpt.isPresent()) {
                 FileMetadata fileMeta = fileMetaOpt.get();
                 fileMeta.setIsDeleted(true);
@@ -1690,9 +1692,6 @@ public class ProjectController {
                 }
             }
             
-            // Soft delete file in project
-            Project project = projectService.removeFile(projectId, user.getId(), fileId);
-
             return ResponseEntity.ok(Map.of(
                 "message", "File deleted successfully from both GraphDB and the database"
             ));
@@ -1781,8 +1780,9 @@ public ResponseEntity<?> renameFile(
                 if (writeBlock.isPresent()) return writeBlock.get();
             }
 
-            // Restore file metadata
-            Optional<FileMetadata> fileMetaOpt = fileMetadataRepository.findByFileId(fileId);
+            projectService.restoreFile(projectId, user.getId(), fileId);
+
+            Optional<FileMetadata> fileMetaOpt = findProjectFile(projectId, fileId);
             if (fileMetaOpt.isPresent()) {
                 FileMetadata fileMeta = fileMetaOpt.get();
                 if (!Boolean.TRUE.equals(fileMeta.getIsDeleted())) {
@@ -1795,9 +1795,6 @@ public ResponseEntity<?> renameFile(
                 fileMetadataRepository.save(fileMeta);
             }
             
-            // Restore file in project
-            Project project = projectService.restoreFile(projectId, user.getId(), fileId);
-
             return ResponseEntity.ok(Map.of(
                 "message", "File restored successfully",
                 "fileId", fileId

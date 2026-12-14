@@ -91,7 +91,8 @@ public final class RestRuleStage implements RuleStage {
             StringDocumentTarget target = new StringDocumentTarget();
             copyManager.saveOntology(forEngine, new FunctionalSyntaxDocumentFormat(), target);
             String text = target.toString();
-            String key = digest(text);
+            boolean fullPrecision = FullPrecisionRequest.requested();
+            String key = digest(text) + (fullPrecision ? ":full" : "");
             synchronized (cache) {
                 Set<OWLAxiom> hit = cache.get(key);
                 if (hit != null) {
@@ -102,6 +103,7 @@ public final class RestRuleStage implements RuleStage {
                     .timeout(timeout)
                     .header("Content-Type", "text/plain; charset=UTF-8")
                     .header(TOKEN_HEADER, internalToken)
+                    .header(FullPrecisionRequest.HEADER, Boolean.toString(fullPrecision))
                     .POST(HttpRequest.BodyPublishers.ofString(text, StandardCharsets.UTF_8))
                     .build();
             HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));

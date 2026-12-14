@@ -1883,11 +1883,15 @@ public class ReasonerController {
             OWLOntology ontology = isDraft ? loadDraftOntology(projectId, draftUserId) : loadOntology(projectId);
             DisabledRules.strip(ontology);
             RuleExecutionResult result;
+            self.research.ontology.common.FullPrecisionRequest.set(self.research.ontology.common.FullPrecisionRequest.isOn(
+                    request.getParameter(self.research.ontology.common.FullPrecisionRequest.PARAMETER)));
             try (self.research.ontology.owlEditor.service.HeavyWorkAdmission.Hold hold =
                          heavyWork.admitRuleExecute(resolvedUserId, ontology.getAxiomCount())) {
                 result = new RuleExecution(ruleStage,
                         input -> new org.semanticweb.HermiT.ReasonerFactory().createReasoner(input), "HermiT 1.4.5.519")
                         .runForDisplay(ontology, projectId + ":" + ontology.getAxiomCount(), RuleExecutionLimits.defaults());
+            } finally {
+                self.research.ontology.common.FullPrecisionRequest.clear();
             }
 
             Set<OWLAxiom> asserted = RuleExecutionPresenter.assertionsOf(ontology);

@@ -1,0 +1,2601 @@
+<?xml version="1.0"?>
+<rdf:RDF xmlns="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#"
+     xml:base="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial"
+     xmlns:owl="http://www.w3.org/2002/07/owl#"
+     xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+     xmlns:xml="http://www.w3.org/XML/1998/namespace"
+     xmlns:xsd="http://www.w3.org/2001/XMLSchema#"
+     xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+     xmlns:swrl="http://www.w3.org/2003/11/swrl#"
+     xmlns:pizza="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#"
+     xmlns:swrla="http://swrl.stanford.edu/ontologies/3.3/swrla.owl#"
+     xmlns:swrlb="http://www.w3.org/2003/11/swrlb#"
+     xmlns:sh="http://www.w3.org/ns/shacl#">
+    <owl:Ontology rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial">
+        <rdfs:comment>A tutorial ontology for the Pizza domain.</rdfs:comment>
+        <rdfs:comment>Developed by Michael DeBellis. Please direct all comments and questions. to mdebellissf@gmail.com Also, see my blog for other information and resources relevant to OWL, SWRL, and other knowledge graph technology: https://www.michaeldebellis.com/blog</rdfs:comment>
+        <rdfs:comment>The PizzaTutorial is licensed under the GNU Affero General Public License v3.0
+Permissions of this strongest copyleft license are conditioned on making available complete source code of licensed works and modifications, which include larger works using a licensed work, under the same license. Copyright and license notices must be preserved. Contributors provide an express grant of patent rights. When a modified version is used to provide a service over a network, the complete source code of the modified version must be made available.</rdfs:comment>
+    </owl:Ontology>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Annotation properties
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    
+
+
+    <!-- http://swrl.stanford.edu/ontologies/3.3/swrla.owl#isRuleEnabled -->
+
+    <owl:AnnotationProperty rdf:about="http://swrl.stanford.edu/ontologies/3.3/swrla.owl#isRuleEnabled"/>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Object Properties
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasBase -->
+
+    <owl:ObjectProperty rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasBase">
+        <rdfs:subPropertyOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasIngredient"/>
+        <owl:inverseOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#isBaseOf"/>
+        <rdfs:domain rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+        <rdfs:range rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaBase"/>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasIngredient -->
+
+    <owl:ObjectProperty rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasIngredient">
+        <owl:inverseOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#isIngredientOf"/>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasSpiciness -->
+
+    <owl:ObjectProperty rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasSpiciness">
+        <rdfs:domain rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaTopping"/>
+        <rdfs:range rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Spiciness"/>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasSpicinessPreference -->
+
+    <owl:ObjectProperty rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasSpicinessPreference">
+        <rdfs:domain rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+        <rdfs:range rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Spiciness"/>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping -->
+
+    <owl:ObjectProperty rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping">
+        <rdfs:subPropertyOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasIngredient"/>
+        <owl:inverseOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#isToppingOf"/>
+        <rdfs:domain rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+        <rdfs:range rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaTopping"/>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#isBaseOf -->
+
+    <owl:ObjectProperty rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#isBaseOf">
+        <rdfs:subPropertyOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#isIngredientOf"/>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#isIngredientOf -->
+
+    <owl:ObjectProperty rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#isIngredientOf">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#FunctionalProperty"/>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#isMilderThan -->
+
+    <owl:ObjectProperty rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#isMilderThan">
+        <owl:inverseOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#isSpicierThan"/>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#isSpicierThan -->
+
+    <owl:ObjectProperty rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#isSpicierThan">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#TransitiveProperty"/>
+        <rdfs:domain rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Spiciness"/>
+        <rdfs:range rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Spiciness"/>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#isToppingOf -->
+
+    <owl:ObjectProperty rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#isToppingOf">
+        <rdfs:subPropertyOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#isIngredientOf"/>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#purchasedByCustomer -->
+
+    <owl:ObjectProperty rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#purchasedByCustomer">
+        <owl:inverseOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#purchasedPizza"/>
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#FunctionalProperty"/>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#purchasedPizza -->
+
+    <owl:ObjectProperty rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#purchasedPizza">
+        <rdfs:domain rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+        <rdfs:range rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Data properties
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasCaloricContent -->
+
+    <owl:DatatypeProperty rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasCaloricContent">
+        <rdfs:domain rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#integer"/>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasDiscount -->
+
+    <owl:DatatypeProperty rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasDiscount">
+        <rdfs:domain rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#decimal"/>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasPhone -->
+
+    <owl:DatatypeProperty rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasPhone">
+        <rdfs:domain rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Person"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#numberOfPizzasPurchased -->
+
+    <owl:DatatypeProperty rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#numberOfPizzasPurchased">
+        <rdfs:domain rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#integer"/>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ssn -->
+
+    <owl:DatatypeProperty rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ssn">
+        <rdfs:domain rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Employee"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Classes
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AmericanaHotPizza -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AmericanaHotPizza">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#NamedPizza"/>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/>
+                <owl:someValuesFrom rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#JalapenoPepperTopping"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/>
+                <owl:someValuesFrom rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MozzarellaTopping"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/>
+                <owl:someValuesFrom rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PepperoniTopping"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/>
+                <owl:someValuesFrom rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TomatoTopping"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:comment>A pizza that only has Mozzarella, Tomato, Jalapeno, and Pepperoni toppings</rdfs:comment>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AmericanaPizza -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AmericanaPizza">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#NamedPizza"/>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/>
+                <owl:someValuesFrom rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MozzarellaTopping"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/>
+                <owl:someValuesFrom rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PepperoniTopping"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/>
+                <owl:someValuesFrom rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TomatoTopping"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:comment>A pizza that only has Mozzarella, Tomato and Pepperoni toppings</rdfs:comment>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AnchovyTopping -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AnchovyTopping">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SeafoodTopping"/>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CaperTopping -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CaperTopping">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#VegetableTopping"/>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasSpiciness"/>
+                <owl:hasValue rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Mild"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CheeseTopping -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CheeseTopping">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaTopping"/>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasSpiciness"/>
+                <owl:hasValue rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Mild"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CheesyPizza -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CheesyPizza">
+        <owl:equivalentClass>
+            <owl:Class>
+                <owl:intersectionOf rdf:parseType="Collection">
+                    <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+                    <owl:Restriction>
+                        <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/>
+                        <owl:someValuesFrom rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CheeseTopping"/>
+                    </owl:Restriction>
+                </owl:intersectionOf>
+            </owl:Class>
+        </owl:equivalentClass>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer">
+        <owl:equivalentClass>
+            <owl:Class>
+                <owl:intersectionOf rdf:parseType="Collection">
+                    <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Person"/>
+                    <owl:Restriction>
+                        <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#purchasedPizza"/>
+                        <owl:someValuesFrom rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+                    </owl:Restriction>
+                    <owl:Restriction>
+                        <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasPhone"/>
+                        <owl:someValuesFrom rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+                    </owl:Restriction>
+                </owl:intersectionOf>
+            </owl:Class>
+        </owl:equivalentClass>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#DeepPanBase -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#DeepPanBase">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaBase"/>
+        <owl:disjointWith rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ThinAndCrispyBase"/>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Employee -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Employee">
+        <rdfs:subClassOf>
+            <owl:Class>
+                <owl:intersectionOf rdf:parseType="Collection">
+                    <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Person"/>
+                    <owl:Restriction>
+                        <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ssn"/>
+                        <owl:minQualifiedCardinality rdf:datatype="http://www.w3.org/2001/XMLSchema#nonNegativeInteger">1</owl:minQualifiedCardinality>
+                        <owl:onDataRange rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+                    </owl:Restriction>
+                </owl:intersectionOf>
+            </owl:Class>
+        </rdfs:subClassOf>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#GreenPepperTopping -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#GreenPepperTopping">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PepperTopping"/>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasSpiciness"/>
+                <owl:hasValue rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Medium"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#HamTopping -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#HamTopping">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MeatTopping"/>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasSpiciness"/>
+                <owl:hasValue rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Mild"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#HighCaloriePizza -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#HighCaloriePizza">
+        <owl:equivalentClass>
+            <owl:Class>
+                <owl:intersectionOf rdf:parseType="Collection">
+                    <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+                    <owl:Restriction>
+                        <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasCaloricContent"/>
+                        <owl:someValuesFrom>
+                            <rdfs:Datatype>
+                                <owl:onDatatype rdf:resource="http://www.w3.org/2001/XMLSchema#integer"/>
+                                <owl:withRestrictions rdf:parseType="Collection">
+                                    <rdf:Description>
+                                        <xsd:minInclusive rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</xsd:minInclusive>
+                                    </rdf:Description>
+                                </owl:withRestrictions>
+                            </rdfs:Datatype>
+                        </owl:someValuesFrom>
+                    </owl:Restriction>
+                </owl:intersectionOf>
+            </owl:Class>
+        </owl:equivalentClass>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#HotVeggiePizza -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#HotVeggiePizza">
+        <owl:equivalentClass>
+            <owl:Class>
+                <owl:intersectionOf rdf:parseType="Collection">
+                    <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#VegetarianPizza"/>
+                    <owl:Restriction>
+                        <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/>
+                        <owl:someValuesFrom>
+                            <owl:Restriction>
+                                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasSpiciness"/>
+                                <owl:hasValue rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Hot"/>
+                            </owl:Restriction>
+                        </owl:someValuesFrom>
+                    </owl:Restriction>
+                </owl:intersectionOf>
+            </owl:Class>
+        </owl:equivalentClass>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#InterestingPizza -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#InterestingPizza">
+        <owl:equivalentClass>
+            <owl:Class>
+                <owl:intersectionOf rdf:parseType="Collection">
+                    <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+                    <owl:Restriction>
+                        <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/>
+                        <owl:minQualifiedCardinality rdf:datatype="http://www.w3.org/2001/XMLSchema#nonNegativeInteger">3</owl:minQualifiedCardinality>
+                        <owl:onClass rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaTopping"/>
+                    </owl:Restriction>
+                </owl:intersectionOf>
+            </owl:Class>
+        </owl:equivalentClass>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#JalapenoPepperTopping -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#JalapenoPepperTopping">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PepperTopping"/>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasSpiciness"/>
+                <owl:hasValue rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Hot"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#LowCaloriePizza -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#LowCaloriePizza">
+        <owl:equivalentClass>
+            <owl:Class>
+                <owl:intersectionOf rdf:parseType="Collection">
+                    <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+                    <owl:Restriction>
+                        <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasCaloricContent"/>
+                        <owl:someValuesFrom>
+                            <rdfs:Datatype>
+                                <owl:onDatatype rdf:resource="http://www.w3.org/2001/XMLSchema#integer"/>
+                                <owl:withRestrictions rdf:parseType="Collection">
+                                    <rdf:Description>
+                                        <xsd:maxExclusive rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</xsd:maxExclusive>
+                                    </rdf:Description>
+                                </owl:withRestrictions>
+                            </rdfs:Datatype>
+                        </owl:someValuesFrom>
+                    </owl:Restriction>
+                </owl:intersectionOf>
+            </owl:Class>
+        </owl:equivalentClass>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MargheritaPizza -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MargheritaPizza">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#NamedPizza"/>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/>
+                <owl:someValuesFrom rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MozzarellaTopping"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/>
+                <owl:someValuesFrom rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TomatoTopping"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/>
+                <owl:allValuesFrom>
+                    <owl:Class>
+                        <owl:unionOf rdf:parseType="Collection">
+                            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MozzarellaTopping"/>
+                            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TomatoTopping"/>
+                        </owl:unionOf>
+                    </owl:Class>
+                </owl:allValuesFrom>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:comment>A pizza that only has Mozzarella and Tomato toppings</rdfs:comment>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MeatTopping -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MeatTopping">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaTopping"/>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MediumVeggiePizza -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MediumVeggiePizza">
+        <owl:equivalentClass>
+            <owl:Class>
+                <owl:intersectionOf rdf:parseType="Collection">
+                    <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#VegetarianPizza"/>
+                    <owl:Restriction>
+                        <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/>
+                        <owl:allValuesFrom>
+                            <owl:Restriction>
+                                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasSpiciness"/>
+                                <owl:someValuesFrom>
+                                    <owl:Restriction>
+                                        <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#isMilderThan"/>
+                                        <owl:hasValue rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Hot"/>
+                                    </owl:Restriction>
+                                </owl:someValuesFrom>
+                            </owl:Restriction>
+                        </owl:allValuesFrom>
+                    </owl:Restriction>
+                </owl:intersectionOf>
+            </owl:Class>
+        </owl:equivalentClass>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MozzarellaTopping -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MozzarellaTopping">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CheeseTopping"/>
+        <owl:disjointWith rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ParmesanTopping"/>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MushroomTopping -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MushroomTopping">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#VegetableTopping"/>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasSpiciness"/>
+                <owl:hasValue rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Mild"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#NamedPizza -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#NamedPizza">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#OliveTopping -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#OliveTopping">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#VegetableTopping"/>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasSpiciness"/>
+                <owl:hasValue rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Mild"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ParmesanTopping -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ParmesanTopping">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CheeseTopping"/>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PepperTopping -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PepperTopping">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#VegetableTopping"/>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PepperoniTopping -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PepperoniTopping">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MeatTopping"/>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasSpiciness"/>
+                <owl:hasValue rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Medium"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Person -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Person"/>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza">
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasBase"/>
+                <owl:someValuesFrom rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaBase"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasCaloricContent"/>
+                <owl:someValuesFrom rdf:resource="http://www.w3.org/2001/XMLSchema#integer"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaBase -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaBase"/>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaTopping -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaTopping"/>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PrawnTopping -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PrawnTopping">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SeafoodTopping"/>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#RedPepperTopping -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#RedPepperTopping">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PepperTopping"/>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasSpiciness"/>
+                <owl:hasValue rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Hot"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SalamiTopping -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SalamiTopping">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MeatTopping"/>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasSpiciness"/>
+                <owl:hasValue rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Medium"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SeafoodTopping -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SeafoodTopping">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaTopping"/>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasSpiciness"/>
+                <owl:hasValue rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Mild"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SohoPizza -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SohoPizza">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#NamedPizza"/>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/>
+                <owl:someValuesFrom rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MozzarellaTopping"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/>
+                <owl:someValuesFrom rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#OliveTopping"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/>
+                <owl:someValuesFrom rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ParmesanTopping"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/>
+                <owl:someValuesFrom rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TomatoTopping"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/>
+                <owl:allValuesFrom>
+                    <owl:Class>
+                        <owl:unionOf rdf:parseType="Collection">
+                            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MozzarellaTopping"/>
+                            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#OliveTopping"/>
+                            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ParmesanTopping"/>
+                            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TomatoTopping"/>
+                        </owl:unionOf>
+                    </owl:Class>
+                </owl:allValuesFrom>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:comment>A pizza that  has Mozzarella, Olives, Parmesan, and Tomato toppings</rdfs:comment>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Spiciness -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Spiciness">
+        <owl:equivalentClass>
+            <owl:Class>
+                <owl:oneOf rdf:parseType="Collection">
+                    <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Hot"/>
+                    <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Medium"/>
+                    <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Mild"/>
+                </owl:oneOf>
+            </owl:Class>
+        </owl:equivalentClass>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SpicyBeefTopping -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SpicyBeefTopping">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MeatTopping"/>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasSpiciness"/>
+                <owl:hasValue rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Hot"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SpicyPizza -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SpicyPizza">
+        <owl:equivalentClass>
+            <owl:Class>
+                <owl:intersectionOf rdf:parseType="Collection">
+                    <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+                    <owl:Restriction>
+                        <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/>
+                        <owl:someValuesFrom>
+                            <owl:Restriction>
+                                <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasSpiciness"/>
+                                <owl:hasValue rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Hot"/>
+                            </owl:Restriction>
+                        </owl:someValuesFrom>
+                    </owl:Restriction>
+                </owl:intersectionOf>
+            </owl:Class>
+        </owl:equivalentClass>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ThinAndCrispyBase -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ThinAndCrispyBase">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaBase"/>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TomatoTopping -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TomatoTopping">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#VegetableTopping"/>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TunaTopping -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TunaTopping">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SeafoodTopping"/>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#VegetableTopping -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#VegetableTopping">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaTopping"/>
+    </owl:Class>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#VegetarianPizza -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#VegetarianPizza">
+        <owl:equivalentClass>
+            <owl:Class>
+                <owl:intersectionOf rdf:parseType="Collection">
+                    <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+                    <owl:Restriction>
+                        <owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/>
+                        <owl:allValuesFrom>
+                            <owl:Class>
+                                <owl:unionOf rdf:parseType="Collection">
+                                    <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CheeseTopping"/>
+                                    <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#VegetableTopping"/>
+                                </owl:unionOf>
+                            </owl:Class>
+                        </owl:allValuesFrom>
+                    </owl:Restriction>
+                </owl:intersectionOf>
+            </owl:Class>
+        </owl:equivalentClass>
+    </owl:Class>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Individuals
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AmericanaHotPizza1 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AmericanaHotPizza1">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AmericanaHotPizza"/>
+        <hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">767</hasCaloricContent>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AmericanaHotPizza2 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AmericanaHotPizza2">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AmericanaHotPizza"/>
+        <hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">675</hasCaloricContent>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AmericanaHotPizza3 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AmericanaHotPizza3">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AmericanaHotPizza"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AmericanaPizza1 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AmericanaPizza1">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AmericanaPizza"/>
+        <hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">723</hasCaloricContent>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AmericanaPizza2 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AmericanaPizza2">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AmericanaPizza"/>
+        <hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">543</hasCaloricContent>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CheesyPizza1 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CheesyPizza1">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CheesyPizza"/>
+        <hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">378</hasCaloricContent>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Chef -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Chef">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Employee"/>
+        <hasPhone rdf:datatype="http://www.w3.org/2001/XMLSchema#string">415-555-1234</hasPhone>
+        <ssn rdf:datatype="http://www.w3.org/2001/XMLSchema#string">333-22-2334</ssn>
+        <ssn rdf:datatype="http://www.w3.org/2001/XMLSchema#string">333-22-4444</ssn>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ChicagoAmericanaHotPizza1 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ChicagoAmericanaHotPizza1">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AmericanaHotPizza"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CustomPizza1 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CustomPizza1">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+        <hasTopping rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#OliveTopping1"/>
+        <hasTopping rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SpicyBeefTopping1"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CustomPizza2 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CustomPizza2">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+        <hasTopping rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#GreenPepperTopping2"/>
+        <hasTopping rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MushroomTopping2"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer1 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer1">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+        <hasSpicinessPreference rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Hot"/>
+        <purchasedPizza rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AmericanaHotPizza1"/>
+        <purchasedPizza rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AmericanaHotPizza2"/>
+        <hasPhone rdf:datatype="http://www.w3.org/2001/XMLSchema#string">555-111-3332</hasPhone>
+        <numberOfPizzasPurchased rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">2</numberOfPizzasPurchased>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer10 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer10">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+        <hasSpicinessPreference rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Mild"/>
+        <hasDiscount rdf:datatype="http://www.w3.org/2001/XMLSchema#decimal">2.0</hasDiscount>
+        <hasPhone rdf:datatype="http://www.w3.org/2001/XMLSchema#string">555-111-3335</hasPhone>
+        <numberOfPizzasPurchased rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</numberOfPizzasPurchased>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer2 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer2">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+        <hasSpicinessPreference rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Medium"/>
+        <purchasedPizza rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CustomPizza2"/>
+        <purchasedPizza rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MargheritaPizza1"/>
+        <hasPhone rdf:datatype="http://www.w3.org/2001/XMLSchema#string">555-1113342</hasPhone>
+        <numberOfPizzasPurchased rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">2</numberOfPizzasPurchased>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer3 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer3">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+        <hasSpicinessPreference rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Mild"/>
+        <purchasedPizza rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MargheritaPizza2"/>
+        <purchasedPizza rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SohoPizza1"/>
+        <numberOfPizzasPurchased rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">2</numberOfPizzasPurchased>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer4 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer4">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+        <hasSpicinessPreference rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Hot"/>
+        <purchasedPizza rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AmericanaHotPizza3"/>
+        <purchasedPizza rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#HotVeggiePizza1"/>
+        <hasPhone rdf:datatype="http://www.w3.org/2001/XMLSchema#string">555-111-3339</hasPhone>
+        <numberOfPizzasPurchased rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">3</numberOfPizzasPurchased>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer5 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer5">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+        <hasSpicinessPreference rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Medium"/>
+        <purchasedPizza rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AmericanaPizza1"/>
+        <purchasedPizza rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MediumVeggiePizza1"/>
+        <hasPhone rdf:datatype="http://www.w3.org/2001/XMLSchema#string">555-111-3339</hasPhone>
+        <numberOfPizzasPurchased rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">2</numberOfPizzasPurchased>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer6 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer6">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+        <hasSpicinessPreference rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Medium"/>
+        <purchasedPizza rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AmericanaPizza2"/>
+        <hasPhone rdf:datatype="http://www.w3.org/2001/XMLSchema#string">555-111-3338</hasPhone>
+        <numberOfPizzasPurchased rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</numberOfPizzasPurchased>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer7 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer7">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+        <hasSpicinessPreference rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Mild"/>
+        <purchasedPizza rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CheesyPizza1"/>
+        <hasPhone rdf:datatype="http://www.w3.org/2001/XMLSchema#string">555-111-3337</hasPhone>
+        <numberOfPizzasPurchased rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</numberOfPizzasPurchased>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer8 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer8">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+        <hasSpicinessPreference rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Hot"/>
+        <purchasedPizza rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ChicagoAmericanaHotPizza1"/>
+        <purchasedPizza rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CustomPizza1"/>
+        <hasPhone rdf:datatype="http://www.w3.org/2001/XMLSchema#string">555-111-3336</hasPhone>
+        <numberOfPizzasPurchased rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">2</numberOfPizzasPurchased>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer9 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer9">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+        <hasSpicinessPreference rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Hot"/>
+        <purchasedPizza rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#HotVeggiePizza3"/>
+        <hasPhone rdf:datatype="http://www.w3.org/2001/XMLSchema#string">555-111-3334</hasPhone>
+        <numberOfPizzasPurchased rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</numberOfPizzasPurchased>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#GreenPepperTopping2 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#GreenPepperTopping2">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#GreenPepperTopping"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Hot -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Hot">
+        <isSpicierThan rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Medium"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#HotVeggiePizza1 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#HotVeggiePizza1">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#HotVeggiePizza"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#HotVeggiePizza2 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#HotVeggiePizza2">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#HotVeggiePizza"/>
+        <purchasedByCustomer rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer4"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#HotVeggiePizza3 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#HotVeggiePizza3">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#HotVeggiePizza"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Manager -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Manager">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Employee"/>
+        <hasPhone rdf:datatype="http://www.w3.org/2001/XMLSchema#string">123-345-4567</hasPhone>
+        <hasPhone rdf:datatype="http://www.w3.org/2001/XMLSchema#string">415-5554567</hasPhone>
+        <ssn rdf:datatype="http://www.w3.org/2001/XMLSchema#string">321-23-4532</ssn>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MargheritaPizza1 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MargheritaPizza1">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MargheritaPizza"/>
+        <hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">263</hasCaloricContent>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MargheritaPizza2 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MargheritaPizza2">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MargheritaPizza"/>
+        <hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">376</hasCaloricContent>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Medium -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Medium">
+        <isSpicierThan rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Mild"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MediumVeggiePizza1 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MediumVeggiePizza1">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MediumVeggiePizza"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Mild -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Mild">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Spiciness"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MushroomTopping2 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MushroomTopping2">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MushroomTopping"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#OliveTopping1 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#OliveTopping1">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#OliveTopping"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SohoPizza1 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SohoPizza1">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SohoPizza"/>
+        <hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">342</hasCaloricContent>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SohoPizza2 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SohoPizza2">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SohoPizza"/>
+        <purchasedByCustomer rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer10"/>
+        <hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">322</hasCaloricContent>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SpicyBeefTopping1 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SpicyBeefTopping1">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SpicyBeefTopping"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Waiter1 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Waiter1">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Employee"/>
+        <hasPhone rdf:datatype="http://www.w3.org/2001/XMLSchema#string">123-234-3434</hasPhone>
+        <ssn rdf:datatype="http://www.w3.org/2001/XMLSchema#string">123456666</ssn>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Waiter2 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Waiter2">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Employee"/>
+    </owl:NamedIndividual>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // General axioms
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    <rdf:Description>
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#AllDisjointClasses"/>
+        <owl:members rdf:parseType="Collection">
+            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AmericanaHotPizza"/>
+            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AmericanaPizza"/>
+            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MargheritaPizza"/>
+            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SohoPizza"/>
+        </owl:members>
+    </rdf:Description>
+    <rdf:Description>
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#AllDisjointClasses"/>
+        <owl:members rdf:parseType="Collection">
+            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#AnchovyTopping"/>
+            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PrawnTopping"/>
+            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TunaTopping"/>
+        </owl:members>
+    </rdf:Description>
+    <rdf:Description>
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#AllDisjointClasses"/>
+        <owl:members rdf:parseType="Collection">
+            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CaperTopping"/>
+            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MushroomTopping"/>
+            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#OliveTopping"/>
+            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PepperTopping"/>
+            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TomatoTopping"/>
+        </owl:members>
+    </rdf:Description>
+    <rdf:Description>
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#AllDisjointClasses"/>
+        <owl:members rdf:parseType="Collection">
+            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CheeseTopping"/>
+            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MeatTopping"/>
+            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SeafoodTopping"/>
+            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#VegetableTopping"/>
+        </owl:members>
+    </rdf:Description>
+    <rdf:Description>
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#AllDisjointClasses"/>
+        <owl:members rdf:parseType="Collection">
+            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#GreenPepperTopping"/>
+            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#JalapenoPepperTopping"/>
+            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#RedPepperTopping"/>
+        </owl:members>
+    </rdf:Description>
+    <rdf:Description>
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#AllDisjointClasses"/>
+        <owl:members rdf:parseType="Collection">
+            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#HamTopping"/>
+            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PepperoniTopping"/>
+            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SalamiTopping"/>
+            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SpicyBeefTopping"/>
+        </owl:members>
+    </rdf:Description>
+    <rdf:Description>
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#AllDisjointClasses"/>
+        <owl:members rdf:parseType="Collection">
+            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaBase"/>
+            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaTopping"/>
+        </owl:members>
+    </rdf:Description>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Rules
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#c">
+        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#Variable"/>
+    </rdf:Description>
+    <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#np">
+        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#Variable"/>
+    </rdf:Description>
+    <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#spr">
+        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#Variable"/>
+    </rdf:Description>
+    <rdf:Description>
+        <swrla:isRuleEnabled rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</swrla:isRuleEnabled>
+        <rdfs:comment>Provide a special discount for customers who prefer hot pizzas</rdfs:comment>
+        <rdfs:label>LessSpicyDiscountRule</rdfs:label>
+        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#Imp"/>
+        <swrl:body>
+            <rdf:Description>
+                <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/>
+                <rdf:first>
+                    <rdf:Description>
+                        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#ClassAtom"/>
+                        <swrl:classPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+                        <swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#c"/>
+                    </rdf:Description>
+                </rdf:first>
+                <rdf:rest>
+                    <rdf:Description>
+                        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/>
+                        <rdf:first>
+                            <rdf:Description>
+                                <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#DatavaluedPropertyAtom"/>
+                                <swrl:propertyPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#numberOfPizzasPurchased"/>
+                                <swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#c"/>
+                                <swrl:argument2 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#np"/>
+                            </rdf:Description>
+                        </rdf:first>
+                        <rdf:rest>
+                            <rdf:Description>
+                                <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/>
+                                <rdf:first>
+                                    <rdf:Description>
+                                        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#IndividualPropertyAtom"/>
+                                        <swrl:propertyPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasSpicinessPreference"/>
+                                        <swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#c"/>
+                                        <swrl:argument2 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#spr"/>
+                                    </rdf:Description>
+                                </rdf:first>
+                                <rdf:rest>
+                                    <rdf:Description>
+                                        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/>
+                                        <rdf:first>
+                                            <rdf:Description>
+                                                <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#IndividualPropertyAtom"/>
+                                                <swrl:propertyPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#isMilderThan"/>
+                                                <swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#spr"/>
+                                                <swrl:argument2 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Hot"/>
+                                            </rdf:Description>
+                                        </rdf:first>
+                                        <rdf:rest>
+                                            <rdf:Description>
+                                                <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/>
+                                                <rdf:first>
+                                                    <rdf:Description>
+                                                        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#BuiltinAtom"/>
+                                                        <swrl:builtin rdf:resource="http://www.w3.org/2003/11/swrlb#greaterThan"/>
+                                                        <swrl:arguments>
+                                                            <rdf:Description>
+                                                                <rdf:type rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#List"/>
+                                                                <rdf:first rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#np"/>
+                                                                <rdf:rest>
+                                                                    <rdf:Description>
+                                                                        <rdf:type rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#List"/>
+                                                                        <rdf:first rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</rdf:first>
+                                                                        <rdf:rest rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"/>
+                                                                    </rdf:Description>
+                                                                </rdf:rest>
+                                                            </rdf:Description>
+                                                        </swrl:arguments>
+                                                    </rdf:Description>
+                                                </rdf:first>
+                                                <rdf:rest rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"/>
+                                            </rdf:Description>
+                                        </rdf:rest>
+                                    </rdf:Description>
+                                </rdf:rest>
+                            </rdf:Description>
+                        </rdf:rest>
+                    </rdf:Description>
+                </rdf:rest>
+            </rdf:Description>
+        </swrl:body>
+        <swrl:head>
+            <rdf:Description>
+                <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/>
+                <rdf:first>
+                    <rdf:Description>
+                        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#DatavaluedPropertyAtom"/>
+                        <swrl:propertyPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasDiscount"/>
+                        <swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#c"/>
+                        <swrl:argument2 rdf:datatype="http://www.w3.org/2001/XMLSchema#decimal">0.1</swrl:argument2>
+                    </rdf:Description>
+                </rdf:first>
+                <rdf:rest rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"/>
+            </rdf:Description>
+        </swrl:head>
+    </rdf:Description>
+    <rdf:Description>
+        <swrla:isRuleEnabled rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</swrla:isRuleEnabled>
+        <rdfs:comment>Provide a special discount for customers who prefer hot pizzas</rdfs:comment>
+        <rdfs:label>HotDiscountRule</rdfs:label>
+        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#Imp"/>
+        <swrl:body>
+            <rdf:Description>
+                <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/>
+                <rdf:first>
+                    <rdf:Description>
+                        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#ClassAtom"/>
+                        <swrl:classPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+                        <swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#c"/>
+                    </rdf:Description>
+                </rdf:first>
+                <rdf:rest>
+                    <rdf:Description>
+                        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/>
+                        <rdf:first>
+                            <rdf:Description>
+                                <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#DatavaluedPropertyAtom"/>
+                                <swrl:propertyPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#numberOfPizzasPurchased"/>
+                                <swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#c"/>
+                                <swrl:argument2 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#np"/>
+                            </rdf:Description>
+                        </rdf:first>
+                        <rdf:rest>
+                            <rdf:Description>
+                                <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/>
+                                <rdf:first>
+                                    <rdf:Description>
+                                        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#IndividualPropertyAtom"/>
+                                        <swrl:propertyPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasSpicinessPreference"/>
+                                        <swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#c"/>
+                                        <swrl:argument2 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Hot"/>
+                                    </rdf:Description>
+                                </rdf:first>
+                                <rdf:rest>
+                                    <rdf:Description>
+                                        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/>
+                                        <rdf:first>
+                                            <rdf:Description>
+                                                <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#BuiltinAtom"/>
+                                                <swrl:builtin rdf:resource="http://www.w3.org/2003/11/swrlb#greaterThan"/>
+                                                <swrl:arguments>
+                                                    <rdf:Description>
+                                                        <rdf:type rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#List"/>
+                                                        <rdf:first rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#np"/>
+                                                        <rdf:rest>
+                                                            <rdf:Description>
+                                                                <rdf:type rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#List"/>
+                                                                <rdf:first rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</rdf:first>
+                                                                <rdf:rest rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"/>
+                                                            </rdf:Description>
+                                                        </rdf:rest>
+                                                    </rdf:Description>
+                                                </swrl:arguments>
+                                            </rdf:Description>
+                                        </rdf:first>
+                                        <rdf:rest rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"/>
+                                    </rdf:Description>
+                                </rdf:rest>
+                            </rdf:Description>
+                        </rdf:rest>
+                    </rdf:Description>
+                </rdf:rest>
+            </rdf:Description>
+        </swrl:body>
+        <swrl:head>
+            <rdf:Description>
+                <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/>
+                <rdf:first>
+                    <rdf:Description>
+                        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#DatavaluedPropertyAtom"/>
+                        <swrl:propertyPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasDiscount"/>
+                        <swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#c"/>
+                        <swrl:argument2 rdf:datatype="http://www.w3.org/2001/XMLSchema#decimal">0.2</swrl:argument2>
+                    </rdf:Description>
+                </rdf:first>
+                <rdf:rest rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"/>
+            </rdf:Description>
+        </swrl:head>
+    </rdf:Description>
+    <rdf:Description>
+        <swrla:isRuleEnabled rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</swrla:isRuleEnabled>
+        <rdfs:comment>Provide a special discount for customers who prefer hot pizzas (for testing)</rdfs:comment>
+        <rdfs:label>TestHotDiscountRule</rdfs:label>
+        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#Imp"/>
+        <swrl:body>
+            <rdf:Description>
+                <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/>
+                <rdf:first>
+                    <rdf:Description>
+                        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#ClassAtom"/>
+                        <swrl:classPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+                        <swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#c"/>
+                    </rdf:Description>
+                </rdf:first>
+                <rdf:rest>
+                    <rdf:Description>
+                        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/>
+                        <rdf:first>
+                            <rdf:Description>
+                                <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#DatavaluedPropertyAtom"/>
+                                <swrl:propertyPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#numberOfPizzasPurchased"/>
+                                <swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#c"/>
+                                <swrl:argument2 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#np"/>
+                            </rdf:Description>
+                        </rdf:first>
+                        <rdf:rest>
+                            <rdf:Description>
+                                <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/>
+                                <rdf:first>
+                                    <rdf:Description>
+                                        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#IndividualPropertyAtom"/>
+                                        <swrl:propertyPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasSpicinessPreference"/>
+                                        <swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#c"/>
+                                        <swrl:argument2 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Hot"/>
+                                    </rdf:Description>
+                                </rdf:first>
+                                <rdf:rest>
+                                    <rdf:Description>
+                                        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/>
+                                        <rdf:first>
+                                            <rdf:Description>
+                                                <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#BuiltinAtom"/>
+                                                <swrl:builtin rdf:resource="http://www.w3.org/2003/11/swrlb#greaterThan"/>
+                                                <swrl:arguments>
+                                                    <rdf:Description>
+                                                        <rdf:type rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#List"/>
+                                                        <rdf:first rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#np"/>
+                                                        <rdf:rest>
+                                                            <rdf:Description>
+                                                                <rdf:type rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#List"/>
+                                                                <rdf:first rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</rdf:first>
+                                                                <rdf:rest rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"/>
+                                                            </rdf:Description>
+                                                        </rdf:rest>
+                                                    </rdf:Description>
+                                                </swrl:arguments>
+                                            </rdf:Description>
+                                        </rdf:first>
+                                        <rdf:rest rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"/>
+                                    </rdf:Description>
+                                </rdf:rest>
+                            </rdf:Description>
+                        </rdf:rest>
+                    </rdf:Description>
+                </rdf:rest>
+            </rdf:Description>
+        </swrl:body>
+        <swrl:head>
+            <rdf:Description>
+                <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/>
+                <rdf:first>
+                    <rdf:Description>
+                        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#BuiltinAtom"/>
+                        <swrl:builtin rdf:resource="http://sqwrl.stanford.edu/ontologies/built-ins/3.4/sqwrl.owl#select"/>
+                        <swrl:arguments rdf:parseType="Collection">
+                            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#c"/>
+                            <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#np"/>
+                        </swrl:arguments>
+                    </rdf:Description>
+                </rdf:first>
+                <rdf:rest rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"/>
+            </rdf:Description>
+        </swrl:head>
+    </rdf:Description>
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Classes added for general class axiom / SWRL test cases
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MeatyPizza -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MeatyPizza">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+        <rdfs:comment>Target of GCI-1: any pizza with at least one meat topping.</rdfs:comment>
+    </owl:Class>
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MeatyPizzaByRule -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MeatyPizzaByRule">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+        <rdfs:comment>Populated ONLY by SWRL rule MeatyPizzaRule. Compare with MeatyPizza to see GCI vs DL-safe rule behaviour.</rdfs:comment>
+    </owl:Class>
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SeafoodPizza -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SeafoodPizza">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+        <rdfs:comment>Target of GCI-2: any pizza with at least one seafood topping.</rdfs:comment>
+    </owl:Class>
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#NonVegetarianPizza -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#NonVegetarianPizza">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+        <rdfs:comment>Target of GCI-3: any pizza with a meat or seafood topping.</rdfs:comment>
+    </owl:Class>
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ThinCrustPizza -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ThinCrustPizza">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+        <rdfs:comment>Target of GCI-4: any pizza on a thin and crispy base.</rdfs:comment>
+    </owl:Class>
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#VeryHighCaloriePizza -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#VeryHighCaloriePizza">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+        <rdfs:comment>Target of GCI-6: pizzas with caloric content of 700 or more.</rdfs:comment>
+    </owl:Class>
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#VeryHighCaloriePizzaByRule -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#VeryHighCaloriePizzaByRule">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+        <rdfs:comment>Populated ONLY by SWRL rule VeryHighCalorieRule. Should match VeryHighCaloriePizza for individuals.</rdfs:comment>
+    </owl:Class>
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SpiceLoverCustomer -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SpiceLoverCustomer">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+        <rdfs:comment>Target of GCI-8: customers whose spiciness preference is Hot.</rdfs:comment>
+    </owl:Class>
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SpicyPizzaCustomer -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SpicyPizzaCustomer">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+        <rdfs:comment>Target of GCI-9: customers who purchased at least one SpicyPizza.</rdfs:comment>
+    </owl:Class>
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MultiPizzaCustomer -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MultiPizzaCustomer">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+        <rdfs:comment>Target of GCI-10: customers who purchased at least 2 pizzas that the reasoner can prove are different (no Unique Name Assumption).</rdfs:comment>
+    </owl:Class>
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#LoyalCustomer -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#LoyalCustomer">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+        <rdfs:comment>Target of GCI-11: customers whose numberOfPizzasPurchased is 3 or more.</rdfs:comment>
+    </owl:Class>
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SpicinessMismatchCustomer -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SpicinessMismatchCustomer">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+        <rdfs:comment>Populated by SWRL rule SpicinessMismatchRule: customer prefers milder than Hot but bought a pizza with a Hot topping.</rdfs:comment>
+    </owl:Class>
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#InvalidDiscountCustomer -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#InvalidDiscountCustomer">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+        <rdfs:comment>Populated by SWRL rule InvalidDiscountRule: discount greater than 1.0 (100%).</rdfs:comment>
+    </owl:Class>
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#EmployeeWithMultipleSSN -->
+
+    <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#EmployeeWithMultipleSSN">
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Employee"/>
+        <rdfs:comment>Populated by SWRL rule MultipleSSNRule: employee with two different ssn values.</rdfs:comment>
+    </owl:Class>
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Test individuals added for general class axiom / SWRL test cases
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TestDeepPanBase1 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TestDeepPanBase1">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#DeepPanBase"/>
+    </owl:NamedIndividual>
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TestThinBase1 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TestThinBase1">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ThinAndCrispyBase"/>
+    </owl:NamedIndividual>
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TestJalapenoTopping1 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TestJalapenoTopping1">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#JalapenoPepperTopping"/>
+    </owl:NamedIndividual>
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TestTunaTopping1 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TestTunaTopping1">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TunaTopping"/>
+    </owl:NamedIndividual>
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TestPizza1 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TestPizza1">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+        <hasBase rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TestDeepPanBase1"/>
+        <hasTopping rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TestJalapenoTopping1"/>
+        <rdfs:comment>Deep pan + jalapeno, no calories asserted. Expected: SpicyPizza, HighCaloriePizza (via GCI-5).</rdfs:comment>
+    </owl:NamedIndividual>
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TestPizza2 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TestPizza2">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+        <hasBase rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TestThinBase1"/>
+        <hasTopping rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TestTunaTopping1"/>
+        <hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">710</hasCaloricContent>
+        <rdfs:comment>Thin base + tuna, 710 kcal. Expected: SeafoodPizza, NonVegetarianPizza, ThinCrustPizza, HighCaloriePizza, VeryHighCaloriePizza, VeryHighCaloriePizzaByRule.</rdfs:comment>
+    </owl:NamedIndividual>
+
+    <!-- http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TestCustomer1 -->
+
+    <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TestCustomer1">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+        <hasSpicinessPreference rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Mild"/>
+        <purchasedPizza rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TestPizza1"/>
+        <purchasedPizza rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#TestPizza2"/>
+        <hasPhone rdf:datatype="http://www.w3.org/2001/XMLSchema#string">555-000-0001</hasPhone>
+        <numberOfPizzasPurchased rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">2</numberOfPizzasPurchased>
+        <rdfs:comment>Mild preference but bought a spicy pizza. Expected: SpicyPizzaCustomer, SpicinessMismatchCustomer, hasDiscount 0.1 (LessSpicyDiscountRule). NOT MultiPizzaCustomer (pizzas not provably different).</rdfs:comment>
+    </owl:NamedIndividual>
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // General class axioms added for test cases
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+    <!-- GCI-1: Pizza and (hasTopping some MeatTopping) SubClassOf MeatyPizza -->
+    <owl:Class>
+        <owl:intersectionOf rdf:parseType="Collection"><rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/><owl:Restriction><owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/><owl:someValuesFrom rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MeatTopping"/></owl:Restriction></owl:intersectionOf>
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MeatyPizza"/>
+    </owl:Class>
+    <!-- GCI-2: Pizza and (hasTopping some SeafoodTopping) SubClassOf SeafoodPizza -->
+    <owl:Class>
+        <owl:intersectionOf rdf:parseType="Collection"><rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/><owl:Restriction><owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/><owl:someValuesFrom rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SeafoodTopping"/></owl:Restriction></owl:intersectionOf>
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SeafoodPizza"/>
+    </owl:Class>
+    <!-- GCI-3: Pizza and (hasTopping some (MeatTopping or SeafoodTopping)) SubClassOf NonVegetarianPizza -->
+    <owl:Class>
+        <owl:intersectionOf rdf:parseType="Collection"><rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/><owl:Restriction><owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/><owl:someValuesFrom><owl:Class><owl:unionOf rdf:parseType="Collection"><rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MeatTopping"/><rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SeafoodTopping"/></owl:unionOf></owl:Class></owl:someValuesFrom></owl:Restriction></owl:intersectionOf>
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#NonVegetarianPizza"/>
+    </owl:Class>
+    <!-- GCI-4: Pizza and (hasBase some ThinAndCrispyBase) SubClassOf ThinCrustPizza -->
+    <owl:Class>
+        <owl:intersectionOf rdf:parseType="Collection"><rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/><owl:Restriction><owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasBase"/><owl:someValuesFrom rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ThinAndCrispyBase"/></owl:Restriction></owl:intersectionOf>
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ThinCrustPizza"/>
+    </owl:Class>
+    <!-- GCI-5: Pizza and (hasBase some DeepPanBase) SubClassOf hasCaloricContent some xsd:integer[>= 400]  (anonymous superclass) -->
+    <owl:Class>
+        <owl:intersectionOf rdf:parseType="Collection"><rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/><owl:Restriction><owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasBase"/><owl:someValuesFrom rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#DeepPanBase"/></owl:Restriction></owl:intersectionOf>
+        <rdfs:subClassOf><owl:Restriction><owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasCaloricContent"/><owl:someValuesFrom><rdfs:Datatype><owl:onDatatype rdf:resource="http://www.w3.org/2001/XMLSchema#integer"/><owl:withRestrictions rdf:parseType="Collection"><rdf:Description><xsd:minInclusive rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</xsd:minInclusive></rdf:Description></owl:withRestrictions></rdfs:Datatype></owl:someValuesFrom></owl:Restriction></rdfs:subClassOf>
+    </owl:Class>
+    <!-- GCI-6: Pizza and (hasCaloricContent some xsd:integer[>= 700]) SubClassOf VeryHighCaloriePizza -->
+    <owl:Class>
+        <owl:intersectionOf rdf:parseType="Collection"><rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/><owl:Restriction><owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasCaloricContent"/><owl:someValuesFrom><rdfs:Datatype><owl:onDatatype rdf:resource="http://www.w3.org/2001/XMLSchema#integer"/><owl:withRestrictions rdf:parseType="Collection"><rdf:Description><xsd:minInclusive rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">700</xsd:minInclusive></rdf:Description></owl:withRestrictions></rdfs:Datatype></owl:someValuesFrom></owl:Restriction></owl:intersectionOf>
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#VeryHighCaloriePizza"/>
+    </owl:Class>
+    <!-- GCI-7: Pizza and (hasTopping some SpicyBeefTopping) SubClassOf hasBase some DeepPanBase  (anonymous both sides, chains into GCI-5) -->
+    <owl:Class>
+        <owl:intersectionOf rdf:parseType="Collection"><rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/><owl:Restriction><owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/><owl:someValuesFrom rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SpicyBeefTopping"/></owl:Restriction></owl:intersectionOf>
+        <rdfs:subClassOf><owl:Restriction><owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasBase"/><owl:someValuesFrom rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#DeepPanBase"/></owl:Restriction></rdfs:subClassOf>
+    </owl:Class>
+    <!-- GCI-8: Customer and (hasSpicinessPreference value Hot) SubClassOf SpiceLoverCustomer -->
+    <owl:Class>
+        <owl:intersectionOf rdf:parseType="Collection"><rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/><owl:Restriction><owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasSpicinessPreference"/><owl:hasValue rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Hot"/></owl:Restriction></owl:intersectionOf>
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SpiceLoverCustomer"/>
+    </owl:Class>
+    <!-- GCI-9: Customer and (purchasedPizza some SpicyPizza) SubClassOf SpicyPizzaCustomer -->
+    <owl:Class>
+        <owl:intersectionOf rdf:parseType="Collection"><rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/><owl:Restriction><owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#purchasedPizza"/><owl:someValuesFrom rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SpicyPizza"/></owl:Restriction></owl:intersectionOf>
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SpicyPizzaCustomer"/>
+    </owl:Class>
+    <!-- GCI-10: Customer and (purchasedPizza min 2 Pizza) SubClassOf MultiPizzaCustomer -->
+    <owl:Class>
+        <owl:intersectionOf rdf:parseType="Collection"><rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/><owl:Restriction><owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#purchasedPizza"/><owl:minQualifiedCardinality rdf:datatype="http://www.w3.org/2001/XMLSchema#nonNegativeInteger">2</owl:minQualifiedCardinality><owl:onClass rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/></owl:Restriction></owl:intersectionOf>
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MultiPizzaCustomer"/>
+    </owl:Class>
+    <!-- GCI-11: Customer and (numberOfPizzasPurchased some xsd:integer[>= 3]) SubClassOf LoyalCustomer -->
+    <owl:Class>
+        <owl:intersectionOf rdf:parseType="Collection"><rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/><owl:Restriction><owl:onProperty rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#numberOfPizzasPurchased"/><owl:someValuesFrom><rdfs:Datatype><owl:onDatatype rdf:resource="http://www.w3.org/2001/XMLSchema#integer"/><owl:withRestrictions rdf:parseType="Collection"><rdf:Description><xsd:minInclusive rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">3</xsd:minInclusive></rdf:Description></owl:withRestrictions></rdfs:Datatype></owl:someValuesFrom></owl:Restriction></owl:intersectionOf>
+        <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#LoyalCustomer"/>
+    </owl:Class>
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // SWRL rules added for test cases
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+    <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#cal">
+        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#Variable"/>
+    </rdf:Description>
+    <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#d">
+        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#Variable"/>
+    </rdf:Description>
+    <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#e">
+        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#Variable"/>
+    </rdf:Description>
+    <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#p">
+        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#Variable"/>
+    </rdf:Description>
+    <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#s">
+        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#Variable"/>
+    </rdf:Description>
+    <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#s1">
+        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#Variable"/>
+    </rdf:Description>
+    <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#s2">
+        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#Variable"/>
+    </rdf:Description>
+    <rdf:Description rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#t">
+        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#Variable"/>
+    </rdf:Description>
+    <!-- Rule: MeatyPizzaRule -->
+    <rdf:Description>
+        <swrla:isRuleEnabled rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</swrla:isRuleEnabled>
+        <rdfs:comment>Test: SWRL counterpart of GCI-1. Fires only on asserted named toppings (DL-safe), so it finds fewer pizzas than MeatyPizza.</rdfs:comment>
+        <rdfs:label>MeatyPizzaRule</rdfs:label>
+        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#Imp"/>
+        <swrl:body><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/><rdf:first><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#ClassAtom"/><swrl:classPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/><swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#p"/></rdf:Description></rdf:first><rdf:rest><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/><rdf:first><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#IndividualPropertyAtom"/><swrl:propertyPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/><swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#p"/><swrl:argument2 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#t"/></rdf:Description></rdf:first><rdf:rest><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/><rdf:first><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#ClassAtom"/><swrl:classPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MeatTopping"/><swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#t"/></rdf:Description></rdf:first><rdf:rest><rdf:Description rdf:about="http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"/></rdf:rest></rdf:Description></rdf:rest></rdf:Description></rdf:rest></rdf:Description></swrl:body>
+        <swrl:head><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/><rdf:first><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#ClassAtom"/><swrl:classPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MeatyPizzaByRule"/><swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#p"/></rdf:Description></rdf:first><rdf:rest><rdf:Description rdf:about="http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"/></rdf:rest></rdf:Description></swrl:head>
+    </rdf:Description>
+    <!-- Rule: VeryHighCalorieRule -->
+    <rdf:Description>
+        <swrla:isRuleEnabled rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</swrla:isRuleEnabled>
+        <rdfs:comment>Test: SWRL counterpart of GCI-6. Should give the same individuals as VeryHighCaloriePizza.</rdfs:comment>
+        <rdfs:label>VeryHighCalorieRule</rdfs:label>
+        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#Imp"/>
+        <swrl:body><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/><rdf:first><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#ClassAtom"/><swrl:classPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/><swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#p"/></rdf:Description></rdf:first><rdf:rest><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/><rdf:first><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#DatavaluedPropertyAtom"/><swrl:propertyPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasCaloricContent"/><swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#p"/><swrl:argument2 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#cal"/></rdf:Description></rdf:first><rdf:rest><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/><rdf:first><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#BuiltinAtom"/><swrl:builtin rdf:resource="http://www.w3.org/2003/11/swrlb#greaterThanOrEqual"/><swrl:arguments><rdf:Description><rdf:type rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#List"/><rdf:first rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#cal"/><rdf:rest><rdf:Description><rdf:type rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#List"/><rdf:first rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">700</rdf:first><rdf:rest><rdf:Description rdf:about="http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"/></rdf:rest></rdf:Description></rdf:rest></rdf:Description></swrl:arguments></rdf:Description></rdf:first><rdf:rest><rdf:Description rdf:about="http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"/></rdf:rest></rdf:Description></rdf:rest></rdf:Description></rdf:rest></rdf:Description></swrl:body>
+        <swrl:head><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/><rdf:first><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#ClassAtom"/><swrl:classPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#VeryHighCaloriePizzaByRule"/><swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#p"/></rdf:Description></rdf:first><rdf:rest><rdf:Description rdf:about="http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"/></rdf:rest></rdf:Description></swrl:head>
+    </rdf:Description>
+    <!-- Rule: SpicinessMismatchRule -->
+    <rdf:Description>
+        <swrla:isRuleEnabled rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</swrla:isRuleEnabled>
+        <rdfs:comment>Test: customer prefers something milder than Hot but purchased a SpicyPizza. Uses inferred isMilderThan (inverse of transitive isSpicierThan) and the pizza's own hot topping (written this way so the Drools engine can match it; an inferred SpicyPizza class atom never matches in Drools).</rdfs:comment>
+        <rdfs:label>SpicinessMismatchRule</rdfs:label>
+        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#Imp"/>
+        <swrl:body><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/><rdf:first><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#ClassAtom"/><swrl:classPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/><swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#c"/></rdf:Description></rdf:first><rdf:rest><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/><rdf:first><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#IndividualPropertyAtom"/><swrl:propertyPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasSpicinessPreference"/><swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#c"/><swrl:argument2 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#s"/></rdf:Description></rdf:first><rdf:rest><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/><rdf:first><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#IndividualPropertyAtom"/><swrl:propertyPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#isMilderThan"/><swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#s"/><swrl:argument2 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Hot"/></rdf:Description></rdf:first><rdf:rest><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/><rdf:first><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#IndividualPropertyAtom"/><swrl:propertyPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#purchasedPizza"/><swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#c"/><swrl:argument2 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#p"/></rdf:Description></rdf:first><rdf:rest><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/><rdf:first><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#IndividualPropertyAtom"/><swrl:propertyPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/><swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#p"/><swrl:argument2 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#t"/></rdf:Description></rdf:first><rdf:rest><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/><rdf:first><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#IndividualPropertyAtom"/><swrl:propertyPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasSpiciness"/><swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#t"/><swrl:argument2 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Hot"/></rdf:Description></rdf:first><rdf:rest><rdf:Description rdf:about="http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"/></rdf:rest></rdf:Description></rdf:rest></rdf:Description></rdf:rest></rdf:Description></rdf:rest></rdf:Description></rdf:rest></rdf:Description></rdf:rest></rdf:Description></swrl:body>
+        <swrl:head><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/><rdf:first><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#ClassAtom"/><swrl:classPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#SpicinessMismatchCustomer"/><swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#c"/></rdf:Description></rdf:first><rdf:rest><rdf:Description rdf:about="http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"/></rdf:rest></rdf:Description></swrl:head>
+    </rdf:Description>
+    <!-- Rule: InvalidDiscountRule -->
+    <rdf:Description>
+        <swrla:isRuleEnabled rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</swrla:isRuleEnabled>
+        <rdfs:comment>Test/data quality: a discount above 1.0 (100%) is invalid.</rdfs:comment>
+        <rdfs:label>InvalidDiscountRule</rdfs:label>
+        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#Imp"/>
+        <swrl:body><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/><rdf:first><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#ClassAtom"/><swrl:classPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/><swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#c"/></rdf:Description></rdf:first><rdf:rest><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/><rdf:first><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#DatavaluedPropertyAtom"/><swrl:propertyPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasDiscount"/><swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#c"/><swrl:argument2 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#d"/></rdf:Description></rdf:first><rdf:rest><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/><rdf:first><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#BuiltinAtom"/><swrl:builtin rdf:resource="http://www.w3.org/2003/11/swrlb#greaterThan"/><swrl:arguments><rdf:Description><rdf:type rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#List"/><rdf:first rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#d"/><rdf:rest><rdf:Description><rdf:type rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#List"/><rdf:first rdf:datatype="http://www.w3.org/2001/XMLSchema#decimal">1.0</rdf:first><rdf:rest><rdf:Description rdf:about="http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"/></rdf:rest></rdf:Description></rdf:rest></rdf:Description></swrl:arguments></rdf:Description></rdf:first><rdf:rest><rdf:Description rdf:about="http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"/></rdf:rest></rdf:Description></rdf:rest></rdf:Description></rdf:rest></rdf:Description></swrl:body>
+        <swrl:head><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/><rdf:first><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#ClassAtom"/><swrl:classPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#InvalidDiscountCustomer"/><swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#c"/></rdf:Description></rdf:first><rdf:rest><rdf:Description rdf:about="http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"/></rdf:rest></rdf:Description></swrl:head>
+    </rdf:Description>
+    <!-- Rule: MultipleSSNRule -->
+    <rdf:Description>
+        <swrla:isRuleEnabled rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</swrla:isRuleEnabled>
+        <rdfs:comment>Test/data quality: an employee with two different ssn values.</rdfs:comment>
+        <rdfs:label>MultipleSSNRule</rdfs:label>
+        <rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#Imp"/>
+        <swrl:body><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/><rdf:first><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#ClassAtom"/><swrl:classPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Employee"/><swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#e"/></rdf:Description></rdf:first><rdf:rest><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/><rdf:first><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#DatavaluedPropertyAtom"/><swrl:propertyPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ssn"/><swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#e"/><swrl:argument2 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#s1"/></rdf:Description></rdf:first><rdf:rest><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/><rdf:first><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#DatavaluedPropertyAtom"/><swrl:propertyPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ssn"/><swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#e"/><swrl:argument2 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#s2"/></rdf:Description></rdf:first><rdf:rest><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/><rdf:first><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#BuiltinAtom"/><swrl:builtin rdf:resource="http://www.w3.org/2003/11/swrlb#notEqual"/><swrl:arguments><rdf:Description><rdf:type rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#List"/><rdf:first rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#s1"/><rdf:rest><rdf:Description><rdf:type rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#List"/><rdf:first rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#s2"/><rdf:rest><rdf:Description rdf:about="http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"/></rdf:rest></rdf:Description></rdf:rest></rdf:Description></swrl:arguments></rdf:Description></rdf:first><rdf:rest><rdf:Description rdf:about="http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"/></rdf:rest></rdf:Description></rdf:rest></rdf:Description></rdf:rest></rdf:Description></rdf:rest></rdf:Description></swrl:body>
+        <swrl:head><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#AtomList"/><rdf:first><rdf:Description><rdf:type rdf:resource="http://www.w3.org/2003/11/swrl#ClassAtom"/><swrl:classPredicate rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#EmployeeWithMultipleSSN"/><swrl:argument1 rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#e"/></rdf:Description></rdf:first><rdf:rest><rdf:Description rdf:about="http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"/></rdf:rest></rdf:Description></swrl:head>
+    </rdf:Description>
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // SHACL shapes and SHACL test data (added for OntoCode SHACL testing)
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclGlutenFreeGood">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#GlutenFreePizza"/>
+    <rdfs:comment>SHACL test: uses GlutenFreeBase1. Expect NO result.</rdfs:comment>
+    <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</pizza:hasCaloricContent>
+    <pizza:hasBase>
+      <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#GlutenFreeBase1">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ThinAndCrispyBase"/>
+      </owl:NamedIndividual>
+    </pizza:hasBase>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclCustomerFourPizzas">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+    <rdfs:comment>SHACL test: 4 purchased pizzas. Expect VIOLATION 1 to 3 purchased pizzas.</rdfs:comment>
+    <pizza:hasPhone>555-000-5000</pizza:hasPhone>
+    <pizza:hasSpicinessPreference rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Medium"/>
+    <pizza:purchasedPizza>
+      <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclOrderPizzaH">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+        <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</pizza:hasCaloricContent>
+      </owl:NamedIndividual>
+    </pizza:purchasedPizza>
+    <pizza:purchasedPizza>
+      <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclPizzaNoCalories">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+        <rdfs:comment>SHACL test: no caloric content. Expect WARNING calories required.</rdfs:comment>
+        <pizza:hasPrice rdf:datatype="http://www.w3.org/2001/XMLSchema#decimal">10.0</pizza:hasPrice>
+      </owl:NamedIndividual>
+    </pizza:purchasedPizza>
+    <pizza:purchasedPizza>
+      <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclPizzaTwoCalories">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+        <rdfs:comment>SHACL test: two calorie values. Expect VIOLATION one calorie value.</rdfs:comment>
+        <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">500</pizza:hasCaloricContent>
+        <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">520</pizza:hasCaloricContent>
+      </owl:NamedIndividual>
+    </pizza:purchasedPizza>
+    <pizza:purchasedPizza>
+      <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclPizzaCalories120">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+        <rdfs:comment>SHACL test: 120 kcal. Expect VIOLATION calories at least 150.</rdfs:comment>
+        <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">120</pizza:hasCaloricContent>
+      </owl:NamedIndividual>
+    </pizza:purchasedPizza>
+  </owl:NamedIndividual>
+  <sh:NodeShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#EmployeeSSNShape">
+    <rdfs:label>Employee SSN rules (switched off)</rdfs:label>
+    <sh:targetClass rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Employee"/>
+    <sh:deactivated rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</sh:deactivated>
+    <sh:property>
+      <rdf:Description rdf:nodeID="ne23d9affa41a42348b6bdcbdea4f4775b16">
+        <sh:path rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ssn"/>
+        <sh:maxCount rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</sh:maxCount>
+        <sh:name>one ssn</sh:name>
+        <sh:message>SWITCHED OFF: would flag Chef, who has two ssn values.</sh:message>
+      </rdf:Description>
+    </sh:property>
+  </sh:NodeShape>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclPizzaPriceText">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+    <rdfs:comment>SHACL test: price written as text. Expect VIOLATION price is a decimal AND WARNING price must not be text.</rdfs:comment>
+    <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</pizza:hasCaloricContent>
+    <pizza:hasPrice>twelve</pizza:hasPrice>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclVeggieMenuGood">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#VeggieMenuPizza"/>
+    <rdfs:comment>SHACL test: olive topping. Expect NO result.</rdfs:comment>
+    <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</pizza:hasCaloricContent>
+    <pizza:hasTopping>
+      <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclOliveTopping3">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#OliveTopping"/>
+      </owl:NamedIndividual>
+    </pizza:hasTopping>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclPizzaCalories1000">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+    <rdfs:comment>SHACL test: boundary 1000 kcal (exclusive). Expect VIOLATION calories less than 1000.</rdfs:comment>
+    <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1000</pizza:hasCaloricContent>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclCustomerNoPreference">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+    <rdfs:comment>SHACL test: no spiciness preference. Expect VIOLATION exactly one spiciness preference.</rdfs:comment>
+    <pizza:hasPhone>555-000-3000</pizza:hasPhone>
+    <pizza:purchasedPizza>
+      <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclOrderPizzaF">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+        <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</pizza:hasCaloricContent>
+      </owl:NamedIndividual>
+    </pizza:purchasedPizza>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclGlutenFreeWrongBase">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#GlutenFreePizza"/>
+    <rdfs:comment>SHACL test: uses a deep pan base. Expect VIOLATION uses the gluten-free base.</rdfs:comment>
+    <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</pizza:hasCaloricContent>
+    <pizza:hasBase>
+      <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclDeepPanBase2">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#DeepPanBase"/>
+      </owl:NamedIndividual>
+    </pizza:hasBase>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclVeggieMenuHam">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#VeggieMenuPizza"/>
+    <rdfs:comment>SHACL test: ham topping. Expect VIOLATION no meat topping.</rdfs:comment>
+    <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</pizza:hasCaloricContent>
+    <pizza:hasTopping>
+      <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclHamTopping1">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#HamTopping"/>
+      </owl:NamedIndividual>
+    </pizza:hasTopping>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclPizzaAllGood">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MargheritaPizza"/>
+    <rdfs:comment>SHACL test: passes every rule. Expect NO results.</rdfs:comment>
+    <rdfs:label xml:lang="en">Good Pizza</rdfs:label>
+    <rdfs:label xml:lang="it">Pizza Buona</rdfs:label>
+    <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">500</pizza:hasCaloricContent>
+    <pizza:hasPrice rdf:datatype="http://www.w3.org/2001/XMLSchema#decimal">12.50</pizza:hasPrice>
+    <pizza:hasSize>Medium</pizza:hasSize>
+    <pizza:hasMenuCode>MG01</pizza:hasMenuCode>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclPizzaLabelTwoEnglish">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+    <rdfs:comment>SHACL test: two English labels. Expect INFO one label per language.</rdfs:comment>
+    <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</pizza:hasCaloricContent>
+    <rdfs:label xml:lang="en">Special Pizza</rdfs:label>
+    <rdfs:label xml:lang="en">House Special</rdfs:label>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclPizzaSizeLowercase">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+    <rdfs:comment>SHACL test: size small (lower case). Expect VIOLATION size allowed list - matching is case-sensitive.</rdfs:comment>
+    <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</pizza:hasCaloricContent>
+    <pizza:hasSize>small</pizza:hasSize>
+  </owl:NamedIndividual>
+  <sh:NodeShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CustomerShape">
+    <rdfs:label>Customer rules</rdfs:label>
+    <sh:targetClass rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+    <sh:property>
+      <sh:PropertyShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CustomerPhoneRequired">
+        <sh:path rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasPhone"/>
+        <sh:minCount rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</sh:minCount>
+        <sh:severity rdf:resource="http://www.w3.org/ns/shacl#Warning"/>
+        <sh:name>phone required</sh:name>
+        <sh:message>A customer should have a phone number.</sh:message>
+      </sh:PropertyShape>
+    </sh:property>
+    <sh:property>
+      <sh:PropertyShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CustomerPhoneAtMostOne">
+        <sh:path rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasPhone"/>
+        <sh:maxCount rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</sh:maxCount>
+        <sh:name>at most one phone</sh:name>
+        <sh:message>A customer must have at most one phone number.</sh:message>
+      </sh:PropertyShape>
+    </sh:property>
+    <sh:property>
+      <sh:PropertyShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CustomerPhoneMinLength">
+        <sh:path rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasPhone"/>
+        <sh:minLength rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">10</sh:minLength>
+        <sh:name>phone at least 10 characters</sh:name>
+        <sh:message>Phone number must have at least 10 characters.</sh:message>
+      </sh:PropertyShape>
+    </sh:property>
+    <sh:property>
+      <sh:PropertyShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CustomerPhoneMaxLength">
+        <sh:path rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasPhone"/>
+        <sh:maxLength rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">12</sh:maxLength>
+        <sh:name>phone at most 12 characters</sh:name>
+        <sh:message>Phone number must have at most 12 characters.</sh:message>
+      </sh:PropertyShape>
+    </sh:property>
+    <sh:property>
+      <sh:PropertyShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CustomerPreferenceExactlyOne">
+        <sh:path rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasSpicinessPreference"/>
+        <sh:minCount rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</sh:minCount>
+        <sh:maxCount rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</sh:maxCount>
+        <sh:name>exactly one spiciness preference</sh:name>
+        <sh:message>A customer must have exactly one spiciness preference.</sh:message>
+      </sh:PropertyShape>
+    </sh:property>
+    <sh:property>
+      <sh:PropertyShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#CustomerPurchasesBetween1And3">
+        <sh:path rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#purchasedPizza"/>
+        <sh:minCount rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</sh:minCount>
+        <sh:maxCount rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">3</sh:maxCount>
+        <sh:name>1 to 3 purchased pizzas</sh:name>
+        <sh:message>A customer must have between 1 and 3 purchased pizzas.</sh:message>
+      </sh:PropertyShape>
+    </sh:property>
+  </sh:NodeShape>
+  <sh:NodeShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaShape">
+    <rdfs:label>Pizza rules</rdfs:label>
+    <sh:targetClass rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+    <sh:property>
+      <sh:PropertyShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaCaloriesAtLeastOne">
+        <sh:path rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasCaloricContent"/>
+        <sh:minCount rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</sh:minCount>
+        <sh:severity rdf:resource="http://www.w3.org/ns/shacl#Warning"/>
+        <sh:name>calories required</sh:name>
+        <sh:message>Every pizza should have a caloric content.</sh:message>
+      </sh:PropertyShape>
+    </sh:property>
+    <sh:property>
+      <sh:PropertyShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaCaloriesAtMostOne">
+        <sh:path rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasCaloricContent"/>
+        <sh:maxCount rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</sh:maxCount>
+        <sh:severity rdf:resource="http://www.w3.org/ns/shacl#Violation"/>
+        <sh:name>one calorie value</sh:name>
+        <sh:message>A pizza must have at most one caloric content value.</sh:message>
+      </sh:PropertyShape>
+    </sh:property>
+    <sh:property>
+      <sh:PropertyShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaCaloriesAtLeast150">
+        <sh:path rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasCaloricContent"/>
+        <sh:minInclusive rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">150</sh:minInclusive>
+        <sh:name>calories at least 150</sh:name>
+        <sh:message>Caloric content must be at least 150.</sh:message>
+      </sh:PropertyShape>
+    </sh:property>
+    <sh:property>
+      <sh:PropertyShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaCaloriesLessThan1000">
+        <sh:path rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasCaloricContent"/>
+        <sh:maxExclusive rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1000</sh:maxExclusive>
+        <sh:name>calories less than 1000</sh:name>
+        <sh:message>Caloric content must be less than 1000.</sh:message>
+      </sh:PropertyShape>
+    </sh:property>
+    <sh:property>
+      <sh:PropertyShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaCaloriesSwitchedOff">
+        <sh:path rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasCaloricContent"/>
+        <sh:maxInclusive rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">300</sh:maxInclusive>
+        <sh:deactivated rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</sh:deactivated>
+        <sh:name>calories at most 300 (switched off)</sh:name>
+        <sh:message>SWITCHED OFF: would flag almost every pizza if it ran.</sh:message>
+      </sh:PropertyShape>
+    </sh:property>
+    <sh:property>
+      <sh:PropertyShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaPriceDatatype">
+        <sh:path rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasPrice"/>
+        <sh:datatype rdf:resource="http://www.w3.org/2001/XMLSchema#decimal"/>
+        <sh:name>price is a decimal</sh:name>
+        <sh:message>Price must be a decimal number.</sh:message>
+      </sh:PropertyShape>
+    </sh:property>
+    <sh:property>
+      <sh:PropertyShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaPriceGreaterThanZero">
+        <sh:path rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasPrice"/>
+        <sh:minExclusive rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">0</sh:minExclusive>
+        <sh:name>price greater than 0</sh:name>
+        <sh:message>Price must be greater than 0.</sh:message>
+      </sh:PropertyShape>
+    </sh:property>
+    <sh:property>
+      <sh:PropertyShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaPriceAtMost50">
+        <sh:path rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasPrice"/>
+        <sh:maxInclusive rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">50</sh:maxInclusive>
+        <sh:severity rdf:resource="http://www.w3.org/ns/shacl#Info"/>
+        <sh:name>price at most 50</sh:name>
+        <sh:message>Price above 50 - please double-check.</sh:message>
+      </sh:PropertyShape>
+    </sh:property>
+    <sh:property>
+      <sh:PropertyShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaPriceNotString">
+        <sh:path rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasPrice"/>
+        <sh:not>
+          <rdf:Description rdf:nodeID="ne23d9affa41a42348b6bdcbdea4f4775b1">
+            <sh:datatype rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+          </rdf:Description>
+        </sh:not>
+        <sh:severity rdf:resource="http://www.w3.org/ns/shacl#Warning"/>
+        <sh:name>price must not be text</sh:name>
+        <sh:message>Price must not be a text (xsd:string) value.</sh:message>
+      </sh:PropertyShape>
+    </sh:property>
+    <sh:property>
+      <sh:PropertyShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaToppingIsTopping">
+        <sh:path rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/>
+        <sh:class rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaTopping"/>
+        <sh:name>topping is a PizzaTopping</sh:name>
+        <sh:message>Each topping must be a PizzaTopping.</sh:message>
+      </sh:PropertyShape>
+    </sh:property>
+    <sh:property>
+      <sh:PropertyShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaToppingIsIRI">
+        <sh:path rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/>
+        <sh:nodeKind rdf:resource="http://www.w3.org/ns/shacl#IRI"/>
+        <sh:name>topping is a named item</sh:name>
+        <sh:message>Each topping must be a reference to a named item (an IRI), not a blank item.</sh:message>
+      </sh:PropertyShape>
+    </sh:property>
+    <sh:property>
+      <sh:PropertyShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaSizeAllowedList">
+        <sh:path rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasSize"/>
+        <sh:in>
+          <rdf:Description>
+            <rdf:first>Small</rdf:first>
+            <rdf:rest>
+              <rdf:Description>
+                <rdf:first>Medium</rdf:first>
+                <rdf:rest>
+                  <rdf:Description>
+                    <rdf:first>Large</rdf:first>
+                    <rdf:rest rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"/>
+                  </rdf:Description>
+                </rdf:rest>
+              </rdf:Description>
+            </rdf:rest>
+          </rdf:Description>
+        </sh:in>
+        <sh:name>size allowed list</sh:name>
+        <sh:message>Size must be one of: Small, Medium, Large.</sh:message>
+      </sh:PropertyShape>
+    </sh:property>
+    <sh:property>
+      <sh:PropertyShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaBaseNotPlaceholder">
+        <sh:path rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasBase"/>
+        <sh:not>
+          <rdf:Description rdf:nodeID="ne23d9affa41a42348b6bdcbdea4f4775b5">
+            <sh:hasValue rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PlaceholderBase"/>
+          </rdf:Description>
+        </sh:not>
+        <sh:name>base is not the placeholder</sh:name>
+        <sh:message>A pizza base must not be PlaceholderBase.</sh:message>
+      </sh:PropertyShape>
+    </sh:property>
+    <sh:property>
+      <sh:PropertyShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaMenuCodeNotInList">
+        <sh:path rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasMenuCode"/>
+        <sh:not>
+          <rdf:Description rdf:nodeID="ne23d9affa41a42348b6bdcbdea4f4775b6">
+            <sh:in>
+              <rdf:Description>
+                <rdf:first>TEST</rdf:first>
+                <rdf:rest>
+                  <rdf:Description>
+                    <rdf:first>TODO</rdf:first>
+                    <rdf:rest rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"/>
+                  </rdf:Description>
+                </rdf:rest>
+              </rdf:Description>
+            </sh:in>
+          </rdf:Description>
+        </sh:not>
+        <sh:name>menu code not a dummy</sh:name>
+        <sh:message>Menu code must not be TEST or TODO.</sh:message>
+      </sh:PropertyShape>
+    </sh:property>
+    <sh:property>
+      <sh:PropertyShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaLabelLanguage">
+        <sh:path rdf:resource="http://www.w3.org/2000/01/rdf-schema#label"/>
+        <sh:languageIn>
+          <rdf:Description>
+            <rdf:first>en</rdf:first>
+            <rdf:rest>
+              <rdf:Description>
+                <rdf:first>it</rdf:first>
+                <rdf:rest rdf:resource="http://www.w3.org/1999/02/22-rdf-syntax-ns#nil"/>
+              </rdf:Description>
+            </rdf:rest>
+          </rdf:Description>
+        </sh:languageIn>
+        <sh:name>label languages</sh:name>
+        <sh:message>Labels must be in English or Italian.</sh:message>
+      </sh:PropertyShape>
+    </sh:property>
+    <sh:property>
+      <sh:PropertyShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaLabelUniqueLang">
+        <sh:path rdf:resource="http://www.w3.org/2000/01/rdf-schema#label"/>
+        <sh:uniqueLang rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</sh:uniqueLang>
+        <sh:severity rdf:resource="http://www.w3.org/ns/shacl#Info"/>
+        <sh:name>one label per language</sh:name>
+        <sh:message>No two labels may be in the same language.</sh:message>
+      </sh:PropertyShape>
+    </sh:property>
+  </sh:NodeShape>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclCustomerShortPhone">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+    <rdfs:comment>SHACL test: phone 555-12 (6 characters). Expect VIOLATION phone at least 10 characters.</rdfs:comment>
+    <pizza:hasPhone>555-12</pizza:hasPhone>
+    <pizza:hasSpicinessPreference rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Mild"/>
+    <pizza:purchasedPizza>
+      <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclOrderPizzaB">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+        <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</pizza:hasCaloricContent>
+      </owl:NamedIndividual>
+    </pizza:purchasedPizza>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclCustomerTwoPhones">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+    <rdfs:comment>SHACL test: two phone numbers. Expect VIOLATION at most one phone.</rdfs:comment>
+    <pizza:hasPhone>555-000-2001</pizza:hasPhone>
+    <pizza:hasPhone>555-000-2002</pizza:hasPhone>
+    <pizza:hasSpicinessPreference rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Mild"/>
+    <pizza:purchasedPizza>
+      <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclOrderPizzaE">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+        <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</pizza:hasCaloricContent>
+      </owl:NamedIndividual>
+    </pizza:purchasedPizza>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclPizzaBlankTopping">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+    <rdfs:comment>SHACL test: topping is a blank (anonymous) item. Expect VIOLATION topping is a named item.</rdfs:comment>
+    <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</pizza:hasCaloricContent>
+    <pizza:hasTopping>
+      <pizza:MushroomTopping rdf:nodeID="ne23d9affa41a42348b6bdcbdea4f4775b17"/>
+    </pizza:hasTopping>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclPizzaMenuCodeTest">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+    <rdfs:comment>SHACL test: menu code TEST. Expect VIOLATION menu code not a dummy.</rdfs:comment>
+    <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</pizza:hasCaloricContent>
+    <pizza:hasMenuCode>TEST</pizza:hasMenuCode>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclPizzaLabelNoLang">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+    <rdfs:comment>SHACL test: label with no language tag. Expect VIOLATION label languages.</rdfs:comment>
+    <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</pizza:hasCaloricContent>
+    <rdfs:label>Pizza of the day</rdfs:label>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclPizzaCalories150">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+    <rdfs:comment>SHACL test: boundary 150 kcal (inclusive). Expect NO result.</rdfs:comment>
+    <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">150</pizza:hasCaloricContent>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclGlutenFreeNoBase">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#GlutenFreePizza"/>
+    <rdfs:comment>SHACL test: no base at all. Expect VIOLATION uses the gluten-free base.</rdfs:comment>
+    <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</pizza:hasCaloricContent>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclCustomerLongPhone">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+    <rdfs:comment>SHACL test: phone +91-98765-43210 (15 characters). Expect VIOLATION phone at most 12 characters.</rdfs:comment>
+    <pizza:hasPhone>+91-98765-43210</pizza:hasPhone>
+    <pizza:hasSpicinessPreference rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Mild"/>
+    <pizza:purchasedPizza>
+      <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclOrderPizzaC">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+        <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</pizza:hasCaloricContent>
+      </owl:NamedIndividual>
+    </pizza:purchasedPizza>
+  </owl:NamedIndividual>
+  <sh:NodeShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#GlutenFreePizzaShape">
+    <rdfs:label>Gluten-free pizza rules</rdfs:label>
+    <sh:targetClass rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#GlutenFreePizza"/>
+    <sh:property>
+      <rdf:Description rdf:nodeID="ne23d9affa41a42348b6bdcbdea4f4775b13">
+        <sh:path rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasBase"/>
+        <sh:hasValue rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#GlutenFreeBase1"/>
+        <sh:name>uses the gluten-free base</sh:name>
+        <sh:message>At least one base must be GlutenFreeBase1.</sh:message>
+      </rdf:Description>
+    </sh:property>
+  </sh:NodeShape>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclPizzaLabelEnGB">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+    <rdfs:comment>SHACL test: labels in en and en-GB. Expect NO result (en-GB matches en; en and en-GB are different tags).</rdfs:comment>
+    <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</pizza:hasCaloricContent>
+    <rdfs:label xml:lang="en">Flavor Pizza</rdfs:label>
+    <rdfs:label xml:lang="en-GB">Flavour Pizza</rdfs:label>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclCustomerGood">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+    <rdfs:comment>SHACL test: valid customer. Expect NO result.</rdfs:comment>
+    <pizza:hasPhone>555-000-1000</pizza:hasPhone>
+    <pizza:hasSpicinessPreference rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Mild"/>
+    <pizza:purchasedPizza>
+      <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclOrderPizzaA">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+        <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</pizza:hasCaloricContent>
+        <pizza:hasBase rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclThinBase2"/>
+        <pizza:hasTopping rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclMushroomTopping3"/>
+      </owl:NamedIndividual>
+    </pizza:purchasedPizza>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclPizzaPrice55">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+    <rdfs:comment>SHACL test: price 55. Expect INFO price at most 50.</rdfs:comment>
+    <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</pizza:hasCaloricContent>
+    <pizza:hasPrice rdf:datatype="http://www.w3.org/2001/XMLSchema#decimal">55.0</pizza:hasPrice>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclPizzaPlaceholderBase">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+    <rdfs:comment>SHACL test: base is PlaceholderBase. Expect VIOLATION base is not the placeholder.</rdfs:comment>
+    <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</pizza:hasCaloricContent>
+    <pizza:hasBase>
+      <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PlaceholderBase">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PizzaBase"/>
+      </owl:NamedIndividual>
+    </pizza:hasBase>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclCustomerTwoPreferences">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+    <rdfs:comment>SHACL test: Hot and Mild preference. Expect VIOLATION exactly one spiciness preference.</rdfs:comment>
+    <pizza:hasPhone>555-000-4000</pizza:hasPhone>
+    <pizza:hasSpicinessPreference rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Hot"/>
+    <pizza:hasSpicinessPreference rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Mild"/>
+    <pizza:purchasedPizza>
+      <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclOrderPizzaG">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+        <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</pizza:hasCaloricContent>
+      </owl:NamedIndividual>
+    </pizza:purchasedPizza>
+  </owl:NamedIndividual>
+  <sh:NodeShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#PurchasedThingShape">
+    <rdfs:label>Anything that was purchased</rdfs:label>
+    <sh:targetObjectsOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#purchasedPizza"/>
+    <sh:class rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+    <sh:severity rdf:resource="http://www.w3.org/ns/shacl#Warning"/>
+    <sh:message>Anything purchased should be stated as a Pizza (asserted type or subclass).</sh:message>
+  </sh:NodeShape>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclPizzaUntypedTopping">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+    <rdfs:comment>SHACL test: topping has no asserted type. Expect VIOLATION topping is a PizzaTopping (an OWL reasoner would infer the type from the range, SHACL does not).</rdfs:comment>
+    <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</pizza:hasCaloricContent>
+    <pizza:hasTopping>
+      <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclUntypedThing1"/>
+    </pizza:hasTopping>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclPizzaPriceZero">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+    <rdfs:comment>SHACL test: price 0 (exclusive lower bound). Expect VIOLATION price greater than 0.</rdfs:comment>
+    <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</pizza:hasCaloricContent>
+    <pizza:hasPrice rdf:datatype="http://www.w3.org/2001/XMLSchema#decimal">0.0</pizza:hasPrice>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclCustomerPhone10">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer"/>
+    <rdfs:comment>SHACL test: phone 5550001000 (exactly 10 characters). Expect NO result.</rdfs:comment>
+    <pizza:hasPhone>5550001000</pizza:hasPhone>
+    <pizza:hasSpicinessPreference rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Mild"/>
+    <pizza:purchasedPizza>
+      <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclOrderPizzaD">
+        <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+        <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</pizza:hasCaloricContent>
+      </owl:NamedIndividual>
+    </pizza:purchasedPizza>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclPizzaCalories999">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+    <rdfs:comment>SHACL test: 999 kcal. Expect NO result.</rdfs:comment>
+    <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">999</pizza:hasCaloricContent>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclPizzaPrice50">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+    <rdfs:comment>SHACL test: price 50 (inclusive upper bound). Expect NO result.</rdfs:comment>
+    <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</pizza:hasCaloricContent>
+    <pizza:hasPrice rdf:datatype="http://www.w3.org/2001/XMLSchema#decimal">50.0</pizza:hasPrice>
+  </owl:NamedIndividual>
+  <sh:NodeShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#VeggieMenuPizzaShape">
+    <rdfs:label>Veggie menu rules</rdfs:label>
+    <sh:targetClass rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#VeggieMenuPizza"/>
+    <sh:property>
+      <rdf:Description rdf:nodeID="ne23d9affa41a42348b6bdcbdea4f4775b14">
+        <sh:path rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasTopping"/>
+        <sh:not>
+          <rdf:Description rdf:nodeID="ne23d9affa41a42348b6bdcbdea4f4775b15">
+            <sh:class rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MeatTopping"/>
+          </rdf:Description>
+        </sh:not>
+        <sh:name>no meat topping</sh:name>
+        <sh:message>A veggie menu pizza must not have a MeatTopping.</sh:message>
+      </rdf:Description>
+    </sh:property>
+  </sh:NodeShape>
+  <sh:NodeShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#DiscountHolderShape">
+    <rdfs:label>Anything with a discount</rdfs:label>
+    <sh:targetSubjectsOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasDiscount"/>
+    <sh:property>
+      <rdf:Description rdf:nodeID="ne23d9affa41a42348b6bdcbdea4f4775b12">
+        <sh:path rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasDiscount"/>
+        <sh:maxInclusive rdf:datatype="http://www.w3.org/2001/XMLSchema#decimal">1.0</sh:maxInclusive>
+        <sh:name>discount at most 1.0</sh:name>
+        <sh:message>Discount must be at most 1.0 (100%).</sh:message>
+      </rdf:Description>
+    </sh:property>
+  </sh:NodeShape>
+  <sh:NodeShape rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer10Shape">
+    <rdfs:label>Customer10 only</rdfs:label>
+    <sh:targetNode rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Customer10"/>
+    <sh:property>
+      <rdf:Description rdf:nodeID="ne23d9affa41a42348b6bdcbdea4f4775b11">
+        <sh:path rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#numberOfPizzasPurchased"/>
+        <sh:minInclusive rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">2</sh:minInclusive>
+        <sh:name>Customer10 bought at least 2</sh:name>
+        <sh:message>Customer10 must have bought at least 2 pizzas.</sh:message>
+      </rdf:Description>
+    </sh:property>
+  </sh:NodeShape>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclPizzaSizeHuge">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+    <rdfs:comment>SHACL test: size Huge. Expect VIOLATION size allowed list.</rdfs:comment>
+    <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</pizza:hasCaloricContent>
+    <pizza:hasSize>Huge</pizza:hasSize>
+  </owl:NamedIndividual>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclPizzaLabelFrench">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+    <rdfs:comment>SHACL test: French label. Expect VIOLATION label languages.</rdfs:comment>
+    <pizza:hasCaloricContent rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">400</pizza:hasCaloricContent>
+    <rdfs:label xml:lang="fr">Pizza du jour</rdfs:label>
+  </owl:NamedIndividual>
+  <owl:DatatypeProperty rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasPrice">
+    <rdfs:domain rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+    <rdfs:comment>SHACL test: price of a pizza. No OWL range on purpose, so a wrong datatype is a SHACL error but not an OWL inconsistency.</rdfs:comment>
+  </owl:DatatypeProperty>
+  <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#GlutenFreePizza">
+    <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+    <rdfs:comment>SHACL test: a pizza that must use the gluten-free base GlutenFreeBase1 (sh:hasValue test).</rdfs:comment>
+  </owl:Class>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclMushroomTopping3">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#MushroomTopping"/>
+  </owl:NamedIndividual>
+  <owl:Class rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#VeggieMenuPizza">
+    <rdfs:subClassOf rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+    <rdfs:comment>SHACL test: a pizza on the vegetarian menu; no topping may be a MeatTopping (sh:not + sh:class test).</rdfs:comment>
+  </owl:Class>
+  <owl:DatatypeProperty rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasSize">
+    <rdfs:domain rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+    <rdfs:comment>SHACL test: size of a pizza (Small, Medium, Large).</rdfs:comment>
+  </owl:DatatypeProperty>
+  <owl:NamedIndividual rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ShaclThinBase2">
+    <rdf:type rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#ThinAndCrispyBase"/>
+  </owl:NamedIndividual>
+  <owl:DatatypeProperty rdf:about="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#hasMenuCode">
+    <rdfs:domain rdf:resource="http://www.semanticweb.org/pizzatutorial/ontologies/2020/PizzaTutorial#Pizza"/>
+    <rdfs:comment>SHACL test: short menu code printed on the menu.</rdfs:comment>
+  </owl:DatatypeProperty>
+
+</rdf:RDF>
+
+
+
+<!-- Generated by the OWL API (version 4.5.25.2023-02-15T19:15:49Z) https://github.com/owlcs/owlapi -->
+

@@ -23,7 +23,7 @@ export type HealthView =
   | { kind: "idle" }
   | { kind: "starting" }
   | { kind: "notChecked" }
-  | { kind: "waiting"; reason: "IMPORT" | "SAVED_COPY" | "DRAFT"; retryAt: number | null }
+  | { kind: "waiting"; reason: "IMPORT" | "SAVED_COPY" | "DRAFT" | "EDITS"; retryAt: number | null }
   | { kind: "busy"; retryAt: number | null }
   | { kind: "error"; checks: HealthCheckResult[] }
   | HealthReportView
@@ -64,6 +64,8 @@ export function errorToView(kind: HealthErrorKind, retryAt: number | null): Heal
       return { kind: "waiting", reason: "SAVED_COPY", retryAt };
     case "DRAFT_NOT_READY":
       return { kind: "waiting", reason: "DRAFT", retryAt };
+    case "EDITS_NOT_READY":
+      return { kind: "waiting", reason: "EDITS", retryAt };
     case "BUSY":
       return { kind: "busy", retryAt };
     case "NOT_FOUND":

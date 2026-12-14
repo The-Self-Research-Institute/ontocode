@@ -123,13 +123,16 @@ public class SwrlEngineService {
         org.springframework.web.context.request.RequestAttributes attributes =
                 org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
         String owner = OwnerContext.current();
+        boolean fullPrecision = self.research.ontology.common.FullPrecisionRequest.requested();
         try {
             return selected.call(owner, () -> {
                 org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(attributes);
                 OwnerContext.set(owner);
+                self.research.ontology.common.FullPrecisionRequest.set(fullPrecision);
                 try {
                     return task.call();
                 } finally {
+                    self.research.ontology.common.FullPrecisionRequest.clear();
                     OwnerContext.clear();
                     org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
                 }

@@ -881,7 +881,7 @@ public class ReasonerController {
 
             String taskId = UUID.randomUUID().toString();
 
-            Map<String, Object> taskInfo = new ConcurrentHashMap<>();
+            Map<String, Object> taskInfo = new ConcurrentHashMap<>(Map.of(ClassifyTaskScope.PROJECT_KEY, projectId));
             taskInfo.put("status", "RUNNING");
             taskInfo.put("startedAt", System.currentTimeMillis());
             taskInfo.put("reasonerType", type.getDisplayName());
@@ -955,8 +955,8 @@ public class ReasonerController {
             @PathVariable String projectId,
             @PathVariable String taskId
     ) {
-        ClassifyRun run = classifyRuns.remove(taskId);
-        Map<String, Object> taskInfo = classifyTasks.get(taskId);
+        Map<String, Object> taskInfo = ClassifyTaskScope.ownedBy(classifyTasks.get(taskId), projectId);
+        ClassifyRun run = taskInfo == null ? null : classifyRuns.remove(taskId);
         if (run == null) {
             boolean alreadyTerminal = taskInfo != null
                     && ("COMPLETED".equals(taskInfo.get("status")) || "FAILED".equals(taskInfo.get("status")));
@@ -983,11 +983,11 @@ public class ReasonerController {
             @PathVariable String projectId,
             @PathVariable String taskId
     ) {
-        Map<String, Object> taskInfo = classifyTasks.get(taskId);
+        Map<String, Object> taskInfo = ClassifyTaskScope.ownedBy(classifyTasks.get(taskId), projectId);
         if (taskInfo == null) {
             if (reasonerWorkerEnabled && reasonerWorkerClient != null) {
                 Map<String, Object> remote = reasonerWorkerClient.getJob(taskId);
-                if (remote != null && remote.get("jobId") != null) {
+                if (remote != null && remote.get("jobId") != null && projectId.equals(remote.get("projectId"))) {
                     return mapWorkerJobToClassifyStatus(taskId, remote);
                 }
             }

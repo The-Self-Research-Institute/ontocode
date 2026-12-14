@@ -46,6 +46,8 @@ public class HealthReportService {
     private HealthSummaryCache summaries;
     @Autowired(required = false)
     private HealthProgressPublisher progress;
+    @Autowired(required = false)
+    private DesktopEditsSnapshot edits;
     private final Map<String, Run> runs = new LinkedHashMap<>();
 
     @Autowired
@@ -113,7 +115,7 @@ public class HealthReportService {
         }
 
         try {
-            var work = new HealthRunWork(new HealthReportEvaluation(validator, desktopGraph, graphs, shacl),
+            var work = new HealthRunWork(new HealthReportEvaluation(validator, desktopGraph, graphs, shacl, edits),
                     progress, summaries, clock, this::stillCurrent);
             execute.accept(() -> {
                 work.analyze(run, hold);
@@ -154,7 +156,7 @@ public class HealthReportService {
 
     public Page startScoped(String projectId, String caller, Scope scope, String prId, boolean retryFailed,
                             java.util.Collection<String> checks) {
-        Key key = scopedKey(projectId, caller, scope, prId);
+        Key key = HealthEditsScope.handles(scope) ? HealthEditsScope.scoped(edits, scope, projectId, this::savedKey, true) : scopedKey(projectId, caller, scope, prId);
         if (scope == Scope.PR) start(graphs.baseline(key), caller, retryFailed, checks);
         return comparison(start(key, caller, retryFailed, checks), key);
     }
@@ -185,7 +187,7 @@ public class HealthReportService {
         Run run = requireScoped(projectId, caller, scope, prId, reportId);
         Result result = run.result;
         return new IssueIds(reportId, scope, run.key.revision(),
-                result.issues().stream().map(issue -> new IssueId(issue.id(), issue.severity())).toList(),
+                result.issues().stream().map(issue -> new IssueId(issue.id(), issue.severity(), HealthRunResults.checkOf(issue))).toList(),
                 result.status() == Status.COMPLETE);
     }
 
@@ -220,7 +222,8 @@ public class HealthReportService {
     }
 
     private Key scopedKey(String projectId, String caller, Scope scope, String prId) {
-        return scope == Scope.SAVED ? savedKey(projectId) : graphs.key(projectId, caller, scope, prId);
+        return scope == Scope.SAVED ? savedKey(projectId) : HealthEditsScope.handles(scope)
+                ? HealthEditsScope.scoped(edits, scope, projectId, this::savedKey, false) : graphs.key(projectId, caller, scope, prId);
     }
     private Page comparison(Page page, Key key) {
         if (key.scope() != Scope.PR || key.file() != null) return page;
@@ -283,7 +286,7 @@ public class HealthReportService {
             return new Key(projectId, file.revision(), file, Scope.SAVED, null, null);
         }
         if (imports.isFusekiSyncPending(projectId)) throw savedGraphNotReady();
-        return new Key(projectId, Long.toString(saved.revision()), null, Scope.SAVED, null, null, saved.imports());
+        return new Key(projectId, Long.toString(saved.revision()), null, Scope.SAVED, null, null, saved.imports(), null);
     }
 
     private static ReportError savedGraphNotReady() {
@@ -331,10 +334,14 @@ public class HealthReportService {
                 "No health report is available for this saved version.", null);
     }
 
-    public enum Scope { SAVED, DRAFT, PR }
+    public HealthEditsScope.WorkingCopy workingCopy(String projectId) {
+        return HealthEditsScope.workingCopy(edits, projectId);
+    }
+
+    public enum Scope { SAVED, DRAFT, PR, EDITS, SAVED_EDIT_RULES }
 
     public record IssueIds(String reportId, Scope scope, String revision, List<IssueId> ids, boolean complete) {}
-    public record IssueId(String id, Severity severity) {}
+    public record IssueId(String id, Severity severity, String code) {}
 
     public enum Status { PENDING, RUNNING, COMPLETE, INCOMPLETE, FAILED }
 
@@ -410,11 +417,11 @@ public class HealthReportService {
         public Integer retryAfterSeconds() { return retryAfterSeconds; }
     }
 
-    record Key(String projectId, String revision, DesktopSavedHealthGraph.SavedFile file,
-                       Scope scope, String graphUser, String prId, HealthImportEvidence importEvidence) {
+    record Key(String projectId, String revision, DesktopSavedHealthGraph.SavedFile file, Scope scope,
+               String graphUser, String prId, HealthImportEvidence importEvidence, String rulesOverride) {
         Key(String projectId, String revision, DesktopSavedHealthGraph.SavedFile file,
             Scope scope, String graphUser, String prId) {
-            this(projectId, revision, file, scope, graphUser, prId, null);
+            this(projectId, revision, file, scope, graphUser, prId, null, null);
         }
     }
 

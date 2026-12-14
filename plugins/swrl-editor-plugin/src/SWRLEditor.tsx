@@ -14,6 +14,8 @@ import { HostAside } from './hostAside';
 import RuleBuilder from './RuleBuilder';
 import { rt, btn } from './resultsTheme';
 import { ControlPanel, useControlSession } from './ControlPanel';
+import { FullPrecisionToggle, fullPrecisionOn, withFullPrecision } from './FullPrecisionToggle';
+import { anyRuleUsesTrig, groupUsesTrig, precisionNote } from './trigPrecision';
 import type { AddOutcome } from './ControlPanel';
 import { SWRL_BUILTINS, SWRL_BUILTINS_QUICK, BUILT_IN_PREFIXES } from './builtinCatalog';
 import { AssertedAxiomsPanel, Owl2RlPanel } from './AxiomPanels';
@@ -1708,6 +1710,9 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
                     </button>
                     {isExpanded && (
                       <div className="p-4 pt-2" style={{ backgroundColor: 'var(--surface-1)' }}>
+                        {groupUsesTrig(type, rules) && (
+                          <p className="text-xs mb-2" style={rt.label} data-testid="precision-note">{precisionNote(!!results.fullPrecision)}</p>
+                        )}
                         <div className="flex flex-wrap gap-2">
                           {items.map((item, i) => (
                             <AxiomCard key={i} item={item} index={i} selected={selectedKeys.has(item.key)} onToggle={onAdd ? toggleSelected : undefined} onWhy={toggleWhy} canWhy={canExplainIn(item.axiom, sec.key)} whyOpen={explained === item.axiom} />
@@ -1899,6 +1904,7 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
 
   const rulesVersionRef = useRef(0);
   const [rules, setRules] = useState<SwrlRule[]>([]);
+  const trigRules = useMemo(() => anyRuleUsesTrig(rules), [rules]);
   const [selectedRule, setSelectedRule] = useState<SwrlRule | null>(null);
   const [selectedRuleIds, setSelectedRuleIds] = useState<Set<string>>(new Set());
   const [isLoading, setIsLoading] = useState(true);
@@ -2456,8 +2462,8 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
     setActivePanel(p => (p === 'control' ? p : 'results'));
 
     try {
-      const res = await apiClient.post<ExecutionResponse>(withDraft(`/api/ontology/${projectId}/rules/execute`, draftMode, draftUserId));
-      setExecutionResult(res);
+      const res = await apiClient.post<ExecutionResponse>(withFullPrecision(withDraft(`/api/ontology/${projectId}/rules/execute`, draftMode, draftUserId), trigRules));
+      setExecutionResult({ ...res, fullPrecision: trigRules && fullPrecisionOn() });
       return res;
     } catch (e) {
       console.error('Execution failed:', e);
@@ -2481,10 +2487,10 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
     try {
       const ruleIds = Array.from(selectedRuleIds);
       const res = await apiClient.post<ExecutionResponse>(
-        withDraft(`/api/swrl/${projectId}/execute/selected`, draftMode, draftUserId),
+        withFullPrecision(withDraft(`/api/swrl/${projectId}/execute/selected`, draftMode, draftUserId), trigRules),
         { ruleIds }
       );
-      setExecutionResult(res);
+      setExecutionResult({ ...res, fullPrecision: trigRules && fullPrecisionOn() });
       return res;
     } catch (e) {
       const failed = failedRuleRun(e, 'Selected rules could not be run');
@@ -2656,6 +2662,7 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
               </button>
             </div>
 
+            {trigRules && <FullPrecisionToggle />}
             {selectedRuleIds.size > 0 && (
               <button
                 onClick={handleExecuteSelected}

@@ -89,6 +89,12 @@ public class HealthReportController {
                 .body(reports.ids(projectId, caller.userId(), scope, prId, reportId));
     }
 
+    @GetMapping("/working-copy")
+    public ResponseEntity<?> workingCopy(@PathVariable String projectId, HttpServletRequest request) {
+        authorize(request, projectId);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reports.workingCopy(projectId));
+    }
+
     private CallerIdentity authorize(HttpServletRequest request, String projectId) {
         var caller = new CallerIdentity(
                 (String) request.getAttribute(EditorApiAuthInterceptor.VERIFIED_USER_ID_ATTRIBUTE),

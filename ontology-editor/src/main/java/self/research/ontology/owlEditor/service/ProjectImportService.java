@@ -36,7 +36,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -1572,6 +1571,7 @@ public class ProjectImportService {
                 return result;
             }
 
+            String markerSeen = FusekiSyncMarker.read(fusekiSyncPendingPath(projectId));
             RDFFormat format = detectFormat(owlFile);
             long size = Files.size(owlFile);
             ImportOptions options = ImportOptions.builder()
@@ -1589,7 +1589,9 @@ public class ProjectImportService {
                 return result;
             }
 
-            clearFusekiSyncPending(projectId);
+            if (!FusekiSyncMarker.clearIfUnchanged(fusekiSyncPendingPath(projectId), markerSeen)) {
+                log.info("[Import {}] Edits arrived during the sync - keeping the marker so they are synced next", projectId);
+            }
             if (topLevelClassCacheService != null) {
                 topLevelClassCacheService.evict(projectId);
             }
@@ -1630,16 +1632,9 @@ public class ProjectImportService {
 
     private void markFusekiSyncPending(String projectId) {
         try {
-            Files.writeString(fusekiSyncPendingPath(projectId), Instant.now().toString());
+            FusekiSyncMarker.mark(fusekiSyncPendingPath(projectId));
         } catch (IOException e) {
             log.warn("[Import {}] Could not write fuseki-sync-pending marker: {}", projectId, e.getMessage());
-        }
-    }
-
-    private void clearFusekiSyncPending(String projectId) {
-        try {
-            Files.deleteIfExists(fusekiSyncPendingPath(projectId));
-        } catch (IOException ignored) {
         }
     }
 

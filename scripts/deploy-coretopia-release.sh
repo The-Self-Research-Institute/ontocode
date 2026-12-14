@@ -1284,6 +1284,7 @@ rebuild_desktop_backend() {
     export JAVA_HOME="$java_home"
     export PATH="$JAVA_HOME/bin:$PATH"
     cd "$ROOT" && mvn -pl ontology-editor,ontology-auth,ontology-plugin-service -am clean install -DskipTests -q -Dgit.commit="$git_commit" \
+      && mvn -pl ontology-swrl -am package -DskipTests -q \
       && cd "$ROOT/ontology-desktop" && mvn clean package -DskipTests -q -Dgit.commit="$git_commit"
   )
   if [[ $? -ne 0 ]]; then
