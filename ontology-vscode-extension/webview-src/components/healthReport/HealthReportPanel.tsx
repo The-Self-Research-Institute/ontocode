@@ -7,6 +7,7 @@ import type { HealthComparison } from "../../utils/healthReportCompare";
 import { formatCheckedAgo, isRunning, type HealthView } from "../../utils/healthReportState";
 import HealthActionBar from "./HealthActionBar";
 import HealthChecksScreen from "./HealthChecksScreen";
+import HealthControlsDock from "./HealthControlsDock";
 import HealthReportHeader from "./HealthReportHeader";
 import HealthResults from "./HealthResults";
 
@@ -165,7 +166,7 @@ export default function HealthReportPanel(props: HealthReportPanelProps) {
             onShowMore={onShowMore} onCode={onCode} onOpenTarget={openTarget} onAddLabel={onAddLabel} />
         )}
       </div>
-      {!checksScreen && props.versionPicker}
+      {!checksScreen && props.versionPicker && <HealthControlsDock>{props.versionPicker}</HealthControlsDock>}
       <HealthActionBar view={view} canCheck={canCheck} checksScreen={checksScreen} onCheck={onCheck} onStop={onStop} onDone={backToResults}
         checkLabel={props.checkLabel} />
     </div>,

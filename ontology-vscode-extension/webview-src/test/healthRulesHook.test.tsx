@@ -1,3 +1,4 @@
+import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useHealthRules, type HealthRulesMode } from "../hooks/useHealthRules";
 import { flush, renderHook } from "./hookHarness";
@@ -92,5 +93,37 @@ describe("noticing that shape rules differ from the saved ones", () => {
     await flush();
 
     expect(hook.result.current.change).toBe("UNKNOWN");
+  });
+
+  it("reads the rules again after the file was saved, so a changed-rules notice clears", async () => {
+    saved.mockResolvedValueOnce({ known: true, text: "old" });
+    read.mockResolvedValueOnce(["new"]);
+    saved.mockResolvedValueOnce({ known: true, text: "new" });
+    read.mockResolvedValueOnce(["new"]);
+    const hook = renderHook(() => useHealthRules("saved-rules", true, "FILE"), undefined);
+    await flush();
+    expect(hook.result.current.change).toBe("DIFFER");
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent("ontologyChangesSaved", { detail: { projectId: "saved-rules" } }));
+    });
+    await flush();
+
+    expect(saved).toHaveBeenCalledTimes(2);
+    expect(hook.result.current.change).toBe("SAME");
+  });
+
+  it("does not read again for a save in another project", async () => {
+    saved.mockResolvedValue({ known: true, text: "old" });
+    read.mockResolvedValue(["new"]);
+    renderHook(() => useHealthRules("saved-rules", true, "FILE"), undefined);
+    await flush();
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent("ontologyChangesSaved", { detail: { projectId: "other" } }));
+    });
+    await flush();
+
+    expect(saved).toHaveBeenCalledTimes(1);
   });
 });

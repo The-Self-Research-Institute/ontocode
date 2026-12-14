@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { affectedLists, emitCommittedChange, subscribeCommittedChange } from '../utils/committedChange';
+import { affectedLists, emitCommittedChange, subscribeCommittedChange, subscribeProjectSaved } from '../utils/committedChange';
 
 describe('committed change event', () => {
   let received: unknown[];
@@ -85,5 +85,34 @@ describe('committed change event', () => {
     it('names nothing for undo and redo, which refresh through their own path', () => {
       expect(affectedLists(change('UNDO', ['addSubClassOf']))).toEqual([]);
     });
+  });
+});
+
+describe('subscribeProjectSaved', () => {
+  const saved = (detail?: { projectId?: string }) => window.dispatchEvent(new CustomEvent('ontologyChangesSaved', { detail }));
+
+  it('calls the handler for a save in its project, and for a save that names no project', () => {
+    const handler = vi.fn();
+    const off = subscribeProjectSaved('p1', handler);
+    saved({ projectId: 'p1' });
+    saved({});
+    saved(undefined);
+    expect(handler).toHaveBeenCalledTimes(3);
+    off();
+  });
+
+  it('ignores a save in another project', () => {
+    const handler = vi.fn();
+    const off = subscribeProjectSaved('p1', handler);
+    saved({ projectId: 'p2' });
+    expect(handler).not.toHaveBeenCalled();
+    off();
+  });
+
+  it('stops after it is unsubscribed', () => {
+    const handler = vi.fn();
+    subscribeProjectSaved('p1', handler)();
+    saved({ projectId: 'p1' });
+    expect(handler).not.toHaveBeenCalled();
   });
 });

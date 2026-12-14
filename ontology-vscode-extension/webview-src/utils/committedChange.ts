@@ -89,6 +89,17 @@ export function subscribeCommittedChange(handler: (change: CommittedChange) => v
   return () => window.removeEventListener(COMMITTED_CHANGE_EVENT, listener);
 }
 
+export function subscribeProjectSaved(projectId: string, handler: () => void): () => void {
+  const listener = (event: Event) => {
+    const changed = (event as CustomEvent<{ projectId?: string }>).detail?.projectId;
+    if (!changed || changed === projectId) {
+      handler();
+    }
+  };
+  window.addEventListener('ontologyChangesSaved', listener);
+  return () => window.removeEventListener('ontologyChangesSaved', listener);
+}
+
 export function announceMutationApplied(
   projectId: string,
   ops: Array<{ type: string; iri?: string }>,

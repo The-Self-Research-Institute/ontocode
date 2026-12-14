@@ -11,8 +11,8 @@ interface HealthRulesNoticeProps {
 type View = "saved" | "edits" | "changes";
 
 const WORDS = {
-  file: { head: "Your shape rules changed and are not saved to the file", tail: "The saved file keeps the old rules until you use File > Save.", saved: "In the saved file", edits: "In your current edits", title: "Shape rules: saved file and your edits" },
-  draft: { head: "Your shape rules changed in this draft and are not published", tail: "The published version keeps the old rules until you publish your draft.", saved: "In the published version", edits: "In my draft", title: "Shape rules: published version and my draft" },
+  file: { head: "Shape rules changed, not saved to the file", tail: "The saved file keeps the old rules until you use File > Save.", saved: "In the saved file", edits: "In your current edits", title: "Shape rules: saved file and your edits" },
+  draft: { head: "Shape rules changed in this draft, not published", tail: "The published version keeps the old rules until you publish your draft.", saved: "In the published version", edits: "In my draft", title: "Shape rules: published version and my draft" },
 };
 
 const TINT: Record<string, string> = { add: "rgba(34,197,94,0.18)", rm: "rgba(239,68,68,0.18)", same: "transparent" };
@@ -33,11 +33,10 @@ export default function HealthRulesNotice({ rules, webDraft }: HealthRulesNotice
   }[view];
   const text = view === "saved" ? rules.saved.text : rules.edits.text;
   return (
-    <div className="health-rules-notice mx-3.5 mt-2.5 flex flex-col gap-1 rounded-md px-3 py-2 text-xs" role="note"
+    <div className="health-rules-notice mx-3.5 mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md px-3 py-1.5 text-xs" role="note"
       style={{ background: "var(--warning-bg, rgba(245,158,11,0.14))", borderLeft: "3px solid var(--warning, #f59e0b)", color: "var(--text-primary)" }}>
       <strong className="text-[13px]">{words.head}</strong>
-      <span style={{ color: "var(--text-secondary)" }}>{words.tail}</span>
-      <button type="button" className="self-start underline" style={{ color: "var(--accent, #3b82f6)" }} onClick={() => { setView("saved"); setOpen(true); }}>
+      <button type="button" className="underline" style={{ color: "var(--accent, #3b82f6)" }} onClick={() => { setView("saved"); setOpen(true); }}>
         See what changed
       </button>
       {open && (
@@ -54,6 +53,7 @@ export default function HealthRulesNotice({ rules, webDraft }: HealthRulesNotice
             </div>
           )}>
           <div className="flex flex-col gap-2">
+            <div className="text-xs" style={{ color: "var(--text-tertiary)" }}>{words.tail}</div>
             <div className="text-xs" style={{ color: "var(--text-tertiary)" }}>{note}</div>
             {view === "changes" ? (
               <div className="overflow-x-auto rounded-md border py-1 font-mono text-xs" style={{ borderColor: "var(--border)" }} tabIndex={0} aria-label="Changed rule lines">

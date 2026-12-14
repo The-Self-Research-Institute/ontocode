@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { healthWorkingCopy, type HealthWorkingCopy } from "../services/healthReportService";
-import { subscribeCommittedChange } from "../utils/committedChange";
+import { subscribeCommittedChange, subscribeProjectSaved } from "../utils/committedChange";
 import { isDesktop } from "../utils/desktop";
 
 const NONE: HealthWorkingCopy = { unsavedEdits: false, editsRevision: null };
@@ -14,11 +14,17 @@ export function useHealthWorkingCopy(projectId: string | null, open: boolean): H
       setState(NONE);
       return undefined;
     }
-    return subscribeCommittedChange((change) => {
+    const bump = () => setTick((value) => value + 1);
+    const offChange = subscribeCommittedChange((change) => {
       if (change.projectId === projectId) {
-        setTick((value) => value + 1);
+        bump();
       }
     });
+    const offSaved = subscribeProjectSaved(projectId, bump);
+    return () => {
+      offChange();
+      offSaved();
+    };
   }, [projectId, open]);
 
   useEffect(() => {

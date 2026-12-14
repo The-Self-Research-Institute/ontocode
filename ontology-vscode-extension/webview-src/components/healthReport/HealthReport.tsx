@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Activity } from "lucide-react";
 import { useHealthAutoCheck } from "../../hooks/useHealthAutoCheck";
+import { useHealthRefreshAfterSave } from "../../hooks/useHealthRefreshAfterSave";
 import { useHealthCheckChoice } from "../../hooks/useHealthCheckChoice";
 import { useHealthDraftReport } from "../../hooks/useHealthDraftReport";
 import { useHealthReport } from "../../hooks/useHealthReport";
@@ -90,6 +91,7 @@ export default function HealthReport(props: HealthReportProps) {
     view: shown,
     start: () => active.start(false, choice.request),
   });
+  useHealthRefreshAfterSave({ enabled: open && isDesktop() && !draftMode && !prId, projectId, view, start: () => machine.start(false, choice.request) });
   const [now, setNow] = useState(() => Date.now());
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [panelTop, setPanelTop] = useState(0);

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { fetchSavedShapes, readShapes } from "../services/healthShapesService";
-import { subscribeCommittedChange } from "../utils/committedChange";
+import { subscribeCommittedChange, subscribeProjectSaved } from "../utils/committedChange";
 import { compareRules, type RulesChange, type RulesText } from "../utils/healthRules";
 
 export type HealthRulesMode = "FILE" | "DRAFT" | null;
@@ -31,11 +31,17 @@ export function useHealthRules(projectId: string | null, open: boolean, mode: He
     if (!projectId || !open || !mode) {
       return undefined;
     }
-    return subscribeCommittedChange((change) => {
+    const bump = () => setTick((value) => value + 1);
+    const offChange = subscribeCommittedChange((change) => {
       if (change.projectId === projectId) {
-        setTick((value) => value + 1);
+        bump();
       }
     });
+    const offSaved = subscribeProjectSaved(projectId, bump);
+    return () => {
+      offChange();
+      offSaved();
+    };
   }, [projectId, open, mode]);
 
   useEffect(() => {
