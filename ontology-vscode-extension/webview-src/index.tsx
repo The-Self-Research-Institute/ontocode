@@ -64,6 +64,7 @@ import App from './App';
 import { AuthProvider } from './contexts/AuthContexts';
 import ErrorBoundary from './components/ErrorBoundary';
 import FeedbackHost from './components/FeedbackHost';
+import GraphLinkGate from './components/GraphLinkGate';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
@@ -75,8 +76,10 @@ root.render(
   <React.StrictMode>
     <ErrorBoundary>
       <AuthProvider>
-        <App />
-        <FeedbackHost />
+        <GraphLinkGate>
+          <App />
+          <FeedbackHost />
+        </GraphLinkGate>
       </AuthProvider>
     </ErrorBoundary>
   </React.StrictMode>

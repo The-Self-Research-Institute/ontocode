@@ -3,6 +3,7 @@ import { appPath, isScopedDemo } from "../config/demoPrefix";
 import { formatSkippedImports, formatUpdatedImports, type SkippedImport, type UpdatedImport } from "../utils/importWarnings";
 import React, { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
 import { scrollToEntityDetails } from "../utils/scrollToEntityDetails";
+import { clearGraphShareLink, GRAPH_SHARE_LINK_EVENT, peekGraphShareLink } from "../utils/graphShareLink";
 import {
   ChevronRight,
   ChevronDown,
@@ -1379,6 +1380,19 @@ const Dashboard: React.FC<DashboardProps> = ({
     datatype?: string;
   } | null>(null);
   const [mainTab, setMainTab] = useState("Entities");
+  const [pendingGraphCode, setPendingGraphCode] = useState<string | null>(null);
+  useEffect(() => {
+    const takeLink = () => {
+      const link = peekGraphShareLink();
+      if (!link || !projectId || link.ontologyProjectId !== projectId) return;
+      clearGraphShareLink();
+      setPendingGraphCode(link.shareCode);
+      setMainTab("Graph");
+    };
+    takeLink();
+    window.addEventListener(GRAPH_SHARE_LINK_EVENT, takeLink);
+    return () => window.removeEventListener(GRAPH_SHARE_LINK_EVENT, takeLink);
+  }, [projectId]);
   const [{ entitiesTab, searchQuery }, setEntitySearch] = useState({ entitiesTab: "Classes", searchQuery: "" });
   const setEntitiesTab = useCallback((tab: string) => {
     setEntitySearch(current => current.entitiesTab === tab ? current : { entitiesTab: tab, searchQuery: "" });
@@ -14812,6 +14826,7 @@ const updateItemInState = useCallback(
                 projectId,
                 apiBaseUrl: getBaseUrl(),
                 draftMode: pluginDraftMode,
+                initialGraphCode: pendingGraphCode,
                 userId: graphActor.userId,
                 username: graphActor.username,
                 assistantKey: assistantKeyBridge,

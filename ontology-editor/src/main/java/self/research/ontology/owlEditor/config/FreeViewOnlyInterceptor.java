@@ -34,6 +34,7 @@ public class FreeViewOnlyInterceptor implements HandlerInterceptor {
         "/api/ontology/*/health-report/*/stop",
         "/api/ontology/health-report/batch",
         "/api/ontology/*/health-shapes/summary",
+        "/api/ontology/*/graph-views",
         "/api/ontology/*/rules/execute",
         "/api/sparql/query/**",
         "/api/sparql/*/queries",
