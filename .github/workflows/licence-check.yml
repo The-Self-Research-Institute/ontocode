@@ -28,7 +28,7 @@ jobs:
         run: python scripts/licences/scan_artifacts.py --self-test
       - name: Resolve dependencies
         run: |
-          mvn -B -q dependency:go-offline -DskipTests || true
+          mvn -B -q -DskipTests install
       - name: Maven licences
         run: python scripts/licences/check_maven.py
         env:

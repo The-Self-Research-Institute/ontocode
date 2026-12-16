@@ -8,7 +8,7 @@ import self.research.ontology.common.security.StrictSecurity;
 public class StrictSecurityGuard {
 
     public StrictSecurityGuard(@Value("${ontocode.security.strict:false}") boolean strict,
-                               @Value("${ontocode.internal.token:ontocode-internal}") String internalToken) {
-        StrictSecurity.requireCustomInternalToken(strict, internalToken);
+                               @Value("${ontocode.internal.token:}") String internalToken) {
+        StrictSecurity.requireInternalToken(internalToken);
     }
 }

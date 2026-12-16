@@ -41,10 +41,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     @Value("${ontocode.desktop.mode:false}")
     private boolean desktopMode;
 
-    private static final String DEFAULT_INTERNAL_TOKEN = "ontocode-internal";
     private static final String CACHE_CLEAR_PATH_PREFIX = "/api/reasoner/clear-cache/";
 
-    @Value("${ontocode.internal.token:" + DEFAULT_INTERNAL_TOKEN + "}")
+    @Value("${ontocode.internal.token:}")
     private String internalToken;
 
     public static final String INTERNAL_SERVICE_PRINCIPAL = "internal-service";

@@ -89,6 +89,23 @@ public class EditorClient {
         return -1;
     }
 
+    public String getDraftVersion(String projectId, String userId) {
+        try {
+            ResponseEntity<Map> response = quickRestTemplate.exchange(
+                    editorUrl + "/internal/reasoning/" + projectId + "/draft-version?userId="
+                            + java.net.URLEncoder.encode(userId, java.nio.charset.StandardCharsets.UTF_8),
+                    HttpMethod.GET,
+                    internalEntity(),
+                    Map.class);
+            if (response.getBody() != null && response.getBody().get("version") instanceof String text && !text.isBlank()) {
+                return text;
+            }
+        } catch (Exception e) {
+            log.warn("Could not read the draft version from editor for {}: {}", projectId, e.getMessage());
+        }
+        return null;
+    }
+
     private volatile int cachedActiveImports = 0;
 
     public int getActiveImportCount() {

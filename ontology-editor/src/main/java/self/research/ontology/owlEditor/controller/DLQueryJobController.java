@@ -11,6 +11,8 @@ import self.research.ontology.owlEditor.model.DLQueryJob;
 import self.research.ontology.owlEditor.model.collaboration.DLQueryJobMessage;
 import self.research.ontology.owlEditor.service.DLQueryQueueManager;
 import self.research.ontology.owlEditor.service.JobAccess;
+import self.research.ontology.owlEditor.service.PrivateJobOwner;
+import self.research.ontology.owlEditor.service.ProfileFreshness;
 import self.research.ontology.owlEditor.service.ReasonerWorkerClient;
 import self.research.ontology.owlEditor.service.ReasoningJobRelayService;
 
@@ -39,6 +41,9 @@ public class DLQueryJobController {
     private ReasonerWorkerClient reasonerWorkerClient;
 
     @Autowired(required = false)
+    private ProfileFreshness profileFreshness;
+
+    @Autowired(required = false)
     private ReasoningJobRelayService reasoningJobRelayService;
 
     @Value("${ontocode.reasoner-worker.enabled:false}")
@@ -63,6 +68,11 @@ public class DLQueryJobController {
             if (!jobAccess.check(caller.get(), null, jobId, project != null ? project.toString() : null).allowed()) {
                 return ResponseEntity.notFound().build();
             }
+            if (!PrivateJobOwner.mayRead(caller.get(), loaded.getBody())) {
+                return ResponseEntity.notFound().build();
+            }
+            return ResponseEntity.ok(PrivateJobOwner.withoutOwner(
+                    profileFreshness == null ? loaded.getBody() : profileFreshness.refresh(loaded.getBody())));
         }
         return loaded;
     }
@@ -108,12 +118,24 @@ public class DLQueryJobController {
             return ResponseEntity.ok(Map.of("success", true, "cancelled", false));
         }
         DLQueryJob known = reasoningJobRelayService != null ? reasoningJobRelayService.getJob(jobId) : null;
-        if (!jobAccess.check(caller.get(), null, jobId, known != null ? known.getProjectId() : null).allowed()) {
+        Map<String, Object> remote = reasonerWorkerClient.getJob(jobId);
+        Object remoteProject = remote != null ? remote.get("projectId") : null;
+        String recordProject = known != null ? known.getProjectId() : remoteProject != null ? remoteProject.toString() : null;
+        boolean workerKnowsJob = remote != null && remote.get("jobId") != null;
+        if (!workerKnowsJob && !caller.get().localDesktop()) {
             return ResponseEntity.notFound().build();
         }
-        Map<String, Object> result = reasonerWorkerClient.cancelJob(jobId);
-        if (Boolean.TRUE.equals(result.get("cancelled")) && reasoningJobRelayService != null) {
+        if (!jobAccess.check(caller.get(), null, jobId, recordProject).allowed()
+                || (workerKnowsJob && !PrivateJobOwner.mayCancel(caller.get(), remote))) {
+            return ResponseEntity.notFound().build();
+        }
+        Map<String, Object> result = new java.util.HashMap<>(reasonerWorkerClient.cancelJob(jobId));
+        boolean cancelled = Boolean.TRUE.equals(result.get("cancelled"));
+        if (cancelled && reasoningJobRelayService != null) {
             reasoningJobRelayService.markStopped(jobId, STOPPED_MESSAGE);
+        }
+        if (workerKnowsJob && PrivateJobOwner.isProfileJob(remote)) {
+            result.put("success", cancelled);
         }
         return ResponseEntity.ok(result);
     }

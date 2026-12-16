@@ -356,6 +356,7 @@ public class ProjectLoadController {
             long stepStart = System.nanoTime();
             String actualProjectId = projectId;
             boolean isReplacement = false;
+            java.time.Instant replacementStartedAt = null;
             String filename = originalFilename;
             
             boolean isHierarchicalId = projectId.contains("--");
@@ -377,27 +378,7 @@ public class ProjectLoadController {
                         isReplacement = true;
                         log.info("Replacing existing file: {} for user: {} with projectId: {}", filename, ownerEmail, actualProjectId);
                         
-                        try {
-                            Path oldProjectDir = storageManager.projectDir(actualProjectId);
-                            for (String staleFile : new String[]{
-                                "ontology.current.owl", "ontology.current.rdf",
-                                "ontology.current.ttl", "ontology.current.nt"
-                            }) {
-                                Path stalePath = oldProjectDir.resolve(staleFile);
-                                if (Files.deleteIfExists(stalePath)) {
-                                    log.info("Cleaned up stale file before re-import: {}", stalePath);
-                                }
-                            }
-                        } catch (Exception cleanupEx) {
-                            log.warn("Failed to clean up stale files for project {}: {}", actualProjectId, cleanupEx.getMessage());
-                        }
-
-                        try {
-                            datasetService.clearDataset(actualProjectId);
-                            log.info("Cleared GraphDB dataset before re-import for project {}", actualProjectId);
-                        } catch (Exception clearEx) {
-                            log.warn("Failed to clear GraphDB dataset for project {}: {}", actualProjectId, clearEx.getMessage());
-                        }
+                        replacementStartedAt = java.time.Instant.now();
                     } else if ("create_copy".equals(action)) {
                         String copyFilename = generateCopyFilename(filename, ownerEmail);
                         filename = copyFilename;
@@ -528,6 +509,9 @@ public class ProjectLoadController {
             ImportOptions options = UploadFileSupport.resolveImportOptions(importMode, partition);
             importWorkerDispatcher.dispatch(actualProjectId, importRoot, ownerEmail, filename, gridfsFileId, options);
             log.info("[ProjectLoadController] [TIMING] Import dispatch: {} ms", (System.nanoTime() - stepStart) / 1_000_000);
+            if (isReplacement) {
+                self.research.ontology.owlEditor.upload.ReplacedFileCleanup.deleteStale(storageManager.projectDir(actualProjectId), replacementStartedAt);
+            }
 
             stepStart = System.nanoTime();
             RDFFormat format = UploadFileSupport.detectFormat(importRoot);

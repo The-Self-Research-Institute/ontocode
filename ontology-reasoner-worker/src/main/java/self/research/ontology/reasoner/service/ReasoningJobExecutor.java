@@ -97,6 +97,7 @@ public class ReasoningJobExecutor {
             case REASONER_EXPLAIN_ENTAILMENT -> executeExplainEntailment(job);
             case REASONER_SNAPSHOT -> snapshotService.snapshot(job.getProjectId(), job.getReasonerType(), job.getOwnerEmail());
             case EXPLAIN_INFERENCE -> executeExplainInference(job);
+            case PROFILE_CHECK -> new ProfileCheckJob(sessionService).run(job);
         };
     }
 

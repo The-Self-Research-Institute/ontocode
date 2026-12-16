@@ -87,7 +87,7 @@ public class OntologyMutationService {
     @Value("${ontology.plugin-service.url:http://localhost:8087}")
     private String pluginServiceUrl;
 
-    @Value("${ontocode.internal.token:ontocode-internal}")
+    @Value("${ontocode.internal.token:}")
     private String internalToken;
 
     private final RestTemplate reasonerCacheInvalidationRestTemplate = buildShortTimeoutRestTemplate();
@@ -369,11 +369,11 @@ public class OntologyMutationService {
 
     public void applyRawUpdateWithHistory(String projectId, String sparql, boolean draft,
                                            String userId, String username, ChangeOrigin origin) {
-        org.eclipse.rdf4j.model.Model before = rawUpdateHistory == null ? null : rawUpdateHistory.snapshot(projectId, draft, userId, origin != null && origin.ruleNote() != null);
+        RawUpdateHistory.Ticket ticket = rawUpdateHistory == null ? null : rawUpdateHistory.begin(projectId, sparql, draft, userId, username, origin);
         applyRawUpdate(projectId, sparql, draft, userId);
-        if (before != null) {
+        if (ticket != null) {
             String actor = RequestActor.recordedId(null, userId, draft);
-            rawUpdateHistory.record(projectId, draft, actor, username == null || username.isBlank() ? actor : username, before, origin);
+            rawUpdateHistory.finish(ticket, projectId, draft, actor, username == null || username.isBlank() ? actor : username, origin);
         }
     }
 

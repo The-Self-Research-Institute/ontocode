@@ -21,7 +21,7 @@ public class ImportWorkerDispatcher {
     @Value("${import.worker.url:}")
     private String workerUrl;
 
-    @Value("${ontocode.internal.token:ontocode-internal}")
+    @Value("${ontocode.internal.token:}")
     private String internalToken;
 
     public ImportWorkerDispatcher(WebClient.Builder webClientBuilder,

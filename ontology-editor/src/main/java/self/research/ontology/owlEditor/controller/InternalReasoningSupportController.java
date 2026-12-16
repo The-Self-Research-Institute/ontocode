@@ -8,7 +8,6 @@ import org.eclipse.rdf4j.rio.RDFFormat;
 import org.semanticweb.owlapi.formats.NTriplesDocumentFormat;
 import org.semanticweb.owlapi.formats.TurtleDocumentFormat;
 import org.semanticweb.owlapi.model.OWLOntology;
-import org.semanticweb.owlapi.model.OWLOntologyStorageException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
@@ -18,6 +17,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 import self.research.ontology.common.security.InternalToken;
 import self.research.ontology.owlEditor.service.ImportQueueManager;
+import self.research.ontology.owlEditor.service.InstanceStamp;
+import self.research.ontology.owlEditor.service.SpooledOwlExport;
 import self.research.ontology.owlEditor.service.MainGraphRevisionService;
 import self.research.ontology.owlEditor.service.ProjectAccessService;
 import self.research.ontology.owlEditor.service.ProjectImportService;
@@ -27,10 +28,8 @@ import self.research.ontology.owlEditor.service.StorageManager;
 import self.research.ontology.owlEditor.service.owlapi.OwlApiOntologyContext;
 import self.research.ontology.owlEditor.util.JwtIdentityExtractor;
 
-import java.io.IOException;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 
 @Slf4j
 @RestController
@@ -50,9 +49,8 @@ public class InternalReasoningSupportController {
     @Autowired(required = false) @Nullable
     private StorageManager storageManager;
 
-    private static final String INSTANCE_ID = UUID.randomUUID().toString();
 
-    @Value("${ontocode.internal.token:ontocode-internal}")
+    @Value("${ontocode.internal.token:}")
     private String internalToken;
 
     private boolean draftAccessDenied(String projectId, HttpServletRequest request) {
@@ -92,8 +90,9 @@ public class InternalReasoningSupportController {
         if ((userId == null || userId.isBlank()) && owlApiContext != null && owlApiContext.hasOntology(projectId)) {
             Optional<OWLOntology> snapshot = snapshotOntology(projectId);
             if (snapshot.isPresent()) {
-                StreamingResponseBody body = out -> writeOntology(snapshot.get(), new TurtleDocumentFormat(), out);
-                return ResponseEntity.ok().contentType(MediaType.parseMediaType("text/turtle")).body(body);
+                return SpooledOwlExport.of(snapshot.get(), new TurtleDocumentFormat())
+                        .map(body -> ResponseEntity.ok().contentType(MediaType.parseMediaType("text/turtle")).body(body))
+                        .orElseGet(() -> ResponseEntity.status(500).build());
             }
         }
         if (!ensureFusekiReady(projectId)) {
@@ -125,8 +124,9 @@ public class InternalReasoningSupportController {
         if ((userId == null || userId.isBlank()) && owlApiContext != null && owlApiContext.hasOntology(projectId)) {
             Optional<OWLOntology> snapshot = snapshotOntology(projectId);
             if (snapshot.isPresent()) {
-                StreamingResponseBody body = out -> writeOntology(snapshot.get(), new NTriplesDocumentFormat(), out);
-                return ResponseEntity.ok().contentType(MediaType.parseMediaType("application/n-triples")).body(body);
+                return SpooledOwlExport.of(snapshot.get(), new NTriplesDocumentFormat())
+                        .map(body -> ResponseEntity.ok().contentType(MediaType.parseMediaType("application/n-triples")).body(body))
+                        .orElseGet(() -> ResponseEntity.status(500).build());
             }
         }
         if (!ensureFusekiReady(projectId)) {
@@ -171,15 +171,6 @@ public class InternalReasoningSupportController {
         }).filter(java.util.Objects::nonNull);
     }
 
-    private void writeOntology(OWLOntology ontology, org.semanticweb.owlapi.model.OWLDocumentFormat format,
-                                java.io.OutputStream out) throws IOException {
-        try {
-            ontology.getOWLOntologyManager().saveOntology(ontology, format, out);
-        } catch (OWLOntologyStorageException e) {
-            throw new IOException("Failed to serialize ontology: " + e.getMessage(), e);
-        }
-    }
-
     private boolean ensureFusekiReady(String projectId) {
         try {
             Map<String, Object> result = importService.syncProjectToFuseki(projectId);
@@ -208,7 +199,7 @@ public class InternalReasoningSupportController {
                 "projectId", projectId,
                 "draftVersion", draftVersion,
                 "writeStamp", writeStamp,
-                "version", INSTANCE_ID + ":" + draftVersion + "." + writeStamp));
+                "version", InstanceStamp.draftVersion(draftVersion, writeStamp)));
     }
 
     @GetMapping("/reasoning/{projectId}/revision")

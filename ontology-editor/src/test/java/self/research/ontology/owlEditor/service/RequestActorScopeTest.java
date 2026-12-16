@@ -31,4 +31,15 @@ class RequestActorScopeTest {
     void withoutAnyTokenTheGivenIdIsKept() {
         assertEquals("given", RequestActor.forScope(new MockHttpServletRequest("GET", "/x"), "given", true));
     }
+
+    @Test
+    void aClaimedUserIdNeverOverridesTheVerifiedOne() {
+        assertEquals("u-1", RequestActor.userIdOr(withClaims("{\"email\":\"me@x.org\",\"userId\":\"u-1\"}"), "victim"));
+    }
+
+    @Test
+    void aMissingIdFallsBackToTheVerifiedOneAndWithoutATokenTheGivenIdIsKept() {
+        assertEquals("u-1", RequestActor.userIdOr(withClaims("{\"email\":\"me@x.org\",\"userId\":\"u-1\"}"), null));
+        assertEquals("given", RequestActor.userIdOr(new MockHttpServletRequest("GET", "/x"), "given"));
+    }
 }

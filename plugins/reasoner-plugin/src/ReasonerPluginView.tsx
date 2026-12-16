@@ -39,6 +39,7 @@ import {
   Zap
 } from 'lucide-react';
 import { JobCancelledError, isJobCancelled, pollJobUntilDone } from './reasoningJobPolling';
+import { ProfileCheckPanel } from './ProfileCheckPanel';
 
 interface JobSession {
   controller: AbortController;
@@ -1668,6 +1669,8 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
                   )}
                 </div>
               </div>
+
+              <ProfileCheckPanel apiBase={normalizedApiBaseUrl} projectId={projectId} draftUserId={draftUserId} isDark={isDark} authFetch={authFetch} />
 
               <div className={`px-4 py-3 border-b ${isDark ? 'border-gray-700' : 'border-gray-300'}`}>
                 <div className={`text-xs font-semibold mb-2 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Entity Counts</div>

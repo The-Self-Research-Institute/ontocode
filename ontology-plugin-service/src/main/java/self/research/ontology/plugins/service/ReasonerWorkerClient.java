@@ -23,7 +23,7 @@ public class ReasonerWorkerClient {
     private final String internalToken;
 
     public ReasonerWorkerClient(@Value("${ontocode.reasoner-worker.url}") String workerUrl,
-                                @Value("${ontocode.internal.token:ontocode-internal}") String internalToken) {
+                                @Value("${ontocode.internal.token:}") String internalToken) {
         this.workerUrl = workerUrl.endsWith("/") ? workerUrl.substring(0, workerUrl.length() - 1) : workerUrl;
         this.internalToken = internalToken;
         org.springframework.http.client.SimpleClientHttpRequestFactory factory =
@@ -86,6 +86,24 @@ public class ReasonerWorkerClient {
             body.put("literalValue", literalValue);
         }
         return postJob("REASONER_EXPLAIN_ENTAILMENT", projectId, body);
+    }
+
+    public Map<String, Object> submitProfileCheck(String projectId, String ownerEmail, java.util.List<String> profiles) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("jobType", "PROFILE_CHECK");
+        body.put("projectId", projectId);
+        body.put("reasonerType", "HERMIT");
+        if (ownerEmail != null && !ownerEmail.isBlank()) {
+            body.put("ownerEmail", ownerEmail);
+        }
+        String requester = self.research.ontology.plugins.config.RequestUserIds.verified();
+        Map<String, Object> params = new HashMap<>();
+        params.put("profiles", profiles);
+        if (requester != null) {
+            params.put("requesterId", requester);
+        }
+        body.put("params", params);
+        return postJob("PROFILE_CHECK", projectId, body);
     }
 
     private Map<String, Object> postJob(String jobType, String projectId, Map<String, Object> body) {

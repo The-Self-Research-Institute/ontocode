@@ -57,7 +57,7 @@ public class ReasonerController {
     @Value("${ontology.editor.url:http://owl-editor:8083}")
     private String editorServiceUrl;
 
-    @Value("${ontocode.internal.token:ontocode-internal}")
+    @Value("${ontocode.internal.token:}")
     private String internalToken;
 
     private final RestTemplate restTemplate = buildRestTemplate();
@@ -172,7 +172,7 @@ public class ReasonerController {
         }
     }
 
-    private void endDraftUse(OWLOntology ontology) {
+    void endDraftUse(OWLOntology ontology) {
         if (ontology == null) {
             return;
         }
@@ -264,7 +264,7 @@ public class ReasonerController {
      */
     private final ThreadLocal<Throwable> lastLoadFailure = new ThreadLocal<>();
 
-    private OWLOntology loadOntology(String projectId, String clientSuppliedUserId) throws Exception {
+    OWLOntology loadOntology(String projectId, String clientSuppliedUserId) throws Exception {
         lastLoadFailure.remove();
         try {
             String userId = RequestUserIds.resolve(clientSuppliedUserId);

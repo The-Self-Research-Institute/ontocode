@@ -9,7 +9,7 @@ public class StrictSecurityGuard {
 
     public StrictSecurityGuard(@Value("${ontocode.security.strict:false}") boolean strict,
                                @Value("${ontocode.desktop.mode:false}") boolean desktopMode,
-                               @Value("${ontocode.internal.token:ontocode-internal}") String internalToken) {
-        StrictSecurity.requireCustomInternalToken(strict && !desktopMode, internalToken);
+                               @Value("${ontocode.internal.token:}") String internalToken) {
+        StrictSecurity.requireInternalToken(internalToken);
     }
 }

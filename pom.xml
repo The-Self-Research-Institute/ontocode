@@ -160,6 +160,9 @@
                     <version>3.6.1</version>
                     <configuration>
                         <argLine>@{argLine} -Djdk.net.URLClassPath.disableClassPathURLCheck=true -Dhttp://apache.org/xml/features/disallow-doctype-decl=false</argLine>
+                        <systemPropertyVariables>
+                            <ontocode.internal.token>test-only-internal-token-0123456789</ontocode.internal.token>
+                        </systemPropertyVariables>
                     </configuration>
                 </plugin>
                 <plugin>
