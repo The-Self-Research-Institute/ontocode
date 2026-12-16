@@ -5,6 +5,8 @@ export interface ProfileViolation {
   message: string;
   axiom: string | null;
   entityIri: string | null;
+  axiomType: string | null;
+  label: string | null;
 }
 
 export interface ProfileResult {
@@ -47,6 +49,8 @@ function parseViolation(raw: any): ProfileViolation {
     message: text(raw?.message) ?? '',
     axiom: text(raw?.axiom),
     entityIri: text(raw?.entityIri),
+    axiomType: text(raw?.axiomType),
+    label: text(raw?.label),
   };
 }
 
@@ -226,4 +230,22 @@ export function reasonerHint(report: ProfileReport): string | null {
   if (el.state === 'conforms') return 'ELK can reason over this ontology because it fits EL.';
   if (el.state === 'violates') return 'ELK cannot reason over this ontology as it is, because it does not fit EL.';
   return null;
+}
+
+export interface ViolationGroup {
+  key: string;
+  axiomType: string | null;
+  message: string;
+  items: ProfileViolation[];
+}
+
+export function groupViolations(violations: ProfileViolation[]): ViolationGroup[] {
+  const groups = new Map<string, ViolationGroup>();
+  for (const v of violations) {
+    const key = `${v.kind}|${v.axiomType ?? ""}|${v.message}`;
+    const found = groups.get(key);
+    if (found) found.items.push(v);
+    else groups.set(key, { key, axiomType: v.axiomType, message: v.message, items: [v] });
+  }
+  return [...groups.values()].sort((a, b) => b.items.length - a.items.length);
 }

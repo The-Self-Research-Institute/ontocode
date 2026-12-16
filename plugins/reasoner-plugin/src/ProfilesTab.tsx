@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { coverageNote, finishedLine, incompleteNote, reasonerHint, resultTitle, scopeLine, shortName, sizeLine, truncationLine } from './profileCheck';
+import { coverageNote, finishedLine, groupViolations, incompleteNote, reasonerHint, resultTitle, scopeLine, shortName, sizeLine, truncationLine } from './profileCheck';
 import { PROFILE_BADGE } from './profileBadge';
 import type { ProfileCheckHandle } from './useProfileCheck';
 
@@ -46,25 +46,29 @@ export const ProfilesTab: React.FC<ProfilesTabProps> = ({ check, isDark }) => {
       </div>
       {active?.reason && <div className={`text-xs ${muted}`}>{active.reason}</div>}
       {active && active.violations.length > 0 ? (
-        <table className="w-full text-xs table-fixed">
-          <caption className="sr-only">What breaks {active.name}</caption>
-          <thead>
-            <tr className={`text-left ${muted}`}>
-              <th className="w-1/4 py-1 pr-2 font-normal">Entity</th>
-              <th className="w-5/12 py-1 pr-2 font-normal">Why it breaks {active.profile}</th>
-              <th className="py-1 font-normal">Axiom</th>
-            </tr>
-          </thead>
-          <tbody>
-            {active.violations.map((v, i) => (
-              <tr key={i} className={`border-t align-top ${line}`}>
-                <td className={`py-1.5 pr-2 break-all ${v.entityIri ? '' : muted}`} title={v.entityIri ?? undefined}>{v.entityIri ? shortName(v.entityIri) : 'Whole ontology'}</td>
-                <td className="py-1.5 pr-2 break-words">{v.message}</td>
-                <td className={`py-1.5 break-all font-mono text-[11px] ${v.axiom ? '' : muted}`}>{v.axiom ?? 'No axiom'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="space-y-2">
+          {groupViolations(active.violations).map((group) => (
+            <details key={group.key} className={`rounded border ${line}`} open={active.violations.length <= 12}>
+              <summary className="cursor-pointer px-3 py-2 text-xs">
+                <span className="font-semibold">{group.items.length} {group.axiomType ?? 'items'}</span>
+                <span className={muted}>{': '}{group.message}</span>
+              </summary>
+              <ul className={`divide-y ${isDark ? 'divide-gray-700' : 'divide-gray-200'}`}>
+                {group.items.map((v, i) => (
+                  <li key={i} className="px-3 py-1.5 text-xs">
+                    <div className="font-medium break-all" title={v.entityIri ?? undefined}>{v.label ?? (v.entityIri ? shortName(v.entityIri) : 'Whole ontology')}</div>
+                    {v.axiom && (
+                      <details>
+                        <summary className={`cursor-pointer text-[11px] ${muted}`}>Show full text</summary>
+                        <div className="font-mono text-[11px] break-all mt-1">{v.axiom}</div>
+                      </details>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ))}
+        </div>
       ) : (
         active && <div className={`text-xs ${muted}`}>Nothing breaks {active.profile}.</div>
       )}

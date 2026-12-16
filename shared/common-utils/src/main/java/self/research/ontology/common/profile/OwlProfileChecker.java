@@ -3,11 +3,14 @@ package self.research.ontology.common.profile;
 import org.semanticweb.owlapi.model.AxiomType;
 import org.semanticweb.owlapi.model.OWLAxiom;
 import org.semanticweb.owlapi.model.OWLEntity;
+import org.semanticweb.owlapi.model.OWLLiteral;
 import org.semanticweb.owlapi.model.OWLOntology;
+import org.semanticweb.owlapi.model.SWRLRule;
 import org.semanticweb.owlapi.model.parameters.Imports;
 import org.semanticweb.owlapi.profiles.OWLProfileReport;
 import org.semanticweb.owlapi.profiles.OWLProfileViolation;
 import org.semanticweb.owlapi.profiles.Profiles;
+import org.semanticweb.owlapi.vocab.OWLRDFVocabulary;
 import self.research.ontology.common.rules.DisabledRules;
 
 import java.time.Instant;
@@ -222,11 +225,13 @@ public final class OwlProfileChecker {
     private static Map<String, Object> describe(OWLProfileViolation v) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("kind", v.getClass().getSimpleName());
-        m.put("message", clip(v.toString()));
         OWLAxiom axiom = axiomOf(v);
+        m.put("message", clip(shortMessage(v, axiom)));
+        m.put("axiomType", axiom == null ? null : axiom.getAxiomType().getName());
+        m.put("label", axiom instanceof SWRLRule ? labelOf(axiom) : null);
         m.put("axiom", axiom == null ? null : clip(axiom.toString()));
         String entity = null;
-        if (axiom != null) {
+        if (axiom != null && !(axiom instanceof SWRLRule)) {
             entity = axiom.signature().filter(e -> !e.isBuiltIn()).map(OwlProfileChecker::iriOf).findFirst().orElse(null);
         }
         m.put("entityIri", entity);
@@ -243,6 +248,22 @@ public final class OwlProfileChecker {
         } catch (IllegalStateException ontologyLevel) {
             return null;
         }
+    }
+
+    private static String shortMessage(OWLProfileViolation violation, OWLAxiom axiom) {
+        String text = violation.toString();
+        if (axiom != null) {
+            text = text.replace(axiom.toString(), "");
+        }
+        return text.replaceAll("\\s*\\[\\s*\\]", "").trim();
+    }
+
+    private static String labelOf(OWLAxiom axiom) {
+        return axiom.annotations()
+                .filter(a -> a.getProperty().getIRI().equals(OWLRDFVocabulary.RDFS_LABEL.getIRI()))
+                .map(a -> a.getValue().asLiteral().map(OWLLiteral::getLiteral).orElse(null))
+                .filter(java.util.Objects::nonNull)
+                .findFirst().orElse(null);
     }
 
     private static String iriOf(OWLEntity entity) {

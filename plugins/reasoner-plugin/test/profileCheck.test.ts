@@ -1,7 +1,7 @@
 ﻿import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  cancelProfileJob, coverageNote, finishedLine, incompleteNote, parseReport, parseSubmitted, reasonerHint, resultTitle, runProfileCheck,
+  cancelProfileJob, coverageNote, finishedLine, groupViolations, incompleteNote, parseReport, parseSubmitted, reasonerHint, resultTitle, runProfileCheck,
   scopeLine, shortName, sizeLine, truncationLine,
 } from '../src/profileCheck.ts';
 
@@ -257,4 +257,12 @@ test('the reasoner hint follows the EL result and says nothing when EL was not d
   assert.match(reasonerHint(build('conforms')) ?? '', /can reason/);
   assert.match(reasonerHint(build('violates')) ?? '', /cannot reason/);
   assert.equal(reasonerHint(build('indeterminate')), null);
+});
+
+test('problems of the same kind are grouped, largest group first, and keep their rule names', () => {
+  const v = (label: string, message: string, axiomType = 'Rule') => ({ kind: 'UseOfIllegalAxiom', message, axiom: `Rule(${label})`, entityIri: null, axiomType, label });
+  const groups = groupViolations([v('A', 'Not allowed'), v('B', 'Other', 'SubClassOf'), v('C', 'Not allowed')]);
+  assert.equal(groups.length, 2);
+  assert.equal(groups[0].items.length, 2);
+  assert.deepEqual(groups[0].items.map((i) => i.label), ['A', 'C']);
 });
