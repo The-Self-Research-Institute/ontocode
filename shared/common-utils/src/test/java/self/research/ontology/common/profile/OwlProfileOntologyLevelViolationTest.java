@@ -30,4 +30,20 @@ class OwlProfileOntologyLevelViolationTest {
         assertTrue(!violations.isEmpty());
         assertNull(((Map<?, ?>) violations.get(0)).get("axiom"));
     }
+
+    @Test
+    void anAnnotationOntoCodeKeepsOnTheOntologyForItsOwnHealthChecksIsNotReportedAsAProblem() throws Exception {
+        org.semanticweb.owlapi.model.OWLOntologyManager manager = OntologyImports.manager();
+        OWLOntology ontology = manager.createOntology(IRI.create("http://example.org/own"));
+        org.semanticweb.owlapi.model.OWLDataFactory factory = manager.getOWLDataFactory();
+        manager.applyChange(new org.semanticweb.owlapi.model.AddOntologyAnnotation(ontology, factory.getOWLAnnotation(
+                factory.getOWLAnnotationProperty(IRI.create("urn:ontocode:health:shacl-shapes")),
+                factory.getOWLLiteral("@prefix sh: <http://www.w3.org/ns/shacl#> ."))));
+
+        Map<String, Object> report = OwlProfileChecker.check(ontology, null, new OwlProfileLimits(20, 0, 0),
+                OwlLoadGaps.of(ontology), () -> false);
+
+        Map<?, ?> dl = (Map<?, ?>) ((List<?>) report.get("profiles")).get(0);
+        assertEquals("conforms", dl.get("state"));
+    }
 }

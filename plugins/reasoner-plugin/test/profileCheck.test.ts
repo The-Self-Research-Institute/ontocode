@@ -1,7 +1,7 @@
-import { test } from 'node:test';
+﻿import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  cancelProfileJob, coverageNote, finishedLine, incompleteNote, parseReport, parseSubmitted, resultTitle, runProfileCheck,
+  cancelProfileJob, coverageNote, finishedLine, incompleteNote, parseReport, parseSubmitted, reasonerHint, resultTitle, runProfileCheck,
   scopeLine, shortName, sizeLine, truncationLine,
 } from '../src/profileCheck.ts';
 
@@ -247,4 +247,14 @@ test('cancelling reports whether the server accepted the stop', async () => {
   assert.equal(await cancelProfileJob(respond(404), 'http://h/j'), false);
   assert.equal(await cancelProfileJob(respond(403), 'http://h/j'), false);
   assert.equal(await cancelProfileJob(async () => { throw new Error('down'); }, 'http://h/j'), false);
+});
+
+test('the reasoner hint follows the EL result and says nothing when EL was not decided', () => {
+  const build = (state: string) => parseReport({
+    complete: true, inputComplete: true, incompleteReasons: [], axiomCount: 1, scope: 'saved',
+    profiles: [{ profile: 'EL', name: 'OWL 2 EL', state, violationCount: state === 'violates' ? 1 : 0, truncated: false, violations: [] }],
+  });
+  assert.match(reasonerHint(build('conforms')) ?? '', /can reason/);
+  assert.match(reasonerHint(build('violates')) ?? '', /cannot reason/);
+  assert.equal(reasonerHint(build('indeterminate')), null);
 });
