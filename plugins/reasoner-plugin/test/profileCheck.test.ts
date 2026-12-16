@@ -254,8 +254,8 @@ test('the reasoner hint follows the EL result and says nothing when EL was not d
     complete: true, inputComplete: true, incompleteReasons: [], axiomCount: 1, scope: 'saved',
     profiles: [{ profile: 'EL', name: 'OWL 2 EL', state, violationCount: state === 'violates' ? 1 : 0, truncated: false, violations: [] }],
   });
-  assert.match(reasonerHint(build('conforms')) ?? '', /can reason/);
-  assert.match(reasonerHint(build('violates')) ?? '', /cannot reason/);
+  assert.match(reasonerHint(build('conforms')) ?? '', /whole ontology/);
+  assert.match(reasonerHint(build('violates')) ?? '', /skip the parts/);
   assert.equal(reasonerHint(build('indeterminate')), null);
 });
 

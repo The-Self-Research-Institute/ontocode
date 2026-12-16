@@ -231,8 +231,8 @@ export async function cancelProfileJob(fetchFn: ProfileRunDeps['fetch'], jobUrl:
 export function reasonerHint(report: ProfileReport): string | null {
   const el = report.profiles.find((p) => p.profile === 'EL');
   if (!el) return null;
-  if (el.state === 'conforms') return 'ELK can reason over this ontology because it fits EL.';
-  if (el.state === 'violates') return 'ELK cannot reason over this ontology as it is, because it does not fit EL.';
+  if (el.state === 'conforms') return 'ELK can reason over this whole ontology because it fits EL.';
+  if (el.state === 'violates') return 'ELK would skip the parts that do not fit EL, so its answers may be incomplete.';
   return null;
 }
 
