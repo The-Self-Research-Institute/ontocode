@@ -180,7 +180,8 @@ public final class OwlProfileChecker {
         PriorityQueue<Map.Entry<String, OWLProfileViolation>> kept =
                 new PriorityQueue<>(Map.Entry.<String, OWLProfileViolation>comparingByKey().reversed());
         for (OWLProfileViolation v : report.getViolations()) {
-            if (v.getAxiom() != null && DisabledRules.isExcluded(v.getAxiom())) {
+            OWLAxiom violated = axiomOf(v);
+            if (violated != null && DisabledRules.isExcluded(violated)) {
                 continue;
             }
             total++;
@@ -220,7 +221,7 @@ public final class OwlProfileChecker {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("kind", v.getClass().getSimpleName());
         m.put("message", clip(v.toString()));
-        OWLAxiom axiom = v.getAxiom();
+        OWLAxiom axiom = axiomOf(v);
         m.put("axiom", axiom == null ? null : clip(axiom.toString()));
         String entity = null;
         if (axiom != null) {
@@ -228,6 +229,14 @@ public final class OwlProfileChecker {
         }
         m.put("entityIri", entity);
         return m;
+    }
+
+    private static OWLAxiom axiomOf(OWLProfileViolation violation) {
+        try {
+            return violation.getAxiom();
+        } catch (IllegalStateException ontologyLevel) {
+            return null;
+        }
     }
 
     private static String iriOf(OWLEntity entity) {
