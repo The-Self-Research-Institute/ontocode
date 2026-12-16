@@ -226,7 +226,10 @@ public final class OwlProfileChecker {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("kind", v.getClass().getSimpleName());
         OWLAxiom axiom = axiomOf(v);
-        m.put("message", clip(shortMessage(v, axiom)));
+        String[] parts = splitMessage(shortMessage(v, axiom));
+        m.put("message", clip(parts[0]));
+        m.put("detail", clip(parts[1]));
+        m.put("source", parts[2]);
         m.put("axiomType", axiom == null ? null : axiom.getAxiomType().getName());
         m.put("label", axiom instanceof SWRLRule ? labelOf(axiom) : null);
         m.put("axiom", axiom == null ? null : clip(axiom.toString()));
@@ -256,6 +259,23 @@ public final class OwlProfileChecker {
             text = text.replace(axiom.toString(), "");
         }
         return text.replaceAll("\\s*\\[\\s*\\]", "").trim();
+    }
+
+    private static final java.util.regex.Pattern SOURCE_TAIL =
+            java.util.regex.Pattern.compile("\\s*\\[\\s*in\\s+OntologyID\\((?:OntologyIRI\\(<([^>]*)>\\))?.*\\)\\s*\\]\\s*$");
+
+    private static String[] splitMessage(String text) {
+        String source = null;
+        java.util.regex.Matcher tail = SOURCE_TAIL.matcher(text);
+        if (tail.find()) {
+            source = tail.group(1);
+            text = text.substring(0, tail.start()).trim();
+        }
+        int colon = text.indexOf(": ");
+        if (colon > 0) {
+            return new String[] {text.substring(0, colon), text.substring(colon + 2), source};
+        }
+        return new String[] {text, null, source};
     }
 
     private static String labelOf(OWLAxiom axiom) {

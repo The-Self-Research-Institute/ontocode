@@ -7,6 +7,8 @@ export interface ProfileViolation {
   entityIri: string | null;
   axiomType: string | null;
   label: string | null;
+  detail: string | null;
+  source: string | null;
 }
 
 export interface ProfileResult {
@@ -51,6 +53,8 @@ function parseViolation(raw: any): ProfileViolation {
     entityIri: text(raw?.entityIri),
     axiomType: text(raw?.axiomType),
     label: text(raw?.label),
+    detail: text(raw?.detail),
+    source: text(raw?.source),
   };
 }
 

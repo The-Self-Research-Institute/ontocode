@@ -57,9 +57,11 @@ export const ProfilesTab: React.FC<ProfilesTabProps> = ({ check, isDark }) => {
                 {group.items.map((v, i) => (
                   <li key={i} className="px-3 py-1.5 text-xs">
                     <div className="font-medium break-all" title={v.entityIri ?? undefined}>{v.label ?? (v.entityIri ? shortName(v.entityIri) : 'Whole ontology')}</div>
+                    {v.detail && <div className={`font-mono text-[11px] break-all ${muted}`}>{v.detail}</div>}
                     {v.axiom && (
                       <details>
-                        <summary className={`cursor-pointer text-[11px] ${muted}`}>Show full text</summary>
+                        <summary className={`cursor-pointer text-[11px] ${muted}`}>Show full axiom</summary>
+                        {v.source && <div className={`text-[11px] break-all mt-1 ${muted}`}>From ontology {v.source}</div>}
                         <div className="font-mono text-[11px] break-all mt-1">{v.axiom}</div>
                       </details>
                     )}

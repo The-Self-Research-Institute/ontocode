@@ -72,4 +72,31 @@ class OwlProfileOntologyLevelViolationTest {
         assertTrue(!first.get("message").toString().contains("R-ADULT"));
         assertTrue(first.get("axiomType") != null);
     }
+
+    @Test
+    void sameKindOfProblemWithDifferentExpressionsGetsOneSharedReasonAndSeparateDetails() throws Exception {
+        org.semanticweb.owlapi.model.OWLOntologyManager manager = OntologyImports.manager();
+        OWLOntology ontology = manager.createOntology(IRI.create("http://example.org/unions"));
+        org.semanticweb.owlapi.model.OWLDataFactory f = manager.getOWLDataFactory();
+        java.util.function.Function<String, org.semanticweb.owlapi.model.OWLClass> c = n -> f.getOWLClass(IRI.create("http://example.org/" + n));
+        manager.addAxiom(ontology, f.getOWLSubClassOfAxiom(c.apply("A"), f.getOWLObjectUnionOf(c.apply("B"), c.apply("C"))));
+        manager.addAxiom(ontology, f.getOWLSubClassOfAxiom(c.apply("D"), f.getOWLObjectUnionOf(c.apply("E"), c.apply("F"))));
+
+        Map<String, Object> report = OwlProfileChecker.check(ontology, null, new OwlProfileLimits(20, 0, 0),
+                OwlLoadGaps.of(ontology), () -> false);
+
+        Map<?, ?> el = (Map<?, ?>) ((List<?>) report.get("profiles")).get(1);
+        List<Map<?, ?>> all = new java.util.ArrayList<>();
+        for (Object x : (List<?>) el.get("violations")) {
+            all.add((Map<?, ?>) x);
+        }
+        List<Map<?, ?>> unions = all.stream().filter(x -> x.get("message").toString().contains("not allowed")).toList();
+        List<Map<?, ?>> undeclared = all.stream().filter(x -> x.get("message").toString().contains("undeclared")).toList();
+        assertEquals(2, unions.size(), all.toString());
+        assertEquals(unions.get(0).get("message"), unions.get(1).get("message"));
+        assertTrue(undeclared.size() > 1);
+        assertEquals(undeclared.get(0).get("message"), undeclared.get(1).get("message"));
+        assertTrue(!undeclared.get(0).get("detail").equals(undeclared.get(1).get("detail")));
+        assertTrue(!undeclared.get(0).get("message").toString().contains("example.org"));
+    }
 }
