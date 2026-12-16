@@ -264,6 +264,8 @@ public final class OwlProfileChecker {
     private static final java.util.regex.Pattern SOURCE_TAIL =
             java.util.regex.Pattern.compile("\\s*\\[\\s*in\\s+OntologyID\\((?:OntologyIRI\\(<([^>]*)>\\))?.*\\)\\s*\\]\\s*$");
 
+    private static final java.util.regex.Pattern EXPRESSION_START = java.util.regex.Pattern.compile("\\s[A-Z][A-Za-z]*\\(");
+
     private static String[] splitMessage(String text) {
         String source = null;
         java.util.regex.Matcher tail = SOURCE_TAIL.matcher(text);
@@ -274,6 +276,10 @@ public final class OwlProfileChecker {
         int colon = text.indexOf(": ");
         if (colon > 0) {
             return new String[] {text.substring(0, colon), text.substring(colon + 2), source};
+        }
+        java.util.regex.Matcher term = EXPRESSION_START.matcher(text);
+        if (term.find()) {
+            return new String[] {text.substring(0, term.start()).trim(), text.substring(term.start()).trim(), source};
         }
         return new String[] {text, null, source};
     }

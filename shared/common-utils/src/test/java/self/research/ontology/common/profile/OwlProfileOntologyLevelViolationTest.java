@@ -99,4 +99,29 @@ class OwlProfileOntologyLevelViolationTest {
         assertTrue(!undeclared.get(0).get("detail").equals(undeclared.get(1).get("detail")));
         assertTrue(!undeclared.get(0).get("message").toString().contains("example.org"));
     }
+
+    @Test
+    void nominalProblemsWithoutAColonShareOneReason() throws Exception {
+        org.semanticweb.owlapi.model.OWLOntologyManager manager = OntologyImports.manager();
+        OWLOntology ontology = manager.createOntology(IRI.create("http://example.org/nominals"));
+        org.semanticweb.owlapi.model.OWLDataFactory f = manager.getOWLDataFactory();
+        java.util.function.Function<String, org.semanticweb.owlapi.model.OWLNamedIndividual> i = n -> f.getOWLNamedIndividual(IRI.create("http://example.org/" + n));
+        manager.addAxiom(ontology, f.getOWLEquivalentClassesAxiom(f.getOWLClass(IRI.create("http://example.org/A")), f.getOWLObjectOneOf(i.apply("a1"), i.apply("a2"))));
+        manager.addAxiom(ontology, f.getOWLEquivalentClassesAxiom(f.getOWLClass(IRI.create("http://example.org/B")), f.getOWLObjectOneOf(i.apply("b1"), i.apply("b2"))));
+
+        Map<String, Object> report = OwlProfileChecker.check(ontology, null, new OwlProfileLimits(30, 0, 0),
+                OwlLoadGaps.of(ontology), () -> false);
+
+        Map<?, ?> el = (Map<?, ?>) ((List<?>) report.get("profiles")).get(1);
+        List<Map<?, ?>> multi = new java.util.ArrayList<>();
+        for (Object x : (List<?>) el.get("violations")) {
+            if (((Map<?, ?>) x).get("message").toString().contains("multiple individuals")) {
+                multi.add((Map<?, ?>) x);
+            }
+        }
+        assertEquals(2, multi.size());
+        assertEquals(multi.get(0).get("message"), multi.get(1).get("message"));
+        assertTrue(!multi.get(0).get("message").toString().contains("example.org"));
+        assertTrue(multi.get(0).get("detail").toString().contains("example.org"));
+    }
 }
