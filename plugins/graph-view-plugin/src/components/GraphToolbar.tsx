@@ -9,6 +9,8 @@ import {
   Settings,
   FileText,
   Download,
+  Sun,
+  Moon,
   Edit3,
   Zap,
   Grid,
@@ -23,8 +25,11 @@ import {
   Save,
   TrendingUp,
   SlidersHorizontal,
-  Boxes
+  Boxes,
+  Link2,
+  Check
 } from 'lucide-react';
+import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import type { EdgeType, VisualizationType, OntologyNode } from '../types';
 import { OntographLayoutType, VowlDisplayOptions, DEFAULT_VOWL_OPTIONS } from '../viewMemory';
 
@@ -121,6 +126,9 @@ export interface GraphToolbarProps {
   onSaveView: () => void;
   onLoadView: (id: string) => void;
   onDeleteView: (id: string) => void;
+  onCopyShareLink: () => void;
+  showShareLink: boolean;
+  shareLinkStatus: 'idle' | 'copied' | 'failed';
   onZoomIn: () => void;
   onZoomOut: () => void;
   onFit: () => void;
@@ -139,7 +147,7 @@ export interface GraphToolbarProps {
   onToggleNavigator: () => void;
   onEnterFocus: () => void;
   onExitFocus: () => void;
-  onExport: (format: 'svg' | 'png' | 'webvowl-json' | 'turtle') => void;
+  onExport: (format: 'svg' | 'png' | 'webvowl-json' | 'turtle', dark?: boolean) => void;
   onToggleWebGL: () => void;
 }
 
@@ -151,12 +159,21 @@ export interface GraphToolbarProps {
 export const GraphToolbar: React.FC<GraphToolbarProps> = (props) => {
   const { styles } = props;
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [imageFormat, setImageFormat] = useState<'svg' | 'png' | null>(null);
+  const screenDark = useIsDarkTheme();
+  const [hoverTile, setHoverTile] = useState<'light' | 'dark' | null>(null);
+  const openImageExport = (format: 'svg' | 'png') => {
+    setHoverTile(null);
+    setImageFormat(imageFormat === format ? null : format);
+  };
   const popoverRef = useRef<HTMLDivElement>(null);
+  const chooserRef = useRef<HTMLDivElement>(null);
   const overflowBtnRef = useRef<HTMLButtonElement>(null);
   const { onOptionsOpenChange } = props;
 
   useEffect(() => {
     onOptionsOpenChange?.(optionsOpen);
+    if (!optionsOpen) setImageFormat(null);
   }, [optionsOpen, onOptionsOpenChange]);
 
   // Close the popover on outside click or Escape
@@ -164,11 +181,13 @@ export const GraphToolbar: React.FC<GraphToolbarProps> = (props) => {
     if (!optionsOpen) return;
     const onPointerDown = (event: MouseEvent) => {
       const target = event.target as Node;
-      if (popoverRef.current?.contains(target) || overflowBtnRef.current?.contains(target)) return;
+      if (popoverRef.current?.contains(target) || overflowBtnRef.current?.contains(target) || chooserRef.current?.contains(target)) return;
       setOptionsOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOptionsOpen(false);
+      if (event.key !== 'Escape') return;
+      if (chooserRef.current) setImageFormat(null);
+      else setOptionsOpen(false);
     };
     document.addEventListener('mousedown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
@@ -709,6 +728,15 @@ export const GraphToolbar: React.FC<GraphToolbarProps> = (props) => {
             >
               <Trash2 size={14} />
             </button>
+            {props.showShareLink && (
+            <button
+              onClick={props.onCopyShareLink}
+              style={styles.toolbarIconBtn}
+              title={props.shareLinkStatus === 'copied' ? 'Link copied' : props.shareLinkStatus === 'failed' ? 'Could not copy link' : 'Copy link to this view'}
+            >
+              {props.shareLinkStatus === 'copied' ? <Check size={14} /> : <Link2 size={14} />}
+            </button>
+            )}
           </div>
 
           <div style={sectionTitle}>Panels &amp; toggles</div>
@@ -759,24 +787,111 @@ export const GraphToolbar: React.FC<GraphToolbarProps> = (props) => {
             )}
           </div>
 
-          <div style={sectionTitle}>Export</div>
-          <div style={sectionRow}>
-            <button onClick={() => props.onExport('svg')} style={styles.btn} title="Export SVG">
-              <Download size={16} />
-              SVG
-            </button>
-            <button onClick={() => props.onExport('png')} style={styles.btn} title="Export PNG">
-              <Download size={16} />
-              PNG
-            </button>
-            <button onClick={() => props.onExport('webvowl-json')} style={styles.btn} title="Export JSON for WebVOWL">
-              <Download size={16} />
-              JSON
-            </button>
-            <button onClick={() => props.onExport('turtle')} style={styles.btn} title="Export TTL of what is shown in this view">
-              <Download size={16} />
-              TTL
-            </button>
+          <div style={{ position: 'relative' }}>
+            <div style={sectionTitle}>Export</div>
+            <div style={sectionRow}>
+              <button onClick={() => openImageExport('svg')} style={imageFormat === 'svg' ? styles.btnActive : styles.btn} title="Export SVG">
+                <Download size={16} />
+                SVG
+              </button>
+              <button onClick={() => openImageExport('png')} style={imageFormat === 'png' ? styles.btnActive : styles.btn} title="Export PNG">
+                <Download size={16} />
+                PNG
+              </button>
+              <button onClick={() => props.onExport('webvowl-json')} style={styles.btn} title="Export JSON for WebVOWL">
+                <Download size={16} />
+                JSON
+              </button>
+              <button onClick={() => props.onExport('turtle')} style={styles.btn} title="Export TTL of what is shown in this view">
+                <Download size={16} />
+                TTL
+              </button>
+            </div>
+            {imageFormat && (
+              <div
+                ref={chooserRef}
+                role="dialog"
+                aria-label={`Export ${imageFormat.toUpperCase()}`}
+                data-testid="graph-export-background"
+                style={{
+                  position: 'absolute',
+                  bottom: 'calc(100% + 8px)',
+                  left: 0,
+                  right: 0,
+                  zIndex: 61,
+                  padding: '14px 16px',
+                  borderRadius: 10,
+                  border: '1px solid ' + (screenDark ? '#475569' : '#cbd5e1'),
+                  backgroundColor: screenDark ? '#1e293b' : '#ffffff',
+                  boxShadow: screenDark ? '0 16px 48px rgba(0,0,0,0.7)' : '0 16px 40px rgba(15,23,42,0.25)'
+                }}
+              >
+                <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 4 }}>Export {imageFormat.toUpperCase()}</div>
+                <div style={{ fontSize: 12, opacity: 0.75, marginBottom: 12 }}>Choose background theme</div>
+                <div style={{ display: 'flex', gap: 12, marginBottom: 14 }}>
+                  {[false, true].map((dark) => {
+                    const key = dark ? 'dark' : 'light';
+                    const hovered = hoverTile === key;
+                    return (
+                      <button
+                        key={key}
+                        onClick={() => { props.onExport(imageFormat, dark); setImageFormat(null); }}
+                        onMouseEnter={() => setHoverTile(key)}
+                        onMouseLeave={() => setHoverTile(null)}
+                        onFocus={() => setHoverTile(key)}
+                        onBlur={() => setHoverTile(null)}
+                        title={`Export ${imageFormat.toUpperCase()} with a ${key} background`}
+                        style={{
+                          flex: 1,
+                          padding: 6,
+                          borderRadius: 8,
+                          cursor: 'pointer',
+                          color: 'inherit',
+                          background: hovered ? (screenDark ? 'rgba(59,130,246,0.18)' : 'rgba(59,130,246,0.08)') : 'transparent',
+                          border: hovered ? '2px solid #3b82f6' : '2px solid ' + (screenDark ? '#475569' : '#e2e8f0')
+                        }}
+                      >
+                        <div
+                          style={{
+                            height: 52,
+                            borderRadius: 6,
+                            marginBottom: 6,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 6,
+                            backgroundColor: dark ? '#0b1220' : '#ffffff',
+                            border: '2px solid #64748b'
+                          }}
+                        >
+                          {[0, 1, 2].map((i) => (
+                            <span
+                              key={i}
+                              style={{
+                                width: 14,
+                                height: 10,
+                                borderRadius: 3,
+                                backgroundColor: dark ? '#334155' : '#dbeafe',
+                                border: '1px solid ' + (dark ? '#94a3b8' : '#60a5fa')
+                              }}
+                            />
+                          ))}
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, fontSize: 13, fontWeight: 600 }}>
+                          {dark ? <Moon size={14} /> : <Sun size={14} />}
+                          {dark ? 'Dark' : 'Light'}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <button onClick={() => setImageFormat(null)} style={styles.btn}>
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

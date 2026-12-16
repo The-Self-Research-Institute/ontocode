@@ -30,8 +30,9 @@ export type WebGLCameraHandle = {
   fitToNodes: (ids: string[]) => void;
   zoomBy: (factor: number) => void;
   reset: () => void;
-  capturePng: () => Promise<Blob | null>;
+  capturePng: (exportDark?: boolean) => Promise<Blob | null>;
   getViewState: () => NetworkViewState | null;
+  setCamera: (camera: NetworkViewState['camera']) => void;
 };
 
 export type NetworkViewState = {
@@ -77,6 +78,7 @@ export interface WebGLGraphViewProps {
   nodeSize?: number;
   positions?: Map<string, { x: number; y: number }>;
   selectedNodeIds?: Set<string>;
+  restoredSelectionIds?: Set<string> | null;
   /** Enables SPARQL-in-search-box against the editor backend. */
   projectId?: string;
   draftMode?: boolean;
@@ -160,6 +162,7 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
   nodeSize,
   positions,
   selectedNodeIds,
+  restoredSelectionIds,
   projectId,
   draftMode = false,
   onNodeClick,
@@ -224,6 +227,8 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
   focusRef.current = focus;
   const restoredFocusRef = useRef(focus);
   const restoredSelectionRef = useRef(focus !== null ? selectedNodeIds : undefined);
+  const linkSelectionRef = useRef(restoredSelectionIds);
+  linkSelectionRef.current = restoredSelectionIds;
   const skipRestoredFocusFit = focus !== null && focus === restoredFocusRef.current && !!initialViewState;
   const onFocusChangeRef = useRef(onFocusChange);
   onFocusChangeRef.current = onFocusChange;
@@ -240,6 +245,7 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
   }, [colorGroups]);
 
   const restoreViewRef = useRef<NetworkViewState | null>(initialViewState);
+  const keptCameraRef = useRef<NetworkViewState['camera'] | null>(null);
   const skipFitTokenRef = useRef<number | null>(initialViewState ? viewportFitToken : null);
   const { graph, restoredCamera } = useMemo(() => {
     const restore = restoreViewRef.current;
@@ -273,7 +279,8 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
       selected: selectedRef
     }));
     sigmaRef.current = renderer;
-    if (restoredCamera) renderer.getCamera().setState(restoredCamera);
+    const startCamera = restoredCamera ?? (positions && positions.size > 0 ? keptCameraRef.current : null);
+    if (startCamera) renderer.getCamera().setState(startCamera);
     restoreViewRef.current = null;
     // Test hook: lets harnesses resolve node viewport coordinates
     (containerRef.current as unknown as { __sigma?: Sigma }).__sigma = renderer;
@@ -342,6 +349,7 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
       camera.off('updated', reportZoom);
       if (zoomFrame != null) cancelAnimationFrame(zoomFrame);
       if (hoverClearTimerRef.current) clearTimeout(hoverClearTimerRef.current);
+      keptCameraRef.current = renderer.getCamera().getState();
       renderer.kill();
       sigmaRef.current = null;
     };
@@ -405,10 +413,8 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
     sigmaRef.current?.getCamera().animate({ x: 0.5, y: 0.5, ratio: 1.1 }, { duration: 500 });
   }, []);
 
-  const capturePng = useCallback((): Promise<Blob | null> => {
+  const snapshotPng = useCallback((renderer: Sigma | null, container: HTMLElement | null, paintDark: boolean): Promise<Blob | null> => {
     return new Promise((resolve) => {
-      const renderer = sigmaRef.current;
-      const container = containerRef.current;
       try {
         const stage = renderer?.getStageCanvas();
         if (renderer && stage && stage.width > 0) {
@@ -418,7 +424,7 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
           const ctx = out.getContext('2d');
           if (ctx) {
             renderer.refresh();
-            ctx.fillStyle = networkColors(dark).canvas;
+            ctx.fillStyle = networkColors(paintDark).canvas;
             ctx.fillRect(0, 0, out.width, out.height);
             ctx.drawImage(stage, 0, 0);
             out.toBlob((blob) => resolve(blob), 'image/png');
@@ -435,7 +441,46 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
       }
       resolve(null);
     });
-  }, [dark]);
+  }, []);
+
+  const capturePng = useCallback((exportDark?: boolean): Promise<Blob | null> => {
+    const live = sigmaRef.current;
+    const host = containerRef.current;
+    if (exportDark === undefined || exportDark === dark || !live || !host) {
+      return snapshotPng(live, host, dark);
+    }
+    const box = document.createElement('div');
+    box.style.cssText = `position:fixed;left:-100000px;top:0;width:${host.clientWidth}px;height:${host.clientHeight}px;pointer-events:none;`;
+    document.body.appendChild(box);
+    let hidden: Sigma | null = null;
+    try {
+      const livePositions = new Map<string, { x: number; y: number }>();
+      graph.forEachNode((id, attrs) => livePositions.set(id, { x: attrs.x, y: attrs.y }));
+      const copy = buildGraphologyGraph(nodes, edges, { dark: exportDark, positions: livePositions, nodeSize });
+      hidden = new Sigma(copy, box, buildSigmaOptions(exportDark, nodes.length, false, {
+        hovered: hoveredNodeStateRef,
+        hoveredNeighbors: hoveredNeighborsRef,
+        searchDim: dimFocusIdsRef,
+        emphasized: emphasizedIdsRef,
+        askAnswers: askAnswersRef,
+        communitiesOn: communitiesOnRef,
+        insights: insightsRef,
+        colorGroups: colorGroupsRef,
+        selected: selectedRef
+      }));
+      hidden.getCamera().setState(live.getCamera().getState());
+    } catch (err) {
+      console.warn('[WebGLGraphView] export copy failed', err);
+      hidden?.kill();
+      box.remove();
+      return snapshotPng(live, host, dark);
+    }
+    const renderer = hidden;
+    return snapshotPng(renderer, box, exportDark).finally(() => {
+      renderer.kill();
+      box.remove();
+    });
+  }, [dark, graph, nodes, edges, nodeSize, snapshotPng]);
 
   const getViewState = useCallback((): NetworkViewState | null => {
     const renderer = sigmaRef.current;
@@ -448,14 +493,19 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
     return { positions, camera: { x, y, ratio, angle } };
   }, []);
 
+  const setCamera = useCallback((camera: NetworkViewState['camera']) => {
+    sigmaRef.current?.getCamera().setState(camera);
+  }, []);
+
   useImperativeHandle(ref, () => ({
     fitAll,
     fitToNodes,
     zoomBy,
     reset: resetCamera,
     capturePng,
-    getViewState
-  }), [fitAll, fitToNodes, zoomBy, resetCamera, capturePng, getViewState]);
+    getViewState,
+    setCamera
+  }), [fitAll, fitToNodes, zoomBy, resetCamera, capturePng, getViewState, setCamera]);
 
   // Bulk expand/collapse: nodes spread under FA2 while the camera stays put —
   // re-frame all nodes on the same cadence as SVG Tree↔Network auto-fit, plus
@@ -634,6 +684,7 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
   const lastSelectionRef = useRef<typeof selectedNodeIds | null>(null);
   useEffect(() => {
     if (restoredSelectionRef.current !== undefined && selectedNodeIds === restoredSelectionRef.current) return;
+    if (selectedNodeIds && selectedNodeIds === linkSelectionRef.current) return;
     if (selectedNodeIds === lastSelectionRef.current) return;
     lastSelectionRef.current = selectedNodeIds;
     if (selectedNodeIds && selectedNodeIds.size === 1) {

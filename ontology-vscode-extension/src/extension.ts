@@ -229,6 +229,7 @@ type WebviewMessage =
     | { type: 'apiResponse'; requestId: string; response?: any; error?: any }
     | { type: 'proxyResponse'; reqId: string; data?: any; error?: any }
     | { type: 'invitationToken'; token: string }
+    | { type: 'graphShareLink'; graphProject: string; graphCode: string }
     | { type: 'clearInvitationState' }
     // Collaborative editing messages
     | { type: 'remoteEdit'; edit: any }
@@ -399,6 +400,20 @@ export async function activate(context: vscode.ExtensionContext) {
                 } else {
                     console.error('[OntoCode] No token in URI!');
                     vscode.window.showErrorMessage('Invalid invitation link: missing token');
+                }
+            } else if (path === '/graph-view') {
+                const graphProject = query.get('graphProject');
+                const graphCode = query.get('graphCode');
+                if (!graphProject || !graphCode || !/^[A-Za-z0-9]{1,64}$/.test(graphCode) || graphProject.length > 300) {
+                    vscode.window.showErrorMessage('Invalid graph view link');
+                    return;
+                }
+                const panel = await OntoCodePanel.createOrShow(context.extensionUri, context, false);
+                const link = { type: 'graphShareLink' as const, graphProject, graphCode };
+                if (panel.isWebviewReady()) {
+                    panel.postMessage(link);
+                } else {
+                    panel._pendingGraphShareLink = link;
                 }
             } else {
                 console.log('[OntoCode] Unrecognized path:', path);
@@ -701,6 +716,7 @@ class OntoCodePanel {
     private _pendingAuthUpload: { projectId: string; fileName: string; fileData: Uint8Array; importMode?: string; partition?: string } | null = null;
     private _lastProjectId: string | null = null; // Track last opened project
     public _pendingInvitationToken: string | null = null; // Track pending invitation token
+    public _pendingGraphShareLink: { type: 'graphShareLink'; graphProject: string; graphCode: string } | null = null;
     private _pendingDuplicatePrompts = new Map<string, { resolve: (result: DuplicatePromptResult | null) => void; timeout: ReturnType<typeof setTimeout> }>();
 
     // Zotero infinite-scroll paging state (per webview session)
@@ -814,6 +830,11 @@ class OntoCodePanel {
                                 token: this._pendingInvitationToken
                             });
                             this._pendingInvitationToken = null;
+                        }
+
+                        if (this._pendingGraphShareLink) {
+                            this.postMessage(this._pendingGraphShareLink);
+                            this._pendingGraphShareLink = null;
                         }
 
                         // Restore last opened project if exists

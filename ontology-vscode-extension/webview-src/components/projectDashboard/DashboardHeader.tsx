@@ -74,9 +74,12 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl font-bold text-gray-900 truncate flex items-center gap-2">
               <OntoCodeLogo size={24} />
-              <span className="truncate">{currentWorkspaceName}</span>
+              <span className="truncate" title={currentWorkspaceName}>{currentWorkspaceName}</span>
             </h1>
-            <p className="text-xs sm:text-sm text-gray-500 truncate">
+            <p
+              className="text-xs sm:text-sm text-gray-500 truncate"
+              title={`OntoCode Studio Project Dashboard${appVersion ? ` v${appVersion}` : ""} · Welcome, ${user?.username ?? ""}`}
+            >
               OntoCode Studio Project Dashboard{appVersion ? ` v${appVersion}` : ""} · Welcome, {user?.username}
               {!isDesktop() && currentWorkspaceName && (
                 <button
