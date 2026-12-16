@@ -26,10 +26,10 @@ import {
   TrendingUp,
   SlidersHorizontal,
   Boxes,
-  Link2,
-  Check
+  Link2
 } from 'lucide-react';
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
+import { ShareViewDialog, type ShareViewLink } from './ShareViewDialog';
 import type { EdgeType, VisualizationType, OntologyNode } from '../types';
 import { OntographLayoutType, VowlDisplayOptions, DEFAULT_VOWL_OPTIONS } from '../viewMemory';
 
@@ -126,9 +126,8 @@ export interface GraphToolbarProps {
   onSaveView: () => void;
   onLoadView: (id: string) => void;
   onDeleteView: (id: string) => void;
-  onCopyShareLink: () => void;
+  onCreateShareLink: () => Promise<ShareViewLink>;
   showShareLink: boolean;
-  shareLinkStatus: 'idle' | 'copied' | 'failed';
   onZoomIn: () => void;
   onZoomOut: () => void;
   onFit: () => void;
@@ -168,12 +167,17 @@ export const GraphToolbar: React.FC<GraphToolbarProps> = (props) => {
   };
   const popoverRef = useRef<HTMLDivElement>(null);
   const chooserRef = useRef<HTMLDivElement>(null);
+  const [shareOpen, setShareOpen] = useState(false);
+  const shareRef = useRef<HTMLDivElement>(null);
   const overflowBtnRef = useRef<HTMLButtonElement>(null);
   const { onOptionsOpenChange } = props;
 
   useEffect(() => {
     onOptionsOpenChange?.(optionsOpen);
-    if (!optionsOpen) setImageFormat(null);
+    if (!optionsOpen) {
+      setImageFormat(null);
+      setShareOpen(false);
+    }
   }, [optionsOpen, onOptionsOpenChange]);
 
   // Close the popover on outside click or Escape
@@ -181,12 +185,13 @@ export const GraphToolbar: React.FC<GraphToolbarProps> = (props) => {
     if (!optionsOpen) return;
     const onPointerDown = (event: MouseEvent) => {
       const target = event.target as Node;
-      if (popoverRef.current?.contains(target) || overflowBtnRef.current?.contains(target) || chooserRef.current?.contains(target)) return;
+      if (popoverRef.current?.contains(target) || overflowBtnRef.current?.contains(target) || chooserRef.current?.contains(target) || shareRef.current?.contains(target)) return;
       setOptionsOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       if (chooserRef.current) setImageFormat(null);
+      else if (shareRef.current) setShareOpen(false);
       else setOptionsOpen(false);
     };
     document.addEventListener('mousedown', onPointerDown);
@@ -728,16 +733,32 @@ export const GraphToolbar: React.FC<GraphToolbarProps> = (props) => {
             >
               <Trash2 size={14} />
             </button>
-            {props.showShareLink && (
-            <button
-              onClick={props.onCopyShareLink}
-              style={styles.toolbarIconBtn}
-              title={props.shareLinkStatus === 'copied' ? 'Link copied' : props.shareLinkStatus === 'failed' ? 'Could not copy link' : 'Copy link to this view'}
-            >
-              {props.shareLinkStatus === 'copied' ? <Check size={14} /> : <Link2 size={14} />}
-            </button>
-            )}
           </div>
+
+          {props.showShareLink && (
+            <>
+              <div style={sectionTitle}>Share view</div>
+              <div style={{ ...sectionRow, position: 'relative' }}>
+                <button
+                  onClick={() => setShareOpen(open => !open)}
+                  style={shareOpen ? styles.btnActive : styles.btn}
+                  title="Share a link to this view"
+                  data-testid="graph-share-view-button"
+                >
+                  <Link2 size={16} />
+                  Share view
+                </button>
+                {shareOpen && (
+                  <ShareViewDialog
+                    dark={screenDark}
+                    createLink={props.onCreateShareLink}
+                    onClose={() => setShareOpen(false)}
+                    dialogRef={shareRef}
+                  />
+                )}
+              </div>
+            </>
+          )}
 
           <div style={sectionTitle}>Panels &amp; toggles</div>
           <div style={sectionRow}>
