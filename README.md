@@ -222,7 +222,7 @@ mvn -pl ontology-editor -am test
 
 ### 2. Web Editor (VS Code Extension)
 
-With Node.js 22 installed, install and build the extension and webview:
+With Node.js 26 LTS installed, install and build the extension and webview:
 
 ```sh
 cd ontology-vscode-extension
@@ -289,7 +289,7 @@ npm run bundle:extension
 
 - **Java 25**
 - **Maven 3.9+**
-- **Node.js 22** for frontend development
+- **Node.js 26 LTS** for frontend development
 - **PostgreSQL**
 - **Apache Jena Fuseki**
 - **Docker** (for containerized deployment)
