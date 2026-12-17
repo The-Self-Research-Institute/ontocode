@@ -129,6 +129,7 @@ import { readerUserId, resolveMutationActor } from "../utils/mutationActor";
 import { affectedLists, announceMutationApplied, subscribeCommittedChange, type EntityList } from "../utils/committedChange";
 import { isDraftScopeActive, withDraftScope, withDraftAndUser, draftBodyFields, draftControlsVisible } from "../utils/draftScope";
 import { isBuiltInPrefix } from "../utils/builtInPrefixes";
+import { withTurtlePrefixes } from "../utils/turtlePrefixes";
 import { invertedPropertyEdit, namedDatatypeIri } from "../utils/propertyDescriptionEdits";
 import {
   searchEntities,
@@ -13100,6 +13101,7 @@ const updateItemInState = useCallback(
           console.log("[Dashboard] Total lines after insertion:", lines.length);
 
           modifiedContent = lines.join("\n");
+          if (codeViewFormat === "turtle") modifiedContent = withTurtlePrefixes(modifiedContent, citationLines);
         }
         console.log("[Dashboard] Modified content length:", modifiedContent.length, "bytes");
 
