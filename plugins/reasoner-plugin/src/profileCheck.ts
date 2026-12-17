@@ -236,6 +236,13 @@ export function reasonerHint(report: ProfileReport): string | null {
   return null;
 }
 
+const UNDECLARED = /^Use of undeclared (.+)$/i;
+
+export function fixHint(message: string): string | null {
+  const found = UNDECLARED.exec(message.trim());
+  return found ? `To fix: add each listed ${found[1].toLowerCase()} to the ontology so it is declared, then check again.` : null;
+}
+
 export interface ViolationGroup {
   key: string;
   axiomType: string | null;

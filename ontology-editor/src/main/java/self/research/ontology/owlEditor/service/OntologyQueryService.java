@@ -3152,6 +3152,10 @@ WHERE {
     {
       ?subExpr owl:complementOf ?member . BIND("complement" AS ?exprType)
     }
+    UNION
+    {
+      ?subExpr owl:onProperty ?soloProperty . BIND(?subExpr AS ?member) BIND("restriction" AS ?exprType)
+    }
     OPTIONAL { ?member rdfs:label ?memberLabel }
     OPTIONAL {
       ?member owl:onProperty ?memberOnProp .
@@ -3591,17 +3595,9 @@ while (gciRs.hasNext()) {
 Map<String, String> membersByIdentity = (Map<String, String>) group.get("membersByIdentity");
 List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream().map(t -> gciFillers.resolve(t, this::formatIriWithPrefix)).toList());
             java.util.Collections.sort(sortedMembers);
-            String subManchester = null;
-            if (exprType != null && !sortedMembers.isEmpty()) {
-                if ("intersection".equals(exprType)) subManchester = String.join(" and ", sortedMembers);
-                else if ("union".equals(exprType)) subManchester = String.join(" or ", sortedMembers);
-                else if ("complement".equals(exprType) && sortedMembers.size() == 1) subManchester = "not " + sortedMembers.get(0);
-            }
-            String definition = (subManchester != null && !subManchester.isBlank())
-        ? "(" + subManchester + ") SubClassOf " + superClassLabel
-        : "GCA SubClassOf " + superClassLabel;
-            if (seenGciDefinitions.contains(definition)) continue;
-            seenGciDefinitions.add(definition);
+            String left = GciText.left(exprType, sortedMembers);
+            String definition = GciText.definition(left, superClassLabel);
+            if (left != null && !seenGciDefinitions.add(definition)) continue;
             Map<String, String> axiom = new LinkedHashMap<>();
             axiom.put("id", subExpr);
             axiom.put("type", "GCI");
@@ -3859,6 +3855,10 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
             {
               ?subExpr owl:complementOf ?member . BIND("complement" AS ?exprType)
             }
+            UNION
+            {
+              ?subExpr owl:onProperty ?soloProperty . BIND(?subExpr AS ?member) BIND("restriction" AS ?exprType)
+            }
             OPTIONAL { ?member rdfs:label ?memberLabel }
             OPTIONAL {
               ?member owl:onProperty ?memberOnProp .
@@ -4113,17 +4113,9 @@ while (gciRs.hasNext()) {
 Map<String, String> membersByIdentity = (Map<String, String>) group.get("membersByIdentity");
 List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream().map(t -> gciFillers.resolve(t, this::formatIriWithPrefix)).toList());
             java.util.Collections.sort(sortedMembers);
-            String subManchester = null;
-            if (exprType != null && !sortedMembers.isEmpty()) {
-                if ("intersection".equals(exprType)) subManchester = String.join(" and ", sortedMembers);
-                else if ("union".equals(exprType)) subManchester = String.join(" or ", sortedMembers);
-                else if ("complement".equals(exprType) && sortedMembers.size() == 1) subManchester = "not " + sortedMembers.get(0);
-            }
-            String definition = (subManchester != null && !subManchester.isBlank())
-        ? "(" + subManchester + ") SubClassOf " + superClassLabel
-        : "GCA SubClassOf " + superClassLabel;
-            if (seenGciDefinitions.contains(definition)) continue;
-            seenGciDefinitions.add(definition);
+            String left = GciText.left(exprType, sortedMembers);
+            String definition = GciText.definition(left, superClassLabel);
+            if (left != null && !seenGciDefinitions.add(definition)) continue;
             Map<String, String> axiom = new LinkedHashMap<>();
             axiom.put("id", subExpr);
             axiom.put("type", "GCI");

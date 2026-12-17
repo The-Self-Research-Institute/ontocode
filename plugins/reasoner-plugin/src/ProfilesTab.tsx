@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { coverageNote, finishedLine, groupViolations, incompleteNote, reasonerHint, resultTitle, scopeLine, shortName, sizeLine, truncationLine } from './profileCheck';
+import { coverageNote, finishedLine, fixHint, groupViolations, incompleteNote, reasonerHint, resultTitle, scopeLine, shortName, sizeLine, truncationLine } from './profileCheck';
 import { PROFILE_BADGE } from './profileBadge';
 import type { ProfileCheckHandle } from './useProfileCheck';
 
@@ -53,6 +53,7 @@ export const ProfilesTab: React.FC<ProfilesTabProps> = ({ check, isDark }) => {
                 <span className="font-semibold">{group.items.length} {group.axiomType ?? 'items'}</span>
                 <span className={muted}>{': '}{group.message}</span>
               </summary>
+              {fixHint(group.message) && <div className={`px-3 pb-2 text-xs ${muted}`}>{fixHint(group.message)}</div>}
               <ul className={`divide-y ${isDark ? 'divide-gray-700' : 'divide-gray-200'}`}>
                 {group.items.map((v, i) => (
                   <li key={i} className="px-3 py-1.5 text-xs">

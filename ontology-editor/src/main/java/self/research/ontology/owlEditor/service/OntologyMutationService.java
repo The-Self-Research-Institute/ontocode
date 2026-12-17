@@ -533,7 +533,7 @@ public class OntologyMutationService {
                 ? "<" + op.target() + ">" : annotationLiteral(op.value(), op.language(), op.datatype());
             return "INSERT DATA {\n"
                 + "<" + op.iri() + "> <" + op.property() + "> " + object + " .\n"
-                + "}";
+                + "}" + EntityDeclarations.followingAnnotationDeclaration(op.property());
         } else if (type.equals("updateAnnotation")) {
             return AnnotationUpdateSparql.build(op, literal(op.oldValue()), literal(op.value()),
                 annotationLiteral(op.value(), op.language(), op.datatype()));

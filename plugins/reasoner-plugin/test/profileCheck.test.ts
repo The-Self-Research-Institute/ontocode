@@ -1,7 +1,7 @@
 ﻿import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  cancelProfileJob, coverageNote, finishedLine, groupViolations, incompleteNote, parseReport, parseSubmitted, reasonerHint, resultTitle, runProfileCheck,
+  cancelProfileJob, coverageNote, finishedLine, fixHint, groupViolations, incompleteNote, parseReport, parseSubmitted, reasonerHint, resultTitle, runProfileCheck,
   scopeLine, shortName, sizeLine, truncationLine,
 } from '../src/profileCheck.ts';
 
@@ -265,4 +265,10 @@ test('problems of the same kind are grouped, largest group first, and keep their
   assert.equal(groups.length, 2);
   assert.equal(groups[0].items.length, 2);
   assert.deepEqual(groups[0].items.map((i) => i.label), ['A', 'C']);
+});
+
+test('fixHint tells the user how to fix an undeclared name and stays silent otherwise', () => {
+  assert.match(fixHint('Use of undeclared annotation property') ?? '', /annotation property to the ontology/);
+  assert.match(fixHint('Use of undeclared class') ?? '', /listed class to the ontology/);
+  assert.equal(fixHint('Class expressions not allowed in profile'), null);
 });

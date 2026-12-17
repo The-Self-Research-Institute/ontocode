@@ -69,7 +69,8 @@ public class CitationService {
             List<String> seeds = citationModel.subjects().stream()
                 .filter(subject -> subject instanceof org.eclipse.rdf4j.model.IRI)
                 .map(org.eclipse.rdf4j.model.Value::stringValue)
-                .toList();
+                .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+            seeds.addAll(CitationSparql.declaredIris(citationModel));
             CitationHistory.Entry entry = new CitationHistory.Entry("INSERT_CITATION", citationIri, title, null, citationContent,
                 "Inserted citation: " + title);
             write(project, actor, draft, entry, seeds, List.of(), DraftRecords.ADD_CITATION, CitationSparql.insertData(citationModel));
