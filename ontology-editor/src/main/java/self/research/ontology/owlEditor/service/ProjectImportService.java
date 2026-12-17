@@ -16,6 +16,7 @@ import self.research.ontology.owlEditor.model.ImportQueueItem;
 import self.research.ontology.owlEditor.model.ProjectStatus;
 import self.research.ontology.owlEditor.model.collaboration.ImportStatusMessage;
 import self.research.ontology.owlEditor.model.collaboration.QueueStatusMessage;
+import self.research.ontology.owlEditor.util.ImportFailureExplainer;
 import self.research.ontology.owlEditor.util.OWLFormatConverter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -419,6 +420,17 @@ public class ProjectImportService {
             }
         });
         activeImportFutures.put(item.getProjectId(), future);
+    }
+
+    private String failureReason(Path owlFile, Exception e) {
+        if (isRetryableError(e)) {
+            return e.getMessage();
+        }
+        try {
+            return ImportFailureExplainer.explain(owlFile, detectFormat(owlFile), e.getMessage());
+        } catch (RuntimeException explainFailure) {
+            return e.getMessage();
+        }
     }
 
     /**
@@ -1030,13 +1042,14 @@ public class ProjectImportService {
             // Only set ERROR status if import wasn't already marked as COMPLETED
             // This prevents overwriting COMPLETED -> ERROR after IMPORT_COMPLETED was sent
             if (!importMarkedCompleted.get()) {
-                metadataService.writeStatus(projectId, ProjectStatus.error(filename, e.getMessage()));
+                String reason = failureReason(owlFile, e);
+                metadataService.writeStatus(projectId, ProjectStatus.error(filename, reason));
 
                 // Notify: Import failed
                 Map<String, Object> errorMeta = new HashMap<>();
-                errorMeta.put("error", e.getMessage());
+                errorMeta.put("error", reason);
                 sendImportNotification(projectId, ImportStatusMessage.ImportStatusType.IMPORT_FAILED,
-                        "ERROR", "Import failed: " + e.getMessage(), filename, errorMeta);
+                        "ERROR", "Import failed: " + reason, filename, errorMeta);
             } else {
                 // Import was already marked COMPLETED - log but don't change status
                 log.warn("[Import {}|run:{}] Exception occurred after import was marked COMPLETED (status not changed): {}",

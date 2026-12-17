@@ -129,7 +129,7 @@ import { readerUserId, resolveMutationActor } from "../utils/mutationActor";
 import { affectedLists, announceMutationApplied, subscribeCommittedChange, type EntityList } from "../utils/committedChange";
 import { isDraftScopeActive, withDraftScope, withDraftAndUser, draftBodyFields, draftControlsVisible } from "../utils/draftScope";
 import { isBuiltInPrefix } from "../utils/builtInPrefixes";
-import { withTurtlePrefixes } from "../utils/turtlePrefixes";
+import { withCitationPrefixes } from "../utils/citationPrefixes";
 import { invertedPropertyEdit, namedDatatypeIri } from "../utils/propertyDescriptionEdits";
 import {
   searchEntities,
@@ -13101,7 +13101,7 @@ const updateItemInState = useCallback(
           console.log("[Dashboard] Total lines after insertion:", lines.length);
 
           modifiedContent = lines.join("\n");
-          if (codeViewFormat === "turtle") modifiedContent = withTurtlePrefixes(modifiedContent, citationLines);
+          modifiedContent = withCitationPrefixes(codeViewFormat, modifiedContent, citationLines);
         }
         console.log("[Dashboard] Modified content length:", modifiedContent.length, "bytes");
 
@@ -13724,7 +13724,7 @@ const updateItemInState = useCallback(
 
               fmtLines.splice(fmtInsertIndex, 0, ...fmtCitationLines);
 
-              const fmtModifiedContent = fmtLines.join("\n");
+              const fmtModifiedContent = withCitationPrefixes(fmt, fmtLines.join("\n"), fmtCitationLines);
               formatContents.set(fmt, fmtModifiedContent);
             }
           } catch (fmtError) {
