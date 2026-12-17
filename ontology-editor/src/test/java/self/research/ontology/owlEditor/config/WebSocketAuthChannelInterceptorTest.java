@@ -1,7 +1,8 @@
 package self.research.ontology.owlEditor.config;
 
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Encoders;
+import com.auth0.jwt.algorithms.Algorithm;
+import com.auth0.jwt.JWT;
+import self.research.ontology.owlEditor.TestKeys;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.messaging.Message;
@@ -40,7 +41,7 @@ import static org.mockito.Mockito.when;
 
 class WebSocketAuthChannelInterceptorTest {
 
-    private final SecretKey key = Jwts.SIG.HS256.key().build();
+    private final SecretKey key = TestKeys.fresh();
     private ProjectAccessService projects;
     private JobOwnerRegistry registry;
     private RuleRunStore runs;
@@ -59,15 +60,15 @@ class WebSocketAuthChannelInterceptorTest {
         runs = new RuleRunStore(Clock.systemUTC(), Duration.ofMinutes(15), 5, 50, 1000, 1000);
         groups = mock(AssistantEditGroupRepository.class);
         JobAccess jobAccess = new JobAccess(new RuleRunAccess(projects, false), registry, projects);
-        interceptor = new WebSocketAuthChannelInterceptor(new JwtVerifier(Encoders.BASE64.encode(key.getEncoded())),
+        interceptor = new WebSocketAuthChannelInterceptor(new JwtVerifier(java.util.Base64.getEncoder().encodeToString(key.getEncoded())),
                 new ProjectAuthorization(projects, false), jobAccess, projects, runs, groups);
         ReflectionTestUtils.setField(interceptor, "requireJwt", true);
         ReflectionTestUtils.setField(interceptor, "desktopMode", false);
     }
 
     private String token(String email, String userId) {
-        return Jwts.builder().subject(email).claim("userId", userId).claim("plan", "PRO")
-                .expiration(new Date(System.currentTimeMillis() + 60_000)).signWith(key).compact();
+        return JWT.create().withSubject(email).withClaim("userId", userId).withClaim("plan", "PRO")
+                .withExpiresAt(new Date(System.currentTimeMillis() + 60_000)).sign(Algorithm.HMAC256(key.getEncoded()));
     }
 
     private Message<byte[]> connectMessage(Map<String, Object> attrs, String authHeader) {
@@ -118,7 +119,7 @@ class WebSocketAuthChannelInterceptorTest {
     @Test
     void principalFallsBackToTheSubjectWhenThereIsNoUserIdClaim() {
         Map<String, Object> attrs = new HashMap<>();
-        String noUserId = Jwts.builder().subject("ann@x.org").signWith(key).compact();
+        String noUserId = JWT.create().withSubject("ann@x.org").sign(Algorithm.HMAC256(key.getEncoded()));
 
         Message<?> result = connect(attrs, "Bearer " + noUserId);
 
@@ -129,7 +130,7 @@ class WebSocketAuthChannelInterceptorTest {
     @Test
     void tokenWithoutUserIdConnectsOnAMapThatRejectsNulls() {
         Map<String, Object> attrs = new java.util.concurrent.ConcurrentHashMap<>();
-        String noUserId = Jwts.builder().subject("ann@x.org").signWith(key).compact();
+        String noUserId = JWT.create().withSubject("ann@x.org").sign(Algorithm.HMAC256(key.getEncoded()));
 
         assertNotNull(connect(attrs, "Bearer " + noUserId));
 
@@ -139,30 +140,30 @@ class WebSocketAuthChannelInterceptorTest {
 
     @Test
     void expiredTokenIsRefusedWhenJwtIsRequired() {
-        String expired = Jwts.builder().subject("ann@x.org").claim("userId", "u-ann")
-                .expiration(new Date(System.currentTimeMillis() - 60_000)).signWith(key).compact();
+        String expired = JWT.create().withSubject("ann@x.org").withClaim("userId", "u-ann")
+                .withExpiresAt(new Date(System.currentTimeMillis() - 60_000)).sign(Algorithm.HMAC256(key.getEncoded()));
 
         assertThrows(MessageDeliveryException.class, () -> connect(new HashMap<>(), "Bearer " + expired));
     }
 
     @Test
     void tokenSignedWithAnotherKeyIsRefusedWhenJwtIsRequired() {
-        String forged = Jwts.builder().subject("ann@x.org").claim("userId", "u-ann")
-                .signWith(Jwts.SIG.HS256.key().build()).compact();
+        String forged = JWT.create().withSubject("ann@x.org").withClaim("userId", "u-ann")
+                .sign(Algorithm.HMAC256(TestKeys.fresh().getEncoded()));
 
         assertThrows(MessageDeliveryException.class, () -> connect(new HashMap<>(), "Bearer " + forged));
     }
 
     @Test
     void unsignedAlgNoneTokenIsRefusedWhenJwtIsRequired() {
-        String unsigned = Jwts.builder().subject("ann@x.org").claim("userId", "u-ann").compact();
+        String unsigned = JWT.create().withSubject("ann@x.org").withClaim("userId", "u-ann").sign(Algorithm.none());
 
         assertThrows(MessageDeliveryException.class, () -> connect(new HashMap<>(), "Bearer " + unsigned));
     }
 
     @Test
     void tokenWithoutASubjectIsRefusedWhenJwtIsRequired() {
-        String noSubject = Jwts.builder().claim("userId", "u-ann").signWith(key).compact();
+        String noSubject = JWT.create().withClaim("userId", "u-ann").sign(Algorithm.HMAC256(key.getEncoded()));
 
         assertThrows(MessageDeliveryException.class, () -> connect(new HashMap<>(), "Bearer " + noSubject));
     }
@@ -188,8 +189,8 @@ class WebSocketAuthChannelInterceptorTest {
     void forgedTokenIsRefusedEvenWhenJwtIsNotRequired() {
         ReflectionTestUtils.setField(interceptor, "requireJwt", false);
         Map<String, Object> attrs = new HashMap<>();
-        String forged = Jwts.builder().subject("ann@x.org").claim("userId", "u-ann")
-                .signWith(Jwts.SIG.HS256.key().build()).compact();
+        String forged = JWT.create().withSubject("ann@x.org").withClaim("userId", "u-ann")
+                .sign(Algorithm.HMAC256(TestKeys.fresh().getEncoded()));
 
         assertThrows(MessageDeliveryException.class, () -> connect(attrs, "Bearer " + forged));
         assertTrue(attrs.isEmpty());

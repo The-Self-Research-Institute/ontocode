@@ -1,3 +1,6 @@
+import { isScopedDemo } from '../config/demoPrefix';
+import { profileFor, remember, forget, renew, subject } from '../utils/clientSession';
+import { restoreSession, watchActivity, signOut } from '../utils/sessionLifecycle';
 
 import { localStorage } from "../utils/appStorage";
 import { clearOwnedSession } from "../utils/demoSession";
@@ -81,10 +84,10 @@ const decodeToken = (token: string): { userId?: string; username: string; email?
         const parts = token.split('.');
         if (parts.length !== 3) return { username: 'unknown' };
 
-        const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+        const payload = profileFor(token) ?? JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
         return {
             userId: payload.userId || payload.id,
-            username: payload.sub || 'unknown',
+            username: payload.email || payload.sub || 'unknown',
             email: payload.email,
             roles: payload.roles || [],
             isAdmin: payload.isAdmin || false,
@@ -159,6 +162,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (user?.token) sessionTokenRef.current = user.token;
     const logout = useCallback((showExpiredMessage = false) => {
 
+        if (!showExpiredMessage && !hasHostChannel() && !isDesktop() && !isScopedDemo() && localStorage.getItem('authToken')) signOut();
+        forget();
         clearOwnedSession(sessionTokenRef.current);
         ignoringWorkspaceRef.current = false;
 
@@ -177,7 +182,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
             if (isDesktop()) return;
             const token = localStorage.getItem('authToken');
-            if (!token || isTokenExpired(token)) {
+            if (!token || isTokenExpired(token) || !subject(token)) {
 
                 logout(true);
             } else {
@@ -280,7 +285,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             };
         }
 
-        requestTokenFromVSCode();
+
 
         const handleMessage = (event: MessageEvent) => {
             if (!isTrustedAppMessage(event)) return;
@@ -288,6 +293,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             switch (message.type) {
                 case 'storedAuthToken':
                     if (message.token) {
+                        remember({ jwt: message.token, profile: message.profile });
 
                         if (isTokenExpired(message.token)) {
                             logout(true);
@@ -344,20 +350,19 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         };
 
         window.addEventListener('message', handleMessage);
+        const stopRestore = restoreSession(requestTokenFromVSCode);
         return () => {
+            stopRestore();
             window.removeEventListener('message', handleMessage);
         };
     }, [requestTokenFromVSCode, logout]);
 
     useEffect(() => {
-        if (!user?.token) return;
+        if (!user?.token || isDesktop()) return;
 
+        const watch = watchActivity(user.token, () => void refreshPermissions(), () => logout(true), isTokenExpired);
         const interval = setInterval(() => {
-            if (isTokenExpired(user.token)) {
-                logout(true);
-                return;
-            }
-
+            watch.check();
             if (!isDesktop()) {
                 apiClient.get('/api/maintenance/status').then((data: any) => {
                     if (data?.active) {
@@ -368,7 +373,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             }
         }, 60000); // Check every 60 seconds
 
-        return () => clearInterval(interval);
+        return () => { clearInterval(interval); watch.stop(); };
     }, [user?.token, logout]);
 
     const login = async (username: string, password: string) => {
@@ -472,7 +477,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                     const newToken = roleResponse?.jwt || roleResponse?.token || roleResponse?.data?.jwt || roleResponse?.data?.token;
                     if (newToken) {
 
-                        localStorage.setItem('authToken', newToken);
+                        sessionTokenRef.current = newToken;
+                localStorage.setItem('authToken', newToken);
 
                         if (window.vscode) {
 
@@ -591,7 +597,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                         const newToken = roleResponse?.jwt || roleResponse?.token || roleResponse?.data?.jwt || roleResponse?.data?.token;
                         if (newToken) {
 
-                            localStorage.setItem('authToken', newToken);
+                            sessionTokenRef.current = newToken;
+                localStorage.setItem('authToken', newToken);
 
                             if (window.vscode) {
 
@@ -852,24 +859,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 return;
             }
             const storedToken = localStorage.getItem('authToken');
-            if (!storedToken || isTokenExpired(storedToken)) {
-                return;
-            }
-
-            if (user?.workspaceId) {
-                const response = await apiClient.post(`/api/workspaces/${user.workspaceId}/select`);
-                const workspaceData = response?.data || response;
-                if (workspaceData?.jwt) {
-                    applyWorkspaceSession(workspaceData);
-                    return;
-                }
-            }
-
-            const response = await apiClient.get('/api/auth/refresh');
+            if (!storedToken || isScopedDemo()) return;
+            const response = await renew(() => apiClient.post('/api/auth/refresh'));
+            if (storedToken !== localStorage.getItem('authToken')) return;
             const data = response?.data || response;
 
             const newToken = data.jwt;
             if (newToken) {
+                sessionTokenRef.current = newToken;
                 localStorage.setItem('authToken', newToken);
                 if (window.vscode) {
                     window.vscode.postMessage({ type: 'saveAuthToken', token: newToken });
@@ -882,10 +879,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                     username: userInfo.username || user?.username || 'unknown',
                     email: userInfo.email || user?.email,
                     roles: userInfo.roles || user?.roles || [],
-                    isAdmin: userInfo.isAdmin || user?.isAdmin || false,
-                    workspaceId: userInfo.workspaceId || user?.workspaceId,
-                    workspaceName: userInfo.workspaceName || user?.workspaceName,
-                    workspaceRole: userInfo.workspaceRole || user?.workspaceRole,
+                    isAdmin: userInfo.isAdmin ?? false,
+                    workspaceId: userInfo.workspaceId,
+                    workspaceName: userInfo.workspaceName,
+                    workspaceRole: userInfo.workspaceRole,
                     subscriptionPlan: userInfo.subscriptionPlan || user?.subscriptionPlan,
                     enterpriseDomainBypass: user?.enterpriseDomainBypass || getStoredEnterpriseDomainBypass()
                 });
@@ -899,7 +896,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 setNeedsWorkspaceSelection(requiresWorkspace);
             }
         } catch (error: any) {
-            console.error('[AuthContext] ❌ Failed to refresh permissions:', error);
+            if (error?.status === 401 || error?.status === 403) return logout(true);
             if (error?.status === 503 || error?.data?.maintenance === true || error?.maintenance === true) {
                 const msg = error?.data?.message || error?.data?.error || error?.message || 'System is under maintenance.';
                 setMaintenanceActive(true);

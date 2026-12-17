@@ -561,9 +561,10 @@ ipcMain.handle('file:clearActivePath', () => {
 });
 
 /** Auth token storage (used by the React app via preload bridge) */
-ipcMain.handle('auth:get',   ()         => store.get('authToken', null));
-ipcMain.handle('auth:save',  (_, token) => store.set('authToken', token));
-ipcMain.handle('auth:clear', ()         => store.delete('authToken'));
+const authVault = require('./services/authVault')(store, safeStorage, assistantKeyEncryptionIsSecure);
+ipcMain.handle('auth:get', () => authVault.read());
+ipcMain.handle('auth:save', (_, token) => authVault.save(token));
+ipcMain.handle('auth:clear', () => authVault.clear());
 
 function assistantKeyEncryptionIsSecure() {
     if (!safeStorage.isEncryptionAvailable()) return false;

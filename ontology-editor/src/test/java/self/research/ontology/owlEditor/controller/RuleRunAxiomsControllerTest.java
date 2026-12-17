@@ -1,7 +1,8 @@
 package self.research.ontology.owlEditor.controller;
 
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
+import com.auth0.jwt.algorithms.Algorithm;
+import com.auth0.jwt.JWT;
+import self.research.ontology.owlEditor.TestKeys;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,7 +36,7 @@ import static org.mockito.Mockito.when;
 class RuleRunAxiomsControllerTest {
 
     private static final OWLDataFactory DF = OWLManager.getOWLDataFactory();
-    private static final SecretKey KEY = Keys.hmacShaKeyFor("0123456789abcdef0123456789abcdef".getBytes());
+    private static final SecretKey KEY = TestKeys.fresh();
 
     private RuleRunStore store;
     private RuleRunAxiomsController controller;
@@ -83,7 +84,7 @@ class RuleRunAxiomsControllerTest {
         MockHttpServletRequest request = new MockHttpServletRequest();
         if (userId != null) {
             request.addHeader("Authorization", "Bearer "
-                    + Jwts.builder().claim("userId", userId).claim("email", email).signWith(KEY).compact());
+                    + JWT.create().withClaim("userId", userId).withClaim("email", email).sign(Algorithm.HMAC256(KEY.getEncoded())));
         }
         return request;
     }

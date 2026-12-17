@@ -32,7 +32,7 @@ const _importPollers = new Map(); // projectId → intervalId
 async function getAuthToken() {
 
     try { const t = await ipcRenderer.invoke('auth:get'); if (t) return t; } catch (_) {}
-    try { return localStorage.getItem('authToken'); } catch (_) { return null; }
+    return null;
 }
 
 const EXPORT_POLL_INTERVAL_MS = 3000;

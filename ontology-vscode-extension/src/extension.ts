@@ -1,3 +1,4 @@
+import { sessionHeaders, saveSession, endSession, restoredSession, nativeProfile } from './nativeSession';
 // Fix: Removed triple-slash directive for node types as we are removing node-specific dependencies.
 
 import * as vscode from 'vscode';
@@ -114,7 +115,7 @@ function isSupportedNewOntologyExtension(fileName: string): boolean {
 
 const pickedFiles = new PickedFileRegistry();
 
-const TOKEN_KEY = 'ontocode.authToken';
+const tokenKey = () => 'ontocode.access:' + GATEWAY_URL;
 const ASSISTANT_KEY = 'ontocode.assistantApiKey';
 const DEPLOYMENT_TYPE_KEY = 'ontocode.deploymentType';
 
@@ -172,48 +173,9 @@ function isWebExtensionContext(): boolean {
     return typeof process === 'undefined' || !process.versions || !process.versions.electron;
 }
 
-/**
- * Parse JWT token to extract user information
- * @param token JWT token string
- * @returns Decoded token payload or null if invalid
- */
-function parseJwtToken(token: string): { userId?: string; username?: string; sub?: string; email?: string; isAdmin?: boolean; workspaceId?: string; subscriptionPlan?: string } | null {
-    try {
-        console.log('[OntoCode] 🔍 Parsing JWT token...');
-
-        if (!token || typeof token !== 'string') {
-            console.error('[OntoCode] ❌ Token is null or not a string');
-            return null;
-        }
-
-        // JWT tokens have three parts separated by dots: header.payload.signature
-        const parts = token.split('.');
-
-        if (parts.length !== 3) {
-            console.error('[OntoCode] ❌ Invalid JWT token format - expected 3 parts, got', parts.length);
-            return null;
-        }
-
-        // Decode the payload (second part)
-        const payload = parts[1];
-        console.log('[OntoCode] Payload part length:', payload.length);
-
-        // JWT uses base64url encoding, convert to standard base64
-        const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
-        const jsonPayload = atob(base64);
-        const decoded = JSON.parse(jsonPayload);
-
-
-        return decoded;
-    } catch (error) {
-        console.error('[OntoCode] ❌ Error parsing JWT token:', error);
-        return null;
-    }
-}
-
 // Type definitions for messages between VS Code and the webview
 type WebviewMessage =
-    | { type: 'storedAuthToken'; token: string | null }
+    | { type: 'storedAuthToken'; token: string | null; profile?: unknown }
     | { type: 'assistantKeyResult'; requestId: string; value: string; secure: boolean }
     | { type: 'loggedOut' }
     | { type: 'showLogin' }
@@ -500,7 +462,7 @@ export async function activate(context: vscode.ExtensionContext) {
         }),
         vscode.commands.registerCommand('ontocode.logout', async () => {
             // Fix: Cast context to `any` to access the `secrets` property, bypassing outdated type definitions.
-            await (context as any).secrets.delete(TOKEN_KEY);
+            await endSession((context as any).secrets, GATEWAY_URL);
             if (OntoCodePanel.currentPanel) {
                 OntoCodePanel.currentPanel.dispose();
             }
@@ -509,7 +471,7 @@ export async function activate(context: vscode.ExtensionContext) {
         }),
         vscode.commands.registerCommand('ontocode.showCollaborationStatus', async () => {
             console.log('[OntoCode] 📊 Showing collaboration status...');
-            const token = await (context as any).secrets.get(TOKEN_KEY);
+            const token = await (context as any).secrets.get(tokenKey());
 
             if (!token) {
                 const msg = '❌ Not logged in - No authentication token found';
@@ -519,7 +481,7 @@ export async function activate(context: vscode.ExtensionContext) {
             }
 
             console.log('[OntoCode] Token retrieved from secrets');
-            const tokenData = parseJwtToken(token);
+            const tokenData = await nativeProfile(GATEWAY_URL, token);
 
             if (!tokenData) {
                 const msg = '❌ Invalid token - Please logout and login again';
@@ -853,7 +815,7 @@ class OntoCodePanel {
                     case 'saveAuthToken':
                         if (message.token) {
                             // Fix: Cast context to `any` to access the `secrets` property, bypassing outdated type definitions.
-                            await (this._context as any).secrets.store(TOKEN_KEY, message.token);
+                            if (message.token !== await (this._context as any).secrets.get(tokenKey())) break;
                             vscode.window.showInformationMessage('Authentication successful.');
                             await this.resumePendingAuthUpload();
                         }
@@ -870,14 +832,14 @@ class OntoCodePanel {
                         this.postMessage({ type: 'assistantKeyResult', requestId: message.requestId, value: '', secure: true });
                         break;
                     }
-                    case 'requestAuthToken':
-                        // Fix: Cast context to `any` to access the `secrets` property, bypassing outdated type definitions.
-                        const token = await (this._context as any).secrets.get(TOKEN_KEY);
-                        this.postMessage({ type: 'storedAuthToken', token: token || null });
+                    case 'requestAuthToken': {
+                        const saved = await restoredSession((this._context as any).secrets, GATEWAY_URL);
+                        this.postMessage({ type: 'storedAuthToken', token: saved?.jwt || null, profile: saved?.profile });
                         break;
+                    }
                     case 'logout':
                         // Fix: Cast context to `any` to access the `secrets` property, bypassing outdated type definitions.
-                        await (this._context as any).secrets.delete(TOKEN_KEY);
+                        await endSession((this._context as any).secrets, GATEWAY_URL);
                         this._pendingAuthUpload = null;
                         this.postMessage({ type: 'loggedOut' });
                         break;
@@ -927,7 +889,7 @@ class OntoCodePanel {
                         this.postMessage({ type: 'fileReady', projectId: message.projectId });
 
                         // Initialize collaboration for the loaded file (works for both owned and shared files)
-                        const fileToken = await (this._context as any).secrets.get(TOKEN_KEY);
+                        const fileToken = await (this._context as any).secrets.get(tokenKey());
                         if (fileToken) {
                             console.log('[OntoCode] 🤝 Initializing collaboration for project:', message.projectId);
                             await this.initializeCollaborationForProject(message.projectId, fileToken);
@@ -1175,13 +1137,13 @@ class OntoCodePanel {
         this._pendingAuthUpload = null;
 
         // Fix: Cast context to `any` to access the `secrets` property, bypassing outdated type definitions.
-        const token = await (this._context as any).secrets.get(TOKEN_KEY);
+        const token = await (this._context as any).secrets.get(tokenKey());
         if (!token) {
             // Still not authenticated; keep it cleared to avoid repeated retries
             return;
         }
 
-        const tokenData = parseJwtToken(token);
+        const tokenData = await nativeProfile(GATEWAY_URL, token);
         const useWorkspaceFlow = await this.shouldUseWorkspaceFlow(tokenData || undefined);
 
         if (useWorkspaceFlow) {
@@ -1232,7 +1194,7 @@ class OntoCodePanel {
                 return;
             }
 
-            const token = await (this._context as any).secrets.get(TOKEN_KEY);
+            const token = await (this._context as any).secrets.get(tokenKey());
             if (!token) {
                 vscode.window.showErrorMessage('You must be logged in to open a project file.');
                 this.postMessage({ type: 'showLogin' });
@@ -1490,7 +1452,7 @@ class OntoCodePanel {
         // Handle workspace mode - upload to project
         console.log(`[OntoCode] 📤 Workspace mode - uploading to project: ${projectId}`);
 
-        const token = await (this._context as any).secrets.get(TOKEN_KEY);
+        const token = await (this._context as any).secrets.get(tokenKey());
         if (!token) {
             console.error('[OntoCode] ❌ No authentication token found');
             vscode.window.showErrorMessage('You must be logged in to create a project file.');
@@ -1625,7 +1587,7 @@ class OntoCodePanel {
         // Step 4: Handle workspace mode - upload to project
         console.log(`[OntoCode] 📤 Workspace mode - uploading to project: ${projectId}`);
 
-        const token = await (this._context as any).secrets.get(TOKEN_KEY);
+        const token = await (this._context as any).secrets.get(tokenKey());
         if (!token) {
             console.error('[OntoCode] ❌ No authentication token found');
             vscode.window.showErrorMessage('You must be logged in to create a project file.');
@@ -1699,7 +1661,8 @@ class OntoCodePanel {
     private async handleApiRequest(message: Extract<ExtensionMessage, { type: 'apiGet' | 'apiPost' | 'apiPut' | 'apiPatch' | 'apiDelete' }>) {
         const { requestId, type, url } = message;
 
-        const fullUrl = resolveGatewayApiUrl(url, GATEWAY_URL);
+        const gateway = GATEWAY_URL;
+        const fullUrl = resolveGatewayApiUrl(url, gateway);
         if (!fullUrl) {
             this.postMessage({ type: 'apiResponse', requestId, error: { message: 'Request blocked: invalid API path.', status: 400 } });
             return;
@@ -1707,7 +1670,7 @@ class OntoCodePanel {
         const isPublicEndpoint = isPublicGatewayPath(url);
 
         // Fix: Cast context to `any` to access the `secrets` property, bypassing outdated type definitions.
-        const token = await (this._context as any).secrets.get(TOKEN_KEY);
+        const token = await (this._context as any).secrets.get('ontocode.access:' + gateway);
 
         // Do not proceed if unauthenticated, unless it's a login/signup endpoint
         if (!token && !isPublicEndpoint) {
@@ -1733,13 +1696,13 @@ class OntoCodePanel {
 
         try {
             let response;
-            console.log(`[Proxy] ${type.replace('api', '').toUpperCase()}: ${fullUrl}`, isPublicEndpoint ? '(public)' : '(authenticated)');
 
             // Set a timeout for requests (10 minutes default; 2 hours for ontology uploads up to 1GB)
             const requestTimeoutMs = url.includes('/api/ontology/upload/') || /\/api\/projects\/[^/]+\/files/.test(url)
                 ? 7_200_000
                 : 600_000;
-            const axiosConfig: any = { headers, timeout: requestTimeoutMs };
+            Object.assign(headers, await sessionHeaders((this._context as any).secrets, gateway, url));
+            const axiosConfig: any = { headers, timeout: requestTimeoutMs, maxRedirects: 0 };
 
             const extractUploadProjectId = (requestUrl: string): string | undefined => {
                 const uploadMatch = requestUrl.match(/\/api\/ontology\/upload\/([^/?]+)/);
@@ -1819,8 +1782,8 @@ class OntoCodePanel {
                     break;
             }
 
+            await saveSession((this._context as any).secrets, gateway, url, response);
             this.postMessage({ type: 'apiResponse', requestId, response: response.data });
-            console.log(`[Proxy] ${type.replace('api', '').toUpperCase()} ${fullUrl} - Success (${response.status})`);
         } catch (e: unknown) {
             // Fix: Explicitly type errorResponse to allow for optional properties like status and data.
             // This prevents a TypeScript error when assigning a more complex error object from an AxiosError.
@@ -1835,24 +1798,7 @@ class OntoCodePanel {
                     status: axiosError.response?.status,
                     data: axiosError.response?.data,
                 };
-                console.error('[Proxy] Detailed Error:', {
-                    code: axiosError.code,
-                    message: axiosError.message,
-                    stack: axiosError.stack,
-                    isAxiosError: axios.isAxiosError(e)
-                });
-                const errorLogPayload = {
-                    url: fullUrl,
-                    method: type.replace('api', '').toUpperCase(),
-                    status: axiosError.response?.status,
-                    statusText: axiosError.response?.statusText,
-                    data: axiosError.response?.data,
-                    message: axiosError.message,
-                    code: (axiosError as any).code,
-                    errno: (axiosError as any).errno,
-                    cause: (axiosError as any).cause
-                };
-                console.error('[Proxy] API Request Error:', JSON.stringify(errorLogPayload, null, 2));
+                console.error('[Proxy] API request failed', axiosError.response?.status);
             } else if (e instanceof Error) {
                 errorResponse = { message: e.message };
                 console.error('[Proxy] API Request Error:', e.message);
@@ -1865,7 +1811,7 @@ class OntoCodePanel {
         const { reqId, config } = message;
 
         // Fix: Cast context to `any` to access the `secrets` property, bypassing outdated type definitions.
-        const token = await (this._context as any).secrets.get(TOKEN_KEY);
+        const token = await (this._context as any).secrets.get(tokenKey());
 
         const fullUrl = resolveAllowedUrl(config?.url, GATEWAY_URL, [GATEWAY_URL, OWL_EDITOR_URL, PLUGIN_SERVICE_URL]);
         if (!fullUrl) {
@@ -1883,7 +1829,6 @@ class OntoCodePanel {
         }
 
         try {
-            console.log(`[Proxy] ${config.method}: ${fullUrl}`);
 
             const response = await axios({
                 method: config.method,
@@ -1951,7 +1896,7 @@ class OntoCodePanel {
         const fileData = await (vscode.workspace as any).fs.readFile(fileUri);
 
         // Check if user is logged in
-        const token = await (this._context as any).secrets.get(TOKEN_KEY);
+        const token = await (this._context as any).secrets.get(tokenKey());
         if (!token) {
             console.log('[OntoCode] Not logged in, uploading directly to GraphDB');
             const ext = path.extname(fileName);
@@ -1961,7 +1906,7 @@ class OntoCodePanel {
         }
 
         // Check if user has workspace selected
-        const tokenData = parseJwtToken(token);
+        const tokenData = await nativeProfile(GATEWAY_URL, token);
         const useWorkspaceFlow = await this.shouldUseWorkspaceFlow(tokenData || undefined);
 
         // Admin users or workspace users should get project selection (cloud deployment always uses workspace flow)
@@ -2023,7 +1968,7 @@ class OntoCodePanel {
         const fileName = targetEditor.document.uri.path.substring(targetEditor.document.uri.path.lastIndexOf('/') + 1);
 
         // Check if user is logged in
-        const token = await (this._context as any).secrets.get(TOKEN_KEY);
+        const token = await (this._context as any).secrets.get(tokenKey());
         if (!token) {
             console.log('[OntoCode] Not logged in, uploading directly to GraphDB');
             const ext = path.extname(fileName);
@@ -2062,7 +2007,7 @@ class OntoCodePanel {
 
         // 1. Check for authentication token
         // Fix: Cast context to `any` to access the `secrets` property, bypassing outdated type definitions.
-        const token = await (this._context as any).secrets.get(TOKEN_KEY);
+        const token = await (this._context as any).secrets.get(tokenKey());
         if (!token) {
             console.error('[OntoCode] No authentication token found');
             // Preserve upload to resume after authentication
@@ -2077,12 +2022,8 @@ class OntoCodePanel {
         let workspaceId = '';
         let userId = '';
         try {
-            const tokenParts = token.split('.');
-            if (tokenParts.length === 3) {
-                const base64Payload = tokenParts[1];
-                const base64 = base64Payload.replace(/-/g, '+').replace(/_/g, '/');
-                const jsonPayload = atob(base64);
-                const payload = JSON.parse(jsonPayload);
+            const payload = await nativeProfile(GATEWAY_URL, token);
+            if (payload) {
                 userRoles = payload.roles || [];
                 workspaceId = payload.workspaceId || '';
                 userId = payload.userId || payload.id || '';
@@ -3049,7 +2990,7 @@ class OntoCodePanel {
 
         try {
             // Fast path: check if this file already exists in GraphDB before converting/uploading
-            const token = await (this._context as any).secrets.get(TOKEN_KEY);
+            const token = await (this._context as any).secrets.get(tokenKey());
             if (token) {
                 try {
                     const statusUrl = `${GATEWAY_URL}/api/ontology/status/${encodeURIComponent(projectId)}`;
@@ -3107,7 +3048,7 @@ class OntoCodePanel {
 
         try {
             // Get auth token
-            const token = await (this._context as any).secrets.get(TOKEN_KEY);
+            const token = await (this._context as any).secrets.get(tokenKey());
             if (!token) {
                 throw new Error('Not authenticated');
             }
@@ -3387,7 +3328,7 @@ class OntoCodePanel {
         try {
             console.log(`[OntoCode] Downloading export for project: ${projectId}, format: ${format}`);
 
-            const token = await (this._context as any).secrets.get(TOKEN_KEY);
+            const token = await (this._context as any).secrets.get(tokenKey());
             if (!token) {
                 vscode.window.showErrorMessage('You must be logged in to download files.');
                 return;
@@ -3623,7 +3564,7 @@ class OntoCodePanel {
             console.log('[OntoCode] File size:', fileData.length, 'bytes');
 
             // Get auth token
-            const token = await (this._context as any).secrets.get(TOKEN_KEY);
+            const token = await (this._context as any).secrets.get(tokenKey());
             if (!token) {
                 console.log('[OntoCode] ❌ No auth token found');
                 vscode.window.showErrorMessage('Not authenticated. Please log in first.');
@@ -3980,7 +3921,7 @@ class OntoCodePanel {
     private async initializeCollaborationForProject(projectId: string, token: string): Promise<void> {
         try {
             // Parse JWT token to extract user info
-            const tokenData = parseJwtToken(token);
+            const tokenData = await nativeProfile(GATEWAY_URL, token);
             if (!tokenData) {
                 console.error('[OntoCode] Failed to parse JWT token for collaboration');
                 return;
@@ -4019,7 +3960,7 @@ class OntoCodePanel {
                 OWL_EDITOR_URL,
                 userId,
                 username,
-                async () => (await (this._context as any).secrets.get(TOKEN_KEY)) ?? null,
+                async () => (await (this._context as any).secrets.get(tokenKey())) ?? null,
             );
             this.editCapture.setCollaborationManager(this.collaborationManager);
 
@@ -4328,7 +4269,7 @@ class OntoCodePanel {
      */
     private async getValidJWTToken(): Promise<string | null> {
         try {
-            const token = await (this._context as any).secrets.get(TOKEN_KEY);
+            const token = await (this._context as any).secrets.get(tokenKey());
             if (token) {
                 console.log('[OntoCode] JWT token retrieved from secure storage');
                 return token;

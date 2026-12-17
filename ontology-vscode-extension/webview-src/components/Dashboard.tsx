@@ -1,3 +1,4 @@
+import { profileFor } from '../utils/clientSession';
 import { localStorage, sessionStorage } from "../utils/appStorage";
 import { appPath, isScopedDemo } from "../config/demoPrefix";
 import { formatSkippedImports, formatUpdatedImports, type SkippedImport, type UpdatedImport } from "../utils/importWarnings";
@@ -5826,7 +5827,7 @@ const Dashboard: React.FC<DashboardProps> = ({
     try {
       const parts = token.split(".");
       if (parts.length !== 3) return null;
-      const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
+      const payload = profileFor(token) ?? JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
       return payload.email || null;
     } catch (error) {
       console.warn("[Dashboard] Failed to decode token for email:", error);

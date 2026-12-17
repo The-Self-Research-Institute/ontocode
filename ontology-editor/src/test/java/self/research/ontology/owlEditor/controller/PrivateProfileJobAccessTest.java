@@ -1,7 +1,8 @@
 package self.research.ontology.owlEditor.controller;
 
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
+import com.auth0.jwt.algorithms.Algorithm;
+import com.auth0.jwt.JWT;
+import self.research.ontology.owlEditor.TestKeys;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,7 +33,7 @@ import static org.mockito.Mockito.when;
 
 class PrivateProfileJobAccessTest {
 
-    private static final SecretKey KEY = Keys.hmacShaKeyFor("0123456789abcdef0123456789abcdef".getBytes());
+    private static final SecretKey KEY = TestKeys.fresh();
 
     private ReasonerWorkerClient worker;
     private DLQueryJobController controller;
@@ -85,7 +86,7 @@ class PrivateProfileJobAccessTest {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setRemoteAddr("10.0.0.5");
         request.addHeader("Authorization", "Bearer "
-                + Jwts.builder().subject(email).claim("email", email).claim("userId", userId).signWith(KEY).compact());
+                + JWT.create().withSubject(email).withClaim("email", email).withClaim("userId", userId).sign(Algorithm.HMAC256(KEY.getEncoded())));
         return request;
     }
 

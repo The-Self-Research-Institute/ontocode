@@ -41,7 +41,7 @@ export function useCollabSocket(
       stop();
       clientRef.current = null;
     };
-  }, [active, identity, revival]);
+  }, [active, identity, revival, token]);
 
   return clientRef;
 }

@@ -16,7 +16,7 @@ public class WebInvitationController {
     @GetMapping(value = "/invite", produces = MediaType.TEXT_HTML_VALUE)
     @ResponseBody
     public String handleInviteRedirect(@RequestParam("token") String token) {
-        log.info("📧 Web invitation accessed for token: {}...", token.substring(0, Math.min(8, token.length())));
+        log.info("Web invitation accessed");
 
         String vscodeLink = "vscode://self.ontocode-extension/invite?token=" + token;
 

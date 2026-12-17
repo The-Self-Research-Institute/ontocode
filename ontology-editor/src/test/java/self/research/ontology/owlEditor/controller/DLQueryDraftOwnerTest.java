@@ -1,6 +1,8 @@
 package self.research.ontology.owlEditor.controller;
 
-import io.jsonwebtoken.Jwts;
+import com.auth0.jwt.algorithms.Algorithm;
+import com.auth0.jwt.JWT;
+import self.research.ontology.owlEditor.TestKeys;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,7 +35,7 @@ import static org.mockito.Mockito.when;
 
 class DLQueryDraftOwnerTest {
 
-    private final SecretKey key = Jwts.SIG.HS256.key().build();
+    private final SecretKey key = TestKeys.fresh();
     private DLQueryService dlQueryService;
     private DLQueryQueueManager queueManager;
     private DLQueryController controller;
@@ -57,7 +59,7 @@ class DLQueryDraftOwnerTest {
 
     private void requestAsUserBForUserADraft() {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/ontology/p1/dl-query");
-        request.addHeader("Authorization", "Bearer " + Jwts.builder().claims(Map.of("userId", "user-b")).signWith(key).compact());
+        request.addHeader("Authorization", "Bearer " + JWT.create().withPayload(Map.of("userId", "user-b")).sign(Algorithm.HMAC256(key.getEncoded())));
         request.addParameter("draft", "true");
         request.addParameter("userId", "user-a");
         request.addHeader("X-Ontocode-User-Id", "user-a");
