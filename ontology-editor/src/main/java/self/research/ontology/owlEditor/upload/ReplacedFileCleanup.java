@@ -18,8 +18,15 @@ public final class ReplacedFileCleanup {
     }
 
     public static void deleteStale(Path projectDir, Instant replacementStartedAt) {
+        deleteStale(projectDir, replacementStartedAt, null);
+    }
+
+    public static void deleteStale(Path projectDir, Instant replacementStartedAt, Path retained) {
         for (String name : STALE_FILES) {
             Path stale = projectDir.resolve(name);
+            if (stale.equals(retained)) {
+                continue;
+            }
             try {
                 if (Files.exists(stale) && Files.getLastModifiedTime(stale).toInstant().isBefore(replacementStartedAt)
                         && Files.deleteIfExists(stale)) {

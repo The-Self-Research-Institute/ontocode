@@ -1894,6 +1894,8 @@ public class SparqlDatasetService {
                 var valueFactory = conn.getValueFactory();
                 IRI graphIri = valueFactory.createIRI(graphUri);
                 ImportGraphSwap swap = new ImportGraphSwap(graphUri);
+                boolean shouldClear = resolvedOptions.getMode() == null || resolvedOptions.getMode() == ImportOptions.ImportMode.FULL;
+                if (shouldClear) swap.reset(conn);
 
                 // NOTE: The repository is configured with graphdb:ruleset "empty"
                 // so there is NO inference engine active. The disableInferenceDuringImport
@@ -1912,7 +1914,6 @@ public class SparqlDatasetService {
                             ? resolvedOptions.getMode()
                             : ImportOptions.ImportMode.FULL;
 
-                    boolean shouldClear = mode == ImportOptions.ImportMode.FULL;
                     boolean diffMode = mode == ImportOptions.ImportMode.DIFF;
                     boolean partitionByNamespace = resolvedOptions.getPartitionStrategy() == ImportOptions.PartitionStrategy.NAMESPACE;
 
@@ -1920,9 +1921,6 @@ public class SparqlDatasetService {
                         throw new IllegalArgumentException("Diff mode is not supported with namespace partitioning");
                     }
 
-                    if (shouldClear) {
-                        swap.reset(conn);
-                    }
 
                     // Parse and upload in batches
                     log.info("Creating RDF parser for format: {} (class: {})", rdfFormat, rdfFormat.getClass().getName());
@@ -2063,9 +2061,8 @@ public class SparqlDatasetService {
                     cleanedStream.mark(headPreviewSize);
                     byte[] preview = cleanedStream.readNBytes(headPreviewSize);
                     cleanedStream.reset();
-                    String previewStr = new String(preview, 0, Math.min(preview.length, 500),
-                            java.nio.charset.StandardCharsets.UTF_8);
-                    log.info("Stream content preview (first 500 chars): {}", previewStr);
+
+
                     self.research.ontology.owlEditor.util.XmlnsDeclarations.mergeRootDeclarations(capturedNamespaces, preview, preview.length);
 
                     long parseStart = System.nanoTime();
@@ -2116,6 +2113,9 @@ public class SparqlDatasetService {
                     long commitDuration = elapsedMillis(commitStart);
                     log.info("✓ FINAL COMMIT completed in {} ms ({} sec)", commitDuration, commitDuration / 1000);
                     if (shouldClear) {
+                        if (!partitionByNamespace && demoStatements != null) {
+                            swap.checkCount(countGraphTriplesSparql(conn, swap.base()), demoStatements.size());
+                        }
                         swap.swap(conn, getPartitionGraphs(conn, projectId, graphUri));
                         partitionGraphCache.remove(projectId);
                     }
@@ -2126,6 +2126,9 @@ public class SparqlDatasetService {
                     log.info("✓ VERIFICATION: Graph {} contains {} triples after commit (check took {} ms)",
                             graphUri, verifiedSize, elapsedMillis(verifyStart));
 
+                    if (shouldClear && !partitionByNamespace && demoStatements != null) {
+                        swap.checkCount(verifiedSize, demoStatements.size());
+                    }
                     if (verifiedSize == 0 && totalTriples.get() > 0 && !partitionByNamespace) {
                         log.error("❌ DATA LOSS DETECTED: Parsed {} triples but graph is empty after commit!", totalTriples.get());
                         throw new RuntimeException(
@@ -3080,30 +3083,8 @@ public class SparqlDatasetService {
                                  String mainGraphUri,
                                  String stagingGraphUri,
                                  String projectId) {
-        String deleteQuery = String.format("""
-            DELETE { GRAPH <%s> { ?s ?p ?o } }
-            WHERE {
-              GRAPH <%s> { ?s ?p ?o }
-              FILTER NOT EXISTS { GRAPH <%s> { ?s ?p ?o } }
-            }
-            """, mainGraphUri, mainGraphUri, stagingGraphUri);
-
-        String insertQuery = String.format("""
-            INSERT { GRAPH <%s> { ?s ?p ?o } }
-            WHERE {
-              GRAPH <%s> { ?s ?p ?o }
-              FILTER NOT EXISTS { GRAPH <%s> { ?s ?p ?o } }
-            }
-            """, mainGraphUri, stagingGraphUri, mainGraphUri);
-
-        log.info("[Diff] Applying delete diff for {}", projectId);
-        long diffDeleteStart = System.nanoTime();
-        conn.prepareUpdate(deleteQuery).execute();
-        log.info("[TIMING] applyDiffUpdate DELETE for project {}: {} ms", projectId, elapsedMillis(diffDeleteStart));
-        log.info("[Diff] Applying insert diff for {}", projectId);
-        long diffInsertStart = System.nanoTime();
-        conn.prepareUpdate(insertQuery).execute();
-        log.info("[TIMING] applyDiffUpdate INSERT for project {}: {} ms", projectId, elapsedMillis(diffInsertStart));
+        log.info("[Diff] Applying graph changes for {}", projectId);
+        conn.prepareUpdate(ImportGraphSwap.difference(mainGraphUri, stagingGraphUri)).execute();
     }
 
     private void flushBatch(String projectId,

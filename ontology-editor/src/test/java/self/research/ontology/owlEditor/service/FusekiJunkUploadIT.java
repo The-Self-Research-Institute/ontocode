@@ -342,4 +342,25 @@ class FusekiJunkUploadIT {
         assertTrue(out.contains("http://r/Part1") && out.contains("http://r/Part2"));
         assertEquals(0, countIn("p-partitioned", service.getGraphUri("p-partitioned") + "/import-staging"));
     }
+
+    @Test
+    void retryWithIdenticalStagingPreservesEveryTriple() throws Exception {
+        String project = "p-same";
+        ReflectionTestUtils.setField(service, "demoMaxTriples", 10000);
+        importFile(project, GOOD_RDF_XML, RDFFormat.RDFXML);
+        String live = service.getGraphUri(project);
+        String stage = live + "/import-staging";
+        try {
+            update(project, "ADD GRAPH <" + live + "> TO GRAPH <" + stage + ">");
+            assertEquals(3, countIn(project, stage));
+            importFile(project, GOOD_RDF_XML, RDFFormat.RDFXML);
+            assertEquals(3, countIn(project, live));
+            String out = export(project);
+            assertTrue(out.contains("http://example.org/o#A"));
+            assertTrue(out.contains("http://example.org/o#B"));
+            assertEquals(0, countIn(project, stage));
+        } finally {
+            update(project, "DROP SILENT GRAPH <" + live + ">; DROP SILENT GRAPH <" + stage + ">");
+        }
+    }
 }

@@ -24,8 +24,11 @@ class ImportGraphSwapTest {
     @Test
     void mainGraphOnlySwapIsOneRequestInTheRightOrder() {
         String update = swap.swapUpdate(List.of());
-        assertEquals("CLEAR SILENT GRAPH <" + LIVE + "> ; ADD SILENT <" + swap.base() + "> TO <" + LIVE
-                + "> ; DROP SILENT GRAPH <" + swap.base() + ">", update);
+        assertTrue(update.startsWith("DELETE { GRAPH <" + LIVE + ">"));
+        assertTrue(update.contains("FILTER NOT EXISTS { GRAPH <" + swap.base() + ">"));
+        assertTrue(update.contains("INSERT { GRAPH <" + LIVE + ">"));
+        assertTrue(update.endsWith("DROP SILENT GRAPH <" + swap.base() + ">"));
+        assertFalse(update.contains("CLEAR"));
     }
 
     @Test

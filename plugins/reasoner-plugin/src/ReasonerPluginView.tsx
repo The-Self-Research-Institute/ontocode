@@ -1371,7 +1371,7 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
 
   return (
     <div className={`flex flex-col h-full ${isDark ? 'bg-gray-900 text-gray-100' : 'bg-white text-gray-900'}`}>
-      <div className={`flex items-center gap-2 px-3 py-2 border-b flex-shrink-0 ${
+      <div className={`flex flex-wrap items-center gap-2 px-3 py-2 border-b flex-shrink-0 ${
         isDark ? 'border-gray-700 bg-gray-800' : 'border-gray-300 bg-gray-50'
       }`}>
         <button

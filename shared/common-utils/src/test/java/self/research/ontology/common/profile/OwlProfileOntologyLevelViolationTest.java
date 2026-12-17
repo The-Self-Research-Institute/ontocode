@@ -124,4 +124,57 @@ class OwlProfileOntologyLevelViolationTest {
         assertTrue(!multi.get(0).get("message").toString().contains("example.org"));
         assertTrue(multi.get(0).get("detail").toString().contains("example.org"));
     }
+
+    @Test
+    void userNamespaceIsNotAnInternalAnnotation() throws Exception {
+        var manager = OntologyImports.manager();
+        var o = manager.createOntology();
+        var f = manager.getOWLDataFactory();
+        var a = f.getOWLClass(IRI.create("urn:ontocode:x:A"));
+        var b = f.getOWLClass(IRI.create("urn:x:B"));
+        var c = f.getOWLClass(IRI.create("urn:x:C"));
+        for (var cls : List.of(a, b, c)) manager.addAxiom(o, f.getOWLDeclarationAxiom(cls));
+        manager.addAxiom(o, f.getOWLEquivalentClassesAxiom(a, f.getOWLObjectUnionOf(b, c)));
+        assertEquals(List.of("conforms", "violates", "violates", "violates"), states(o));
+    }
+
+    @Test
+    void unsignedIntIsAllowedInRlButNotElOrQl() throws Exception {
+        var manager = OntologyImports.manager();
+        var o = manager.createOntology();
+        var f = manager.getOWLDataFactory();
+        var p = f.getOWLDataProperty(IRI.create("urn:x:number"));
+        manager.addAxiom(o, f.getOWLDeclarationAxiom(p));
+        manager.addAxiom(o, f.getOWLDataPropertyRangeAxiom(p,
+                f.getOWLDatatype(IRI.create("http://www.w3.org/2001/XMLSchema#unsignedInt"))));
+        assertEquals(List.of("conforms", "violates", "violates", "conforms"), states(o));
+    }
+
+    @Test
+    void singletonRdfIntersectionIsItsOnlyClass() throws Exception {
+        var o = OntologyImports.manager().loadOntologyFromOntologyDocument(
+                new org.semanticweb.owlapi.io.StringDocumentSource("""
+                @prefix owl: <http://www.w3.org/2002/07/owl#> .
+                <urn:t:A> a owl:Class; owl:equivalentClass [ a owl:Class; owl:intersectionOf (<urn:t:B>) ] .
+                <urn:t:B> a owl:Class .
+                """));
+        assertEquals(List.of("conforms", "conforms", "conforms", "conforms"), states(o));
+    }
+
+    @Test
+    void emptyKeyReportsTheViolationEvenWithoutAnExpression() throws Exception {
+        var manager = OntologyImports.manager();
+        var o = manager.createOntology();
+        var factory = manager.getOWLDataFactory();
+        var item = factory.getOWLClass(IRI.create("urn:sample:Item"));
+        manager.addAxiom(o, factory.getOWLDeclarationAxiom(item));
+        manager.addAxiom(o, factory.getOWLHasKeyAxiom(item, java.util.Set.of()));
+        assertEquals("violates", states(o).get(0));
+    }
+
+    private List<String> states(OWLOntology ontology) {
+        var result = OwlProfileChecker.check(ontology, null, new OwlProfileLimits(20, 0, 0),
+                OwlLoadGaps.of(ontology), () -> false);
+        return ((List<?>) result.get("profiles")).stream().map(p -> ((Map<?, ?>) p).get("state").toString()).toList();
+    }
 }

@@ -6,6 +6,7 @@ export interface PanelState {
   phase: PanelPhase;
   runId: number;
   report: ProfileReport | null;
+  previous?: ProfileReport | null;
   message: string | null;
 }
 
@@ -30,7 +31,7 @@ export const initialPanelState: PanelState = { phase: 'idle', runId: NO_RUN, rep
 export function panelReducer(state: PanelState, action: PanelAction): PanelState {
   switch (action.type) {
     case 'start':
-      return { phase: 'running', runId: action.runId, report: null, message: null };
+      return { phase: 'running', runId: action.runId, previous: state.report ?? state.previous, report: null, message: null };
     case 'done':
       if (state.phase !== 'running' || state.runId !== action.runId) return state;
       return { phase: 'done', runId: action.runId, report: action.report, message: null };
@@ -39,7 +40,7 @@ export function panelReducer(state: PanelState, action: PanelAction): PanelState
       return { phase: 'failed', runId: action.runId, report: null, message: action.message };
     case 'stop':
       if (state.phase !== 'running' || state.runId !== action.runId) return state;
-      return { phase: 'stopped', runId: action.runId, report: null, message: STOPPED_MESSAGE };
+      return { phase: 'stopped', runId: action.runId, report: state.previous ?? null, message: STOPPED_MESSAGE };
     case 'stopUnconfirmed':
       if (state.phase !== 'stopped' || state.runId !== action.runId) return state;
       return { ...state, message: STOP_UNCONFIRMED_MESSAGE };

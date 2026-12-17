@@ -41,6 +41,13 @@ final class ImportGraphSwap {
         conn.prepareUpdate(drop(stagingBase)).execute();
     }
 
+    void checkCount(long actual, int expected) {
+        if (actual != expected) {
+            throw new IllegalStateException("Import verification failed: expected " + expected
+                    + " distinct triples but found " + actual);
+        }
+    }
+
     void swap(RepositoryConnection conn, Collection<String> knownLivePartitions) {
         conn.prepareUpdate(swapUpdate(knownLivePartitions)).execute();
         open = false;
@@ -60,7 +67,30 @@ final class ImportGraphSwap {
         open = false;
     }
 
+    static String difference(String mainGraphUri, String stagingGraphUri) {
+        String deleteQuery = String.format("""
+            DELETE { GRAPH <%s> { ?s ?p ?o } }
+            WHERE {
+              GRAPH <%s> { ?s ?p ?o }
+              FILTER NOT EXISTS { GRAPH <%s> { ?s ?p ?o } }
+            }
+            """, mainGraphUri, mainGraphUri, stagingGraphUri);
+
+        String insertQuery = String.format("""
+            INSERT { GRAPH <%s> { ?s ?p ?o } }
+            WHERE {
+              GRAPH <%s> { ?s ?p ?o }
+              FILTER NOT EXISTS { GRAPH <%s> { ?s ?p ?o } }
+            }
+            """, mainGraphUri, stagingGraphUri, mainGraphUri);
+
+        return deleteQuery + " ; " + insertQuery;
+    }
+
     String swapUpdate(Collection<String> knownLivePartitions) {
+        if (stagedGraphs.isEmpty() && knownLivePartitions.isEmpty()) {
+            return difference(liveBase, stagingBase) + " ; " + drop(stagingBase);
+        }
         Set<String> staged = new LinkedHashSet<>();
         staged.add(stagingBase);
         staged.addAll(stagedGraphs);

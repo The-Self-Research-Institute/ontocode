@@ -11,4 +11,6 @@ public class ImportWorkerRequest {
     private String importMode;
     private String partition;
     private Long fileSizeBytes;
+    private boolean replacement;
+    private String packageRoot;
 }

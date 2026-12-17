@@ -34,7 +34,6 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -55,12 +54,13 @@ class ProjectLoadControllerReplaceTest {
     private ImportWorkerDispatcher dispatcher;
     private ProjectLoadController controller;
     private Path saved;
+    private ProjectMetadataService metadata;
 
     @BeforeEach
     void setUp() throws Exception {
         StorageManager storage = mock(StorageManager.class);
         BlobFileService blobs = mock(BlobFileService.class);
-        ProjectMetadataService metadata = mock(ProjectMetadataService.class);
+        metadata = mock(ProjectMetadataService.class);
         datasets = mock(SparqlDatasetService.class);
         dispatcher = mock(ImportWorkerDispatcher.class);
         when(storage.prepareProjectDir(any())).thenReturn(projectDir);
@@ -111,10 +111,25 @@ class ProjectLoadControllerReplaceTest {
     }
 
     @Test
-    void theStaleSavedFileIsRemovedOnlyAfterTheReplacementWasAccepted() {
+    void acceptedDoesNotPublishAnUnvalidatedReplacement() throws Exception {
+        Path original = projectDir.resolve("ontology.original.owl");
+        Files.writeString(original, "previous source");
         ResponseEntity<Map<String, Object>> response = replace();
 
         assertTrue(response.getStatusCode().is2xxSuccessful());
-        assertFalse(Files.exists(saved));
+        assertTrue(Files.exists(saved));
+        org.junit.jupiter.api.Assertions.assertEquals("previous source", Files.readString(original));
+        verify(metadata, never()).updateProjectMetadata(any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void existingProjectWithAnotherFilenameIsStillAReplacement() throws Exception {
+        when(metadata.getExistingProjectId("pizza.ttl", OWNER)).thenReturn(Optional.empty());
+        Path original = Files.writeString(projectDir.resolve("ontology.original.owl"), "previous");
+        var response = replace();
+        assertTrue(response.getStatusCode().is2xxSuccessful());
+        assertTrue(Boolean.TRUE.equals(response.getBody().get("isReplacement")));
+        org.junit.jupiter.api.Assertions.assertEquals("previous", Files.readString(original));
+        verify(metadata, never()).updateProjectMetadata(any(), any(), any(), any(), any(), any(), any());
     }
 }

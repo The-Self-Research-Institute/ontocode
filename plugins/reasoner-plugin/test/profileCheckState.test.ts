@@ -94,3 +94,12 @@ test('a refused stop confirmation changes the stopped note for that run only', (
   const restarted = play([{ type: 'start', runId: 2 }], stopped);
   assert.equal(panelReducer(restarted, { type: 'stopUnconfirmed', runId: 1 }), restarted);
 });
+
+test('stopping a recheck restores only the previous result in the same project', () => {
+  const stopped = play([{ type: 'start', runId: 1 }, { type: 'done', runId: 1, report: reportFor(7) },
+    { type: 'start', runId: 2 }, { type: 'stop', runId: 2 }, { type: 'done', runId: 2, report: reportFor(8) }]);
+  assert.equal(stopped.report?.ontologyRevision, 7);
+  assert.equal(stopped.phase, 'stopped');
+  const switched = play([{ type: 'reset' }, { type: 'start', runId: 3 }, { type: 'stop', runId: 3 }], stopped);
+  assert.equal(switched.report, null);
+});

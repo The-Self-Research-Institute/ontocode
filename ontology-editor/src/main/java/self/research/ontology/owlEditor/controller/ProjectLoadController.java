@@ -52,6 +52,7 @@ import self.research.ontology.owlEditor.service.OntologyHistoryService;
 import self.research.ontology.owlEditor.service.BlobFileService;
 import self.research.ontology.owlEditor.service.OntologyPreparseService;
 import self.research.ontology.owlEditor.service.ImportWorkerDispatcher;
+import self.research.ontology.owlEditor.service.ReplacementUpload;
 import self.research.ontology.owlEditor.service.ProjectImportService;
 import self.research.ontology.owlEditor.service.ProjectMetadataService;
 import self.research.ontology.owlEditor.service.ProjectShareService;
@@ -356,7 +357,6 @@ public class ProjectLoadController {
             long stepStart = System.nanoTime();
             String actualProjectId = projectId;
             boolean isReplacement = false;
-            java.time.Instant replacementStartedAt = null;
             String filename = originalFilename;
             
             boolean isHierarchicalId = projectId.contains("--");
@@ -378,7 +378,6 @@ public class ProjectLoadController {
                         isReplacement = true;
                         log.info("Replacing existing file: {} for user: {} with projectId: {}", filename, ownerEmail, actualProjectId);
                         
-                        replacementStartedAt = java.time.Instant.now();
                     } else if ("create_copy".equals(action)) {
                         String copyFilename = generateCopyFilename(filename, ownerEmail);
                         filename = copyFilename;
@@ -401,16 +400,18 @@ public class ProjectLoadController {
 
             stepStart = System.nanoTime();
             Path projectDir = storageManager.prepareProjectDir(actualProjectId);
-            Path original = projectDir.resolve("ontology.original.owl");
-            Files.createDirectories(original.getParent());
-            Path importRoot = original;
             boolean ontologyPackage = UploadFileSupport.isOntologyPackage(filename, contentType);
-
+            isReplacement = isReplacement || ("replace".equals(action)
+                    && Files.exists(projectDir.resolve("ontology.original.owl")));
+            Path original = ReplacementUpload.target(projectDir, isReplacement);
+            boolean dispatched = false;
+            try {
+            Path importRoot = original;
             String gridfsFileId;
 
             if (ontologyPackage) {
-                Path packageZip = projectDir.resolve("ontology-package.zip");
-                Path libraryDir = projectDir.resolve("ontology-library");
+                Path packageZip = original.resolveSibling("ontology-package.zip");
+                Path libraryDir = original.resolveSibling("ontology-library");
                 UploadFileSupport.deleteRecursively(libraryDir);
                 Files.createDirectories(libraryDir);
 
@@ -438,6 +439,10 @@ public class ProjectLoadController {
                     throw stageFailure;
                 }
                 filename = importRoot.getFileName().toString();
+                if (isReplacement) {
+                    ReplacementUpload.recordRoot(original, libraryDir.relativize(importRoot));
+                    importRoot = original;
+                }
                 log.info("[ProjectLoadController] Ontology package root selected: {}", importRoot);
             } else {
                 InputStream effectiveStream = fileStream;
@@ -495,39 +500,10 @@ public class ProjectLoadController {
 
             log.info("Stored file in GridFS for project {}: fileId={}", actualProjectId, gridfsFileId);
 
-            stepStart = System.nanoTime();
-            log.info("Extracting citation-entity mappings from uploaded file: {}", filename);
-            storageManager.extractCitationMappingsFromFile(importRoot, actualProjectId);
-            log.info("[ProjectLoadController] [TIMING] Citation extraction: {} ms", (System.nanoTime() - stepStart) / 1_000_000);
-
-            stepStart = System.nanoTime();
-            ProjectStatus status = ProjectStatus.uploaded(filename);
-            metadataService.updateProjectMetadata(actualProjectId, status, gridfsFileId, ownerEmail, ownerId, workspaceId, parentProjectId);
-            log.info("[ProjectLoadController] [TIMING] Metadata update: {} ms", (System.nanoTime() - stepStart) / 1_000_000);
-
-            stepStart = System.nanoTime();
-            ImportOptions options = UploadFileSupport.resolveImportOptions(importMode, partition);
-            importWorkerDispatcher.dispatch(actualProjectId, importRoot, ownerEmail, filename, gridfsFileId, options);
-            log.info("[ProjectLoadController] [TIMING] Import dispatch: {} ms", (System.nanoTime() - stepStart) / 1_000_000);
-            if (isReplacement) {
-                self.research.ontology.owlEditor.upload.ReplacedFileCleanup.deleteStale(storageManager.projectDir(actualProjectId), replacementStartedAt);
-            }
-
-            stepStart = System.nanoTime();
-            RDFFormat format = UploadFileSupport.detectFormat(importRoot);
-            log.info("[ProjectLoadController] [TIMING] Format detection: {} ms", (System.nanoTime() - stepStart) / 1_000_000);
-
-            if (Files.size(importRoot) <= 50L * 1024 * 1024) {
-                preparseService.preparse(importRoot, actualProjectId, format);
-            } else {
-                log.info("[ProjectLoadController] Skipping preparse for large upload ({} bytes)", Files.size(importRoot));
-            }
-            
-            long totalUploadMs = (System.nanoTime() - uploadStartTime) / 1_000_000;
-            log.info("[ProjectLoadController] ═══ Upload endpoint COMPLETED in {} ms ({} sec) for project: {}",
-                    totalUploadMs, totalUploadMs / 1000, actualProjectId);
-
-            String message = isReplacement ? "File replaced successfully, processing scheduled" : 
+            scheduleUpload(actualProjectId, importRoot, filename, gridfsFileId, ownerEmail, ownerId,
+                    workspaceId, parentProjectId, importMode, partition);
+            dispatched = true;
+            String message = isReplacement ? "Replacement scheduled" :
                             ("create_copy".equals(action) ? "Copy created successfully with name '" + filename + "', processing scheduled" :
                             "Upload complete, processing scheduled");
             
@@ -538,6 +514,27 @@ public class ProjectLoadController {
                     "isReplacement", isReplacement,
                     "filename", filename,
                     "message", message));
+            } finally {
+                if (!dispatched) ReplacementUpload.discard(original);
+            }
+        }
+    }
+
+    private void scheduleUpload(String project, Path file, String filename, String blobId, String email,
+                                String ownerId, String workspace, String parent, String mode, String partition)
+            throws IOException {
+        ImportOptions options = UploadFileSupport.resolveImportOptions(mode, partition);
+        if (ReplacementUpload.pending(file)) {
+            ReplacementUpload.bind(file, blobId);
+            importWorkerDispatcher.dispatch(project, file, email, filename, blobId, options);
+            return;
+        }
+        storageManager.extractCitationMappingsFromFile(file, project);
+        metadataService.updateProjectMetadata(project, ProjectStatus.uploaded(filename), blobId,
+                email, ownerId, workspace, parent);
+        importWorkerDispatcher.dispatch(project, file, email, filename, blobId, options);
+        if (Files.size(file) <= 50L * 1024 * 1024) {
+            preparseService.preparse(file, project, UploadFileSupport.detectFormat(file));
         }
     }
 
@@ -788,41 +785,17 @@ public class ProjectLoadController {
                         .body(Map.of("success", false, "error", "File content not found in storage"));
             }
 
-            if ("replace".equals(action)) {
-                try {
-                    datasetService.clearDataset(projectId);
-                    log.info("[ProjectLoadController] Cleared GraphDB dataset for project {}", projectId);
-                } catch (Exception e) {
-                    log.warn("[ProjectLoadController] Failed to clear dataset for {}: {}", projectId, e.getMessage());
-                }
-            }
-
             Path projectDir = storageManager.prepareProjectDir(projectId);
-            Path original = projectDir.resolve("ontology.original.owl");
-            Files.createDirectories(original.getParent());
-
-            try (InputStream in = resourceOpt.get().getInputStream();
-                 OutputStream out = Files.newOutputStream(original,
-                         StandardOpenOption.CREATE,
-                         StandardOpenOption.TRUNCATE_EXISTING,
-                         StandardOpenOption.WRITE)) {
-                in.transferTo(out);
-            }
-            log.info("[ProjectLoadController] [TIMING] file store read + disk write: {} ms",
-                    (System.nanoTime() - startTime) / 1_000_000);
-
-            storageManager.extractCitationMappingsFromFile(original, projectId);
-            ProjectStatus status = ProjectStatus.uploaded(fileName);
-            metadataService.updateProjectMetadata(projectId, status, blobId, ownerEmail, caller.userId(), workspaceId, parentProjectId);
-
-            ImportOptions options = UploadFileSupport.resolveImportOptions(importMode, partition);
-            importWorkerDispatcher.dispatch(projectId, original, ownerEmail, fileName, blobId, options);
-
-            RDFFormat format = UploadFileSupport.detectFormat(original);
-            if (Files.size(original) <= 50L * 1024 * 1024) {
-                preparseService.preparse(original, projectId, format);
-            } else {
-                log.info("[ProjectLoadController] Skipping preparse for large file ref ({} bytes)", Files.size(original));
+            Path original = ReplacementUpload.target(projectDir, "replace".equals(action) && Files.exists(projectDir.resolve("ontology.original.owl")));
+            try {
+                try (InputStream in = resourceOpt.get().getInputStream()) {
+                    Files.copy(in, original, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
+                scheduleUpload(projectId, original, fileName, blobId, ownerEmail, caller.userId(),
+                        workspaceId, parentProjectId, importMode, partition);
+            } catch (IOException | RuntimeException failure) {
+                ReplacementUpload.discard(original);
+                throw failure;
             }
 
             long totalMs = (System.nanoTime() - startTime) / 1_000_000;

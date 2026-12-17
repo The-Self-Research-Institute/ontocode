@@ -175,8 +175,6 @@ public final class OwlProfileChecker {
         return m;
     }
 
-    private static final String INTERNAL_NAMESPACE = "urn:ontocode:";
-
     private static Map<String, Object> checkOne(String key, OWLOntology ontology, OwlProfileLimits limits, boolean incomplete) {
         long started = System.currentTimeMillis();
         OWLProfileReport report = PROFILES.get(key).checkOntology(ontology);
@@ -186,7 +184,7 @@ public final class OwlProfileChecker {
                 new PriorityQueue<>(Map.Entry.<String, OWLProfileViolation>comparingByKey().reversed());
         for (OWLProfileViolation v : report.getViolations()) {
             OWLAxiom violated = axiomOf(v);
-            if (violated != null && DisabledRules.isExcluded(violated) || isInternalAnnotation(v)) {
+            if (violated != null && DisabledRules.isExcluded(violated) || ProfileExceptions.applies(key, v)) {
                 continue;
             }
             total++;
@@ -239,10 +237,6 @@ public final class OwlProfileChecker {
         }
         m.put("entityIri", entity);
         return m;
-    }
-
-    private static boolean isInternalAnnotation(OWLProfileViolation violation) {
-        return violation.toString().contains("<" + INTERNAL_NAMESPACE);
     }
 
     private static OWLAxiom axiomOf(OWLProfileViolation violation) {
