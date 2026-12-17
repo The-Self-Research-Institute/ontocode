@@ -17,7 +17,7 @@ The scan below lists libraries only. This section covers separate programs and a
 
 Program | Version | Licence | Where it is used
 :--- | :---: | :---: | :---
-[PostgreSQL](https://www.postgresql.org/) | 17 | PostgreSQL License (BSD-style, copyright notice must stay) | Database for all services. The desktop app bundles the server; the Docker setup uses the unmodified `postgres:17` image.
+[PostgreSQL](https://www.postgresql.org/) | 19 | PostgreSQL License (BSD-style, copyright notice must stay) | Database for all services. The desktop app bundles the server; the Docker setup uses the unmodified `postgres:19` image.
 [PostgreSQL binaries repackaged by zonky](https://github.com/zonkyio/embedded-postgres-binaries) | see `POSTGRES_VERSION` in `electron-app/scripts/prepare-resources.js` | Apache-2.0 (packaging); contents are PostgreSQL | Desktop app only, unmodified.
 [Apache Jena Fuseki](https://jena.apache.org/documentation/fuseki2/) | 6.1.0 | Apache-2.0 | Ontology triple store (TDB2). Bundled in the desktop app and built into the `ontocode-fuseki` Docker image.
 [Apache Jena](https://jena.apache.org/) (`jena-arq`) | 6.1.0 | Apache-2.0 | Library used by the editor service for SPARQL.
