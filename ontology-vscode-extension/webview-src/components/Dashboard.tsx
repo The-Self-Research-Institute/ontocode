@@ -3874,7 +3874,7 @@ const Dashboard: React.FC<DashboardProps> = ({
 
           if (status === "ERROR") {
             console.error("[Dashboard] Project processing failed");
-            const errorMessage = statusRes?.data?.errorMessage || statusRes?.data?.error || "Import failed";
+            const errorMessage = statusRes?.data?.errorMessage || statusRes?.data?.error || sanitizeImportMessage(statusRes?.data?.statusMessage) || "Import failed";
             return { ready: false, error: errorMessage, status };
           }
 

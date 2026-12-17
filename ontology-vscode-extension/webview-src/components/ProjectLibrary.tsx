@@ -296,7 +296,7 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
           delete importPollingRefs.current[file.id];
           setFileImportStates((prev) => ({
             ...prev,
-            [file.id]: { status: "FAILED", progress: 0, message: "Import failed", graphSize },
+            [file.id]: { status: "FAILED", progress: 0, message: sanitizeImportMessage(message) || "Import failed", graphSize },
           }));
         } else if (status === "PROCESSING" || status === "INDEXING" || status === "UPLOADED" || status) {
           const importingMsg = buildImportDisplayMessage(progress, message, graphSize, queueFields);
