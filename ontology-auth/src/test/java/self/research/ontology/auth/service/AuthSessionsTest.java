@@ -42,6 +42,27 @@ class AuthSessionsTest {
     }
 
     @Test
+    void webAppOnASiblingHostOfTheApiCanLogIn() {
+        request.setSecure(true);
+        request.addHeader("X-Session-Client", "web");
+        request.addHeader("Sec-Fetch-Site", "same-site");
+        assertNotNull(sessions.issue(key, Map.of("userId", "user"), "user@example.invalid"));
+        assertTrue(response.getHeader("Set-Cookie").contains("SameSite=Strict"));
+    }
+
+    @Test
+    void browserRequestsFromOtherSitesOrWithoutTheWebMarkerAreRejected() {
+        request.addHeader("X-Session-Client", "web");
+        request.addHeader("Sec-Fetch-Site", "cross-site");
+        assertThrows(IllegalArgumentException.class, () -> sessions.issue(key, Map.of("userId", "user"), "user@example.invalid"));
+        MockHttpServletRequest noMarker = new MockHttpServletRequest("POST", "/api/auth/login");
+        noMarker.addHeader("Sec-Fetch-Site", "same-site");
+        AuthSessions other = new AuthSessions(store, noMarker, new MockHttpServletResponse());
+        assertThrows(IllegalArgumentException.class, () -> other.issue(key, Map.of("userId", "user"), "user@example.invalid"));
+        verifyNoInteractions(store);
+    }
+
+    @Test
     void nativeCredentialIsSeparate() {
         request.addHeader("X-Session-Client", "vscode");
         sessions.issue(key, Map.of("userId", "user"), "user@example.invalid");
