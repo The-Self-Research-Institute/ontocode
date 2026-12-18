@@ -12,18 +12,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 25
           cache: maven
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
-      - uses: actions/setup-python@v5
+          node-version: 26
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.15"
       - name: Scanner self-test
         run: python scripts/licences/scan_artifacts.py --self-test
       - name: Resolve dependencies
@@ -50,7 +50,7 @@ jobs:
             ontology-swrl/target/ontology-swrl-1.0.0.jar \
             ontology-desktop/target/ontology-desktop-1.0.0.jar \
             --report licence-report.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: licence-report
