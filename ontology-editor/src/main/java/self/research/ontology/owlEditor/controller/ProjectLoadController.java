@@ -979,7 +979,7 @@ public class ProjectLoadController {
                          projectId, format);
                 
                 String extension = storageManager.extensionFor(format);
-                exportPath = storageManager.projectDir(projectId).resolve("ontology.export." + extension);
+                exportPath = storageManager.resolveProjectFile(projectId, "ontology.export." + extension);
                 Files.writeString(exportPath, cachedContent.get());
             } else {
                 log.info("[EXPORT] No cache found, exporting from GraphDB for project: {}, format: {}", projectId, format);

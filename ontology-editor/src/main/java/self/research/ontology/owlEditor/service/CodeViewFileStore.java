@@ -147,8 +147,8 @@ final class CodeViewFileStore {
     }
 
     private Path getCodeViewCachePath(String projectId, String format) {
-        String extension = OntologyExporter.extensionFor(format);
-        return projectDirs.apply(projectId).resolve("codeview-cache").resolve("content." + extension);
+        return ProjectPaths.within(projectDirs.apply(projectId).resolve("codeview-cache"),
+                "content." + OntologyExporter.extensionFor(format));
     }
 
     public Path ensureDraftCodeViewFile(String projectId, String userId, String format) throws IOException {
@@ -184,8 +184,8 @@ final class CodeViewFileStore {
     }
 
     private Path getDraftCodeViewCachePath(String projectId, String userId, String format) {
-        String extension = OntologyExporter.extensionFor(format);
-        return getDraftCodeViewCacheDir(projectId, userId).resolve("content." + extension);
+        return ProjectPaths.within(getDraftCodeViewCacheDir(projectId, userId),
+                "content." + OntologyExporter.extensionFor(format));
     }
 
     private Path getDraftCodeViewCacheDir(String projectId, String userId) {
