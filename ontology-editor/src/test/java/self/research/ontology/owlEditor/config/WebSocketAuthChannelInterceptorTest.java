@@ -2,6 +2,8 @@ package self.research.ontology.owlEditor.config;
 
 import com.auth0.jwt.algorithms.Algorithm;
 import com.auth0.jwt.JWT;
+import self.research.ontology.common.SessionJwt;
+import self.research.ontology.common.db.LoginSessions;
 import self.research.ontology.owlEditor.TestKeys;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +30,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -36,12 +39,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class WebSocketAuthChannelInterceptorTest {
 
     private final SecretKey key = TestKeys.fresh();
+    private final String secret = java.util.Base64.getEncoder().encodeToString(key.getEncoded());
     private ProjectAccessService projects;
     private JobOwnerRegistry registry;
     private RuleRunStore runs;
@@ -338,6 +344,102 @@ class WebSocketAuthChannelInterceptorTest {
         for (String topic : List.of("/topic/**", "/topic/*/p1", "/topic/ontology/*", "/topic/ontology/{id}", "/topic/?")) {
             assertTrue(!subscribe(ann, topic), topic);
         }
+    }
+
+    private LoginSessions sessionStore() {
+        LoginSessions sessions = mock(LoginSessions.class);
+        doThrow(new IllegalArgumentException("Session unavailable")).when(sessions).access(anyString(), anyString());
+        ReflectionTestUtils.setField(ReflectionTestUtils.getField(interceptor, "jwtVerifier"), "sessions", sessions);
+        return sessions;
+    }
+
+    private static void open(LoginSessions sessions, String login, String sid, String email, String userId) {
+        Map<String, Object> profile = new HashMap<>(Map.of("email", email, "userId", userId, "plan", "PRO",
+                "sessionSubject", login, "sid", sid));
+        doReturn(profile).when(sessions).access(login, sid);
+    }
+
+    private String sessionToken(String login, String sid, long lifetimeMillis) {
+        return SessionJwt.issue(secret, Map.of("sid", sid), login, lifetimeMillis);
+    }
+
+    private Map<String, Object> sessionConnected(String login, String sid) {
+        Map<String, Object> attrs = new HashMap<>();
+        assertNotNull(connect(attrs, "Bearer " + sessionToken(login, sid, 60_000)));
+        return attrs;
+    }
+
+    private Message<?> renew(Map<String, Object> attrs, String token) {
+        StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.SEND);
+        accessor.setDestination(WebSocketAuthChannelInterceptor.TOKEN_DESTINATION);
+        accessor.setSessionAttributes(attrs);
+        if (token != null) {
+            accessor.addNativeHeader("Authorization", "Bearer " + token);
+        }
+        accessor.setLeaveMutable(true);
+        return interceptor.preSend(MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders()), null);
+    }
+
+    @Test
+    void aRefreshedTokenKeepsTheOpenConnectionWorking() {
+        LoginSessions sessions = sessionStore();
+        String login = UUID.randomUUID().toString();
+        open(sessions, login, "sid-1", "ann@x.org", "u-ann");
+        Map<String, Object> attrs = sessionConnected(login, "sid-1");
+        doThrow(new IllegalArgumentException("Session unavailable")).when(sessions).access(login, "sid-1");
+        open(sessions, login, "sid-2", "ann@x.org", "u-ann");
+
+        assertThrows(MessageDeliveryException.class, () -> send(attrs, "/app/collab/p1/edit"));
+        assertNull(renew(attrs, sessionToken(login, "sid-2", 60_000)));
+
+        assertEquals("sid-2", attrs.get("sid"));
+        send(attrs, "/app/collab/p1/edit");
+    }
+
+    @Test
+    void aTokenFromAnotherLoginIsRefusedAndChangesNothing() {
+        LoginSessions sessions = sessionStore();
+        String login = UUID.randomUUID().toString();
+        String other = UUID.randomUUID().toString();
+        open(sessions, login, "sid-1", "ann@x.org", "u-ann");
+        open(sessions, other, "sid-9", "bob@x.org", "u-bob");
+        Map<String, Object> attrs = sessionConnected(login, "sid-1");
+
+        assertThrows(MessageDeliveryException.class, () -> renew(attrs, sessionToken(other, "sid-9", 60_000)));
+
+        assertEquals("sid-1", attrs.get("sid"));
+        assertEquals("u-ann", attrs.get("userId"));
+    }
+
+    @Test
+    void anExpiredMissingOrClosedRenewalIsRefused() {
+        LoginSessions sessions = sessionStore();
+        String login = UUID.randomUUID().toString();
+        open(sessions, login, "sid-1", "ann@x.org", "u-ann");
+        open(sessions, login, "sid-2", "ann@x.org", "u-ann");
+        Map<String, Object> attrs = sessionConnected(login, "sid-1");
+
+        assertThrows(MessageDeliveryException.class, () -> renew(attrs, sessionToken(login, "sid-2", -60_000)));
+        assertThrows(MessageDeliveryException.class, () -> renew(attrs, null));
+        assertThrows(MessageDeliveryException.class, () -> renew(attrs, sessionToken(login, "sid-closed", 60_000)));
+
+        assertEquals("sid-1", attrs.get("sid"));
+    }
+
+    @Test
+    void aRenewalCannotSignInAConnectionThatHadNoSession() {
+        LoginSessions sessions = sessionStore();
+        String login = UUID.randomUUID().toString();
+        open(sessions, login, "sid-1", "ann@x.org", "u-ann");
+        ReflectionTestUtils.setField(interceptor, "requireJwt", false);
+        Map<String, Object> anonymous = new HashMap<>();
+        assertNotNull(connect(anonymous, null));
+
+        assertNull(renew(anonymous, sessionToken(login, "sid-1", 60_000)));
+
+        assertTrue(anonymous.isEmpty());
+        ReflectionTestUtils.setField(interceptor, "requireJwt", true);
+        assertTrue(!subscribe(anonymous, "/topic/ontology/p1"));
     }
 
     @Test

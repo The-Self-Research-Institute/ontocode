@@ -9,9 +9,10 @@ const mock = vi.hoisted(() => ({ created: [] as any[], handlers: null as any, ba
 vi.mock("../services/apiClient", () => ({ getBaseUrl: () => mock.baseUrl }));
 vi.mock("../utils/collabSocketClient", () => ({
   createCollabClient: (url: string, handlers: () => any) => {
-    const entry = { url, handlers, activate: vi.fn(), stop: vi.fn() };
+    const entry = { url, handlers, activate: vi.fn(), stop: vi.fn(), client: { activate: vi.fn(), publish: vi.fn(), connected: false } };
+    entry.client.activate = entry.activate;
     mock.created.push(entry);
-    return { client: { activate: entry.activate }, stop: entry.stop };
+    return { client: entry.client, stop: entry.stop };
   },
 }));
 
@@ -54,6 +55,19 @@ describe("useCollabSocket", () => {
     render("t1");
     render("t2");
     expect(mock.created).toHaveLength(1);
+    expect(mock.created[0].client.publish).not.toHaveBeenCalled();
+  });
+
+  it("hands a refreshed token to the open connection instead of reconnecting", () => {
+    render("t1");
+    mock.created[0].client.connected = true;
+    render("t2");
+    expect(mock.created).toHaveLength(1);
+    expect(mock.created[0].stop).not.toHaveBeenCalled();
+    expect(mock.created[0].client.publish).toHaveBeenCalledWith({
+      destination: "/app/session/token",
+      headers: { Authorization: "Bearer t2" },
+    });
   });
 
   it("reconnects with a new token after the client gave up", () => {

@@ -24,6 +24,7 @@ import self.research.ontology.owlEditor.service.RuleRunStore;
 import java.security.Principal;
 import java.util.Base64;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 @Slf4j
@@ -32,6 +33,7 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
 
     public static final String VERIFIED_ATTRIBUTE = "wsVerified";
     public static final String EMAIL_ATTRIBUTE = "email";
+    public static final String TOKEN_DESTINATION = "/app/session/token";
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String PROJECT_TOPICS = "|ontology|presence|locks|graph|import|queue|cursor|health|";
@@ -85,6 +87,10 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
         if (StompCommand.CONNECT.equals(command)) {
             connect(accessor);
             return rebuild ? MessageBuilder.createMessage(message.getPayload(), accessor.getMessageHeaders()) : message;
+        }
+        if (StompCommand.SEND.equals(command) && TOKEN_DESTINATION.equals(accessor.getDestination())) {
+            renew(accessor);
+            return null;
         }
         if ((StompCommand.SUBSCRIBE.equals(command) || StompCommand.SEND.equals(command)) && !desktop()) {
             var attributes = accessor.getSessionAttributes();
@@ -147,6 +153,27 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
             attrs.put(VERIFIED_ATTRIBUTE, Boolean.TRUE);
         }
         accessor.setUser(new WsPrincipal(userId != null ? userId : subject));
+    }
+
+    private void renew(StompHeaderAccessor accessor) {
+        Map<String, Object> attrs = accessor.getSessionAttributes();
+        if (desktop() || attrs == null || !(attrs.get("sessionSubject") instanceof String subject)) {
+            return;
+        }
+        String authHeader = accessor.getFirstNativeHeader("Authorization");
+        Claims claims;
+        try {
+            claims = JwtVerifier.isBearer(authHeader) ? jwtVerifier.verify(authHeader) : null;
+        } catch (RuntimeException e) {
+            claims = null;
+        }
+        if (claims == null || claims.getExpiration() == null || !subject.equals(claims.get("sessionSubject"))
+                || !Objects.equals(attrs.get("userId"), text(claims.get("userId")))) {
+            log.debug("[WS-Auth] Refused a token renewal");
+            throw new MessageDeliveryException("Session expired");
+        }
+        attrs.put("sid", claims.get("sid"));
+        attrs.put("expiry", claims.getExpiration().getTime());
     }
 
     private static String text(Object value) {
