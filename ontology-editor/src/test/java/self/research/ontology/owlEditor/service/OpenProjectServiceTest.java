@@ -14,6 +14,8 @@ import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.core.publisher.Mono;
 
+
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
@@ -23,6 +25,7 @@ import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -195,6 +198,108 @@ class OpenProjectServiceTest {
     }
 
     @Test
+    void createWorkPackageUsesTheGivenProjectAndNoBugReportSettings() {
+        OpenProjectService service = newService(true);
+        ReflectionTestUtils.setField(service, "configuredParentId", "TSRI-325");
+        ReflectionTestUtils.setField(service, "configuredStatus", "New");
+        ReflectionTestUtils.setField(service, "assigneeId", "7");
+        List<String> requested = new java.util.ArrayList<>();
+        responder.set(req -> {
+            String path = req.url().getPath();
+            requested.add(req.method() + " " + path);
+            if (path.equals("/api/v3/projects/SHW/types")) {
+                return Mono.just(jsonResponse(HttpStatus.OK,
+                        "{\"_embedded\":{\"elements\":[{\"name\":\"Feature\",\"_links\":{\"self\":{\"href\":\"/api/v3/types/4\"}}}]}}"));
+            }
+            if (path.equals("/api/v3/projects/SHW/work_packages")) {
+                return Mono.just(jsonResponse(HttpStatus.CREATED, "{\"id\":77}"));
+            }
+            return Mono.error(new AssertionError("Unexpected request: " + req.url()));
+        });
+
+        OpenProjectService.OpenProjectIssueResult result = service.createWorkPackage(
+                "SHW", "Quick Log recurrence", "Description", "Feature",null);
+
+        assertTrue(result.isSuccess());
+        assertEquals("77", result.getIssueKey());
+        assertEquals("https://openproject.test/work_packages/77", result.getIssueUrl());
+        assertEquals(List.of("GET /api/v3/projects/SHW/types", "POST /api/v3/projects/SHW/work_packages"), requested,
+                "only the SHW project is used; no parent or status lookups happen");
+    }
+    
+        @Test
+    void createWorkPackageLooksUpAParentGivenByIdentifier() {
+        OpenProjectService service = newService(true);
+        List<String> requested = new java.util.ArrayList<>();
+        responder.set(req -> {
+            String path = req.url().getPath();
+            requested.add(req.method() + " " + path);
+            if (path.equals("/api/v3/work_packages/SCI2CODE-11")) {
+                return Mono.just(jsonResponse(HttpStatus.OK, "{\"id\":4567}"));
+            }
+            if (path.equals("/api/v3/projects/SHW/types")) {
+                return Mono.just(jsonResponse(HttpStatus.OK,
+                        "{\"_embedded\":{\"elements\":[{\"name\":\"Task\",\"_links\":{\"self\":{\"href\":\"/api/v3/types/1\"}}}]}}"));
+            }
+            if (path.equals("/api/v3/projects/SHW/work_packages")) {
+                return Mono.just(jsonResponse(HttpStatus.CREATED, "{\"id\":78}"));
+            }
+            return Mono.error(new AssertionError("Unexpected request: " + req.url()));
+        });
+
+        OpenProjectService.OpenProjectIssueResult result = service.createWorkPackage(
+                "SHW", "Title", "Description", "Task", "SCI2CODE-11");
+
+        assertTrue(result.isSuccess());
+        assertTrue(requested.contains("GET /api/v3/work_packages/SCI2CODE-11"), "the parent identifier is looked up");
+        assertEquals("POST /api/v3/projects/SHW/work_packages", requested.get(requested.size() - 1));
+    }
+
+    @Test
+    void resolveParentIdKeepsNumericIdsAndCachesLookups() {
+        OpenProjectService service = newService(true);
+        OpenProjectLookupResolver resolver = (OpenProjectLookupResolver) ReflectionTestUtils.getField(service, "resolver");
+        java.util.concurrent.atomic.AtomicInteger lookups = new java.util.concurrent.atomic.AtomicInteger();
+        responder.set(req -> {
+            lookups.incrementAndGet();
+            return Mono.just(jsonResponse(HttpStatus.OK, "{\"id\":4567}"));
+        });
+
+        assertEquals("123", resolver.resolveParentId("123"));
+        assertEquals("4567", resolver.resolveParentId("SCI2CODE-11"));
+        assertEquals("4567", resolver.resolveParentId("SCI2CODE-11"));
+        assertNull(resolver.resolveParentId(" "));
+        assertEquals(1, lookups.get(), "numeric ids need no lookup and identifiers are looked up once");
+    }
+
+    @Test
+    void createWorkPackageNamesItsOwnProjectIn404Hint() {
+        OpenProjectService service = newService(true);
+        responder.set(req -> Mono.error(WebClientResponseException.create(
+                404, "Not Found", HttpHeaders.EMPTY, new byte[0], StandardCharsets.UTF_8)));
+
+        OpenProjectService.OpenProjectIssueResult result = service.createWorkPackage("SHW", "Title", "Description", "Task",null);
+
+        assertFalse(result.isSuccess());
+        assertTrue(result.getErrorMessage().contains("\"SHW\""));
+    }
+
+    @Test
+    void createWorkPackageThrowsWhenConnectionNotConfigured() {
+        OpenProjectService service = newService(false);
+        assertThrows(IllegalStateException.class, () ->
+                service.createWorkPackage("SHW", "Title", "Description", "Task",null));
+    }
+
+    @Test
+    void isConnectionConfiguredDoesNotNeedTheBugReportProject() {
+        OpenProjectService service = newService(true);
+        ReflectionTestUtils.setField(service, "projectId", "");
+        assertTrue(service.isConnectionConfigured());
+        assertFalse(service.isEnabled());
+    }
+
+    @Test
     void uploadAttachmentReturnsFalseWhenNotEnabled() {
         OpenProjectService service = newService(false);
         assertFalse(service.uploadAttachment("42", "log.txt", "content".getBytes(StandardCharsets.UTF_8)));
@@ -214,5 +319,44 @@ class OpenProjectServiceTest {
         assertEquals("High", OpenProjectService.determinePriority("Error on save", "broken feature"));
         assertEquals("Medium", OpenProjectService.determinePriority("Slow load", "performance issue"));
         assertEquals("Medium", OpenProjectService.determinePriority("Feature request", "please add this"));
+    }
+
+
+    @Test
+    void findWorkPackagesAsksForAllIdsInOneRequestAndReadsSubjectAndStatus() {
+        OpenProjectService service = newService(true);
+        AtomicReference<String> query = new AtomicReference<>();
+        responder.set(req -> {
+            query.set(URLDecoder.decode(req.url().getRawQuery(), StandardCharsets.UTF_8));
+            return Mono.just(jsonResponse(HttpStatus.OK, """
+                    {"_embedded":{"elements":[
+                      {"id":6906,"subject":"Quick Log recurrence","_links":{"status":{"title":"In progress"}}}
+                    ]}}"""));
+        });
+
+        Map<String, OpenProjectService.WorkPackageSummary> found = service.findWorkPackages(List.of("6906", "6905"));
+
+        assertEquals("filters=[{\"id\":{\"operator\":\"=\",\"values\":[\"6906\",\"6905\"]}}]&pageSize=2", query.get());
+        assertEquals(1, found.size(), "6905 is missing, so it was deleted or can't be seen");
+        assertEquals(new OpenProjectService.WorkPackageSummary("6906", "Quick Log recurrence", "In progress"),
+                found.get("6906"));
+    }
+
+    @Test
+    void findWorkPackagesSendsNoRequestForAnEmptyList() {
+        OpenProjectService service = newService(true);
+        responder.set(req -> {
+            throw new AssertionError("no request expected");
+        });
+
+        assertTrue(service.findWorkPackages(List.of()).isEmpty());
+    }
+
+    @Test
+    void findWorkPackagesThrowsWhenOpenProjectFails() {
+        OpenProjectService service = newService(true);
+        responder.set(req -> Mono.just(jsonResponse(HttpStatus.UNAUTHORIZED, "{}")));
+
+        assertThrows(WebClientResponseException.class, () -> service.findWorkPackages(List.of("6906")));
     }
 }

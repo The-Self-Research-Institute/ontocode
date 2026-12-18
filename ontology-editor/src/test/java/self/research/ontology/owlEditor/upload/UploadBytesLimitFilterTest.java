@@ -60,6 +60,7 @@ class UploadBytesLimitFilterTest {
         assertEquals(8L * 1024 * 1024, f.match("/api/ontology/p/rules/import").limitBytes());
         assertEquals("merge", f.match("/api/projects/p/merge/analyze").name());
         assertEquals("issue", f.match("/api/v1/issues/report").name());
+        assertEquals(25L * 1024 * 1024, f.match("/api/v1/sci2code/submissions").limitBytes());
     }
 
     @Test
