@@ -86,7 +86,7 @@ export async function healthWorkingCopy(projectId: string): Promise<HealthWorkin
 }
 
 export interface HealthIssueIds {
-  ids: Array<{ id: string; severity: HealthSeverity; code?: string }>;
+  ids: Array<{ id: string; severity: HealthSeverity; code?: string; occurrences?: number | null }>;
   complete: boolean;
 }
 

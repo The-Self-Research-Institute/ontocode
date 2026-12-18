@@ -68,7 +68,11 @@ public class OntologyValidationService {
         });
     }
 
-    public record Finding(String code, String entityIri, String entityType, String entityLabel, String propertyIri, String message) {
+    public record Finding(String code, String entityIri, String entityType, String entityLabel, String propertyIri, String message,
+                          Long occurrences) {
+        public Finding(String code, String entityIri, String entityType, String entityLabel, String propertyIri, String message) {
+            this(code, entityIri, entityType, entityLabel, propertyIri, message, null);
+        }
     }
 
     public record HealthFindings(List<Finding> findings, List<HealthReportService.CheckResult> checks) {

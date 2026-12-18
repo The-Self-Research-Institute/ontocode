@@ -264,7 +264,7 @@ class HealthShaclTrial {
         Severity severity = severityIri.equals(SH + "Info") ? Severity.INFO
                 : severityIri.equals(SH + "Warning") ? Severity.WARNING : Severity.ERROR;
         return new Found(new Issue(UUID.nameUUIDFromBytes(identity.getBytes(StandardCharsets.UTF_8)).toString(), "SHACL_RESULT",
-                severity, limited(entry.message()), target, null, false, new ShaclDetails(shape, label, path, value, constraint), null), verified);
+                severity, limited(entry.message()), target, null, false, new ShaclDetails(shape, label, path, value, constraint), null, null), verified);
     }
 
     private static String entityType(Graph data, Node focus) {

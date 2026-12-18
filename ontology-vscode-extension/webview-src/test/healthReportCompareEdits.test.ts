@@ -14,6 +14,32 @@ const checks = (status: Record<string, string>) =>
 
 const BOTH_FINISHED = checks({ MISSING_LABEL: "COMPLETE", SHACL_SHAPES: "COMPLETE" });
 
+describe("a grouped finding whose count changes", () => {
+  const STRUCTURE = checks({ STRUCTURAL_INTEGRITY: "COMPLETE" });
+  const counted = (occurrences: number | null) => ({
+    ids: [{ id: "rest", code: "STRUCTURAL_INTEGRITY", severity: "WARNING" as const, occurrences }],
+    complete: true,
+  });
+  const run = (before: number | null, after: number | null) =>
+    compareReports(page({ reportId: "s", checks: STRUCTURE }), counted(before), page({ reportId: "d", scope: "DRAFT", checks: STRUCTURE }), counted(after));
+
+  it("is new in the draft when the draft has more occurrences than the saved version", () => {
+    const result = run(24, 100);
+    expect([...result.newIds]).toEqual(["rest"]);
+    expect([...result.alreadyIds]).toEqual([]);
+  });
+
+  it("stays already there when the count is the same or lower", () => {
+    expect([...run(24, 24).alreadyIds]).toEqual(["rest"]);
+    expect([...run(24, 10).alreadyIds]).toEqual(["rest"]);
+  });
+
+  it("stays already there when either side has no count", () => {
+    expect([...run(null, 100).alreadyIds]).toEqual(["rest"]);
+    expect([...run(24, null).alreadyIds]).toEqual(["rest"]);
+  });
+});
+
 describe("comparing the saved file with the current edits", () => {
   it("names the groups for current edits and counts new, existing and resolved", () => {
     const saved = page({ reportId: "s", checks: BOTH_FINISHED });

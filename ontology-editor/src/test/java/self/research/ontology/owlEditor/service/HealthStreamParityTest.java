@@ -72,7 +72,7 @@ class HealthStreamParityTest {
             var codes = new HashSet<String>();
             reference.findings().forEach(f -> codes.add(f.code()));
             assertEquals(new HashSet<>(List.of("SUBCLASS_CYCLE", "MISSING_LABEL", HealthGraphScan.IMPORT_NOT_CHECKED,
-                    "DEPRECATED_IN_USE", "UNUSED_PROPERTY", "LABEL_LANGUAGE", "ISOLATED_CLASS")), codes);
+                    "DEPRECATED_IN_USE", "UNUSED_PROPERTY", "LABEL_LANGUAGE", "ISOLATED_CLASS", "STRUCTURAL_INTEGRITY")), codes);
             assertTrue(reference.checks().stream().allMatch(c -> "COMPLETE".equals(c.status())), checks(reference).toString());
         }
         assertEquals(new HashSet<>(reference.findings().stream().filter(HealthStreamParityTest::importFinding).toList()),

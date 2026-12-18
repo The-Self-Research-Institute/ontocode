@@ -11,6 +11,14 @@ import { CHECK_CODES, page } from "./healthReportFixtures";
 const check = (code: string, status: string, reason: string | null): HealthCheckResult => ({ code, status, reason });
 const tooBig = CHECK_CODES.map((code) => check(code, "UNAVAILABLE", "SAVED_INPUT_LIMIT"));
 
+it("explains incomplete checks and avoids retrying unchanged input", () => {
+  for (const [reason, text] of [["STRUCTURE_LIMIT", "Scan limit"], ["SAVED_RDF_PARSE_ERROR", "Could not parse"]]) {
+    const row = check("STRUCTURAL_INTEGRITY", "UNAVAILABLE", reason);
+    expect(checkStatusText(row)).toContain(text);
+    expect(canRetryCheck(row)).toBe(false);
+  }
+});
+
 describe("a file too big to read", () => {
   it("is named in plain words on every check", () => {
     expect(checkStatusText(tooBig[0])).toBe("Too big to read on this computer");

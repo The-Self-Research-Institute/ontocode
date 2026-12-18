@@ -29,12 +29,14 @@ final class HealthStreamScan {
 
     static OntologyValidationService.HealthFindings inspect(HealthStreamFacts.Source source, HealthScanOptions options, int maxNotes) {
         try {
-            var facts = HealthStreamFacts.read(source, options.deadlineNanos(), maxNotes, options.maxEdges());
+            var facts = HealthStreamFacts.read(source, options, maxNotes);
             return HealthGraphScan.runStreaming(facts, null, options);
         } catch (HealthStreamFacts.TooBig e) {
             return settled("UNAVAILABLE", "SAVED_INPUT_LIMIT", options);
         } catch (QueryInterruptedException e) {
             return settled("NOT_RUN", HealthScanOptions.TIME_LIMIT, options);
+        } catch (org.eclipse.rdf4j.rio.RDFParseException e) {
+            return settled("UNAVAILABLE", "SAVED_RDF_PARSE_ERROR", options);
         } catch (IOException | RuntimeException e) {
             return settled("UNAVAILABLE", "SAVED_GRAPH_UNAVAILABLE", options);
         }

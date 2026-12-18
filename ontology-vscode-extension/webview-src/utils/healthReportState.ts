@@ -123,7 +123,8 @@ export function buttonLabel(view: HealthView): string {
         return "Health · checking…";
       }
       if (view.report.status === "INCOMPLETE") {
-        return `Health · ${totalFound(view.report)} (partial)`;
+        const total = totalFound(view.report);
+        return total ? `Health · ${total} (partial)` : "Health · incomplete";
       }
       return isClean(view.report) ? "Health · no problems" : `Health · ${totalFound(view.report)}`;
     }
