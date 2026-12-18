@@ -3,6 +3,7 @@ export const KNOWN: Readonly<Record<string, string>> = {
   owl: "http://www.w3.org/2002/07/owl#",
   xsd: "http://www.w3.org/2001/XMLSchema#",
   dc: "http://purl.org/dc/elements/1.1/",
+  dcterms: "http://purl.org/dc/terms/",
   bibo: "http://purl.org/ontology/bibo/",
   prov: "http://www.w3.org/ns/prov#",
   foaf: "http://xmlns.com/foaf/0.1/",

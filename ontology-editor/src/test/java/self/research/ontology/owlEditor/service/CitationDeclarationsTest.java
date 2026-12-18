@@ -102,4 +102,35 @@ class CitationDeclarationsTest {
         }
         repo.shutDown();
     }
+
+    private static final String STANDARD_CITATION = """
+            @prefix dcterms: <http://purl.org/dc/terms/> .
+            @prefix bibo: <http://purl.org/ontology/bibo/> .
+            @prefix foaf: <http://xmlns.com/foaf/0.1/> .
+            @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+            @prefix owl: <http://www.w3.org/2002/07/owl#> .
+            <urn:citation:AB12> a owl:NamedIndividual , bibo:Document ;
+                dcterms:title "A paper" ; dcterms:creator "Ada Lovelace" , "Alan Turing" ;
+                dcterms:issued "2021"^^xsd:gYear ; dcterms:subject "logic" , "proofs" ;
+                bibo:doi "10.1/abc" ; foaf:homepage <https://example.org/paper> .
+            """;
+
+    @Test
+    void aCitationInTheStandardShapeConformsToEveryOwl2ProfileThatTheOntologyOtherwiseConformsTo() throws Exception {
+        SailRepository repo = new SailRepository(new MemoryStore());
+        repo.init();
+        run(repo, CitationSparql.insertData(Rio.parse(new StringReader(STANDARD_CITATION), "", RDFFormat.TURTLE)));
+        StringWriter out = new StringWriter();
+        try (RepositoryConnection c = repo.getConnection()) {
+            Rio.write(c.getStatements(null, null, null), out, RDFFormat.TURTLE);
+        }
+        OWLOntology ontology = OWLManager.createOWLOntologyManager()
+                .loadOntologyFromOntologyDocument(new StringDocumentSource(out.toString()));
+        Map<String, Object> result = OwlProfileChecker.check(ontology, null, new OwlProfileLimits(50, 0, 0), OwlLoadGaps.of(ontology), () -> false);
+        for (Object profile : (List<?>) result.get("profiles")) {
+            Map<?, ?> p = (Map<?, ?>) profile;
+            assertEquals("conforms", p.get("state"), p.get("profile") + ": " + p.get("violations"));
+        }
+        repo.shutDown();
+    }
 }

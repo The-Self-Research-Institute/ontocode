@@ -99,6 +99,8 @@ public class OntologyValidationService {
                 { ?entity a owl:DatatypeProperty } UNION
                 { ?entity a owl:NamedIndividual }
                 FILTER NOT EXISTS { ?entity rdfs:label ?label }
+                FILTER(!STRSTARTS(STR(?entity), "urn:citation:"))
+                  FILTER(?entity NOT IN (<http://purl.org/ontology/bibo/Document>, <http://www.w3.org/ns/prov#Entity>))
                 """, "http://www.w3.org/2000/01/rdf-schema#label", "This entity has no asserted rdfs:label.");
 
         private final String pattern;

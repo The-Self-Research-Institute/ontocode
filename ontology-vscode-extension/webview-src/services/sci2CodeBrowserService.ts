@@ -1,6 +1,6 @@
 
-
 import { localStorage } from "../utils/appStorage";
+import { citationMetaFrom, renderCitation } from '../utils/citationMeta';
 export interface CitationItem {
   key: string;
   title: string;
@@ -249,50 +249,18 @@ class Sci2CodeBrowserService {
   }
 
   formatCitationForOntology(item: CitationItem, format: 'turtle' | 'rdfxml' = 'turtle'): string {
-    const key = item.key.replace(/[^a-zA-Z0-9]/g, '');
-    const authors = item.creators?.map(c => `${c.firstName} ${c.lastName}`).join(', ') || 'Unknown';
-    const year = item.date ? (item.date.match(/\d{4}/)?.[0] || '') : '';
-
+    const rendered = renderCitation(format, citationMetaFrom(item.key.replace(/[^a-zA-Z0-9]/g, ''), item));
     if (format === 'turtle') {
-      let ttl = `@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n`;
-      ttl += `@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n`;
-      ttl += `@prefix owl: <http://www.w3.org/2002/07/owl#> .\n`;
-      ttl += `@prefix dc: <http://purl.org/dc/elements/1.1/> .\n`;
-      ttl += `@prefix foaf: <http://xmlns.com/foaf/0.1/> .\n`;
-      ttl += `@prefix prov: <http://www.w3.org/ns/prov#> .\n`;
-      ttl += `@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\n`;
-      ttl += `###  Citation: ${item.title}\n`;
-      ttl += `<urn:citation:${key}> rdf:type owl:NamedIndividual ,\n`;
-      ttl += `         prov:Entity ;\n`;
-      ttl += `    dc:title "${this.escapeTurtle(item.title)}" ;\n`;
-      ttl += `    dc:creator "${this.escapeTurtle(authors)}" ;\n`;
-      if (year) ttl += `    dc:date "${year}"^^xsd:gYear ;\n`;
-      if (item.doi) ttl += `    dc:identifier "doi:${this.escapeTurtle(item.doi)}" ;\n`;
-      if (item.url) ttl += `    foaf:homepage <${item.url}> ;\n`;
-      ttl += `    rdfs:comment "Zotero citation" .\n`;
-      return ttl;
-    } else {
-      let xml = `<?xml version="1.0"?>\n`;
-      xml += `<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"\n`;
-      xml += `         xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"\n`;
-      xml += `         xmlns:owl="http://www.w3.org/2002/07/owl#"\n`;
-      xml += `         xmlns:dc="http://purl.org/dc/elements/1.1/"\n`;
-      xml += `         xmlns:foaf="http://xmlns.com/foaf/0.1/"\n`;
-      xml += `         xmlns:prov="http://www.w3.org/ns/prov#"\n`;
-      xml += `         xmlns:xsd="http://www.w3.org/2001/XMLSchema#">\n\n`;
-      xml += `    <!-- Citation: ${this.escapeXml(item.title)} -->\n`;
-      xml += `    <owl:NamedIndividual rdf:about="urn:citation:${key}">\n`;
-      xml += `        <rdf:type rdf:resource="http://www.w3.org/ns/prov#Entity"/>\n`;
-      xml += `        <dc:title>${this.escapeXml(item.title)}</dc:title>\n`;
-      xml += `        <dc:creator>${this.escapeXml(authors)}</dc:creator>\n`;
-      if (year) xml += `        <dc:date rdf:datatype="http://www.w3.org/2001/XMLSchema#gYear">${year}</dc:date>\n`;
-      if (item.doi) xml += `        <dc:identifier>doi:${this.escapeXml(item.doi)}</dc:identifier>\n`;
-      if (item.url) xml += `        <foaf:homepage rdf:resource="${this.escapeXml(item.url)}"/>\n`;
-      xml += `        <rdfs:comment>Zotero citation</rdfs:comment>\n`;
-      xml += `    </owl:NamedIndividual>\n`;
-      xml += `</rdf:RDF>`;
-      return xml;
+      return rendered;
     }
+    const root = [
+      '<?xml version="1.0"?>',
+      '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"',
+      '         xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"',
+      '         xmlns:owl="http://www.w3.org/2002/07/owl#"',
+      '         xmlns:xsd="http://www.w3.org/2001/XMLSchema#">',
+    ];
+    return `${root.join('\n')}\n\n${rendered}\n</rdf:RDF>`;
   }
 
   convertToBibTeX(item: CitationItem): string {
@@ -324,24 +292,6 @@ class Sci2CodeBrowserService {
       doi: item.doi,
       url: item.url,
     };
-  }
-
-  private escapeTurtle(str: string): string {
-    return str
-      .replace(/\\/g, '\\\\')
-      .replace(/"/g, '\\"')
-      .replace(/\n/g, '\\n')
-      .replace(/\r/g, '\\r')
-      .replace(/\t/g, '\\t');
-  }
-
-  private escapeXml(str: string): string {
-    return str
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&apos;');
   }
 }
 

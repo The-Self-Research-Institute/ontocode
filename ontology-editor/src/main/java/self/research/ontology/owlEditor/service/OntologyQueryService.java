@@ -155,9 +155,9 @@ public class OntologyQueryService {
         String anyClassAsk = PREFIXES + """
             ASK {
               ?c a owl:Class .
-              FILTER(isIRI(?c) && ?c != <http://www.w3.org/2002/07/owl#Thing>)
+              FILTER(isIRI(?c) && ?c != <http://www.w3.org/2002/07/owl#Thing>) %s
             }
-            """;
+            """.formatted(CitationVisibility.notHiddenClass("?c"));
         try {
             if (datasetService.execAsk(projectId, anyClassAsk)) {
                 return 1;
@@ -300,9 +300,9 @@ public class OntologyQueryService {
             SELECT DISTINCT ?c WHERE {
               ?c a owl:Class .
               FILTER(isIRI(?c) && ?c != <http://www.w3.org/2002/07/owl#Thing>)
-              FILTER NOT EXISTS { ?c owl:deprecated true }
+              FILTER NOT EXISTS { ?c owl:deprecated true } %s
             }
-            """;
+            """.formatted(CitationVisibility.notHiddenClass("?c"));
         String hasParentQueryStr = PREFIXES + """
             SELECT DISTINCT ?c WHERE {
               ?c rdfs:subClassOf ?p .
@@ -490,7 +490,7 @@ public class OntologyQueryService {
               FILTER(!STRSTARTS(STR(?c), "http://www.w3.org/2001/XMLSchema#"))
               FILTER(!STRSTARTS(STR(?c), "http://www.w3.org/2000/01/rdf-schema#"))
               FILTER(!STRSTARTS(STR(?c), "http://www.w3.org/1999/02/22-rdf-syntax-ns#"))
-              FILTER NOT EXISTS { ?c a rdfs:Datatype }
+              FILTER NOT EXISTS { ?c a rdfs:Datatype } %s
               OPTIONAL { ?c rdfs:label ?label }
               OPTIONAL { ?c rdfs:comment ?description }
               OPTIONAL {
@@ -510,7 +510,7 @@ public class OntologyQueryService {
             }
             ORDER BY COALESCE(LCASE(?label), STR(?c))
             LIMIT %d
-            """.formatted(Math.max(1, limit));
+            """.formatted(CitationVisibility.notHiddenClass("?c"), Math.max(1, limit));
 
         TupleQueryResult rs = datasetService.execSelect(projectId, query);
         Map<String, OntologyDto.TreeNode> nodeMap = new LinkedHashMap<>();
@@ -1283,7 +1283,7 @@ public class OntologyQueryService {
             SELECT ?ind (SAMPLE(?lbl) AS ?label) (SAMPLE(?cmt) AS ?description)
                    (GROUP_CONCAT(DISTINCT ?type; SEPARATOR="|") AS ?types)
             WHERE {
-              ?ind a owl:NamedIndividual .
+              ?ind a owl:NamedIndividual . %s
               OPTIONAL { ?ind rdfs:label ?lbl }
               OPTIONAL { ?ind rdfs:comment ?cmt }
               OPTIONAL {
@@ -1294,7 +1294,7 @@ public class OntologyQueryService {
             GROUP BY ?ind
             ORDER BY COALESCE(LCASE(?label), STR(?ind))
             LIMIT %d OFFSET %d
-            """.formatted(Math.max(1, limit), Math.max(0, offset));
+            """.formatted(CitationVisibility.notRecord("?ind"), Math.max(1, limit), Math.max(0, offset));
 
         TupleQueryResult rs = datasetService.execSelect(projectId, query);
         List<IndividualDto> individuals = new ArrayList<>();
@@ -1325,8 +1325,8 @@ public class OntologyQueryService {
         long startTime = System.currentTimeMillis();
         String query = PREFIXES + """
             SELECT (COUNT(DISTINCT ?ind) AS ?count)
-            WHERE { ?ind a owl:NamedIndividual . }
-            """;
+            WHERE { ?ind a owl:NamedIndividual . %s }
+            """.formatted(CitationVisibility.notRecord("?ind"));
         TupleQueryResult rs = datasetService.execSelect(projectId, query);
         long count = 0;
         if (rs.hasNext()) {
@@ -1479,11 +1479,12 @@ public class OntologyQueryService {
             WHERE {
               ?subject <%s> ?value .
               FILTER(?subject != <%s>)
+              %s
               OPTIONAL { ?subject rdfs:label ?subjectLabel }
             }
             ORDER BY STR(?subject)
             LIMIT 1000
-            """.formatted(propertyIri, propertyIri);
+            """.formatted(propertyIri, propertyIri, CitationVisibility.notRecord("?subject"));
 
         TupleQueryResult rs = datasetService.execSelect(projectId, query);
         while (rs.hasNext()) {
@@ -4184,11 +4185,11 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
         String combinedQuery = PREFIXES + """
             SELECT DISTINCT ?individual ?label WHERE {
               ?individual a <%s> .
-              FILTER(isIRI(?individual))
+              FILTER(isIRI(?individual)) %s
               OPTIONAL { ?individual rdfs:label ?label }
             }
             ORDER BY ?label
-            """.formatted(classIri);
+            """.formatted(classIri, CitationVisibility.notRecord("?individual"));
         
         TupleQueryResult rs = datasetService.execSelect(projectId, combinedQuery);
         
@@ -4236,11 +4237,11 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
               FILTER(isIRI(?class))
               FILTER(?class != owl:NamedIndividual)
               FILTER(?class != owl:Class)
-              FILTER(?class != owl:Thing)
+              FILTER(?class != owl:Thing) %s %s
             }
             GROUP BY ?class
             HAVING (COUNT(DISTINCT ?individual) > 0)
-            """;
+            """.formatted(CitationVisibility.notRecord("?individual"), CitationVisibility.notHiddenClass("?class"));
         try {
             TupleQueryResult rs = datasetService.execSelect(projectId, query);
             while (rs.hasNext()) {
@@ -4463,11 +4464,11 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
             SELECT DISTINCT ?class WHERE {
               ?class a owl:Class .
               FILTER(isIRI(?class))
-              FILTER(?class != owl:Thing && ?class != owl:Nothing)
+              FILTER(?class != owl:Thing && ?class != owl:Nothing) %s
             }
             ORDER BY ?class
             LIMIT 1000
-            """;
+            """.formatted(CitationVisibility.notHiddenClass("?class"));
         TupleQueryResult classesResult = datasetService.execSelect(projectId, classesQuery);
         List<String> classes = new ArrayList<>();
         while (classesResult.hasNext()) {

@@ -1,6 +1,6 @@
 import { localStorage } from './appStorage';
 let current: { jwt: string; profile: any } | undefined;
-let pending: Promise<any> | undefined;
+let pending: { who: string; promise: Promise<any> } | undefined;
 
 export function remember(data: any) {
   const result = data?.data || data;
@@ -13,11 +13,22 @@ export function profileFor(token: string) {
 
 export function forget() {
   current = undefined;
+  pending = undefined;
+}
+
+function whoIsRenewing() {
+  return subject(localStorage.getItem('authToken') || '') || window.sessionStorage.getItem('ontocode.session') || '';
 }
 
 export function renew(post: () => Promise<any>) {
-  if (!pending) pending = post().finally(() => { pending = undefined; });
-  return pending;
+  const who = whoIsRenewing();
+  if (pending && pending.who === who) return pending.promise;
+  const entry: { who: string; promise: Promise<any> } = {
+    who,
+    promise: post().finally(() => { if (pending === entry) pending = undefined; }),
+  };
+  pending = entry;
+  return entry.promise;
 }
 
 export function subject(token: string) {

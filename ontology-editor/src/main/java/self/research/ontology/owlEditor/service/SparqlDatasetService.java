@@ -3609,7 +3609,7 @@ public class SparqlDatasetService {
                 "        ?parent a owl:Class . \n" +
                 "        FILTER (?parent != owl:Thing && !isBlank(?parent) && isIRI(?parent)) \n" +
                 "      } \n" +
-                "      FILTER (!BOUND(?parent)) \n" +
+                "      FILTER (!BOUND(?parent)) " + CitationVisibility.notHiddenClass("?class") + " \n" +
                 "    } \n" +
                 "    FILTER(STRSTARTS(STR(?g), \"" + baseGraph + "\")) \n" +
                 "  } \n" +
@@ -3624,7 +3624,7 @@ public class SparqlDatasetService {
                 "      ?parent a owl:Class . \n" +
                 "      FILTER (?parent != owl:Thing && !isBlank(?parent) && isIRI(?parent)) \n" +
                 "    } \n" +
-                "    FILTER (!BOUND(?parent)) \n" +
+                "    FILTER (!BOUND(?parent)) " + CitationVisibility.notHiddenClass("?class") + " \n" +
                 "  } \n" +
                 "} \n" +
                 "ORDER BY ?label ?class";

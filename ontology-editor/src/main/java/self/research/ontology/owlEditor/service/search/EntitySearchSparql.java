@@ -1,5 +1,6 @@
 package self.research.ontology.owlEditor.service.search;
 
+import self.research.ontology.owlEditor.service.CitationVisibility;
 import self.research.ontology.owlEditor.service.search.EntitySearch.EntityType;
 import self.research.ontology.owlEditor.service.search.EntitySearch.AnnotationValue;
 import self.research.ontology.owlEditor.service.search.EntitySearch.SearchRequest;
@@ -111,6 +112,10 @@ public class EntitySearchSparql {
             q.append("  FILTER(!STRSTARTS(STR(?e), \"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"))\n");
             q.append("  FILTER(!STRSTARTS(STR(?e), \"http://org.semanticweb.owlapi/error#\"))\n");
             q.append("  FILTER(?e != owl:Nothing)\n");
+            q.append("  ").append(CitationVisibility.notHiddenClass("?e")).append('\n');
+        }
+        if (type == EntityType.INDIVIDUAL) {
+            q.append("  ").append(CitationVisibility.notRecord("?e")).append('\n');
         }
         if (request.hideBuiltins() && !BuiltInEntities.of(type).isEmpty()) {
             String list = BuiltInEntities.of(type).stream().map(i -> "<" + i + ">").collect(Collectors.joining(", "));

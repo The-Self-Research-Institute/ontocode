@@ -166,6 +166,8 @@ final class HealthGraphScan {
                     (owl:DatatypeProperty "DATA_PROPERTY") (owl:NamedIndividual "INDIVIDUAL")
                 }
                 ?entity a ?owlType .
+                FILTER(!STRSTARTS(STR(?entity), "urn:citation:"))
+                FILTER(?entity NOT IN (<http://purl.org/ontology/bibo/Document>, <http://www.w3.org/ns/prov#Entity>))
                 FILTER NOT EXISTS {
                     ?entity <http://www.w3.org/2004/02/skos/core#prefLabel> ?preferred .
                     FILTER(isLiteral(?preferred))

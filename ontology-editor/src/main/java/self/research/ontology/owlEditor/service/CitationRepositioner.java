@@ -4,11 +4,16 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.HashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 final class CitationRepositioner {
+
+    private static final Pattern XML_OPEN_TAG = Pattern.compile("^\\s*<([\\w:.-]+)[\\s>]");
 
     private static final Logger log = LoggerFactory.getLogger(CitationRepositioner.class);
 
@@ -168,12 +173,8 @@ final class CitationRepositioner {
                 }
             }
         } else if ("rdfxml".equalsIgnoreCase(format) || "owl".equalsIgnoreCase(format)) {
-            for (int i = startIndex; i < lines.length; i++) {
-                block.add(lines[i]);
-                if (lines[i].contains("</rdf:Description>") || lines[i].contains("/>")) {
-                    break;
-                }
-            }
+            int end = xmlElementEnd(Arrays.asList(lines), startIndex);
+            block.addAll(Arrays.asList(lines).subList(startIndex, end + 1));
         } else {
             block.add(lines[startIndex]);
         }
@@ -268,20 +269,7 @@ final class CitationRepositioner {
             log.trace("Entity ends at line {} (N-Triples single line)", startIndex);
             return startIndex;
         } else if ("rdfxml".equals(formatLower) || "owl".equals(formatLower)) {
-            int depth = 0;
-            for (int i = startIndex; i < lines.size(); i++) {
-                String line = lines.get(i);
-                
-                int opens = countOccurrences(line, "<") - countOccurrences(line, "/>");
-                int closes = countOccurrences(line, "</") + countOccurrences(line, "/>");
-                
-                depth += opens - closes;
-                
-                if (depth <= 0 || line.contains("/>")) {
-                    log.trace("Entity ends at line {} (RDF/XML closing tag)", i);
-                    return i;
-                }
-            }
+            return xmlElementEnd(lines, startIndex);
         } else if ("owlxml".equals(formatLower)) {
             for (int i = startIndex; i < lines.size(); i++) {
                 if (lines.get(i).contains("</") || lines.get(i).trim().endsWith("/>")) {
@@ -317,6 +305,34 @@ final class CitationRepositioner {
         return startIndex;
     }
     
+    private static int xmlElementEnd(List<String> lines, int startIndex) {
+        Matcher open = XML_OPEN_TAG.matcher(lines.get(startIndex));
+        if (!open.find() || lines.get(startIndex).trim().endsWith("/>")) {
+            return startIndex;
+        }
+        String name = open.group(1);
+        Pattern sameOpen = Pattern.compile("<" + Pattern.quote(name) + "(?=[\\s>/])[^>]*?(/?)>");
+        String closing = "</" + name + ">";
+        int depth = 0;
+        for (int i = startIndex; i < lines.size(); i++) {
+            Matcher opens = sameOpen.matcher(lines.get(i));
+            while (opens.find()) {
+                if (opens.group(1).isEmpty()) {
+                    depth++;
+                }
+            }
+            int from = 0;
+            while ((from = lines.get(i).indexOf(closing, from)) >= 0) {
+                depth--;
+                from += closing.length();
+            }
+            if (depth <= 0) {
+                return i;
+            }
+        }
+        return startIndex;
+    }
+
     private int countOccurrences(String str, String substr) {
         int count = 0;
         int index = 0;

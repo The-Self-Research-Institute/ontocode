@@ -46,3 +46,26 @@ it('leaves other calls and the desktop app without credentials', () => {
   expect(desktop.withCredentials).toBeUndefined();
   expect(desktop.headers['X-Session-Client']).toBeUndefined();
 });
+
+it('does not hand one user the refresh that another user started', async () => {
+  const token = (sub: string) => `h.${btoa(JSON.stringify({ sid: 's', sub })).replace(/=+$/, '')}.s`;
+  let calls = 0;
+  const post = async () => ++calls;
+  app.setItem('authToken', token('alice'));
+  const first = renew(post);
+  app.setItem('authToken', token('bob'));
+  const second = renew(post);
+  expect(await first).toBe(1);
+  expect(await second).toBe(2);
+  app.removeItem('authToken');
+});
+
+it('starts a new refresh after a logout even if one is still in flight', async () => {
+  let calls = 0;
+  const post = async () => ++calls;
+  const first = renew(post);
+  forget();
+  const second = renew(post);
+  expect(await first).toBe(1);
+  expect(await second).toBe(2);
+});

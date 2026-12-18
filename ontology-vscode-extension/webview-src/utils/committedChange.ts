@@ -57,7 +57,7 @@ export function emitCommittedChange(input: CommittedChangeInput): CommittedChang
 
 export type EntityList = 'classes' | 'properties' | 'annotationProperties' | 'individuals' | 'datatypes';
 
-const WHOLE_ONTOLOGY_OPS = ['ontologyMerge', 'draftPublish', 'draftPull'];
+const WHOLE_ONTOLOGY_OPS = ['ontologyMerge', 'draftPublish', 'draftPull', 'insertCitation', 'deleteCitation'];
 
 const OPS_BY_LIST: Record<EntityList, string[]> = {
   classes: ['createClass', 'deleteClass', 'addSubClassOf', 'deleteSubClassOf', 'updateSubClassOf', 'updateClassLabel', ...WHOLE_ONTOLOGY_OPS],

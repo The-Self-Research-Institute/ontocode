@@ -7,6 +7,7 @@ import org.semanticweb.owlapi.reasoner.OWLReasoner;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import self.research.ontology.owlEditor.service.CitationVisibility;
 
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -22,10 +23,10 @@ public class OntologyMetricsComputer {
         Map<String, Object> metrics = new LinkedHashMap<>();
         Imports imp = Imports.INCLUDED;
 
-        metrics.put("classCount", ontology.classesInSignature(imp).filter(c -> !c.isBuiltIn()).count());
+        metrics.put("classCount", ontology.classesInSignature(imp).filter(c -> !c.isBuiltIn() && !CitationVisibility.isHiddenClass(ontology, c)).count());
         metrics.put("objectPropertyCount", ontology.objectPropertiesInSignature(imp).filter(p -> !p.isBuiltIn()).count());
         metrics.put("dataPropertyCount", ontology.dataPropertiesInSignature(imp).filter(p -> !p.isBuiltIn()).count());
-        metrics.put("individualCount", ontology.individualsInSignature(imp).filter(i -> !i.isBuiltIn()).count());
+        metrics.put("individualCount", ontology.individualsInSignature(imp).filter(i -> !i.isBuiltIn() && !CitationVisibility.isHiddenIndividual(i)).count());
         metrics.put("annotationPropertyCount", ontology.annotationPropertiesInSignature(imp).filter(p -> !p.isBuiltIn()).count());
         metrics.put("axiomCount", ontology.getAxiomCount());
         metrics.put("logicalAxiomCount", ontology.getLogicalAxiomCount());
@@ -38,10 +39,10 @@ public class OntologyMetricsComputer {
         Map<String, Object> metrics = new LinkedHashMap<>();
         Imports imp = Imports.INCLUDED;
 
-        metrics.put("classCount", ontology.classesInSignature(imp).filter(c -> !c.isBuiltIn()).count());
+        metrics.put("classCount", ontology.classesInSignature(imp).filter(c -> !c.isBuiltIn() && !CitationVisibility.isHiddenClass(ontology, c)).count());
         metrics.put("objectPropertyCount", ontology.objectPropertiesInSignature(imp).filter(p -> !p.isBuiltIn()).count());
         metrics.put("dataPropertyCount", ontology.dataPropertiesInSignature(imp).filter(p -> !p.isBuiltIn()).count());
-        metrics.put("individualCount", ontology.individualsInSignature(imp).filter(i -> !i.isBuiltIn()).count());
+        metrics.put("individualCount", ontology.individualsInSignature(imp).filter(i -> !i.isBuiltIn() && !CitationVisibility.isHiddenIndividual(i)).count());
         metrics.put("annotationPropertyCount", ontology.annotationPropertiesInSignature(imp).filter(p -> !p.isBuiltIn()).count());
 
         metrics.put("axiomCount", ontology.getAxiomCount());

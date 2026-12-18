@@ -207,7 +207,7 @@ final class CitationPositions {
         
         if (line.matches(".*\\b([a-zA-Z_][a-zA-Z0-9_-]*:[a-zA-Z_][a-zA-Z0-9_-]+)\\b.*")) {
             String prefixedName = line.replaceAll(".*\\b([a-zA-Z_][a-zA-Z0-9_-]*:[a-zA-Z_][a-zA-Z0-9_-]+)\\b.*", "$1");
-            if (!prefixedName.matches("(rdf|rdfs|owl|dc|bibo|prov|foaf|xsd|xmlns|xml):.*")) {
+            if (!prefixedName.matches("(rdf|rdfs|owl|dc|dcterms|bibo|prov|foaf|xsd|xmlns|xml):.*")) {
                 return prefixedName;
             }
         }

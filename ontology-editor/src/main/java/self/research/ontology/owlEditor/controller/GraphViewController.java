@@ -11,6 +11,7 @@ import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.web.bind.annotation.*;
 import self.research.ontology.owlEditor.model.collaboration.GraphUpdateMessage;
+import self.research.ontology.owlEditor.service.CitationVisibility;
 import self.research.ontology.owlEditor.service.GraphGeneratingService;
 import self.research.ontology.owlEditor.service.collaboration.CollaborativeEditService;
 import org.semanticweb.owlapi.model.OWLOntology;
@@ -98,7 +99,8 @@ public class GraphViewController {
             SELECT DISTINCT ?entity ?type ?label WHERE {
                 ?entity a ?type .
                 OPTIONAL { ?entity rdfs:label ?label }
-                FILTER(?type IN (owl:Class, owl:ObjectProperty, owl:DatatypeProperty, owl:NamedIndividual, owl:AnnotationProperty))
+                FILTER(?type IN (owl:Class, owl:ObjectProperty, owl:DatatypeProperty, owl:NamedIndividual, owl:AnnotationProperty)) """
+                + CitationVisibility.notRecord("?entity") + CitationVisibility.notHiddenClass("?entity") + """
             }
             LIMIT """ + maxNodes;
 
@@ -175,7 +177,8 @@ public class GraphViewController {
                         ?from owl:disjointWith ?to .
                         BIND("disjointWith" AS ?edgeType)
                     }
-                    FILTER(!isBlank(?from) && !isBlank(?to))
+                    FILTER(!isBlank(?from) && !isBlank(?to)) """
+                    + CitationVisibility.notRecord("?from") + CitationVisibility.notRecord("?to") + CitationVisibility.notHiddenClass("?from") + CitationVisibility.notHiddenClass("?to") + """
                 }
                 """;
             

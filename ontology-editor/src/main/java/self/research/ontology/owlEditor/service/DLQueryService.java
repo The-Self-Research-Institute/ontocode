@@ -328,7 +328,7 @@ public class DLQueryService {
                 reasoner -> reasoner.getSuperClasses(expr, direct).getFlattened(),
                 direct ? "direct superclasses" : "superclasses", expr, ontology);
         return classes.stream()
-                .filter(cls -> !cls.isOWLThing() && !cls.isOWLNothing())
+                .filter(cls -> !cls.isOWLThing() && !cls.isOWLNothing() && !CitationVisibility.isHiddenClass(ontology, cls))
                 .map(cls -> createResultItem("class", cls.getIRI().toString(), getLabel(cls, ontology)))
                 .collect(Collectors.toList());
     }
@@ -339,7 +339,7 @@ public class DLQueryService {
                 reasoner -> reasoner.getSubClasses(expr, direct).getFlattened(),
                 direct ? "direct subclasses" : "subclasses", expr, ontology);
         return classes.stream()
-                .filter(cls -> !cls.isOWLThing() && !cls.isOWLNothing())
+                .filter(cls -> !cls.isOWLThing() && !cls.isOWLNothing() && !CitationVisibility.isHiddenClass(ontology, cls))
                 .map(cls -> createResultItem("class", cls.getIRI().toString(), getLabel(cls, ontology)))
                 .collect(Collectors.toList());
     }
@@ -350,7 +350,7 @@ public class DLQueryService {
                 reasoner -> reasoner.getEquivalentClasses(expr).getEntities(),
                 "equivalent classes", expr, ontology);
         return classes.stream()
-                .filter(cls -> !cls.isOWLThing() && !cls.isOWLNothing())
+                .filter(cls -> !cls.isOWLThing() && !cls.isOWLNothing() && !CitationVisibility.isHiddenClass(ontology, cls))
                 .map(cls -> createResultItem("class", cls.getIRI().toString(), getLabel(cls, ontology)))
                 .collect(Collectors.toList());
     }
@@ -360,7 +360,7 @@ public class DLQueryService {
         Set<OWLNamedIndividual> individuals = runBounded(session,
                 reasoner -> reasoner.getInstances(expr, direct).getFlattened(),
                 direct ? "direct instances" : "instances", expr, ontology);
-        return individuals.stream()
+        return individuals.stream().filter(ind -> !CitationVisibility.isHiddenIndividual(ind))
                 .map(ind -> createResultItem("individual", ind.getIRI().toString(), getLabel(ind, ontology)))
                 .collect(Collectors.toList());
     }

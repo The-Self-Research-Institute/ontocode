@@ -50,6 +50,11 @@ public class AuthSessions {
 
     private void requireBrowser() {
         String site = request.getHeader("Sec-Fetch-Site");
+        String origin = request.getHeader("Origin");
+        if ((origin != null || "same-site".equals(site))
+                && !self.research.ontology.common.BrowserOrigin.allowed(origin, request.getServerName())) {
+            throw new IllegalArgumentException("Invalid session origin");
+        }
         if (!"web".equals(request.getHeader("X-Session-Client")) || !("same-origin".equals(site) || "same-site".equals(site))) {
             throw new IllegalArgumentException("Invalid session request");
         }

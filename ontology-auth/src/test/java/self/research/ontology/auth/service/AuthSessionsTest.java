@@ -45,6 +45,8 @@ class AuthSessionsTest {
     void webAppOnASiblingHostOfTheApiCanLogIn() {
         request.setSecure(true);
         request.addHeader("X-Session-Client", "web");
+        request.setServerName("ontocodedevapi.selfresearch.org");
+        request.addHeader("Origin", "https://ontocodedev.selfresearch.org");
         request.addHeader("Sec-Fetch-Site", "same-site");
         assertNotNull(sessions.issue(key, Map.of("userId", "user"), "user@example.invalid"));
         assertTrue(response.getHeader("Set-Cookie").contains("SameSite=Strict"));
@@ -82,5 +84,16 @@ class AuthSessionsTest {
         assertThrows(IllegalArgumentException.class, () -> sessions.logout(key));
         verify(store, never()).revoke(anyString());
         assertNull(response.getHeader("Set-Cookie"));
+    }
+
+    @Test
+    void anotherSiblingCannotUseTheSessionCookie() {
+        request.setServerName("ontocodedevapi.selfresearch.org");
+        request.addHeader("Origin", "https://other.selfresearch.org");
+        request.addHeader("Sec-Fetch-Site", "same-site");
+        request.addHeader("X-Session-Client", "web");
+        assertThrows(IllegalArgumentException.class, sessions::beginRefresh);
+        assertThrows(IllegalArgumentException.class, () -> sessions.logout(key));
+        verifyNoInteractions(store);
     }
 }

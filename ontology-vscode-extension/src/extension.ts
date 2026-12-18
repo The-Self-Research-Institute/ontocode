@@ -10,7 +10,7 @@ import { zoteroApiService } from './services/zoteroApiService';
 import { initZoteroKeyStore } from './services/zoteroKeyStoreHost';
 import { issueReportService } from './services/issueReportService';
 import { extractDoiFromZoteroData } from './utils/doi';
-import { buildZoteroCitationNode } from './utils/jsonLdCitation';
+import { citationMetaFrom, renderCitation } from './utils/citationMeta';
 import { OntoCodeSidebarProvider } from './views/sidebarProvider';
 // Use web-compatible collaboration manager in browser environment
 import { CollaborationManager } from './collaboration/CollaborationManager.web';
@@ -577,69 +577,13 @@ export async function activate(context: vscode.ExtensionContext) {
             }
             if (!data) return '';
 
-            const escapeTurtle = (s: string) => s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n');
-            const escapeXml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-            const escapedKey = key.replace(/[^a-zA-Z0-9]/g, '');
-            const authors = data.creators?.map(c => `${c.firstName} ${c.lastName}`).join(', ') || 'Unknown';
-            const year = data.date ? (data.date.match(/\d{4}/)?.[0] || '') : '';
             // overrideDoi wins when the caller already validated/corrected it
             // (citationInsertion.ts's DOI validation step) — otherwise fall back to
             // whatever Zotero field actually has it (uppercase DOI, lowercase doi,
             // or embedded in the free-text `extra` field/url), not just data.DOI.
             const resolvedDoi = overrideDoi || extractDoiFromZoteroData(data);
 
-            if (format === 'jsonld') {
-                // Returns just the citation node as JSON text (not a whole document) —
-                // insertCitation()/insertManualCitation() in citationInsertion.ts parse
-                // this back and splice it into the host document's @graph, since a
-                // JSON-LD file can't be edited by inserting raw text at a cursor
-                // without risking invalid JSON.
-                const node = buildZoteroCitationNode({ key, title: data.title, authors, year, doi: resolvedDoi, url: data.url });
-                return JSON.stringify(node, null, 2);
-            }
-
-            // Same prov:/dc:/foaf:/rdfs: shape ensurePrefixes() in citationInsertion.ts
-            // provisions in the document — the previous bibo:-based template declared
-            // a prefix ensurePrefixes never inserts.
-            if (format === 'rdfxml') {
-                // Bare fragment, not a standalone document: every caller inserts
-                // this directly into an already-open .owl/.rdf file's existing
-                // <rdf:RDF> root, so it must NOT carry its own <?xml?>/<rdf:RDF>
-                // wrapper — that would nest a second root element and a
-                // mid-document XML declaration, which is invalid XML. The host
-                // document's root tag is expected to declare rdf/rdfs/owl/dc/
-                // foaf/prov (ensurePrefixes() in citationInsertion.ts guarantees
-                // this for the Ctrl+Shift+C path before insertion).
-                let xml = `<!-- Zotero Citation: ${escapeXml(data.title)} -->\n`;
-                xml += `<owl:NamedIndividual rdf:about="urn:citation:${escapedKey}">\n`;
-                xml += `    <rdf:type rdf:resource="http://www.w3.org/ns/prov#Entity"/>\n`;
-                xml += `    <dc:title>${escapeXml(data.title)}</dc:title>\n`;
-                xml += `    <dc:creator>${escapeXml(authors)}</dc:creator>\n`;
-                if (year) xml += `    <dc:date rdf:datatype="http://www.w3.org/2001/XMLSchema#gYear">${year}</dc:date>\n`;
-                if (resolvedDoi) xml += `    <dc:identifier>doi:${escapeXml(resolvedDoi)}</dc:identifier>\n`;
-                if (data.url) xml += `    <foaf:homepage rdf:resource="${escapeXml(data.url)}"/>\n`;
-                xml += `    <rdfs:comment>Zotero citation</rdfs:comment>\n`;
-                xml += `</owl:NamedIndividual>`;
-                return xml;
-            }
-
-            let ttl = `@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n`;
-            ttl += `@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n`;
-            ttl += `@prefix owl: <http://www.w3.org/2002/07/owl#> .\n`;
-            ttl += `@prefix dc: <http://purl.org/dc/elements/1.1/> .\n`;
-            ttl += `@prefix foaf: <http://xmlns.com/foaf/0.1/> .\n`;
-            ttl += `@prefix prov: <http://www.w3.org/ns/prov#> .\n`;
-            ttl += `@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\n`;
-            ttl += `###  Zotero Citation: ${data.title}\n`;
-            ttl += `<urn:citation:${escapedKey}> rdf:type owl:NamedIndividual ,\n`;
-            ttl += `         prov:Entity ;\n`;
-            ttl += `    dc:title "${escapeTurtle(data.title)}" ;\n`;
-            ttl += `    dc:creator "${escapeTurtle(authors)}" ;\n`;
-            if (year) ttl += `    dc:date "${year}"^^xsd:gYear ;\n`;
-            if (resolvedDoi) ttl += `    dc:identifier "doi:${escapeTurtle(resolvedDoi)}" ;\n`;
-            if (data.url) ttl += `    foaf:homepage <${data.url}> ;\n`;
-            ttl += `    rdfs:comment "Zotero citation" .\n`;
-            return ttl;
+            return renderCitation(format ?? 'turtle', citationMetaFrom(key.replace(/[^a-zA-Z0-9]/g, ''), data, resolvedDoi));
         },
         getCitationMetadata: async (key: string): Promise<any | null> => {
             console.log('[OntoCode] getCitationMetadata called for key:', key);
