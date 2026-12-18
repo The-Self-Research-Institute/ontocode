@@ -25,6 +25,10 @@ All notable changes to OntoCode Studio are listed here, newest first. The same n
 - Graph View — WebVOWL JSON and TTL exports now match the original WebVOWL files, including header annotations, prefixes, union groups and data ranges.
 - Dashboard — Hovering the header shows the full workspace name and version.
 
+**Security and platform**
+
+- Security and platform — Fixes known security problems in two server libraries: LZ4 compression moves to its maintained version (CVE-2025-66566, CVE-2025-12183), and sign-in tokens use java-jwt instead of JJWT (CVE-2026-142242). Build tools also got security updates.
+
 ## [1.2.12] - 2026-12-10
 
 **Health**

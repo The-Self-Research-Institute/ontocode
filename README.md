@@ -300,6 +300,8 @@ npm run bundle:extension
 
 Contributions are welcome. Fork the repository, create a feature branch, and submit a pull request. See [CONTRIBUTING.md](CONTRIBUTING.md) for the process and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for community standards.
 
+Report bugs and request features in [GitHub Issues](https://github.com/The-Self-Research-Institute/ontocode/issues), or from the app with Help → Report Issue.
+
 Found a security issue? See [SECURITY.md](SECURITY.md) instead of opening a public issue.
 
 ---

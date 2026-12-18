@@ -24,9 +24,10 @@ Please include:
 
 ## What to Expect
 
-- We will acknowledge your report as soon as possible after triage.
+- We will acknowledge your report within 14 days.
 - We will investigate and keep you updated on progress toward a fix.
 - Once a fix is available, we will coordinate disclosure timing with you and credit reporters who wish to be credited.
+- Fixed vulnerabilities are listed in [CHANGELOG.md](CHANGELOG.md) for the release that fixes them, with their CVE numbers.
 - If a report is declined (e.g. out of scope, not reproducible), we will explain why.
 
 ## Scope
