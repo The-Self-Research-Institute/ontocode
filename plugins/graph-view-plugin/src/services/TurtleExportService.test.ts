@@ -210,6 +210,23 @@ describe('buildTurtle', () => {
     expect(quads.some(q => q.subject.value === P + 'related' && q.predicate.value === RDFS + 'domain')).toBe(false);
   });
 
+  it('keeps the real end of a Thing fallback line', async () => {
+    const { has, quads } = await run({
+      shownNodes: [cls('Person'), cls('Record')],
+      shownEdges: [
+        relation(THING, P + 'Person', 'hasPerson', 'objectProperty', { vowlOnly: true }),
+        relation(P + 'Person', THING, 'hasRecord', 'objectProperty', { vowlOnly: true }),
+        relation(P + 'Record', RDFS + 'Literal', 'hasNote', 'dataProperty', { vowlOnly: true })
+      ]
+    });
+    expect(has(P + 'hasPerson', RDFS + 'range', P + 'Person')).toBe(true);
+    expect(has(P + 'hasRecord', RDFS + 'domain', P + 'Person')).toBe(true);
+    expect(has(P + 'hasNote', RDF_TYPE, OWL + 'DatatypeProperty')).toBe(true);
+    expect(has(P + 'hasNote', RDFS + 'domain', P + 'Record')).toBe(true);
+    expect(quads.some(q => q.object.value === THING)).toBe(false);
+    expect(quads.some(q => q.subject.value === P + 'hasNote' && q.predicate.value === RDFS + 'range')).toBe(false);
+  });
+
   it('writes a data property only when its line is shown', async () => {
     const data = relation(P + 'Pizza', XSD + 'integer', 'hasCalories', 'dataProperty');
     const shown = await run({ shownNodes: [cls('Pizza')], shownEdges: [data] });

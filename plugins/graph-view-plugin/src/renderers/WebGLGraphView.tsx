@@ -98,6 +98,7 @@ export interface WebGLGraphViewProps {
   onRenameNode?: (nodeId: string, newLabel: string) => void | Promise<void>;
   onDeleteNode?: (nodeId: string) => void;
   onAddChildNode?: (nodeId: string) => void;
+  onViewOnlyAction?: () => void;
   /**
    * Search-panel Dim mode: fade everything outside this focus set.
    * Hide mode is handled upstream by filtering `nodes`/`edges`.
@@ -178,6 +179,7 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
   onRenameNode,
   onDeleteNode,
   onAddChildNode,
+  onViewOnlyAction,
   dimFocusIds = null,
   viewportFitToken = 0,
   showGrid = false,
@@ -226,6 +228,7 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
   const focusRef = useRef(focus);
   focusRef.current = focus;
   const restoredFocusRef = useRef(focus);
+  const pendingFocusRef = useRef(focus === null ? initialFocus : null);
   const restoredSelectionRef = useRef(focus !== null ? selectedNodeIds : undefined);
   const linkSelectionRef = useRef(restoredSelectionIds);
   linkSelectionRef.current = restoredSelectionIds;
@@ -545,6 +548,14 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
   }, []);
 
   // Focus neighborhood drives the emphasis machinery whenever focus is active
+  useEffect(() => {
+    const pending = pendingFocusRef.current;
+    if (!pending || !graph.hasNode(pending.id)) return;
+    pendingFocusRef.current = null;
+    restoredFocusRef.current = pending;
+    setFocus(pending);
+  }, [graph]);
+
   const focusNodes = useMemo(
     () => (focus && graph.hasNode(focus.id) ? bfsNeighborhood(graph, focus.id, focus.depth) : null),
     [graph, focus]
@@ -1009,7 +1020,7 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
                 label: '✏️ Rename',
                 title: 'Rename this class (changes the label, not the IRI)',
                 show: !!canEdit && !!onRenameNode && hoverInfo.type === 'class' && renaming?.id !== hoverInfo.id,
-                onClick: () => setRenaming({ id: hoverInfo.id, value: hoverInfo.label })
+                onClick: () => (onViewOnlyAction ? onViewOnlyAction() : setRenaming({ id: hoverInfo.id, value: hoverInfo.label }))
               },
               {
                 testid: 'graph-webgl-hover-add-child',

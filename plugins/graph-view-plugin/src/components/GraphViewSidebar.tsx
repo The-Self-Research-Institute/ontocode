@@ -86,6 +86,8 @@ interface GraphViewSidebarProps {
   onPopOutHierarchyNavigator?: () => void;
   draftScope?: boolean;
   isExternalNode?: (node: OntologyNode) => boolean;
+  treeExpandedIds?: string[] | null;
+  onTreeExpandedChange?: (ids: string[]) => void;
 }
 
 export const GraphViewSidebar: React.FC<GraphViewSidebarProps> = ({
@@ -128,7 +130,9 @@ export const GraphViewSidebar: React.FC<GraphViewSidebarProps> = ({
   onCloseHierarchyNavigator,
   onPopOutHierarchyNavigator,
   draftScope = false,
-  isExternalNode
+  isExternalNode,
+  treeExpandedIds = null,
+  onTreeExpandedChange
 }) => {
   const [sidebarMode, setSidebarMode] = useState<'entities' | 'hierarchy'>('hierarchy');
   useEffect(() => {
@@ -515,6 +519,8 @@ export const GraphViewSidebar: React.FC<GraphViewSidebarProps> = ({
               nodes={nodes}
               edges={edges}
               selectedNodeId={treeSelectedId}
+              expandedIds={treeExpandedIds}
+              onExpandedChange={onTreeExpandedChange}
               onSelect={(node) => onNodeSelect(node)}
               onActivate={(node) => {
                 onNodeSelect(node);

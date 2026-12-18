@@ -167,19 +167,18 @@ export function buildTurtle(input: TurtleExportInput): Promise<string> {
       }
       return;
     }
-    if (edge.metadata?.vowlOnly) {
-      useProperty(iri, propertyKindOf(iri, 'object'));
-      return;
-    }
-    const isData = edge.metadata?.propertyType === 'dataProperty' || isDataRange(edge.to);
+    const fallback = !!edge.metadata?.vowlOnly;
+    const isData = fallback
+      ? propertyKindOf(iri, edge.metadata?.propertyType === 'dataProperty' ? 'data' : 'object') === 'data'
+      : edge.metadata?.propertyType === 'dataProperty' || isDataRange(edge.to);
     useProperty(iri, isData ? 'data' : 'object');
-    addClassEnd(domainsOf, groupDomainsOf, iri, edge.from);
+    if (!(fallback && isThing(edge.from))) addClassEnd(domainsOf, groupDomainsOf, iri, edge.from);
     if (isData) {
-      if (isDataRange(edge.to)) {
+      if (isDataRange(edge.to) && !(fallback && edge.to === RDFS + 'Literal')) {
         addEnd(rangesOf, iri, edge.to);
         useDataRange(edge.to);
       }
-    } else {
+    } else if (!(fallback && isThing(edge.to))) {
       addClassEnd(rangesOf, groupRangesOf, iri, edge.to);
     }
   };

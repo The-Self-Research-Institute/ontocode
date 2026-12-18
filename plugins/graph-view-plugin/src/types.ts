@@ -275,5 +275,7 @@ export interface GraphPluginContext {
     canDelete: boolean;
     canShare: boolean;
     canExport: boolean;
+    viewOnly?: boolean;
+    draftRequired?: boolean;
   };
 }

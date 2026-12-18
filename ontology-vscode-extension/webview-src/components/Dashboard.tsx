@@ -13820,10 +13820,12 @@ const updateItemInState = useCallback(
                 username: graphActor.username,
                 assistantKey: assistantKeyBridge,
                 permissions: {
-                  canEdit: !readonlyMode,
-                  canDelete: !readonlyMode,
+                  canEdit: !readonlyMode && !isViewOnlyMember,
+                  canDelete: !readonlyMode && !isViewOnlyMember,
                   canShare: true,
                   canExport: true,
+                  viewOnly: isViewOnlyMember,
+                  draftRequired: !isDesktop() && syncMode !== 'private' && (isProjectDraftEditorRole || (requireDraftForMembers && !isProjectOwner)),
                 },
               }}
               onNodeClick={handleGraphNodeClick}
