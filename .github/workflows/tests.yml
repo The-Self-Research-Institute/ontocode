@@ -44,7 +44,7 @@ jobs:
       - name: Plugin dependencies
         working-directory: .
         run: |
-          for p in change-assistant-plugin graph-view-plugin sparql-query-plugin swrl-editor-plugin; do
+          for p in change-assistant-plugin fuzzy-ontology-plugin graph-view-plugin reasoner-plugin sparql-query-plugin swrl-editor-plugin; do
             (cd plugins/$p && npm ci)
           done
       - run: npm run typecheck
