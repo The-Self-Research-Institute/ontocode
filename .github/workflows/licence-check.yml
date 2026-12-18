@@ -46,7 +46,6 @@ jobs:
             ontology-editor/target/*-exec.jar \
             ontology-plugin-service/target/*-exec.jar \
             ontology-reasoner-worker/target/*-exec.jar \
-            ontology-data-migrator/target/*-exec.jar \
             ontology-gateway/target/gateway-1.0.0.jar \
             ontology-swrl/target/ontology-swrl-1.0.0.jar \
             ontology-desktop/target/ontology-desktop-1.0.0.jar \

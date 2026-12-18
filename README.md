@@ -249,7 +249,6 @@ ontocode/
 ├── ontology-swrl/                 # SWRL rules engine
 ├── ontology-plugin-service/       # Plugin management service
 ├── ontology-reasoner-worker/      # Isolated reasoning
-├── ontology-data-migrator/        # Legacy data migration
 ├── shared/                        # Shared libraries
 │   ├── common-models/
 │   ├── common-utils/
