@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest';
 import { localStorage as app } from '../utils/appStorage';
-import { remember, profileFor, renew, forget } from '../utils/clientSession';
+import { remember, profileFor, renew, forget, sessionHeaders } from '../utils/clientSession';
 
 it('keeps access in memory and ignores legacy storage', () => {
   window.localStorage.setItem('authToken', 'old');
@@ -26,4 +26,23 @@ it('shares concurrent refreshes', async () => {
   const post = async () => ++calls;
   expect(await Promise.all([renew(post), renew(post)])).toEqual([1, 1]);
   expect(await renew(post)).toBe(2);
+});
+
+it('sends the refresh cookie on login, refresh and logout so an API on another host can keep the session', () => {
+  for (const url of ['/api/auth/login', '/api/auth/refresh', '/api/auth/logout', '/api/auth/verify', '/api/auth/signup']) {
+    const config: any = { url, headers: {} };
+    sessionHeaders(config, false);
+    expect(config.withCredentials, url).toBe(true);
+    expect(config.headers['X-Session-Client']).toBe('web');
+  }
+});
+
+it('leaves other calls and the desktop app without credentials', () => {
+  const other: any = { url: '/api/ontology/projects', headers: {} };
+  sessionHeaders(other, false);
+  expect(other.withCredentials).toBeUndefined();
+  const desktop: any = { url: '/api/auth/refresh', headers: {} };
+  sessionHeaders(desktop, true);
+  expect(desktop.withCredentials).toBeUndefined();
+  expect(desktop.headers['X-Session-Client']).toBeUndefined();
 });

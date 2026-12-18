@@ -35,6 +35,7 @@ export function sessionResponse<T>(url: string, data: T): T {
 export function sessionHeaders(config: any, desktop: boolean) {
   if (desktop || !/^\/api\/auth\/(login|verify-email|verify|refresh|logout|signup)$/.test(config.url || '')) return;
   config.headers['X-Session-Client'] = 'web';
+  config.withCredentials = true;
   const sub = config.headers['X-Session-Subject'] || subject(localStorage.getItem('authToken') || '') || window.sessionStorage.getItem('ontocode.session');
   if (sub && (config.url === '/api/auth/refresh' || config.url === '/api/auth/logout')) config.headers['X-Session-Subject'] = sub;
 }
