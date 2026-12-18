@@ -38,7 +38,8 @@ public class GatewayCorsConfig {
                 h.set(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS, "true");
                 h.set(HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS,
                         "GET, POST, PUT, DELETE, OPTIONS, PATCH, HEAD");
-                h.set(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS, "*");
+                h.set(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS, allowedHeaders(exchange));
+                h.add(HttpHeaders.VARY, HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS);
                 h.set(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, "*");
                 h.set(HttpHeaders.ACCESS_CONTROL_MAX_AGE, "3600");
                 return res.setComplete();
@@ -76,6 +77,13 @@ public class GatewayCorsConfig {
             dedup(headers, HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS);
             dedup(headers, HttpHeaders.ACCESS_CONTROL_MAX_AGE);
         }));
+    }
+
+    static final String DEFAULT_ALLOWED_HEADERS = "Content-Type, Authorization, X-Session-Client, X-Session-Subject";
+
+    private static String allowedHeaders(ServerWebExchange exchange) {
+        String requested = exchange.getRequest().getHeaders().getFirst(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS);
+        return requested == null || requested.isBlank() ? DEFAULT_ALLOWED_HEADERS : requested;
     }
 
     private static void dedup(HttpHeaders headers, String name) {

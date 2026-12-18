@@ -35,6 +35,28 @@ class GatewayCorsConfigTest {
     }
 
     @Test
+    void aCredentialedPreflightListsTheRequestedHeadersByNameInsteadOfAWildcard() {
+        client.options().uri("/api/auth/login")
+                .header("Origin", "https://web.example.test")
+                .header("Access-Control-Request-Method", "POST")
+                .header("Access-Control-Request-Headers", "content-type,x-session-client,authorization")
+                .exchange()
+                .expectStatus().isNoContent()
+                .expectHeader().valueEquals("Access-Control-Allow-Origin", "https://web.example.test")
+                .expectHeader().valueEquals("Access-Control-Allow-Credentials", "true")
+                .expectHeader().valueEquals("Access-Control-Allow-Headers", "content-type,x-session-client,authorization");
+    }
+
+    @Test
+    void aPreflightThatNamesNoHeadersGetsTheKnownSessionHeaders() {
+        client.options().uri("/api/auth/login")
+                .header("Origin", "https://web.example.test")
+                .header("Access-Control-Request-Method", "POST")
+                .exchange()
+                .expectHeader().valueEquals("Access-Control-Allow-Headers", GatewayCorsConfig.DEFAULT_ALLOWED_HEADERS);
+    }
+
+    @Test
     void anErrorThatAlreadyCarriesAStatusKeepsIt() {
         assertEquals(HttpStatus.NOT_FOUND, GatewayCorsConfig.resolveStatus(new ResponseStatusException(HttpStatus.NOT_FOUND)));
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE,
