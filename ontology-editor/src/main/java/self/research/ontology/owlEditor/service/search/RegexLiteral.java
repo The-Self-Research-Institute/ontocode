@@ -25,7 +25,7 @@ final class RegexLiteral {
                     return null;
                 }
                 char next = regex.charAt(i + 1);
-                if (next == 'Q' || next == 'E') {
+                if (!isSimpleEscape(next)) {
                     return null;
                 }
                 i += 2;
@@ -64,6 +64,10 @@ final class RegexLiteral {
         }
         best = flush(run, best);
         return best.isEmpty() ? null : best.toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private static boolean isSimpleEscape(char next) {
+        return next < 128 && (!Character.isLetterOrDigit(next) || "dDwWsSbBAzZGhHvVRXtnrfae".indexOf(next) >= 0);
     }
 
     private static boolean hasInlineFlagGroup(String regex) {

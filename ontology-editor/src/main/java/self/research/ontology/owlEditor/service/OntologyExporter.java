@@ -153,7 +153,8 @@ final class OntologyExporter {
             case "manchester", "manchestersyntax" -> "omn";
             case "functional", "functionalsyntax" -> "ofn";
             case "obo" -> "obo";
-            default -> "owl";
+            case "owl", "rdfxml", "xml" -> "owl";
+            default -> throw new IllegalArgumentException("Unsupported export format");
         };
     }
 

@@ -311,6 +311,11 @@ public final class EntitySearch {
                 return this;
             }
 
+            public Builder markTruncated() {
+                truncated = true;
+                return this;
+            }
+
             public EntitySearchResult build() {
                 Map<EntityType, List<EntityHit>> groups = new EnumMap<>(EntityType.class);
                 byType.forEach((type, hits) -> groups.put(type, List.copyOf(hits.values())));

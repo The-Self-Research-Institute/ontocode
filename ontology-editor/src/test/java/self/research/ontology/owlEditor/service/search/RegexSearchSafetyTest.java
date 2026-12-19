@@ -42,9 +42,31 @@ class RegexSearchSafetyTest {
             "(?i)Cell~NULL",
             "\\Qfoo\\E~NULL",
             "xy*z~x",
-            "ab{2}c~a"})
+            "ab{2}c~a",
+            "^\\u0050izza$~NULL",
+            "^\\x50izza$~NULL",
+            "^\\x{50}izza$~NULL",
+            "\\0120izza~NULL",
+            "\\p{L}Pizza~NULL",
+            "\\d+Pizza~pizza",
+            "\\bPizza\\b~pizza",
+            "(a)\\1bcd~NULL"})
     void theRequiredTextOfARegexIsFoundOrNothingIsClaimed(String regex, String expected) {
         assertEquals(expected, RegexLiteral.longestRequiredRun(regex));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '~', value = {"^\\u0050izza$~Pizza", "^\\x50izza$~Pizza", "^\\x{50}izza$~Pizza", "\\p{Lu}izza~Pizza"})
+    void escapedLettersNeverDropARealMatchFromTheCandidates(String regex, String value) throws Exception {
+        assertTrue(candidates(regex, value).contains("http://example.org/" + value), regex);
+        assertEquals(1, SearchMatcher.of(regex, true, false, false, false).find(value).size());
+    }
+
+    @Test
+    void aSearchThatHitsTheCandidateCapReportsTruncated() {
+        EntitySearch.EntitySearchResult.Builder builder = EntitySearch.EntitySearchResult.builder(10);
+        builder.markTruncated();
+        assertTrue(builder.build().truncated());
     }
 
     @Test
@@ -69,10 +91,14 @@ class RegexSearchSafetyTest {
     }
 
     private List<String> candidates(String regex) throws Exception {
+        return candidates(regex, "");
+    }
+
+    private List<String> candidates(String regex, String extraLabel) throws Exception {
         SailRepository repository = new SailRepository(new MemoryStore());
         repository.init();
         try (RepositoryConnection c = repository.getConnection()) {
-            c.add(new StringReader(DATA), "", RDFFormat.TURTLE);
+            c.add(new StringReader(DATA + (extraLabel.isEmpty() ? "" : "ex:" + extraLabel + " a owl:Class ; rdfs:label \"" + extraLabel + "\" .\n")), "", RDFFormat.TURTLE);
             String query = "PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> "
                     + "PREFIX owl: <http://www.w3.org/2002/07/owl#> "
                     + EntitySearchSparql.candidateQuery(EntityType.CLASS, request(regex));

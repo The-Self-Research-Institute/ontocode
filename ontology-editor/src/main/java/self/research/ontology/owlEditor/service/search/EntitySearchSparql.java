@@ -58,6 +58,9 @@ public class EntitySearchSparql {
         }
         for (EntityType type : request.types()) {
             List<String> iris = findCandidates(projectId, type, request);
+            if (javaNarrows(request) && iris.size() >= MAX_CANDIDATES) {
+                out.markTruncated();
+            }
             if (iris.isEmpty()) {
                 continue;
             }
@@ -130,9 +133,12 @@ public class EntitySearchSparql {
         return q.toString();
     }
 
+    private static boolean javaNarrows(SearchRequest request) {
+        return request.matcher().isWholeWords() || request.matcher().isRegex() || !request.searchIris();
+    }
+
     private static int candidateLimit(SearchRequest request) {
-        boolean javaNarrows = request.matcher().isWholeWords() || request.matcher().isRegex() || !request.searchIris();
-        return javaNarrows ? MAX_CANDIDATES : request.limitPerType() + 1;
+        return javaNarrows(request) ? MAX_CANDIDATES : request.limitPerType() + 1;
     }
 
     static String typePattern(EntityType type) {

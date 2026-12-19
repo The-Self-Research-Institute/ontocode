@@ -347,6 +347,8 @@ function createMainWindow() {
         shell,
         key: svcMgr.DESKTOP_LAUNCH_KEY,
         devServerUrl: IS_DEV ? VITE_URL : null,
+        ports: () => [proxy.PROXY_PORT, svcMgr.DESKTOP_PORT, svcMgr.SWRL_PORT]
+            .concat(IS_DEV ? [Number(new URL(DEV_API_URL).port) || 80] : []),
     });
 
     function showMain() {

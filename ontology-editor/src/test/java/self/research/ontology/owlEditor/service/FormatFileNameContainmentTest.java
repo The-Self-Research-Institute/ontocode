@@ -78,17 +78,21 @@ class FormatFileNameContainmentTest {
         assertEquals(extension, OntologyExporter.extensionFor(format));
     }
 
+    @Test
+    void aMissingFormatStillMeansRdfXml() {
+        assertEquals("owl", OntologyExporter.extensionFor(null));
+    }
+
     @ParameterizedTest
-    @NullAndEmptySource
-    @ValueSource(strings = {" ", "rdf", "n3", "trig", "unknown"})
-    void aMissingOrUnknownFormatFallsBackToOwl(String format) {
-        assertEquals("owl", OntologyExporter.extensionFor(format));
+    @ValueSource(strings = {"", " ", "rdf", "n3", "trig", "unknown"})
+    void anUnknownFormatIsRefused(String format) {
+        assertThrows(IllegalArgumentException.class, () -> OntologyExporter.extensionFor(format));
     }
 
     @ParameterizedTest
     @MethodSource("attackFormats")
-    void aFormatWithPathPartsBecomesOwl(String format) {
-        assertEquals("owl", OntologyExporter.extensionFor(format));
+    void aFormatWithPathPartsIsRefused(String format) {
+        assertThrows(IllegalArgumentException.class, () -> OntologyExporter.extensionFor(format));
     }
 
     @Test
@@ -106,66 +110,67 @@ class FormatFileNameContainmentTest {
 
     @ParameterizedTest
     @MethodSource("attackFormats")
-    void storingTheCodeViewCacheStaysInTheCacheFolder(String format) throws Exception {
-        storage.storeCodeViewCache(PROJECT, "attacker text", format);
+    void storingTheCodeViewCacheWithABadFormatIsRefusedAndWritesNothing(String format) throws Exception {
+        assertThrows(IllegalArgumentException.class, () -> storage.storeCodeViewCache(PROJECT, "attacker text", format));
 
         assertEquals(CANARY_TEXT, Files.readString(canary));
-        assertEquals(List.of(projectDir.resolve("codeview-cache").resolve("content.owl")), filesUnder(root));
-        assertEquals("attacker text", Files.readString(projectDir.resolve("codeview-cache").resolve("content.owl")));
+        assertFalse(Files.exists(projectDir.resolve("codeview-cache").resolve("content.owl")));
     }
 
     @ParameterizedTest
     @MethodSource("attackFormats")
-    void readingTheCodeViewCacheNeverReturnsAFileOutsideIt(String format) {
-        assertTrue(storage.getCodeViewCache(PROJECT, format).isEmpty());
+    void readingTheCodeViewCacheWithABadFormatIsRefused(String format) {
+        assertThrows(IllegalArgumentException.class, () -> storage.getCodeViewCache(PROJECT, format));
     }
 
     @ParameterizedTest
     @MethodSource("attackFormats")
-    void clearingOneCodeViewFormatNeverDeletesAFileOutsideIt(String format) throws Exception {
+    void clearingABadFormatIsRefusedAndDeletesNothing(String format) throws Exception {
         Path neighbour = projectDir.resolve("ontology.current.owl");
         Files.writeString(neighbour, "keep");
+        storage.storeCodeViewCache(PROJECT, "owl cache", "rdfxml");
 
-        storage.clearCodeViewCacheFormat(PROJECT, format);
+        assertThrows(IllegalArgumentException.class, () -> storage.clearCodeViewCacheFormat(PROJECT, format));
 
         assertEquals(CANARY_TEXT, Files.readString(canary));
         assertEquals("keep", Files.readString(neighbour));
+        assertEquals("owl cache", Files.readString(projectDir.resolve("codeview-cache").resolve("content.owl")));
     }
 
     @ParameterizedTest
     @MethodSource("attackFormats")
-    void clearingAFormatWithPathPartsOnlyClearsTheOwlCache(String format) throws Exception {
-        storage.storeCodeViewCache(PROJECT, "owl cache", "rdfxml");
-        storage.storeCodeViewCache(PROJECT, "turtle cache", "turtle");
-
-        storage.clearCodeViewCacheFormat(PROJECT, format);
-
-        assertFalse(Files.exists(projectDir.resolve("codeview-cache").resolve("content.owl")));
-        assertEquals("turtle cache", Files.readString(projectDir.resolve("codeview-cache").resolve("content.ttl")));
-    }
-
-    @ParameterizedTest
-    @MethodSource("attackFormats")
-    void exportingWithAFormatWithPathPartsWritesOnlyInsideTheProject(String format) throws Exception {
+    void exportingWithABadFormatIsRefusedAndTheOriginalFileIsUntouched(String format) throws Exception {
+        Path original = projectDir.resolve("ontology.original.owl");
+        Files.writeString(original, "uploaded original");
         when(datasetService.exportDataset(eq(PROJECT), any())).thenReturn("<rdf:RDF/>");
 
-        Path written = storage.exportOntology(PROJECT, format);
+        assertThrows(IllegalArgumentException.class, () -> storage.exportOntology(PROJECT, format));
 
-        assertEquals(projectDir.resolve("ontology.original.owl"), written);
-        assertEquals("<rdf:RDF/>", Files.readString(written));
+        assertEquals("uploaded original", Files.readString(original));
         assertEquals(CANARY_TEXT, Files.readString(canary));
-        assertTrue(filesUnder(root).stream().allMatch(path -> path.startsWith(projectDir)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"rdf", "n3", "trig", "unknown"})
+    void exportingWithAnUnknownNameNeverOverwritesTheOriginalFile(String format) throws Exception {
+        Path original = projectDir.resolve("ontology.original.owl");
+        Files.writeString(original, "uploaded original");
+        when(datasetService.exportDataset(eq(PROJECT), any())).thenReturn("<rdf:RDF/>");
+
+        assertThrows(IllegalArgumentException.class, () -> storage.exportOntology(PROJECT, format));
+
+        assertEquals("uploaded original", Files.readString(original));
     }
 
     @ParameterizedTest
     @MethodSource("attackFormats")
-    void theDraftCodeViewFileStaysInTheUsersDraftFolder(String format) throws Exception {
+    void aBadFormatCannotCreateADraftCodeViewFile(String format) throws Exception {
         when(datasetService.exportDraftGraphContent(eq(PROJECT), anyString(), any())).thenReturn("<rdf:RDF/>");
 
-        Path file = storage.ensureDraftCodeViewFile(PROJECT, "u1", format);
+        assertThrows(IllegalArgumentException.class, () -> storage.ensureDraftCodeViewFile(PROJECT, "u1", format));
 
-        assertEquals(projectDir.resolve("codeview-cache-draft").resolve("u1").resolve("content.owl"), file);
         assertEquals(CANARY_TEXT, Files.readString(canary));
+        assertFalse(Files.exists(projectDir.resolve("codeview-cache-draft")));
     }
 
     @Test

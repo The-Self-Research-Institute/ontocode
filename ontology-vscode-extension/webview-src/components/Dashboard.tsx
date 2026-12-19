@@ -6518,7 +6518,7 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
     const handleMessage = (event: MessageEvent) => {
       if (!isTrustedMessage(event)) return;
       const message = event.data;
-      console.log("[Dashboard] message:", message);
+      console.log("[Dashboard] message type:", message.type);
       if (message.type === "uploadProgress") {
         const targetProject = message.projectId;
         const isRelevant =
@@ -6561,7 +6561,7 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
         return;
       }
 
-      console.log("[Dashboard] Received message:", message.type, message);
+      console.log("[Dashboard] Received message:", message.type);
       switch (message.type) {
         case "duplicateFilePrompt": {
           const defaultCopyName = message.defaultCopyName || buildDefaultCopyName(message.fileName, 1);
@@ -6704,7 +6704,7 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
             pendingImportProjectIdRef.current &&
             message.projectId === pendingImportProjectIdRef.current
           ) {
-            console.log("[Dashboard] FileReady for project file import:", message);
+            console.log("[Dashboard] FileReady for project file import:", message.projectId);
             setHasUserSelectedFile(true);
             hasUserSelectedFileRef.current = true;
             setProjectId(message.projectId);
@@ -6754,7 +6754,7 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
           const projId = message.projectId || "";
           setActiveFileId(null);
           setSelectedItem(null);
-          console.log("[Dashboard] message:", message, "projId:", projId);
+          console.log("[Dashboard] message type:", message.type, "projId:", projId);
           setLoadingProjectName(message.uploadedFileName);
           userLoadingChoice.current = null;
 
@@ -6887,7 +6887,7 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
                 } else {
                   console.log("[Dashboard] ProjectId is essentially the same (ignoring timestamp), skipping update");
                 }
-                console.log("[Dashboard] message:", message);
+                console.log("[Dashboard] message type:", message.type);
                 setLoadingProjectName(message.status.filename || message.status.projectId);
                 if (!initialProjectId) {
                   setActiveFileId(message.status.projectId);
