@@ -18,6 +18,7 @@ export type HealthCheckCode =
   | "IMPORT_RESOLUTION"
   | "DEPRECATED_IN_USE"
   | "LABEL_LANGUAGE"
+  | "STRUCTURAL_INTEGRITY"
   | "SHACL_SHAPES";
 
 export type HealthCheckStatus =

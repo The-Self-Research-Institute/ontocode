@@ -1,9 +1,7 @@
 package self.research.ontocode.gateway.utils;
 
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
+import self.research.ontology.common.SessionJwt.Claims;
+import self.research.ontology.common.SessionJwt;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
@@ -17,7 +15,6 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 import java.nio.charset.StandardCharsets;
-import java.security.Key;
 import java.util.List;
 
 @Component
@@ -29,6 +26,7 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
             "/api/auth/signup",
             "/api/auth/register",
             "/api/auth/refresh",
+            "/api/auth/logout",
             "/api/auth/verify",
             "/api/auth/verify-email",
             "/api/auth/resend-verification",
@@ -92,13 +90,7 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
 
         String token = authHeader.substring(7).trim();
         try {
-            byte[] keyBytes = Decoders.BASE64.decode(jwtSecret);
-            Key key = Keys.hmacShaKeyFor(keyBytes);
-            Claims claims = Jwts.parser()
-                    .setSigningKey(key)
-                    .build()
-                    .parseClaimsJws(token)
-                    .getPayload();
+            Claims claims = SessionJwt.verify(token, SessionJwt.key(jwtSecret));
             if (claims.getSubject() == null || claims.getSubject().isBlank()) {
                 return unauthorized(exchange, "Invalid token: missing subject");
             }

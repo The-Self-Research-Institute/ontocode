@@ -1,3 +1,6 @@
+import { isScopedDemo } from '../config/demoPrefix';
+import { profileFor, remember, forget, renew, subject } from '../utils/clientSession';
+import { restoreSession, watchActivity, signOut } from '../utils/sessionLifecycle';
 
 import { localStorage } from "../utils/appStorage";
 import { clearOwnedSession } from "../utils/demoSession";
@@ -81,10 +84,10 @@ const decodeToken = (token: string): { userId?: string; username: string; email?
         const parts = token.split('.');
         if (parts.length !== 3) return { username: 'unknown' };
 
-        const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+        const payload = profileFor(token) ?? JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
         return {
             userId: payload.userId || payload.id,
-            username: payload.sub || 'unknown',
+            username: payload.email || payload.sub || 'unknown',
             email: payload.email,
             roles: payload.roles || [],
             isAdmin: payload.isAdmin || false,
@@ -159,6 +162,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (user?.token) sessionTokenRef.current = user.token;
     const logout = useCallback((showExpiredMessage = false) => {
 
+        if (!showExpiredMessage && !hasHostChannel() && !isDesktop() && !isScopedDemo() && localStorage.getItem('authToken')) signOut();
+        forget();
         clearOwnedSession(sessionTokenRef.current);
         ignoringWorkspaceRef.current = false;
 
@@ -177,7 +182,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
             if (isDesktop()) return;
             const token = localStorage.getItem('authToken');
-            if (!token || isTokenExpired(token)) {
+            if (!token || isTokenExpired(token) || !subject(token)) {
 
                 logout(true);
             } else {
@@ -280,7 +285,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             };
         }
 
-        requestTokenFromVSCode();
+
 
         const handleMessage = (event: MessageEvent) => {
             if (!isTrustedAppMessage(event)) return;
@@ -288,6 +293,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             switch (message.type) {
                 case 'storedAuthToken':
                     if (message.token) {
+                        remember({ jwt: message.token, profile: message.profile });
 
                         if (isTokenExpired(message.token)) {
                             logout(true);
@@ -344,20 +350,19 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         };
 
         window.addEventListener('message', handleMessage);
+        const stopRestore = restoreSession(requestTokenFromVSCode);
         return () => {
+            stopRestore();
             window.removeEventListener('message', handleMessage);
         };
     }, [requestTokenFromVSCode, logout]);
 
     useEffect(() => {
-        if (!user?.token) return;
+        if (!user?.token || isDesktop()) return;
 
+        const watch = watchActivity(user.token, () => void refreshPermissions(), () => logout(true), isTokenExpired);
         const interval = setInterval(() => {
-            if (isTokenExpired(user.token)) {
-                logout(true);
-                return;
-            }
-
+            watch.check();
             if (!isDesktop()) {
                 apiClient.get('/api/maintenance/status').then((data: any) => {
                     if (data?.active) {
@@ -368,8 +373,33 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             }
         }, 60000); // Check every 60 seconds
 
-        return () => clearInterval(interval);
+        return () => { clearInterval(interval); watch.stop(); };
     }, [user?.token, logout]);
+
+    const finishSignIn = async (initial: User, deploymentType: DeploymentType | null) => {
+        if (localStorage.getItem('authToken') !== initial.token) return;
+        let finalUser = initial;
+        if (deploymentType) {
+            try {
+                const response = await apiClient.put('/api/auth/update-role', { username: initial.username, deploymentType });
+                if (localStorage.getItem('authToken') !== initial.token) return;
+                const data = response?.data || response;
+                const token = data?.jwt || data?.token;
+                if (typeof token !== 'string' || !token) throw new Error('Missing session');
+                finalUser = { ...initial, token, roles: data.roles || [], isAdmin: data.isAdmin === true };
+            } catch {
+                finalUser = initial;
+            }
+        }
+        sessionTokenRef.current = finalUser.token;
+        localStorage.setItem('authToken', finalUser.token);
+        window.vscode?.postMessage({ type: 'saveAuthToken', token: finalUser.token });
+        setNeedsWorkspaceSelection(shouldRequireWorkspaceSelection(
+            deploymentType, Boolean(finalUser.isAdmin || finalUser.roles?.includes('ROLE_ADMIN')), finalUser.workspaceId
+        ));
+        setUser(finalUser);
+        setSessionExpiredMessage(null);
+    };
 
     const login = async (username: string, password: string) => {
         try {
@@ -398,12 +428,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             }
 
             localStorage.setItem('authToken', token);
-
-            if (window.vscode) {
-
-                window.vscode.postMessage({ type: 'saveAuthToken', token });
-            }
-
             const userInfo = decodeToken(token);
 
             const lastWorkspaceId = localStorage.getItem('lastWorkspaceId');
@@ -413,6 +437,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 try {
                     const selectResponse = await apiClient.post(`/api/workspaces/${lastWorkspaceId}/select`);
 
+                    if (localStorage.getItem('authToken') !== token) return;
                     if (selectResponse.jwt) {
 
                         localStorage.setItem('authToken', selectResponse.jwt);
@@ -448,10 +473,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             } else {
             }
 
-            setUser({
+            await finishSignIn({
                 token,
                 userId: userInfo.userId,
-                username: userInfo.username || username,
+                username,
                 email: userInfo.email || email,
                 roles: userInfo.roles || roles,
                 isAdmin: userInfo.isAdmin || isAdmin,
@@ -460,72 +485,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 workspaceRole: userInfo.workspaceRole,
                 subscriptionPlan: userInfo.subscriptionPlan,
                 enterpriseDomainBypass
-            });
-
-            if (deploymentType === 'self-hosted' || deploymentType === 'cloud') {
-                try {
-                    const roleResponse = await apiClient.put('/api/auth/update-role', {
-                        username,
-                        deploymentType
-                    });
-
-                    const newToken = roleResponse?.jwt || roleResponse?.token || roleResponse?.data?.jwt || roleResponse?.data?.token;
-                    if (newToken) {
-
-                        localStorage.setItem('authToken', newToken);
-
-                        if (window.vscode) {
-
-                            window.vscode.postMessage({ type: 'saveAuthToken', token: newToken });
-                        }
-
-                        const roleData = roleResponse?.data || roleResponse;
-
-                        const newIsAdmin = roleData?.isAdmin || false;
-                        const newRoles = roleData?.roles || [];
-
-                        setUser({
-                            token: newToken,
-                            userId: userInfo.userId,
-                            username: userInfo.username || username,
-                            email: userInfo.email || email,
-                            roles: newRoles,
-                            isAdmin: newIsAdmin,
-                            workspaceId: userInfo.workspaceId,
-                            workspaceName: userInfo.workspaceName,
-                            workspaceRole: userInfo.workspaceRole,
-                            subscriptionPlan: userInfo.subscriptionPlan,
-                            enterpriseDomainBypass
-                        });
-
-                        const requiresWorkspace = shouldRequireWorkspaceSelection(
-                            deploymentType,
-                            newIsAdmin || (newRoles && newRoles.includes('ROLE_ADMIN')),
-                            userInfo.workspaceId
-                        );
-                        setNeedsWorkspaceSelection(requiresWorkspace);
-                    }
-                } catch (roleError) {
-                    console.error('[AuthContext] Failed to update role after login:', roleError);
-
-                    const requiresWorkspace = shouldRequireWorkspaceSelection(
-                        deploymentType,
-                        isAdmin || (roles && roles.includes('ROLE_ADMIN')),
-                        userInfo.workspaceId
-                    );
-                    setNeedsWorkspaceSelection(requiresWorkspace);
-                }
-            } else {
-
-                const requiresWorkspace = shouldRequireWorkspaceSelection(
-                    deploymentType,
-                    isAdmin || (roles && roles.includes('ROLE_ADMIN')),
-                    userInfo.workspaceId
-                );
-                setNeedsWorkspaceSelection(requiresWorkspace);
-            }
-
-            setSessionExpiredMessage(null);
+            }, deploymentType);
         } catch (error: any) {
             console.error('[AuthContext]  Login failed:', error);
 
@@ -558,12 +518,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             if (token) {
 
                 localStorage.setItem('authToken', token);
-
-                if (window.vscode) {
-
-                    window.vscode.postMessage({ type: 'saveAuthToken', token });
-                }
-
                 const userInfo = decodeToken(token);
                 const responseData = response?.data || response;
                 const roles = responseData?.roles || userInfo.roles || [];
@@ -571,76 +525,15 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 const deploymentType = getStoredDeploymentType();
                 const isAdmin = responseData?.isAdmin || userInfo.isAdmin || false;
 
-                setUser({ 
+                await finishSignIn({
                     token,
                     userId: userInfo.userId,
-                    username: userInfo.username || username, 
+                    username,
                     email: userInfo.email || email,
                     roles: roles,
                     isAdmin: isAdmin,
                     subscriptionPlan: userInfo.subscriptionPlan
-                });
-
-                if (deploymentType === 'self-hosted' || deploymentType === 'cloud') {
-                    try {
-                        const roleResponse = await apiClient.put('/api/auth/update-role', {
-                            username,
-                            deploymentType
-                        });
-
-                        const newToken = roleResponse?.jwt || roleResponse?.token || roleResponse?.data?.jwt || roleResponse?.data?.token;
-                        if (newToken) {
-
-                            localStorage.setItem('authToken', newToken);
-
-                            if (window.vscode) {
-
-                                window.vscode.postMessage({ type: 'saveAuthToken', token: newToken });
-                            }
-
-                            const roleData = roleResponse?.data || roleResponse;
-
-                            const newIsAdmin = roleData?.isAdmin || false;
-                            const newRoles = roleData?.roles || [];
-
-                            setUser({ 
-                                token: newToken,
-                                userId: userInfo.userId,
-                                username: userInfo.username || username, 
-                                email: userInfo.email || email,
-                                roles: newRoles,
-                                isAdmin: newIsAdmin,
-                                subscriptionPlan: userInfo.subscriptionPlan
-                            });
-
-                            const requiresWorkspace = shouldRequireWorkspaceSelection(
-                                deploymentType,
-                                newIsAdmin || (newRoles && newRoles.includes('ROLE_ADMIN')),
-                                userInfo.workspaceId
-                            );
-                            setNeedsWorkspaceSelection(requiresWorkspace);
-                        }
-                    } catch (roleError) {
-                        console.error('[AuthContext] Failed to update role after signup:', roleError);
-
-                        const requiresWorkspace = shouldRequireWorkspaceSelection(
-                            deploymentType,
-                            isAdmin || (roles && roles.includes('ROLE_ADMIN')),
-                            userInfo.workspaceId
-                        );
-                        setNeedsWorkspaceSelection(requiresWorkspace);
-                    }
-                } else {
-
-                    const requiresWorkspace = shouldRequireWorkspaceSelection(
-                        deploymentType,
-                        isAdmin || (roles && roles.includes('ROLE_ADMIN')),
-                        userInfo.workspaceId
-                    );
-                    setNeedsWorkspaceSelection(requiresWorkspace);
-                }
-
-                setSessionExpiredMessage(null);
+                }, deploymentType);
                 return { requiresVerification: false };
             }
 
@@ -852,24 +745,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 return;
             }
             const storedToken = localStorage.getItem('authToken');
-            if (!storedToken || isTokenExpired(storedToken)) {
-                return;
-            }
-
-            if (user?.workspaceId) {
-                const response = await apiClient.post(`/api/workspaces/${user.workspaceId}/select`);
-                const workspaceData = response?.data || response;
-                if (workspaceData?.jwt) {
-                    applyWorkspaceSession(workspaceData);
-                    return;
-                }
-            }
-
-            const response = await apiClient.get('/api/auth/refresh');
+            if (!storedToken || isScopedDemo()) return;
+            const response = await renew(() => apiClient.post('/api/auth/refresh'));
+            if (storedToken !== localStorage.getItem('authToken')) return;
             const data = response?.data || response;
 
             const newToken = data.jwt;
             if (newToken) {
+                sessionTokenRef.current = newToken;
                 localStorage.setItem('authToken', newToken);
                 if (window.vscode) {
                     window.vscode.postMessage({ type: 'saveAuthToken', token: newToken });
@@ -882,10 +765,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                     username: userInfo.username || user?.username || 'unknown',
                     email: userInfo.email || user?.email,
                     roles: userInfo.roles || user?.roles || [],
-                    isAdmin: userInfo.isAdmin || user?.isAdmin || false,
-                    workspaceId: userInfo.workspaceId || user?.workspaceId,
-                    workspaceName: userInfo.workspaceName || user?.workspaceName,
-                    workspaceRole: userInfo.workspaceRole || user?.workspaceRole,
+                    isAdmin: userInfo.isAdmin ?? false,
+                    workspaceId: userInfo.workspaceId,
+                    workspaceName: userInfo.workspaceName,
+                    workspaceRole: userInfo.workspaceRole,
                     subscriptionPlan: userInfo.subscriptionPlan || user?.subscriptionPlan,
                     enterpriseDomainBypass: user?.enterpriseDomainBypass || getStoredEnterpriseDomainBypass()
                 });
@@ -899,7 +782,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 setNeedsWorkspaceSelection(requiresWorkspace);
             }
         } catch (error: any) {
-            console.error('[AuthContext] ❌ Failed to refresh permissions:', error);
+            if (error?.status === 401 || error?.status === 403) return logout(true);
             if (error?.status === 503 || error?.data?.maintenance === true || error?.maintenance === true) {
                 const msg = error?.data?.message || error?.data?.error || error?.message || 'System is under maintenance.';
                 setMaintenanceActive(true);

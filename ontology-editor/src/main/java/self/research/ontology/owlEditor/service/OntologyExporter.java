@@ -24,6 +24,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 
@@ -83,9 +84,15 @@ final class OntologyExporter {
             return exportOntologyWithOwlApi(projectId, format);
         }
 
+        return writeRdf(projectId, format, exportPath(projectId, format));
+    }
+
+    Path refreshOriginal(String projectId) throws IOException {
+        return writeRdf(projectId, "rdfxml", ProjectPaths.within(projectDirs.apply(projectId), "ontology.original.owl"));
+    }
+
+    private Path writeRdf(String projectId, String format, Path exportPath) throws IOException {
         RDFFormat rdfFormat = resolveLang(format);
-        String extension = extensionFor(format);
-        Path exportPath = projectDirs.apply(projectId).resolve("ontology.original." + extension);
         Files.createDirectories(exportPath.getParent());
         requireDisk(exportPath);
         String content = datasetService.exportDataset(projectId, rdfFormat);
@@ -111,13 +118,16 @@ final class OntologyExporter {
             return exportOntology(projectId, format);
         }
 
-        String extension = extensionFor(format);
-        Path exportPath = projectDirs.apply(projectId).resolve("ontology.original." + extension);
+        Path exportPath = exportPath(projectId, format);
         Files.createDirectories(exportPath.getParent());
         requireDisk(exportPath);
         AtomicFileWrite.write(exportPath, out -> datasetService.exportDatasetToStream(projectId, rdfFormat, out));
         log.info("Exported ontology (streamed) to: {} ({} bytes)", exportPath, Files.size(exportPath));
         return exportPath;
+    }
+
+    Path exportPath(String projectId, String format) {
+        return ProjectPaths.within(projectDirs.apply(projectId), "ontology.export." + extensionFor(format));
     }
 
     private static void requireDisk(Path exportPath) throws IOException {
@@ -129,7 +139,7 @@ final class OntologyExporter {
         if (format == null) {
             return org.eclipse.rdf4j.rio.RDFFormat.RDFXML;
         }
-        return switch (format.toLowerCase()) {
+        return switch (format.toLowerCase(Locale.ROOT)) {
             case "ttl", "turtle" -> org.eclipse.rdf4j.rio.RDFFormat.TURTLE;
             case "nt", "ntriples" -> org.eclipse.rdf4j.rio.RDFFormat.NTRIPLES;
             case "jsonld" -> org.eclipse.rdf4j.rio.RDFFormat.JSONLD;
@@ -142,16 +152,16 @@ final class OntologyExporter {
         if (format == null) {
             return "owl";
         }
-        return switch (format.toLowerCase()) {
+        return switch (format.toLowerCase(Locale.ROOT)) {
             case "ttl", "turtle" -> "ttl";
             case "nt", "ntriples" -> "nt";
             case "jsonld" -> "jsonld";
-            case "rdfxml", "xml" -> "owl";
             case "owlxml" -> "owlxml";
             case "manchester", "manchestersyntax" -> "omn";
             case "functional", "functionalsyntax" -> "ofn";
             case "obo" -> "obo";
-            default -> format.toLowerCase();
+            case "owl", "rdfxml", "xml" -> "owl";
+            default -> throw new IllegalArgumentException("Unsupported export format");
         };
     }
 
@@ -159,7 +169,7 @@ final class OntologyExporter {
         if (format == null) {
             return false;
         }
-        String normalized = format.toLowerCase();
+        String normalized = format.toLowerCase(Locale.ROOT);
         return normalized.equals("owlxml")
                 || normalized.equals("manchester")
                 || normalized.equals("manchestersyntax")
@@ -169,8 +179,7 @@ final class OntologyExporter {
     }
 
     private Path exportOntologyWithOwlApi(String projectId, String format) throws IOException {
-        String extension = extensionFor(format);
-        Path exportPath = projectDirs.apply(projectId).resolve("ontology.original." + extension);
+        Path exportPath = exportPath(projectId, format);
         Files.createDirectories(exportPath.getParent());
         requireDisk(exportPath);
 
@@ -244,7 +253,7 @@ final class OntologyExporter {
         if (format == null) {
             return new RDFXMLDocumentFormat();
         }
-        return switch (format.toLowerCase()) {
+        return switch (format.toLowerCase(Locale.ROOT)) {
             case "turtle", "ttl" -> new TurtleDocumentFormat();
             case "owlxml" -> new OWLXMLDocumentFormat();
             case "manchester", "manchestersyntax" -> new ManchesterSyntaxDocumentFormat();

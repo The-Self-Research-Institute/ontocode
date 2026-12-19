@@ -14,6 +14,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
@@ -151,6 +152,65 @@ class ReasoningQueueManagerTest {
         assertEquals(ReasoningJob.Status.FAILED, manager.getJob(job.getJobId()).getStatus());
         assertEquals(ReasoningQueueManager.CANCELLED_MESSAGE, manager.getJob(job.getJobId()).getError());
         assertEquals(0, manager.activeJobCount());
+    }
+
+    private static ReasoningJob profile(ReasoningQueueManager manager, String owner) {
+        return manager.enqueue(ReasoningJob.JobType.PROFILE_CHECK, "P1", null, null, "HERMIT", owner);
+    }
+
+    @Test
+    void anIdenticalProfileCheckIsNeverAttachedToOneThatIsAlreadyRunning() {
+        ReasoningQueueManager manager = QueueTestSupport.queueManager();
+        ReasoningJob first = profile(manager, null);
+        manager.dequeue();
+
+        ReasoningJob second = profile(manager, null);
+
+        assertNotSame(first, second);
+        assertEquals(1, first.getRequesterCount());
+        assertEquals(1, manager.activeJobCount());
+        assertEquals(1, manager.queuedJobCount());
+    }
+
+    @Test
+    void profileChecksFromDifferentRequestersAreNotMerged() {
+        ReasoningQueueManager manager = QueueTestSupport.queueManager();
+        ReasoningJob alice = manager.enqueue(ReasoningJob.JobType.PROFILE_CHECK, "P1", null, null, "HERMIT", null,
+                null, null, null, null, null, null, null, Map.of("requesterId", "alice"));
+        ReasoningJob bob = manager.enqueue(ReasoningJob.JobType.PROFILE_CHECK, "P1", null, null, "HERMIT", null,
+                null, null, null, null, null, null, null, Map.of("requesterId", "bob"));
+
+        assertNotSame(alice, bob);
+        assertEquals(ReasoningQueueManager.CancelOutcome.CANCELLED_QUEUED, manager.cancel(alice.getJobId()).outcome());
+        assertEquals(ReasoningJob.Status.QUEUED, manager.getJob(bob.getJobId()).getStatus());
+    }
+
+    @Test
+    void aRunningSavedProfileCheckIsNotSharedWithSomeonesDraftCheck() {
+        ReasoningQueueManager manager = QueueTestSupport.queueManager();
+        ReasoningJob saved = profile(manager, null);
+        manager.dequeue();
+
+        assertNotSame(saved, profile(manager, "owner-1"));
+    }
+
+    @Test
+    void otherKindsOfRunningJobsAreStillNotSharedOnceTheyHaveStarted() {
+        ReasoningQueueManager manager = QueueTestSupport.queueManager();
+        ReasoningJob classify = QueueTestSupport.enqueue(manager, "P1");
+        manager.dequeue();
+
+        assertNotSame(classify, QueueTestSupport.enqueue(manager, "P1"));
+    }
+
+    @Test
+    void aFinishedProfileCheckIsNeverReusedForANewRequest() {
+        ReasoningQueueManager manager = QueueTestSupport.queueManager();
+        ReasoningJob first = profile(manager, null);
+        manager.dequeue();
+        manager.markCompleted(first, Map.of("success", true), 5);
+
+        assertNotSame(first, profile(manager, null));
     }
 
     @Test

@@ -16,6 +16,7 @@ export function createHealthMachine(
   let gen = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let looking = false;
+  let nextReadAt = 0;
   let polling: { g: number; page: HealthReportPage; count: number } | null = null;
 
   const set = (next: HealthView) => {
@@ -39,6 +40,7 @@ export function createHealthMachine(
       clearTimeout(timer);
     }
     timer = null;
+    nextReadAt = 0;
     polling = null;
     reads.stop();
   };
@@ -90,6 +92,8 @@ export function createHealthMachine(
       if (!live(g)) {
         return;
       }
+      polling = null;
+      nextReadAt = now() + 500;
       try {
         const next = await readHealthReport(projectId as string, page.reportId, { scope });
         if (!live(g) || view.kind !== "report" || view.report.reportId !== page.reportId || view.stale) {
@@ -127,9 +131,9 @@ export function createHealthMachine(
     }
   };
 
-  const refresh = (reportId: string) => {
+  const refresh = (reportId: string, urgent = false) => {
     if (polling && polling.page.reportId === reportId && live(polling.g)) {
-      poll(polling.g, polling.page, polling.count, 0);
+      poll(polling.g, polling.page, polling.count, urgent ? 0 : Math.max(0, nextReadAt - now()) / 1000);
     }
   };
 
@@ -182,7 +186,7 @@ export function createHealthMachine(
     stop() {
       if (view.kind === "report" && isRunning(view.report) && projectId) {
         const reportId = view.report.reportId;
-        stopHealthReport(projectId, reportId, scope).then(() => refresh(reportId)).catch(() => undefined);
+        stopHealthReport(projectId, reportId, scope).then(() => refresh(reportId, true)).catch(() => undefined);
       }
     },
     refresh,

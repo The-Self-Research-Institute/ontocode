@@ -33,6 +33,12 @@ public record RequestActor(String userId, String username) {
         if (desktopIdentity) {
             return JwtIdentityExtractor.DESKTOP_USER;
         }
+        if (request != null) {
+            java.util.Optional<String> verified = JwtIdentityExtractor.extractUserId(request);
+            if (verified.isPresent()) {
+                return verified.get();
+            }
+        }
         if (!blank(given) || request == null) {
             return given;
         }

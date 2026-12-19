@@ -4,7 +4,7 @@ import { demoBuiltinIds, loadDemoBuiltin } from "./demoBuiltinPlugins";
 import React from 'react';
 import apiClient from './apiClient';
 import { getApiBaseUrl } from '../config/deploymentConfig';
-import { isDesktop } from '../utils/desktop';
+import { isDesktop, isRealVSCode } from '../utils/desktop';
 
 const BUILTIN_PLUGIN_IDS = [
   'swrl-editor-plugin',
@@ -330,6 +330,18 @@ class PluginLoaderService {
     }
 
     try {
+      if (!isDesktop() && !isRealVSCode()) {
+        if (pluginId === 'fuzzy-ontology-plugin') {
+          plugin.component = (await import('../../../plugins/fuzzy-ontology-plugin/src/FuzzyEditorEnhanced')).default;
+        } else if (pluginId === 'swrl-editor-plugin' || pluginId === 'graph-view-plugin') {
+          const { loadDemoBuiltin } = await import('./scopedDemoBuiltinPlugins');
+          plugin.component = await loadDemoBuiltin(pluginId, getPluginApiBaseUrl(), localStorage, sessionStorage);
+        }
+        if (plugin.component) {
+          plugin.loaded = true;
+          return plugin.component;
+        }
+      }
       const baseUrl = `${getPluginApiBaseUrl()}/api/plugins/${pluginId}/download`;
       // Desktop: plugins are not in the local DB — probe once and skip immediately on 404.
       // Cloud:   retry up to 2 times (backend might be cold-starting).

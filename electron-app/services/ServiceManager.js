@@ -153,6 +153,7 @@ async function resolveAllPorts() {
 }
 
 const DESKTOP_LAUNCH_KEY = crypto.randomBytes(32).toString('hex');
+const DESKTOP_INTERNAL_TOKEN = crypto.randomBytes(32).toString('hex');
 
 let desktopSecrets = null;
 
@@ -1097,6 +1098,7 @@ async function startDesktop() {
         JAVA_OPTS: '',
         _JAVA_OPTIONS: '',
         ONTOCODE_DESKTOP_LAUNCH_KEY: DESKTOP_LAUNCH_KEY,
+        ONTOCODE_INTERNAL_TOKEN: DESKTOP_INTERNAL_TOKEN,
         JWT_SECRET: requireDesktopSecrets().jwtSecret,
         APP_ADMIN_PASSWORD: requireDesktopSecrets().adminPassword,
         ...databaseEnv(),
@@ -1168,6 +1170,8 @@ async function startSwrl() {
         JAVA_OPTS: '',
         _JAVA_OPTIONS: '',
         JWT_SECRET: requireDesktopSecrets().jwtSecret,
+        ONTOCODE_INTERNAL_TOKEN: DESKTOP_INTERNAL_TOKEN,
+        ONTOCODE_DESKTOP_LAUNCH_KEY: DESKTOP_LAUNCH_KEY,
         ...databaseEnv(),
     };
 

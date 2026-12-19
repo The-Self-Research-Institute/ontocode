@@ -132,6 +132,49 @@ class IssueReportControllerTest {
     }
 
     @Test
+    void reportIssueAcceptsNormalAndTrimmedContactEmails() {
+        when(issueReportService.submitIssueReport(any(), any())).thenReturn(
+                IssueReportService.IssueReportResult.builder().success(true).message("ok").build());
+
+        for (String email : List.of("first.last+tag@mail.example.co.uk", "  person@example.com  ")) {
+            ResponseEntity<Map<String, Object>> response = controller.reportIssue(
+                    new MockHttpServletRequest(), "title", "description", null, email, null, null,
+                    null, null, null, null, null, null, "Bug", null, null);
+            assertEquals(HttpStatus.OK, response.getStatusCode(), email);
+        }
+    }
+
+    @Test
+    void reportIssueRefusesOverlongAndCraftedEmailsQuickly() {
+        String tooLong = "a".repeat(250) + "@b.co";
+        String crafted = "a@" + ".".repeat(200_000) + "@";
+
+        long started = System.nanoTime();
+        for (String email : List.of(tooLong, crafted, "a@b")) {
+            ResponseEntity<Map<String, Object>> response = controller.reportIssue(
+                    new MockHttpServletRequest(), "title", "description", null, email, null, null,
+                    null, null, null, null, null, null, "Bug", null, null);
+            assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        }
+
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 500);
+        verify(issueReportService, never()).submitIssueReport(any(), any());
+    }
+
+    @Test
+    void reportIssueCutsAnOverlongTitle() {
+        when(issueReportService.submitIssueReport(any(), any())).thenReturn(
+                IssueReportService.IssueReportResult.builder().success(true).message("ok").build());
+
+        controller.reportIssue(new MockHttpServletRequest(), "t".repeat(5_000), "description", null,
+                "person@example.com", null, null, null, null, null, null, null, null, "Bug", null, null);
+
+        org.mockito.ArgumentCaptor<IssueReport> captor = org.mockito.ArgumentCaptor.forClass(IssueReport.class);
+        verify(issueReportService).submitIssueReport(captor.capture(), any());
+        assertEquals(300, captor.getValue().getTitle().length());
+    }
+
+    @Test
     void getUserIssueReportsReturnsRepositoryResults() {
         when(issueReportService.getUserIssueReports("a@b.com"))
                 .thenReturn(List.of(IssueReport.builder().id("issue-1").build()));

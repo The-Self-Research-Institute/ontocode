@@ -58,3 +58,18 @@ export function importStageLabel(stage?: string, fallbackMessage?: string): stri
   if (stage && IMPORT_STAGE_LABELS[stage]) return IMPORT_STAGE_LABELS[stage];
   return "Processing…";
 }
+
+export function describeRequestError(err: any): string {
+  const status = err?.response?.status ?? err?.status;
+  const text = typeof err?.message === "string" ? err.message.trim() : "";
+  if (text && status) return `${text} (HTTP ${status})`;
+  if (text) return text;
+  if (status) return `HTTP ${status}`;
+  return "the server gave no details";
+}
+
+export function importLookupFailure(triggerError: string, lookupError: any): string {
+  return triggerError
+    ? `Could not start the import: ${triggerError}`
+    : `No import record on the server: ${describeRequestError(lookupError)}`;
+}

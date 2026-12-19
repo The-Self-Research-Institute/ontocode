@@ -320,7 +320,7 @@ if (CHECK) {
     process.exit(offenders.length === 0 ? 0 : 1);
 }
 
-const esc = s => String(s).replace(/\|/g, '\\|');
+const esc = s => String(s).replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
 const md = [];
 md.push('# PostgreSQL migration ledger');
 md.push('');

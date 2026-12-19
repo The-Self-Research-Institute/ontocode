@@ -1,9 +1,7 @@
 package self.research.ontology.auth.config;
 
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
+import self.research.ontology.common.SessionJwt.Claims;
+import self.research.ontology.common.SessionJwt;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -18,7 +16,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.security.Key;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -26,6 +23,9 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 @Slf4j
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
+    @org.springframework.beans.factory.annotation.Autowired
+    private self.research.ontology.common.db.LoginSessions sessions;
+
 
     @Value("${jwt.secret}")
     private String jwtSecret;
@@ -59,29 +59,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String authHeader = request.getHeader("Authorization");
 
-        log.info("[JWT Filter] Processing: {} {} | Auth header present: {}",
-                request.getMethod(), request.getRequestURI(), authHeader != null);
-
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             String token = authHeader.substring(7);
-            log.debug("[JWT Filter] Token (first 20 chars): {}...", token.substring(0, Math.min(20, token.length())));
 
             try {
-                byte[] keyBytes = Decoders.BASE64.decode(jwtSecret);
-                Key key = Keys.hmacShaKeyFor(keyBytes);
-
-                Claims claims = Jwts.parser()
-                    .setSigningKey(key)
-                    .build()
-                    .parseClaimsJws(token)
-                    .getPayload();
+                Claims claims = SessionJwt.verify(token, SessionJwt.key(jwtSecret));
+                if (sessions != null) {
+                    claims.resolve(sessions::access);
+                }
 
                 Object emailObj = claims.get("email");
-                log.info("[JWT Filter] email claim raw: {} (type: {})", emailObj, emailObj != null ? emailObj.getClass().getSimpleName() : "null");
                 String emailClaim = emailObj instanceof String ? (String) emailObj : null;
                 String username = (emailClaim != null && !emailClaim.isBlank()) ? emailClaim : claims.getSubject();
-
-                log.info("[JWT Filter] ✓ Extracted username: {}", username);
 
                 if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                     List<SimpleGrantedAuthority> authorities = new ArrayList<>();
@@ -102,17 +91,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
 
                     SecurityContextHolder.getContext().setAuthentication(authentication);
-                    log.info("[JWT Filter] ✓ Authentication set for user: {}", username);
-                } else if (SecurityContextHolder.getContext().getAuthentication() != null) {
-                    log.debug("[JWT Filter] Authentication already exists in context");
                 }
             } catch (Exception e) {
-                log.error("[JWT Filter] ✗ JWT validation failed: {} - {}", e.getClass().getSimpleName(), e.getMessage());
-                log.debug("[JWT Filter] Full stack trace:", e);
+                log.debug("Bearer authentication rejected");
             }
-        } else {
-            log.warn("[JWT Filter] ✗ No valid Authorization header found for {} {}",
-                    request.getMethod(), request.getRequestURI());
         }
 
         filterChain.doFilter(request, response);

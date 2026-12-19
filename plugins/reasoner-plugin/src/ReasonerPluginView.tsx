@@ -36,9 +36,12 @@ import {
   Trash2,
   ChevronRight,
   ChevronDown,
-  Zap
+  Zap,
+  ShieldCheck
 } from 'lucide-react';
 import { JobCancelledError, isJobCancelled, pollJobUntilDone } from './reasoningJobPolling';
+import { ProfilesPage } from './ProfilesPage';
+import { useProfileCheck } from './useProfileCheck';
 
 interface JobSession {
   controller: AbortController;
@@ -358,6 +361,8 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
   const [expandedObjectProperties, setExpandedObjectProperties] = useState<Set<string>>(new Set());
   const [expandedDataProperties, setExpandedDataProperties] = useState<Set<string>>(new Set());
   const [activeTab, setActiveTab] = useState<'classes' | 'objectProperties' | 'dataProperties' | 'inferredAxioms'>('classes');
+  const [profilesOpen, setProfilesOpen] = useState(false);
+  const profileCheck = useProfileCheck(normalizedApiBaseUrl, projectId, draftUserId, authFetch);
   const [inferredAxioms, setInferredAxioms] = useState<Array<{
     axiomType: string; readable: string; axiom: string;
     entailment?: { entailmentType: string; subjectIri: string; targetIri?: string; propertyIri?: string; literalValue?: string };
@@ -1366,7 +1371,7 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
 
   return (
     <div className={`flex flex-col h-full ${isDark ? 'bg-gray-900 text-gray-100' : 'bg-white text-gray-900'}`}>
-      <div className={`flex items-center gap-2 px-3 py-2 border-b flex-shrink-0 ${
+      <div className={`flex flex-wrap items-center gap-2 px-3 py-2 border-b flex-shrink-0 ${
         isDark ? 'border-gray-700 bg-gray-800' : 'border-gray-300 bg-gray-50'
       }`}>
         <button
@@ -1470,6 +1475,19 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
           <span>Synchronize reasoner</span>
         </label>
 
+        <button
+          type="button"
+          aria-pressed={profilesOpen}
+          onClick={() => setProfilesOpen(!profilesOpen)}
+          title="Check which OWL 2 profiles (DL, EL, QL, RL) this ontology fits. Works without a reasoner."
+          className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded border ${
+            profilesOpen ? 'border-purple-500 text-purple-500' : isDark ? 'border-gray-700 hover:bg-gray-700' : 'border-gray-300 hover:bg-gray-100'
+          }`}
+        >
+          <ShieldCheck size={14} />
+          OWL 2 profiles
+        </button>
+
         <div className="ml-auto flex items-center gap-2 px-3 py-1.5 text-xs">
           <span className={`w-2 h-2 rounded-full ${isRunning ? 'bg-green-500 animate-pulse' : 'bg-gray-400'}`} />
           <span className={isDark ? 'text-gray-400' : 'text-gray-600'}>
@@ -1571,7 +1589,9 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
       )}
 
       <div className="flex-1 flex overflow-hidden">
-        {!reasonerResults && !isLoading ? (
+        {profilesOpen ? (
+          <ProfilesPage check={profileCheck} isDark={isDark} />
+        ) : !reasonerResults && !isLoading ? (
           <div className={`flex-1 flex flex-col items-center justify-center gap-4 text-center p-8 ${
             isDark ? 'bg-gray-900' : 'bg-gray-50'
           }`}>

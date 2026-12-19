@@ -1,6 +1,7 @@
 package self.research.ontology.owlEditor.service;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
@@ -63,5 +64,32 @@ class CodeViewSaveValidatorTest {
 
         assertTrue(rejection.isPresent());
         assertEquals(422, rejection.get().status());
+    }
+
+    private static String lineInfo(String content) {
+        return ReflectionTestUtils.invokeMethod(CodeViewSaveValidator.class, "badElementLineInfo", content);
+    }
+
+    @Test
+    void aBadElementStillGetsItsLineNumber() {
+        String content = "<rdf:RDF>\n\n\n<ex:p rdf:resource=\"http://x\">text</ex:p>\n</rdf:RDF>";
+
+        assertEquals(" at line 4:", lineInfo(content));
+    }
+
+    @Test
+    void contentWithoutABadElementGivesNoLineInfo() {
+        assertEquals("", lineInfo("<rdf:RDF>\n<ex:p rdf:resource=\"http://x\"/>\n</rdf:RDF>"));
+    }
+
+    @Test
+    void aHostileCommentCannotHoldTheHintForLong() {
+        String content = "<rdf:RDF><!-- " + "<a ".repeat(200_000) + " --></rdf:RDF>";
+
+        long started = System.nanoTime();
+        String info = lineInfo(content);
+
+        assertEquals("", info);
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 1000);
     }
 }

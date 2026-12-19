@@ -34,7 +34,7 @@ public class ProjectShareService {
     @Value("${auth.service.url:http://localhost:8086}")
     private String authServiceUrl;
 
-    @Value("${ontocode.internal.token:ontocode-internal}")
+    @Value("${ontocode.internal.token:}")
     private String internalToken;
 
     private static final String SHARE_QUEUE = "/queue/shares";

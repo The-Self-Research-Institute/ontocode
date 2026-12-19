@@ -51,15 +51,7 @@ public class StorageManager {
     }
 
     public Path resolveProjectFile(String projectId, String filename) {
-        Path dir = projectDir(projectId);
-        if (filename == null || filename.isBlank() || filename.indexOf('\0') >= 0) {
-            throw new IllegalArgumentException("Invalid file name");
-        }
-        Path file = dir.resolve(filename).normalize();
-        if (!file.startsWith(dir) || file.equals(dir)) {
-            throw new IllegalArgumentException("Invalid file name");
-        }
-        return file;
+        return ProjectPaths.within(projectDir(projectId), filename);
     }
 
     /** Scratch directory for in-progress chunked uploads, keyed by client-generated upload session id. */
@@ -150,6 +142,29 @@ public class StorageManager {
 
     public Path exportOntologyForJob(String projectId, String format) throws IOException  {
         return exporter.exportOntologyForJob(projectId, format);
+    }
+
+    public Path refreshOriginal(String projectId) throws IOException {
+        return exporter.refreshOriginal(projectId);
+    }
+
+    public Path exportDownload(String projectId, String format) throws IOException {
+        Path cached = codeViewFiles.getCodeViewCachePath(projectId, format);
+        if (!Files.isRegularFile(cached)) {
+            return exportOntologyForJob(projectId, format);
+        }
+        Path target = exporter.exportPath(projectId, format);
+        AtomicFiles.copy(cached, target);
+        return target;
+    }
+
+    public static boolean supportsExportFormat(String format) {
+        try {
+            OntologyExporter.extensionFor(format);
+            return true;
+        } catch (IllegalArgumentException unsupported) {
+            return false;
+        }
     }
 
     public String extensionFor(String format) {

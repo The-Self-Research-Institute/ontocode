@@ -1,3 +1,4 @@
+import { profileFor } from '../utils/clientSession';
 import { localStorage, sessionStorage } from "../utils/appStorage";
 import { appPath, isScopedDemo } from "../config/demoPrefix";
 import { formatSkippedImports, formatUpdatedImports, type SkippedImport, type UpdatedImport } from "../utils/importWarnings";
@@ -92,7 +93,8 @@ import { cancelOntologyExport } from "../services/exportService";
 import { warnAboutRulesInExport } from "../services/exportRulesWarning";
 import { adviceAfterSlowFailure, adviceBeforeRun } from "../utils/slowReasonerAdvice";
 import { pickFileToOpen, starterOntology } from "../utils/editorEntryFile";
-import { recordCitationOnServer } from "../utils/citationServer";
+import { citationOnLine, recordCitationOnServer, removeCitationOnServer } from "../utils/citationServer";
+import { citationBlock, citationJsonLd, type CitationFormat, type CitationMeta } from "../utils/citationBlocks";
 import { metadataStillSettling, retryUntilSettled } from "../utils/metadataSettling";
 import {
   cancelReasonerSnapshots,
@@ -129,6 +131,7 @@ import { readerUserId, resolveMutationActor } from "../utils/mutationActor";
 import { affectedLists, announceMutationApplied, subscribeCommittedChange, type EntityList } from "../utils/committedChange";
 import { isDraftScopeActive, withDraftScope, withDraftAndUser, draftBodyFields, draftControlsVisible } from "../utils/draftScope";
 import { isBuiltInPrefix } from "../utils/builtInPrefixes";
+import { withCitationPrefixes } from "../utils/citationPrefixes";
 import { invertedPropertyEdit, namedDatatypeIri } from "../utils/propertyDescriptionEdits";
 import {
   searchEntities,
@@ -154,9 +157,7 @@ import { toFriendlyErrorMessage } from "./codeAssistantPanelHelpers";
 import { normalizeRole, parseWorkspaceRole, isWorkspaceViewerRole } from "../utils/roles";
 import {
   validateJsonLdSyntax,
-  buildZoteroCitationNode,
   insertCitationNodeIntoJsonLd,
-  removeCitationNodeFromJsonLd,
   findGraphInsertionIndex,
   DEFAULT_JSONLD_CONTEXT,
 } from "../utils/jsonLdCitation";
@@ -3873,7 +3874,7 @@ const Dashboard: React.FC<DashboardProps> = ({
 
           if (status === "ERROR") {
             console.error("[Dashboard] Project processing failed");
-            const errorMessage = statusRes?.data?.errorMessage || statusRes?.data?.error || "Import failed";
+            const errorMessage = statusRes?.data?.errorMessage || statusRes?.data?.error || sanitizeImportMessage(statusRes?.data?.statusMessage) || "Import failed";
             return { ready: false, error: errorMessage, status };
           }
 
@@ -5825,7 +5826,7 @@ const Dashboard: React.FC<DashboardProps> = ({
     try {
       const parts = token.split(".");
       if (parts.length !== 3) return null;
-      const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
+      const payload = profileFor(token) ?? JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
       return payload.email || null;
     } catch (error) {
       console.warn("[Dashboard] Failed to decode token for email:", error);
@@ -6517,7 +6518,7 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
     const handleMessage = (event: MessageEvent) => {
       if (!isTrustedMessage(event)) return;
       const message = event.data;
-      console.log(message, "message");
+      console.log("[Dashboard] message type:", message.type);
       if (message.type === "uploadProgress") {
         const targetProject = message.projectId;
         const isRelevant =
@@ -6560,7 +6561,7 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
         return;
       }
 
-      console.log("[Dashboard] Received message:", message.type, message);
+      console.log("[Dashboard] Received message:", message.type);
       switch (message.type) {
         case "duplicateFilePrompt": {
           const defaultCopyName = message.defaultCopyName || buildDefaultCopyName(message.fileName, 1);
@@ -6703,7 +6704,7 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
             pendingImportProjectIdRef.current &&
             message.projectId === pendingImportProjectIdRef.current
           ) {
-            console.log("[Dashboard] FileReady for project file import:", message);
+            console.log("[Dashboard] FileReady for project file import:", message.projectId);
             setHasUserSelectedFile(true);
             hasUserSelectedFileRef.current = true;
             setProjectId(message.projectId);
@@ -6753,7 +6754,7 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
           const projId = message.projectId || "";
           setActiveFileId(null);
           setSelectedItem(null);
-          console.log(message, "message=====>", projId);
+          console.log("[Dashboard] message type:", message.type, "projId:", projId);
           setLoadingProjectName(message.uploadedFileName);
           userLoadingChoice.current = null;
 
@@ -6812,7 +6813,7 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
           break;
         case "importStatusUpdate":
           console.log(
-            `[Dashboard] 📨 Import status update for "${message.status.projectId}": ${message.status.type}`,
+            "[Dashboard] 📨 Import status update:", message.status.projectId, message.status.type,
             message.status,
           );
           console.log(
@@ -6886,7 +6887,7 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
                 } else {
                   console.log("[Dashboard] ProjectId is essentially the same (ignoring timestamp), skipping update");
                 }
-                console.log(message, "message--->");
+                console.log("[Dashboard] message type:", message.type);
                 setLoadingProjectName(message.status.filename || message.status.projectId);
                 if (!initialProjectId) {
                   setActiveFileId(message.status.projectId);
@@ -12695,30 +12696,7 @@ const updateItemInState = useCallback(
         console.log("[Dashboard] Referenced entity extracted:", referencedEntity || "(none detected)");
         console.log("[Dashboard] =============================================");
 
-        const escapeTurtle = (str: string): string => {
-          if (!str) return "";
-          return str
-            .replace(/\\/g, "\\\\")
-            .replace(/"/g, '\\"')
-            .replace(/\n/g, "\\n")
-            .replace(/\r/g, "\\r")
-            .replace(/\t/g, "\\t");
-        };
-
-        const escapeXml = (str: string): string => {
-          if (!str) return "";
-          return str
-            .replace(/&/g, "&amp;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;")
-            .replace(/"/g, "&quot;")
-            .replace(/'/g, "&apos;");
-        };
-
         const title = citationData.title || "Untitled";
-        const authors =
-          citationData.creators?.map((c: any) => `${c.firstName || ""} ${c.lastName || ""}`.trim()).join(", ") ||
-          "Unknown";
         const year = citationData.date ? citationData.date.match(/\d{4}/)?.[0] || "" : "";
         const doi = citationData.DOI || citationData.doi || "";
         const url = citationData.url || "";
@@ -12734,280 +12712,14 @@ const updateItemInState = useCallback(
         const issn = citationData.ISSN || "";
         const language = citationData.language || "";
         const rights = citationData.rights || "";
+        const citationMeta: CitationMeta = {
+          key: citationKey,
+          title,
+          authors: (citationData.creators ?? []).map((c: any) => `${c.firstName || ""} ${c.lastName || ""}`.trim()).filter(Boolean),
+          year, doi, url, abstractNote, publicationTitle, volume, issue, pages, publisher, itemType, tags, isbn, issn, language, rights,
+        };
 
-        const citationLines: string[] = [];
-
-        if (codeViewFormat === "turtle" || codeViewFormat === "ntriples") {
-          citationLines.push("");
-          citationLines.push("###  Citation: " + escapeTurtle(title));
-          citationLines.push(
-            `<urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}> rdf:type owl:NamedIndividual ,`,
-          );
-          citationLines.push("         prov:Entity ;");
-          citationLines.push(`    dc:title "${escapeTurtle(title)}" ;`);
-          citationLines.push(`    dc:creator "${escapeTurtle(authors)}" ;`);
-
-          if (year) {
-            citationLines.push(`    dc:date "${year}"^^xsd:gYear ;`);
-          }
-
-          if (publicationTitle) {
-            citationLines.push(`    dc:source "${escapeTurtle(publicationTitle)}" ;`);
-          }
-
-          if (publisher) {
-            citationLines.push(`    dc:publisher "${escapeTurtle(publisher)}" ;`);
-          }
-
-          if (doi) {
-            citationLines.push(`    dc:identifier "doi:${escapeTurtle(doi)}" ;`);
-            citationLines.push(`    bibo:doi "${escapeTurtle(doi)}" ;`);
-          }
-
-          if (isbn) {
-            citationLines.push(`    bibo:isbn "${escapeTurtle(isbn)}" ;`);
-          }
-
-          if (issn) {
-            citationLines.push(`    bibo:issn "${escapeTurtle(issn)}" ;`);
-          }
-
-          if (url) {
-            citationLines.push(`    foaf:homepage <${url}> ;`);
-          }
-
-          if (volume) {
-            citationLines.push(`    bibo:volume "${escapeTurtle(volume)}" ;`);
-          }
-
-          if (issue) {
-            citationLines.push(`    bibo:issue "${escapeTurtle(issue)}" ;`);
-          }
-
-          if (pages) {
-            citationLines.push(`    bibo:pages "${escapeTurtle(pages)}" ;`);
-          }
-
-          if (language) {
-            citationLines.push(`    dc:language "${escapeTurtle(language)}" ;`);
-          }
-
-          if (rights) {
-            citationLines.push(`    dc:rights "${escapeTurtle(rights)}" ;`);
-          }
-
-          if (itemType) {
-            citationLines.push(`    dc:type "${escapeTurtle(itemType)}" ;`);
-          }
-
-          if (tags.length > 0) {
-            tags.forEach((tag: string) => {
-              citationLines.push(`    dc:subject "${escapeTurtle(tag)}" ;`);
-            });
-          }
-
-          if (abstractNote) {
-            citationLines.push(`    dc:description "${escapeTurtle(abstractNote)}" ;`);
-          }
-
-          citationLines[citationLines.length - 1] = citationLines[citationLines.length - 1].replace(/ ;$/, " .");
-          citationLines.push("");
-        } else if (codeViewFormat === "manchester") {
-          const escManchester = (s: string) => s.replace(/"/g, '\\"').replace(/\n/g, " ");
-          citationLines.push("");
-          citationLines.push(`# Citation: ${title}`);
-          citationLines.push(`Individual: <urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}>`);
-          citationLines.push(`    Types: prov:Entity`);
-          citationLines.push(`    Annotations:`);
-          citationLines.push(`        dc:title "${escManchester(title)}",`);
-          citationLines.push(
-            `        dc:creator "${escManchester(authors)}"${year || publicationTitle || doi || abstractNote ? "," : ""}`,
-          );
-          if (year)
-            citationLines.push(
-              `        dc:date "${year}"^^xsd:gYear${publicationTitle || doi || abstractNote ? "," : ""}`,
-            );
-          if (publicationTitle)
-            citationLines.push(
-              `        dc:source "${escManchester(publicationTitle)}"${doi || abstractNote ? "," : ""}`,
-            );
-          if (publisher)
-            citationLines.push(`        dc:publisher "${escManchester(publisher)}"${doi || abstractNote ? "," : ""}`);
-          if (doi) citationLines.push(`        bibo:doi "${escManchester(doi)}"${abstractNote ? "," : ""}`);
-          if (url) citationLines.push(`        foaf:homepage <${url}>${abstractNote ? "," : ""}`);
-          if (abstractNote) citationLines.push(`        dc:description "${escManchester(abstractNote)}"`);
-          citationLines.push("");
-        } else if (codeViewFormat === "functional") {
-          const escFunc = (s: string) => s.replace(/"/g, '\\"').replace(/\n/g, " ");
-          const citUri = `<urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}>`;
-          citationLines.push("");
-          citationLines.push(`# Citation: ${title}`);
-          citationLines.push(`Declaration(NamedIndividual(${citUri}))`);
-          citationLines.push(`ClassAssertion(<http://www.w3.org/ns/prov#Entity> ${citUri})`);
-          citationLines.push(
-            `AnnotationAssertion(<http://purl.org/dc/elements/1.1/title> ${citUri} "${escFunc(title)}")`,
-          );
-          citationLines.push(
-            `AnnotationAssertion(<http://purl.org/dc/elements/1.1/creator> ${citUri} "${escFunc(authors)}")`,
-          );
-          if (year)
-            citationLines.push(
-              `AnnotationAssertion(<http://purl.org/dc/elements/1.1/date> ${citUri} "${year}"^^xsd:gYear)`,
-            );
-          if (publicationTitle)
-            citationLines.push(
-              `AnnotationAssertion(<http://purl.org/dc/elements/1.1/source> ${citUri} "${escFunc(publicationTitle)}")`,
-            );
-          if (publisher)
-            citationLines.push(
-              `AnnotationAssertion(<http://purl.org/dc/elements/1.1/publisher> ${citUri} "${escFunc(publisher)}")`,
-            );
-          if (doi)
-            citationLines.push(`AnnotationAssertion(<http://purl.org/ontology/bibo/doi> ${citUri} "${escFunc(doi)}")`);
-          if (url) citationLines.push(`AnnotationAssertion(<http://xmlns.com/foaf/0.1/homepage> ${citUri} <${url}>)`);
-          if (abstractNote)
-            citationLines.push(
-              `AnnotationAssertion(<http://purl.org/dc/elements/1.1/description> ${citUri} "${escFunc(abstractNote)}")`,
-            );
-          citationLines.push("");
-        } else if (codeViewFormat === "owlxml") {
-          citationLines.push("");
-          citationLines.push(`    <!-- Citation: ${escapeXml(title)} -->`);
-          citationLines.push(`    <Declaration>`);
-          citationLines.push(
-            `        <NamedIndividual IRI="urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}"/>`,
-          );
-          citationLines.push(`    </Declaration>`);
-          citationLines.push(`    <ClassAssertion>`);
-          citationLines.push(`        <Class IRI="http://www.w3.org/ns/prov#Entity"/>`);
-          citationLines.push(
-            `        <NamedIndividual IRI="urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}"/>`,
-          );
-          citationLines.push(`    </ClassAssertion>`);
-          citationLines.push(`    <AnnotationAssertion>`);
-          citationLines.push(`        <AnnotationProperty IRI="http://purl.org/dc/elements/1.1/title"/>`);
-          citationLines.push(`        <IRI>urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}</IRI>`);
-          citationLines.push(`        <Literal>${escapeXml(title)}</Literal>`);
-          citationLines.push(`    </AnnotationAssertion>`);
-          citationLines.push(`    <AnnotationAssertion>`);
-          citationLines.push(`        <AnnotationProperty IRI="http://purl.org/dc/elements/1.1/creator"/>`);
-          citationLines.push(`        <IRI>urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}</IRI>`);
-          citationLines.push(`        <Literal>${escapeXml(authors)}</Literal>`);
-          citationLines.push(`    </AnnotationAssertion>`);
-          if (year) {
-            citationLines.push(`    <AnnotationAssertion>`);
-            citationLines.push(`        <AnnotationProperty IRI="http://purl.org/dc/elements/1.1/date"/>`);
-            citationLines.push(`        <IRI>urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}</IRI>`);
-            citationLines.push(
-              `        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#gYear">${year}</Literal>`,
-            );
-            citationLines.push(`    </AnnotationAssertion>`);
-          }
-          if (doi) {
-            citationLines.push(`    <AnnotationAssertion>`);
-            citationLines.push(`        <AnnotationProperty IRI="http://purl.org/ontology/bibo/doi"/>`);
-            citationLines.push(`        <IRI>urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}</IRI>`);
-            citationLines.push(`        <Literal>${escapeXml(doi)}</Literal>`);
-            citationLines.push(`    </AnnotationAssertion>`);
-          }
-          if (abstractNote) {
-            citationLines.push(`    <AnnotationAssertion>`);
-            citationLines.push(`        <AnnotationProperty IRI="http://purl.org/dc/elements/1.1/description"/>`);
-            citationLines.push(`        <IRI>urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}</IRI>`);
-            citationLines.push(`        <Literal>${escapeXml(abstractNote)}</Literal>`);
-            citationLines.push(`    </AnnotationAssertion>`);
-          }
-          citationLines.push("");
-        } else if (codeViewFormat === "rdfxml") {
-          citationLines.push("");
-          citationLines.push(`    <!-- Citation: ${escapeXml(title)} -->`);
-          citationLines.push(
-            `    <owl:NamedIndividual rdf:about="urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}">`,
-          );
-          citationLines.push(`        <rdf:type rdf:resource="http://www.w3.org/ns/prov#Entity"/>`);
-          citationLines.push(`        <dc:title>${escapeXml(title)}</dc:title>`);
-          citationLines.push(`        <dc:creator>${escapeXml(authors)}</dc:creator>`);
-
-          if (year) {
-            citationLines.push(
-              `        <dc:date rdf:datatype="http://www.w3.org/2001/XMLSchema#gYear">${year}</dc:date>`,
-            );
-          }
-
-          if (publicationTitle) {
-            citationLines.push(`        <dc:source>${escapeXml(publicationTitle)}</dc:source>`);
-          }
-
-          if (publisher) {
-            citationLines.push(`        <dc:publisher>${escapeXml(publisher)}</dc:publisher>`);
-          }
-
-          if (doi) {
-            citationLines.push(`        <dc:identifier>doi:${escapeXml(doi)}</dc:identifier>`);
-            citationLines.push(
-              `        <bibo:doi xmlns:bibo="http://purl.org/ontology/bibo/">${escapeXml(doi)}</bibo:doi>`,
-            );
-          }
-
-          if (isbn) {
-            citationLines.push(
-              `        <bibo:isbn xmlns:bibo="http://purl.org/ontology/bibo/">${escapeXml(isbn)}</bibo:isbn>`,
-            );
-          }
-
-          if (issn) {
-            citationLines.push(
-              `        <bibo:issn xmlns:bibo="http://purl.org/ontology/bibo/">${escapeXml(issn)}</bibo:issn>`,
-            );
-          }
-
-          if (url) {
-            citationLines.push(`        <foaf:homepage rdf:resource="${escapeXml(url)}"/>`);
-          }
-
-          if (volume) {
-            citationLines.push(
-              `        <bibo:volume xmlns:bibo="http://purl.org/ontology/bibo/">${escapeXml(volume)}</bibo:volume>`,
-            );
-          }
-
-          if (issue) {
-            citationLines.push(
-              `        <bibo:issue xmlns:bibo="http://purl.org/ontology/bibo/">${escapeXml(issue)}</bibo:issue>`,
-            );
-          }
-
-          if (pages) {
-            citationLines.push(
-              `        <bibo:pages xmlns:bibo="http://purl.org/ontology/bibo/">${escapeXml(pages)}</bibo:pages>`,
-            );
-          }
-
-          if (language) {
-            citationLines.push(`        <dc:language>${escapeXml(language)}</dc:language>`);
-          }
-
-          if (rights) {
-            citationLines.push(`        <dc:rights>${escapeXml(rights)}</dc:rights>`);
-          }
-
-          if (itemType) {
-            citationLines.push(`        <dc:type>${escapeXml(itemType)}</dc:type>`);
-          }
-
-          if (tags.length > 0) {
-            tags.forEach((tag: string) => {
-              citationLines.push(`        <dc:subject>${escapeXml(tag)}</dc:subject>`);
-            });
-          }
-
-          if (abstractNote) {
-            citationLines.push(`        <dc:description>${escapeXml(abstractNote)}</dc:description>`);
-          }
-
-          citationLines.push(`    </owl:NamedIndividual>`);
-          citationLines.push("");
-        }
+        const citationLines: string[] = codeViewFormat === "jsonld" ? [] : citationBlock(codeViewFormat as CitationFormat, citationMeta);
 
         console.log("[Dashboard] Inserting full citation details at index:", insertAtIndex);
         console.log("[Dashboard] Citation lines count:", citationLines.length);
@@ -13016,26 +12728,7 @@ const updateItemInState = useCallback(
         let modifiedContent: string;
 
         if (codeViewFormat === "jsonld") {
-          const citationNode = buildZoteroCitationNode({
-            key: citationKey,
-            title,
-            authors,
-            year,
-            doi,
-            url,
-            abstractNote,
-            publicationTitle,
-            volume,
-            issue,
-            pages,
-            publisher,
-            itemType,
-            tags,
-            isbn,
-            issn,
-            language,
-            rights,
-          });
+          const citationNode = citationJsonLd(citationMeta);
           const afterIndex = findGraphInsertionIndex(codeViewContent, lineNumber);
           modifiedContent = insertCitationNodeIntoJsonLd(codeViewContent, citationNode, afterIndex);
           console.log("[Dashboard] JSON-LD citation node inserted into @graph after index", afterIndex ?? "(end)");
@@ -13100,6 +12793,7 @@ const updateItemInState = useCallback(
           console.log("[Dashboard] Total lines after insertion:", lines.length);
 
           modifiedContent = lines.join("\n");
+          modifiedContent = withCitationPrefixes(codeViewFormat, modifiedContent, citationLines);
         }
         console.log("[Dashboard] Modified content length:", modifiedContent.length, "bytes");
 
@@ -13112,213 +12806,6 @@ const updateItemInState = useCallback(
 
         const allFormats = ["turtle", "rdfxml", "ntriples", "owlxml", "manchester", "functional", "jsonld"] as const;
         const otherFormats = allFormats.filter((f) => f !== codeViewFormat);
-
-        function generateTurtleCitationBlock(): string[] {
-          const citLines: string[] = [];
-          citLines.push("");
-          citLines.push("###  Citation: " + escapeTurtle(title));
-          citLines.push(`<urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}> rdf:type owl:NamedIndividual ,`);
-          citLines.push("         prov:Entity ;");
-          citLines.push(`    dc:title "${escapeTurtle(title)}" ;`);
-          citLines.push(`    dc:creator "${escapeTurtle(authors)}" ;`);
-          if (year) citLines.push(`    dc:date "${year}"^^xsd:gYear ;`);
-          if (publicationTitle) citLines.push(`    dc:source "${escapeTurtle(publicationTitle)}" ;`);
-          if (publisher) citLines.push(`    dc:publisher "${escapeTurtle(publisher)}" ;`);
-          if (doi) {
-            citLines.push(`    dc:identifier "doi:${escapeTurtle(doi)}" ;`);
-            citLines.push(`    bibo:doi "${escapeTurtle(doi)}" ;`);
-          }
-          if (isbn) citLines.push(`    bibo:isbn "${escapeTurtle(isbn)}" ;`);
-          if (issn) citLines.push(`    bibo:issn "${escapeTurtle(issn)}" ;`);
-          if (url) citLines.push(`    foaf:homepage <${url}> ;`);
-          if (volume) citLines.push(`    bibo:volume "${escapeTurtle(volume)}" ;`);
-          if (issue) citLines.push(`    bibo:issue "${escapeTurtle(issue)}" ;`);
-          if (pages) citLines.push(`    bibo:pages "${escapeTurtle(pages)}" ;`);
-          if (language) citLines.push(`    dc:language "${escapeTurtle(language)}" ;`);
-          if (rights) citLines.push(`    dc:rights "${escapeTurtle(rights)}" ;`);
-          if (itemType) citLines.push(`    dc:type "${escapeTurtle(itemType)}" ;`);
-          tags.forEach((tag: string) => {
-            citLines.push(`    dc:subject "${escapeTurtle(tag)}" ;`);
-          });
-          if (abstractNote) citLines.push(`    dc:description "${escapeTurtle(abstractNote)}" ;`);
-          citLines[citLines.length - 1] = citLines[citLines.length - 1].replace(/ ;$/, " .");
-          citLines.push("");
-          return citLines;
-        }
-
-        function generateRdfXmlCitationBlock(): string[] {
-          const citLines: string[] = [];
-          citLines.push("");
-          citLines.push(`    <!-- Citation: ${escapeXml(title)} -->`);
-          citLines.push(
-            `    <owl:NamedIndividual rdf:about="urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}">`,
-          );
-          citLines.push(`        <rdf:type rdf:resource="http://www.w3.org/ns/prov#Entity"/>`);
-          citLines.push(`        <dc:title>${escapeXml(title)}</dc:title>`);
-          citLines.push(`        <dc:creator>${escapeXml(authors)}</dc:creator>`);
-          if (year)
-            citLines.push(`        <dc:date rdf:datatype="http://www.w3.org/2001/XMLSchema#gYear">${year}</dc:date>`);
-          if (publicationTitle) citLines.push(`        <dc:source>${escapeXml(publicationTitle)}</dc:source>`);
-          if (publisher) citLines.push(`        <dc:publisher>${escapeXml(publisher)}</dc:publisher>`);
-          if (doi) {
-            citLines.push(`        <dc:identifier>doi:${escapeXml(doi)}</dc:identifier>`);
-            citLines.push(`        <bibo:doi xmlns:bibo="http://purl.org/ontology/bibo/">${escapeXml(doi)}</bibo:doi>`);
-          }
-          if (isbn)
-            citLines.push(
-              `        <bibo:isbn xmlns:bibo="http://purl.org/ontology/bibo/">${escapeXml(isbn)}</bibo:isbn>`,
-            );
-          if (issn)
-            citLines.push(
-              `        <bibo:issn xmlns:bibo="http://purl.org/ontology/bibo/">${escapeXml(issn)}</bibo:issn>`,
-            );
-          if (url) citLines.push(`        <foaf:homepage rdf:resource="${escapeXml(url)}"/>`);
-          if (volume)
-            citLines.push(
-              `        <bibo:volume xmlns:bibo="http://purl.org/ontology/bibo/">${escapeXml(volume)}</bibo:volume>`,
-            );
-          if (issue)
-            citLines.push(
-              `        <bibo:issue xmlns:bibo="http://purl.org/ontology/bibo/">${escapeXml(issue)}</bibo:issue>`,
-            );
-          if (pages)
-            citLines.push(
-              `        <bibo:pages xmlns:bibo="http://purl.org/ontology/bibo/">${escapeXml(pages)}</bibo:pages>`,
-            );
-          if (language) citLines.push(`        <dc:language>${escapeXml(language)}</dc:language>`);
-          if (rights) citLines.push(`        <dc:rights>${escapeXml(rights)}</dc:rights>`);
-          if (itemType) citLines.push(`        <dc:type>${escapeXml(itemType)}</dc:type>`);
-          tags.forEach((tag: string) => {
-            citLines.push(`        <dc:subject>${escapeXml(tag)}</dc:subject>`);
-          });
-          if (abstractNote) citLines.push(`        <dc:description>${escapeXml(abstractNote)}</dc:description>`);
-          citLines.push(`    </owl:NamedIndividual>`);
-          citLines.push("");
-          return citLines;
-        }
-
-        function generateNTriplesCitationBlock(): string[] {
-          const citLines: string[] = [];
-          const uri = `<urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}>`;
-          const escNt = (s: string) =>
-            s.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n").replace(/\r/g, "\\r");
-          citLines.push("");
-          citLines.push(`# Citation: ${title}`);
-          citLines.push(
-            `${uri} <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#NamedIndividual> .`,
-          );
-          citLines.push(
-            `${uri} <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/ns/prov#Entity> .`,
-          );
-          citLines.push(`${uri} <http://purl.org/dc/elements/1.1/title> "${escNt(title)}" .`);
-          citLines.push(`${uri} <http://purl.org/dc/elements/1.1/creator> "${escNt(authors)}" .`);
-          if (year)
-            citLines.push(
-              `${uri} <http://purl.org/dc/elements/1.1/date> "${year}"^^<http://www.w3.org/2001/XMLSchema#gYear> .`,
-            );
-          if (publicationTitle)
-            citLines.push(`${uri} <http://purl.org/dc/elements/1.1/source> "${escNt(publicationTitle)}" .`);
-          if (publisher) citLines.push(`${uri} <http://purl.org/dc/elements/1.1/publisher> "${escNt(publisher)}" .`);
-          if (doi) {
-            citLines.push(`${uri} <http://purl.org/dc/elements/1.1/identifier> "doi:${escNt(doi)}" .`);
-            citLines.push(`${uri} <http://purl.org/ontology/bibo/doi> "${escNt(doi)}" .`);
-          }
-          if (isbn) citLines.push(`${uri} <http://purl.org/ontology/bibo/isbn> "${escNt(isbn)}" .`);
-          if (url) citLines.push(`${uri} <http://xmlns.com/foaf/0.1/homepage> <${url}> .`);
-          if (abstractNote)
-            citLines.push(`${uri} <http://purl.org/dc/elements/1.1/description> "${escNt(abstractNote)}" .`);
-          citLines.push("");
-          return citLines;
-        }
-
-        function generateManchesterCitationBlock(): string[] {
-          const citLines: string[] = [];
-          const escManchester = (s: string) => s.replace(/"/g, '\\"').replace(/\n/g, " ");
-          citLines.push("");
-          citLines.push(`# Citation: ${title}`);
-          citLines.push(`Individual: <urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}>`);
-          citLines.push(`    Types: prov:Entity`);
-          citLines.push(`    Annotations:`);
-          citLines.push(`        dc:title "${escManchester(title)}",`);
-          citLines.push(
-            `        dc:creator "${escManchester(authors)}"${year || publicationTitle || doi || abstractNote ? "," : ""}`,
-          );
-          if (year)
-            citLines.push(`        dc:date "${year}"^^xsd:gYear${publicationTitle || doi || abstractNote ? "," : ""}`);
-          if (publicationTitle)
-            citLines.push(`        dc:source "${escManchester(publicationTitle)}"${doi || abstractNote ? "," : ""}`);
-          if (doi) citLines.push(`        bibo:doi "${escManchester(doi)}"${abstractNote ? "," : ""}`);
-          if (abstractNote) citLines.push(`        dc:description "${escManchester(abstractNote)}"`);
-          citLines.push("");
-          return citLines;
-        }
-
-        function generateFunctionalCitationBlock(): string[] {
-          const citLines: string[] = [];
-          const escFunc = (s: string) => s.replace(/"/g, '\\"').replace(/\n/g, " ");
-          const citUri = `<urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}>`;
-          citLines.push("");
-          citLines.push(`# Citation: ${title}`);
-          citLines.push(`Declaration(NamedIndividual(${citUri}))`);
-          citLines.push(`ClassAssertion(<http://www.w3.org/ns/prov#Entity> ${citUri})`);
-          citLines.push(`AnnotationAssertion(<http://purl.org/dc/elements/1.1/title> ${citUri} "${escFunc(title)}")`);
-          citLines.push(
-            `AnnotationAssertion(<http://purl.org/dc/elements/1.1/creator> ${citUri} "${escFunc(authors)}")`,
-          );
-          if (year)
-            citLines.push(`AnnotationAssertion(<http://purl.org/dc/elements/1.1/date> ${citUri} "${year}"^^xsd:gYear)`);
-          if (publicationTitle)
-            citLines.push(
-              `AnnotationAssertion(<http://purl.org/dc/elements/1.1/source> ${citUri} "${escFunc(publicationTitle)}")`,
-            );
-          if (doi)
-            citLines.push(`AnnotationAssertion(<http://purl.org/ontology/bibo/doi> ${citUri} "${escFunc(doi)}")`);
-          if (abstractNote)
-            citLines.push(
-              `AnnotationAssertion(<http://purl.org/dc/elements/1.1/description> ${citUri} "${escFunc(abstractNote)}")`,
-            );
-          citLines.push("");
-          return citLines;
-        }
-
-        function generateOwlXmlCitationBlock(): string[] {
-          const citLines: string[] = [];
-          citLines.push("");
-          citLines.push(`    <!-- Citation: ${escapeXml(title)} -->`);
-          citLines.push(`    <Declaration>`);
-          citLines.push(`        <NamedIndividual IRI="urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}"/>`);
-          citLines.push(`    </Declaration>`);
-          citLines.push(`    <ClassAssertion>`);
-          citLines.push(`        <Class IRI="http://www.w3.org/ns/prov#Entity"/>`);
-          citLines.push(`        <NamedIndividual IRI="urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}"/>`);
-          citLines.push(`    </ClassAssertion>`);
-          citLines.push(`    <AnnotationAssertion>`);
-          citLines.push(`        <AnnotationProperty IRI="http://purl.org/dc/elements/1.1/title"/>`);
-          citLines.push(`        <IRI>urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}</IRI>`);
-          citLines.push(`        <Literal>${escapeXml(title)}</Literal>`);
-          citLines.push(`    </AnnotationAssertion>`);
-          citLines.push(`    <AnnotationAssertion>`);
-          citLines.push(`        <AnnotationProperty IRI="http://purl.org/dc/elements/1.1/creator"/>`);
-          citLines.push(`        <IRI>urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}</IRI>`);
-          citLines.push(`        <Literal>${escapeXml(authors)}</Literal>`);
-          citLines.push(`    </AnnotationAssertion>`);
-          if (year) {
-            citLines.push(`    <AnnotationAssertion>`);
-            citLines.push(`        <AnnotationProperty IRI="http://purl.org/dc/elements/1.1/date"/>`);
-            citLines.push(`        <IRI>urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}</IRI>`);
-            citLines.push(`        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#gYear">${year}</Literal>`);
-            citLines.push(`    </AnnotationAssertion>`);
-          }
-          if (doi) {
-            citLines.push(`    <AnnotationAssertion>`);
-            citLines.push(`        <AnnotationProperty IRI="http://purl.org/ontology/bibo/doi"/>`);
-            citLines.push(`        <IRI>urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}</IRI>`);
-            citLines.push(`        <Literal>${escapeXml(doi)}</Literal>`);
-            citLines.push(`    </AnnotationAssertion>`);
-          }
-          citLines.push("");
-          return citLines;
-        }
 
         const citationUrn = `urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}`;
         const formatContents = new Map<string, string>([[codeViewFormat, modifiedContent]]);
@@ -13586,26 +13073,7 @@ const updateItemInState = useCallback(
             }
 
             if (fmt === "jsonld") {
-              const jsonLdCitationNode = buildZoteroCitationNode({
-                key: citationKey,
-                title,
-                authors,
-                year,
-                doi,
-                url,
-                abstractNote,
-                publicationTitle,
-                volume,
-                issue,
-                pages,
-                publisher,
-                itemType,
-                tags,
-                isbn,
-                issn,
-                language,
-                rights,
-              });
+              const jsonLdCitationNode = citationJsonLd(citationMeta);
               const jsonLdBase = fmtContent || JSON.stringify({ "@context": DEFAULT_JSONLD_CONTEXT, "@graph": [] });
               const fmtModifiedContent = insertCitationNodeIntoJsonLd(jsonLdBase, jsonLdCitationNode);
               formatContents.set(fmt, fmtModifiedContent);
@@ -13636,20 +13104,7 @@ const updateItemInState = useCallback(
                 `[Dashboard] Processing format ${fmt}: ${fmtLines.length} lines, searching for entity: '${referencedEntity || "(none)"}'`,
               );
 
-              let fmtCitationLines: string[] = [];
-              if (fmt === "turtle") {
-                fmtCitationLines = generateTurtleCitationBlock();
-              } else if (fmt === "manchester") {
-                fmtCitationLines = generateManchesterCitationBlock();
-              } else if (fmt === "functional") {
-                fmtCitationLines = generateFunctionalCitationBlock();
-              } else if (fmt === "rdfxml") {
-                fmtCitationLines = generateRdfXmlCitationBlock();
-              } else if (fmt === "owlxml") {
-                fmtCitationLines = generateOwlXmlCitationBlock();
-              } else if (fmt === "ntriples") {
-                fmtCitationLines = generateNTriplesCitationBlock();
-              }
+              const fmtCitationLines = citationBlock(fmt as CitationFormat, citationMeta);
 
               let fmtInsertIndex = -1;
               if (referencedEntity) {
@@ -13722,7 +13177,7 @@ const updateItemInState = useCallback(
 
               fmtLines.splice(fmtInsertIndex, 0, ...fmtCitationLines);
 
-              const fmtModifiedContent = fmtLines.join("\n");
+              const fmtModifiedContent = withCitationPrefixes(fmt, fmtLines.join("\n"), fmtCitationLines);
               formatContents.set(fmt, fmtModifiedContent);
             }
           } catch (fmtError) {
@@ -13734,7 +13189,8 @@ const updateItemInState = useCallback(
         if (!isCurrentCitationView() || citationViewRef.current.codeViewContent !== codeViewContent) {
           throw new Error("The code view changed while the citation was being prepared. Please insert it again.");
         }
-        await recordCitationOnServer(projectId, generateTurtleCitationBlock(), { title }, resolveMutationActor(user?.userId, user?.username));
+        await recordCitationOnServer(projectId, citationBlock("turtle", citationMeta), { title }, resolveMutationActor(user?.userId, user?.username));
+        announceMutationApplied(projectId, [{ type: "insertCitation", iri: citationUrn }], undefined, citationCacheScope.draft === "true");
         const updateEditor = isCurrentCitationView() && citationViewRef.current.codeViewContent === codeViewContent;
         if (updateEditor) {
           setCodeViewContent(modifiedContent);
@@ -13803,529 +13259,56 @@ const updateItemInState = useCallback(
     [pendingCitation, projectId, codeViewFormat, codeViewContent, user],
   );
 
-  const syncCitationRemovalToOtherFormats = useCallback(
-    async (citationUri: string, excludeFormat: string) => {
-      const allFormats = ["turtle", "rdfxml", "ntriples", "owlxml", "manchester", "functional", "jsonld"] as const;
-      const otherFormats = allFormats.filter((f) => f !== excludeFormat);
-
-      for (const fmt of otherFormats) {
-        try {
-          const response = await apiClient.get<{ success: boolean; content: string }>(
-            `/api/ontology/${projectId}/content`,
-            { format: fmt, forceRefresh: "false" },
-          );
-          if (!response.success || !response.content) continue;
-
-          if (fmt === "jsonld") {
-            const result = removeCitationNodeFromJsonLd(response.content, citationUri);
-            if (result.removed) {
-              await codeViewCacheService.store(projectId, {
-                content: result.content,
-                format: fmt,
-              });
-              console.log(`[Dashboard] Format ${fmt} cache updated after removal (JSON-LD node removed)`);
-            }
-            continue;
-          }
-
-          const fmtLines = response.content.split("\n");
-          const fmtLinesToRemove = new Set<number>();
-
-          const fmtIsXml = fmt === "rdfxml" || fmt === "owlxml";
-          const fmtIsTurtle = fmt === "turtle" || fmt === "ntriples";
-          const fmtIsManchester = fmt === "manchester";
-          const fmtIsFunctional = fmt === "functional";
-
-          const fmtCitationLines: number[] = [];
-          for (let i = 0; i < fmtLines.length; i++) {
-            if (fmtLines[i].includes(`urn:citation:${citationUri}`)) {
-              fmtCitationLines.push(i);
-            }
-          }
-
-          for (const uriLineNum of fmtCitationLines) {
-            let blockStart = uriLineNum;
-            for (let i = uriLineNum - 1; i >= Math.max(0, uriLineNum - 10); i--) {
-              const line = fmtLines[i].trim();
-              if (line.includes("Zotero Citation") || line.startsWith("###") || line.startsWith("<!--")) {
-                blockStart = i;
-                break;
-              }
-              if (line === "") break;
-              if (
-                fmtIsXml &&
-                (line.startsWith("<Declaration>") ||
-                  line.startsWith("<owl:NamedIndividual") ||
-                  line.startsWith("<ClassAssertion>"))
-              ) {
-                blockStart = i;
-              }
-            }
-
-            for (let i = uriLineNum; i < Math.min(fmtLines.length, uriLineNum + 50); i++) {
-              const line = fmtLines[i];
-              const trimmedLine = line.trim();
-              fmtLinesToRemove.add(i);
-
-              if (fmtIsXml) {
-                if (
-                  trimmedLine === "</owl:NamedIndividual>" ||
-                  trimmedLine === "</Declaration>" ||
-                  trimmedLine === "</ClassAssertion>" ||
-                  trimmedLine === "</AnnotationAssertion>"
-                ) {
-                  if (i + 1 < fmtLines.length && fmtLines[i + 1].trim() === "") {
-                    fmtLinesToRemove.add(i + 1);
-                  }
-                  break;
-                }
-              } else if (fmtIsTurtle) {
-                if (trimmedLine.endsWith(".") && !trimmedLine.startsWith("@") && !trimmedLine.startsWith("#")) {
-                  if (i + 1 < fmtLines.length && fmtLines[i + 1].trim() === "") {
-                    fmtLinesToRemove.add(i + 1);
-                  }
-                  break;
-                }
-              } else if (fmtIsManchester || fmtIsFunctional) {
-                if (
-                  trimmedLine === "" ||
-                  (fmtIsManchester &&
-                    trimmedLine.match(/^(Class|Individual|ObjectProperty|DataProperty|AnnotationProperty|Datatype):/))
-                ) {
-                  if (trimmedLine === "") fmtLinesToRemove.add(i);
-                  break;
-                }
-              }
-            }
-
-            for (let i = blockStart; i < uriLineNum; i++) {
-              fmtLinesToRemove.add(i);
-            }
-          }
-
-          const sortedFmtLines = [...fmtLinesToRemove].sort((a, b) => a - b);
-          if (sortedFmtLines.length > 0) {
-            const firstLine = sortedFmtLines[0];
-            for (let i = firstLine - 1; i >= Math.max(0, firstLine - 3); i--) {
-              const line = fmtLines[i].trim();
-              if (line.includes("Zotero Citation") || (line.startsWith("#") && line.includes("Citation"))) {
-                fmtLinesToRemove.add(i);
-              } else if (line === "") {
-                if (i > 0 && fmtLines[i - 1].includes("Zotero Citation")) {
-                  fmtLinesToRemove.add(i);
-                }
-              } else {
-                break;
-              }
-            }
-          }
-
-          const uniqueFmtLinesToRemove = [...fmtLinesToRemove].sort((a, b) => b - a);
-          const newFmtLines = [...fmtLines];
-          for (const lineIdx of uniqueFmtLinesToRemove) {
-            newFmtLines.splice(lineIdx, 1);
-          }
-
-          const fmtModifiedContent = newFmtLines.join("\n");
-          await codeViewCacheService.store(projectId, {
-            content: fmtModifiedContent,
-            format: fmt,
-          });
-          console.log(
-            `[Dashboard] Format ${fmt} cache updated after removal (${uniqueFmtLinesToRemove.length} lines removed)`,
-          );
-        } catch (fmtError) {
-          console.warn(`[Dashboard] Failed to update format ${fmt} after removal:`, fmtError);
-        }
-      }
-    },
-    [projectId],
-  );
-
-  const handleRemoveCitationAtLocation = useCallback(
-    async (lineNumber: number) => {
-      if (!codeViewContent) {
-        console.warn("[Dashboard] No code view content available for citation removal");
-        return;
-      }
-
-      notificationService.info("Removing Citation", "Scanning for citation and removing from all formats...");
-
-      console.log("[Dashboard] ========================================");
-      console.log("[Dashboard] Attempting to remove citation at line:", lineNumber);
-
-      const lines = codeViewContent.split("\n");
-
-      const clickedLine = lines[lineNumber] || "";
-      console.log("[Dashboard] Clicked line content:", clickedLine.substring(0, 100));
-      console.log("[Dashboard] Current format:", codeViewFormat);
-      console.log("[Dashboard] Total lines in content:", lines.length);
-
-      const citationUriPattern = /urn:citation:([a-zA-Z0-9]+)/i;
-
-      let citationUri = "";
-      const searchRange = 20;
-      console.log(
-        "[Dashboard] Searching for citation URI from line",
-        Math.max(0, lineNumber - searchRange),
-        "to",
-        Math.min(lines.length, lineNumber + searchRange),
-      );
-
-      for (let i = Math.max(0, lineNumber - searchRange); i < Math.min(lines.length, lineNumber + searchRange); i++) {
-        const match = lines[i].match(citationUriPattern);
-        if (match) {
-          citationUri = match[1];
-          console.log("[Dashboard] Found citation URI at line", i, ":", citationUri);
-          console.log("[Dashboard] Full match:", match[0]);
-          console.log("[Dashboard] Line content:", lines[i].substring(0, 100));
-          break;
-        }
-      }
-
-      if (!citationUri) {
-        console.warn("[Dashboard] No citation URI found near clicked line");
-        console.warn(
-          "[Dashboard] Searched lines",
-          Math.max(0, lineNumber - searchRange),
-          "to",
-          Math.min(lines.length, lineNumber + searchRange),
-        );
-        notificationService.warning(
-          "Remove Citation",
-          `Could not identify a citation near line ${lineNumber + 1}. Please click on a line that is part of a citation block (highlighted in red when in removal mode).`,
-        );
-        return;
-      }
-
-      console.log("[Dashboard] Citation URI to remove:", citationUri);
-
-      if (codeViewFormat === "jsonld") {
-        const jsonLdRemoval = removeCitationNodeFromJsonLd(codeViewContent, citationUri);
-        if (!jsonLdRemoval.removed) {
-          notificationService.warning("Remove Citation", "Could not find the citation node in the JSON-LD document.");
+  const removingCitation = useRef(false);
+  const handleRemoveCitationAtLocation = useCallback((lineNumber: number) => {
+    if (!projectId || !codeViewContent || removingCitation.current) return;
+    if (hasLocalCodeViewChanges) {
+      notificationService.warning("Remove Citation", "Save your code changes before removing a citation.");
+      return;
+    }
+    const key = citationOnLine(codeViewContent.split("\n")[lineNumber] ?? "");
+    if (!key) {
+      notificationService.warning("Remove Citation", "Click the line containing one citation identifier (urn:citation:…).");
+      return;
+    }
+    const scope = draftBodyFields();
+    const draft = isDraftScopeActive();
+    const current = () => {
+      const view = citationViewRef.current;
+      return view.projectId === projectId && view.codeViewFormat === codeViewFormat
+        && view.codeViewContent === codeViewContent && isDraftScopeActive() === draft
+        && draftBodyFields().userId === scope.userId;
+    };
+    const close = () => setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
+    setConfirmDialog({
+      isOpen: true,
+      title: "Remove Citation",
+      message: `Remove urn:citation:${key} and its references from ${draft ? "your draft" : "this ontology"}?`,
+      onCancel: close,
+      onConfirm: async () => {
+        if (removingCitation.current) return;
+        close();
+        if (!current()) {
+          notificationService.warning("Remove Citation", "The view changed. Select the citation again.");
           return;
         }
-
-        setConfirmDialog({
-          isOpen: true,
-          title: "Remove Citation",
-          message: "Are you sure you want to remove this citation from the JSON-LD document?",
-          onConfirm: async () => {
-            try {
-              const modifiedContent = jsonLdRemoval.content;
-              setCodeViewContent(modifiedContent);
-              setHasLocalCodeViewChanges(true);
-
-              try {
-                await codeViewCacheService.store(projectId, {
-                  content: modifiedContent,
-                  format: "jsonld",
-                });
-              } catch (e) {
-                console.warn("[Dashboard] Failed to store jsonld cache after removal:", e);
-              }
-
-              await syncCitationRemovalToOtherFormats(citationUri, "jsonld");
-
-              console.log("[Dashboard] Removing citation from GraphDB:", citationUri);
-              window.vscode?.postMessage({
-                type: "removeCitationFromGraphDB",
-                citationUri: `urn:citation:${citationUri}`,
-                projectId: projectId,
-              });
-
-              notificationService.success("Citation Removed", "Successfully removed citation from all formats");
-              setCitationRemovalMode(false);
-              setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
-            } catch (error) {
-              console.error("[Dashboard] Error removing JSON-LD citation:", error);
-              notificationService.error("Citation Error", "Failed to remove citation");
-              setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
-            }
-          },
-          onCancel: () => {
-            console.log("[Dashboard] Citation removal cancelled by user");
-            setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
-          },
-        });
-        return;
-      }
-
-      const citationUriLines: number[] = [];
-      for (let i = 0; i < lines.length; i++) {
-        if (lines[i].includes(`urn:citation:${citationUri}`)) {
-          citationUriLines.push(i);
+        removingCitation.current = true;
+        try {
+          await removeCitationOnServer(projectId, key);
+          announceMutationApplied(projectId, [{ type: "deleteCitation", iri: "urn:citation:" + key }], undefined, draft);
+          if (!current()) return;
+          setCitationRemovalMode(false);
+          setCitationJustInserted(false);
+          await fetchCodeViewContent(codeViewFormat, true, true);
+          notificationService.success("Citation Removed", "The server confirmed the removal.");
+        } catch {
+          notificationService.error("Citation Error", "Could not confirm removal. Refresh before trying again.");
+        } finally {
+          removingCitation.current = false;
         }
-      }
-
-      if (citationUriLines.length === 0) {
-        notificationService.warning("Remove Citation", "Could not find the citation in the content.");
-        return;
-      }
-
-      console.log("[Dashboard] Lines containing citation URI:", citationUriLines);
-
-      const linesToRemove = new Set<number>();
-
-      const isXmlFormat = codeViewFormat === "rdfxml" || codeViewFormat === "owlxml";
-      const isTurtleFormat = codeViewFormat === "turtle" || codeViewFormat === "ntriples";
-      const isManchesterFormat = codeViewFormat === "manchester";
-      const isFunctionalFormat = codeViewFormat === "functional";
-
-      for (const uriLineNum of citationUriLines) {
-        let blockStart = uriLineNum;
-        let foundComment = false;
-
-        for (let i = uriLineNum - 1; i >= Math.max(0, uriLineNum - 15); i--) {
-          const line = lines[i].trim();
-
-          if (line.includes("Zotero Citation") || line.startsWith("###") || line.startsWith("<!--")) {
-            blockStart = i;
-            foundComment = true;
-            for (let j = i - 1; j >= Math.max(0, i - 2); j--) {
-              if (lines[j].trim() === "") {
-                blockStart = j;
-              } else {
-                break;
-              }
-            }
-            break;
-          }
-
-          if (
-            isXmlFormat &&
-            (line.startsWith("<Declaration>") ||
-              line.startsWith("<owl:NamedIndividual") ||
-              line.startsWith("<ClassAssertion>"))
-          ) {
-            blockStart = i;
-          }
-
-          if (line !== "" && !line.includes("urn:citation:") && !isXmlFormat) {
-            break;
-          }
-        }
-
-        let blockEnd = uriLineNum;
-        for (let i = uriLineNum; i < Math.min(lines.length, uriLineNum + 50); i++) {
-          const line = lines[i];
-          const trimmedLine = line.trim();
-
-          linesToRemove.add(i);
-
-          if (isXmlFormat) {
-            if (
-              trimmedLine === "</owl:NamedIndividual>" ||
-              trimmedLine === "</Declaration>" ||
-              trimmedLine === "</ClassAssertion>" ||
-              trimmedLine === "</AnnotationAssertion>"
-            ) {
-              blockEnd = i;
-              if (i + 1 < lines.length && lines[i + 1].trim() === "") {
-                linesToRemove.add(i + 1);
-                blockEnd = i + 1;
-              }
-              break;
-            }
-          } else if (isTurtleFormat) {
-            if (trimmedLine.endsWith(".") && !trimmedLine.startsWith("@") && !trimmedLine.startsWith("#")) {
-              blockEnd = i;
-              if (i + 1 < lines.length && lines[i + 1].trim() === "") {
-                linesToRemove.add(i + 1);
-                blockEnd = i + 1;
-              }
-              break;
-            }
-          } else if (isManchesterFormat) {
-            if (
-              trimmedLine === "" ||
-              trimmedLine.match(/^(Class|Individual|ObjectProperty|DataProperty|AnnotationProperty|Datatype):/)
-            ) {
-              if (trimmedLine === "") {
-                linesToRemove.add(i);
-              }
-              blockEnd = i;
-              break;
-            }
-          } else if (isFunctionalFormat) {
-            if (trimmedLine === "") {
-              linesToRemove.add(i);
-              blockEnd = i;
-              break;
-            }
-          }
-        }
-
-        for (let i = blockStart; i <= blockEnd; i++) {
-          linesToRemove.add(i);
-        }
-
-        console.log(`[Dashboard] Citation block: lines ${blockStart} to ${blockEnd}`);
-      }
-
-      const sortedLines = [...linesToRemove].sort((a, b) => a - b);
-      if (sortedLines.length > 0) {
-        const firstLine = sortedLines[0];
-        for (let i = firstLine - 1; i >= Math.max(0, firstLine - 3); i--) {
-          const line = lines[i].trim();
-          if (line.includes("Zotero Citation") || (line.startsWith("#") && line.includes("Citation"))) {
-            linesToRemove.add(i);
-          } else if (line === "") {
-            if (i > 0 && lines[i - 1].includes("Zotero Citation")) {
-              linesToRemove.add(i);
-            }
-          } else {
-            break;
-          }
-        }
-      }
-
-      const uniqueLinesToRemove = [...linesToRemove].sort((a, b) => b - a);
-
-      if (uniqueLinesToRemove.length === 0) {
-        console.error("[Dashboard] No lines to remove - this should not happen");
-        notificationService.warning("Remove Citation", "Could not find the citation block to remove.");
-        return;
-      }
-
-      console.log("[Dashboard] ========================================");
-      console.log("[Dashboard] Lines to remove (descending):", uniqueLinesToRemove);
-      console.log("[Dashboard] Total lines to remove:", uniqueLinesToRemove.length);
-      console.log("[Dashboard] Lines content preview (first 10):");
-      uniqueLinesToRemove.slice(0, 10).forEach((idx) => {
-        console.log(`  Line ${idx}: ${lines[idx]?.substring(0, 80)}...`);
-      });
-      console.log("[Dashboard] ========================================");
-
-      const lineCount = uniqueLinesToRemove.length;
-      setConfirmDialog({
-        isOpen: true,
-        title: "Remove Citation",
-        message: `Are you sure you want to remove this citation? ${lineCount} line${lineCount !== 1 ? "s" : ""} will be deleted.`,
-        onConfirm: async () => {
-          try {
-            console.log("[Dashboard] ========================================");
-            console.log("[Dashboard] User confirmed citation removal");
-            console.log("[Dashboard] Performing citation removal for URI:", citationUri);
-            console.log("[Dashboard] Removing", uniqueLinesToRemove.length, "lines");
-
-            const newLines = [...lines];
-            console.log("[Dashboard] Original line count:", newLines.length);
-
-            for (const lineIdx of uniqueLinesToRemove) {
-              console.log("[Dashboard] Removing line", lineIdx, ":", newLines[lineIdx]?.substring(0, 60));
-              newLines.splice(lineIdx, 1);
-            }
-
-            console.log("[Dashboard] New line count:", newLines.length);
-            console.log("[Dashboard] Lines removed:", lines.length - newLines.length);
-
-            const modifiedContent = newLines.join("\n");
-            console.log("[Dashboard] Modified content length:", modifiedContent.length, "characters");
-
-            setCodeViewContent(modifiedContent);
-            setHasLocalCodeViewChanges(true);
-            console.log("[Dashboard] Code view content updated with modified content");
-            console.log("[Dashboard] hasLocalCodeViewChanges set to true");
-
-            try {
-              await codeViewCacheService.store(projectId, {
-                content: modifiedContent,
-                format: codeViewFormat,
-              });
-              console.log("[Dashboard] Current format cache stored after removal");
-            } catch (e) {
-              console.warn("[Dashboard] Failed to store current format cache:", e);
-            }
-
-            await syncCitationRemovalToOtherFormats(citationUri, codeViewFormat);
-
-            console.log("[Dashboard] Removing citation from GraphDB:", citationUri);
-            window.vscode?.postMessage({
-              type: "removeCitationFromGraphDB",
-              citationUri: `urn:citation:${citationUri}`,
-              projectId: projectId,
-            });
-
-            notificationService.success("Citation Removed", `Successfully removed citation from all formats`);
-
-            setCitationRemovalMode(false);
-            console.log("[Dashboard] Citation removal mode reset");
-
-            setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
-          } catch (error) {
-            console.error("[Dashboard] Error in citation removal:", error);
-            notificationService.error("Citation Error", "Failed to remove citation");
-            setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
-          }
-        },
-        onCancel: () => {
-          console.log("[Dashboard] Citation removal cancelled by user");
-          setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
-        },
-      });
-    },
-    [projectId, codeViewFormat, codeViewContent, syncCitationRemovalToOtherFormats],
-  );
-
-  function isCitationRelatedLine(line: string, format: string): boolean {
-    const commonPatterns = [
-      /dc:title/i,
-      /dc:creator/i,
-      /dc:date/i,
-      /dc:source/i,
-      /dc:publisher/i,
-      /dc:description/i,
-      /dc:identifier/i,
-      /dc:language/i,
-      /dc:rights/i,
-      /dc:type/i,
-      /dc:subject/i,
-      /bibo:doi/i,
-      /bibo:isbn/i,
-      /bibo:issn/i,
-      /bibo:volume/i,
-      /bibo:issue/i,
-      /bibo:pages/i,
-      /foaf:homepage/i,
-      /prov:Entity/i,
-      /owl:NamedIndividual/i,
-      /rdf:type/i,
-    ];
-
-    if (format === "rdfxml" || format === "owlxml") {
-      if (line.trim().startsWith("</")) return true;
-      if (line.trim().startsWith("<")) return true;
-    }
-
-    if (format === "turtle" || format === "ntriples") {
-      if (line.trim().endsWith(";")) return true;
-      if (
-        line.trim().startsWith("dc:") ||
-        line.trim().startsWith("bibo:") ||
-        line.trim().startsWith("foaf:") ||
-        line.trim().startsWith("prov:")
-      )
-        return true;
-    }
-
-    if (format === "manchester") {
-      if (
-        line.trim().startsWith("dc:") ||
-        line.trim().startsWith("bibo:") ||
-        line.includes("Annotations:") ||
-        line.includes("Types:")
-      )
-        return true;
-    }
-
-    if (format === "functional") {
-      if (line.includes("AnnotationAssertion(") || line.includes("ClassAssertion(")) return true;
-    }
-
-    return commonPatterns.some((pattern) => pattern.test(line));
-  }
+      },
+    });
+  }, [projectId, codeViewFormat, codeViewContent, hasLocalCodeViewChanges, fetchCodeViewContent]);
 
   useEffect(() => {
     return () => {
@@ -14595,7 +13578,7 @@ const updateItemInState = useCallback(
                           <strong>🗑️ Citation Removal Mode Active</strong>
                           <div className="text-xs mt-1">
                             Citation lines are highlighted in <span className="bg-red-800 px-1 rounded">red</span>. Click
-                            on any citation line to remove it. Search for "Citation" or "urn:citation" to find
+                            the line containing the citation identifier to remove it. Search for "Citation" or "urn:citation" to find
                             citations.
                           </div>
                         </div>

@@ -1,0 +1,48 @@
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      maven-minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: maven
+    directory: /ontology-desktop
+    target-branch: develop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    groups:
+      desktop-minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directories:
+      - /ontology-vscode-extension/webview-src
+      - /ontology-vscode-extension
+      - /electron-app
+      - /plugins/*
+    target-branch: develop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: docker
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    groups:
+      actions:
+        patterns: ["*"]

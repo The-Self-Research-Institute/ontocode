@@ -84,6 +84,10 @@ public class OntologySessionService {
         return editorClient.getRevision(projectId);
     }
 
+    public String currentDraftVersion(String projectId, String userId) {
+        return editorClient.getDraftVersion(projectId, userId);
+    }
+
     public long currentTripleCount(String projectId) {
         return editorClient.getTripleCount(projectId);
     }
@@ -352,19 +356,11 @@ public class OntologySessionService {
     }
 
     public OWLOntology loadForParse(String projectId, String userId) {
-        OWLOntologyManager manager = tolerantManager();
-        return editorClient.loadOntologyStream(projectId, userId, in -> {
-            try {
-                StreamDocumentSource source = new StreamDocumentSource(
-                        in,
-                        IRI.create("urn:ontocode:load:" + projectId),
-                        new NTriplesDocumentFormat(),
-                        "application/n-triples");
-                return manager.loadOntologyFromOntologyDocument(source);
-            } catch (org.semanticweb.owlapi.model.OWLOntologyCreationException e) {
-                throw new RuntimeException("Failed to load ontology for project " + projectId + ": " + e.getMessage(), e);
-            }
-        });
+        return loadForParse(projectId, userId, 0L);
+    }
+
+    public OWLOntology loadForParse(String projectId, String userId, long maxTriples) {
+        return BudgetedParseLoader.load(editorClient, tolerantManager(), projectId, userId, maxTriples);
     }
 
     public static final class ReasoningSession implements AutoCloseable {

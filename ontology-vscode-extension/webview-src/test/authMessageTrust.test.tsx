@@ -1,6 +1,8 @@
 import React, { act, useContext } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import apiClient from '../services/apiClient';
+import { localStorage as appStorage } from '../utils/appStorage';
 import { AuthContext, AuthProvider } from '../contexts/AuthContexts';
 
 vi.mock('../services/apiClient', () => ({
@@ -8,7 +10,8 @@ vi.mock('../services/apiClient', () => ({
     setUnauthorizedCallback: () => {},
     setMaintenanceCallback: () => {},
     get: () => Promise.resolve({}),
-    post: () => Promise.resolve({}),
+    post: vi.fn(async () => ({})),
+    put: vi.fn(),
   },
 }));
 
@@ -22,9 +25,11 @@ function makeToken(): string {
 let container: HTMLDivElement;
 let root: Root;
 let currentUser: unknown;
+let auth: React.ContextType<typeof AuthContext>;
 
 function Probe() {
   const ctx = useContext(AuthContext);
+  auth = ctx;
   currentUser = ctx?.user;
   return null;
 }
@@ -76,5 +81,52 @@ describe('AuthProvider message handling', () => {
       );
     });
     expect(currentUser).toBeNull();
+  });
+});
+
+describe('session handoff', () => {
+  beforeEach(async () => {
+    appStorage.removeItem('authToken');
+    appStorage.setItem('deploymentType', 'cloud');
+    await act(async () => root.render(<AuthProvider><Probe /></AuthProvider>));
+    vi.mocked(apiClient.post).mockResolvedValueOnce({ jwt: makeToken() });
+  });
+
+  afterEach(() => {
+    appStorage.removeItem('authToken');
+    appStorage.removeItem('deploymentType');
+  });
+
+  it.each(['login', 'signup'])('waits for the final session on %s', async (method) => {
+    let finish!: (value: any) => void;
+    vi.mocked(apiClient.put).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    let pending!: Promise<unknown>;
+    await act(async () => {
+      pending = method === 'login' ? auth!.login('ann', 'test') : auth!.signup('ann', 'ann@example.test', 'test');
+    });
+    expect(currentUser).toBeNull();
+    const token = makeToken() + 'new';
+    await act(async () => { finish({ jwt: token, roles: ['ROLE_USER'] }); await pending; });
+    expect(currentUser).toMatchObject({ token, roles: ['ROLE_USER'] });
+    expect(appStorage.getItem('authToken')).toBe(token);
+  });
+
+  it('does not restore a session after logout', async () => {
+    vi.mocked(apiClient.put).mockImplementationOnce(async () => {
+      auth!.logout();
+      return { jwt: makeToken() + 'late' };
+    });
+    await act(async () => auth!.login('ann', 'test'));
+    expect(currentUser).toBeNull();
+    expect(appStorage.getItem('authToken')).toBeNull();
+  });
+
+  it.each(['login', 'signup'])('keeps the first session when the role update fails on %s', async (method) => {
+    vi.mocked(apiClient.put).mockRejectedValueOnce(new Error('failed'));
+    await act(async () => {
+      await (method === 'login' ? auth!.login('ann', 'test') : auth!.signup('ann', 'ann@example.test', 'test'));
+    });
+    expect(currentUser).toMatchObject({ username: 'ann' });
+    expect(appStorage.getItem('authToken')).toBe((currentUser as { token: string }).token);
   });
 });

@@ -264,7 +264,7 @@ public class SparqlDatasetService {
                         new UsernamePasswordCredentials(fusekiAdminUser, fusekiAdminPassword));
                 CloseableHttpClient httpClient = FusekiHttpClients.pooled(credsProvider,
                         FusekiHttpClients.basicAuth(fusekiAdminUser, fusekiAdminPassword));
-                SPARQLRepository sparqlRepo = new SPARQLRepository(fusekiQueryEndpoint, fusekiUpdateEndpoint);
+                SPARQLRepository sparqlRepo = new PrefixTolerantSparqlRepository(fusekiQueryEndpoint, fusekiUpdateEndpoint);
                 java.util.concurrent.ScheduledExecutorService scheduler =
                         java.util.concurrent.Executors.newScheduledThreadPool(1);
                 sparqlRepo.setHttpClientSessionManager(new SharedHttpClientSessionManager(httpClient, scheduler));
@@ -289,8 +289,9 @@ public class SparqlDatasetService {
         persistCapturedNamespaces(projectId, capturedNamespaces, false, null, format);
     }
 
-    private void persistCapturedNamespaces(String projectId, Map<String, String> capturedNamespaces,
+    private void persistCapturedNamespaces(String projectId, Map<String, String> rawNamespaces,
                                            boolean draft, String userId, RDFFormat format) {
+        final Map<String, String> capturedNamespaces = validNamespacesOnly(projectId, rawNamespaces);
         if (capturedNamespaces.isEmpty()) {
             if (!format.supportsNamespaces()) {
                 log.warn("[NAMESPACES] No prefix declarations found for project {}", projectId);
@@ -327,6 +328,17 @@ public class SparqlDatasetService {
         } else {
             log.warn("[NAMESPACES] projectMetadataService unavailable — prefixes not persisted for project {}", projectId);
         }
+    }
+
+    static Map<String, String> validNamespacesOnly(String projectId, Map<String, String> namespaces) {
+        Map<String, String> kept = self.research.ontology.owlEditor.util.NamespaceValidator.validOnly(namespaces);
+        if (kept.size() != namespaces.size()) {
+            Set<String> dropped = new java.util.LinkedHashSet<>(namespaces.keySet());
+            dropped.removeAll(kept.keySet());
+            log.warn("[NAMESPACES] Dropped {} invalid prefix declaration(s) for project {}: {}",
+                    dropped.size(), projectId, dropped);
+        }
+        return kept;
     }
 
     public void captureAndPersistPrefixesFromFile(String projectId, Path file, String format,
@@ -407,7 +419,7 @@ public class SparqlDatasetService {
         } catch (Exception e) {
             log.warn("[NAMESPACES] Failed to read prefixes from MongoDB for project {}: {}", projectId, e.getMessage());
         }
-        return prefixes;
+        return validNamespacesOnly(projectId, prefixes);
     }
 
     Map<String, String> readProjectPrefixes(String projectId, boolean draft, String userId) {
@@ -677,7 +689,7 @@ public class SparqlDatasetService {
     private SPARQLRepository connectPerFileRepository(String fusekiBase, String dsName) throws Exception {
         String queryUrl = fusekiBase + "/" + dsName + "/query";
         String updateUrl = fusekiBase + "/" + dsName + "/update";
-        SPARQLRepository repo = new SPARQLRepository(queryUrl, updateUrl);
+        SPARQLRepository repo = new PrefixTolerantSparqlRepository(queryUrl, updateUrl);
         BasicCredentialsProvider credentials = new BasicCredentialsProvider();
         String authHeader = null;
         if (fusekiAdminUser != null && !fusekiAdminUser.isBlank()) {
@@ -1881,6 +1893,9 @@ public class SparqlDatasetService {
 
                 var valueFactory = conn.getValueFactory();
                 IRI graphIri = valueFactory.createIRI(graphUri);
+                ImportGraphSwap swap = new ImportGraphSwap(graphUri);
+                boolean shouldClear = resolvedOptions.getMode() == null || resolvedOptions.getMode() == ImportOptions.ImportMode.FULL;
+                if (shouldClear) swap.reset(conn);
 
                 // NOTE: The repository is configured with graphdb:ruleset "empty"
                 // so there is NO inference engine active. The disableInferenceDuringImport
@@ -1899,7 +1914,6 @@ public class SparqlDatasetService {
                             ? resolvedOptions.getMode()
                             : ImportOptions.ImportMode.FULL;
 
-                    boolean shouldClear = mode == ImportOptions.ImportMode.FULL;
                     boolean diffMode = mode == ImportOptions.ImportMode.DIFF;
                     boolean partitionByNamespace = resolvedOptions.getPartitionStrategy() == ImportOptions.PartitionStrategy.NAMESPACE;
 
@@ -1907,22 +1921,6 @@ public class SparqlDatasetService {
                         throw new IllegalArgumentException("Diff mode is not supported with namespace partitioning");
                     }
 
-                    if (shouldClear) {
-                        long sizeBeforeClear = safeGraphSize(conn, graphIri, "before-clear", projectId);
-                        if (sizeBeforeClear > 0) {
-                            clearGraph(conn, graphIri, graphUri, projectId);
-                        }
-                        if (!partitionByNamespace) {
-                            for (String partitionGraphUri : getPartitionGraphs(conn, projectId, graphUri)) {
-                                IRI partitionGraphIri = valueFactory.createIRI(partitionGraphUri);
-                                long partitionSize = safeGraphSize(conn, partitionGraphIri, "before-clear-partition", projectId);
-                                if (partitionSize > 0) {
-                                    clearGraph(conn, partitionGraphIri, partitionGraphUri, projectId);
-                                }
-                            }
-                            partitionGraphCache.remove(projectId);
-                        }
-                    }
 
                     // Parse and upload in batches
                     log.info("Creating RDF parser for format: {} (class: {})", rdfFormat, rdfFormat.getClass().getName());
@@ -1942,8 +1940,8 @@ public class SparqlDatasetService {
                     List<Statement> batch = new ArrayList<>(batchSize);
                     final Map<String, String> capturedNamespaces = new LinkedHashMap<>();
 
-                    String targetGraphUri = graphUri;
-                    IRI targetGraphIri = graphIri;
+                    String targetGraphUri = shouldClear ? swap.base() : graphUri;
+                    IRI targetGraphIri = shouldClear ? valueFactory.createIRI(targetGraphUri) : graphIri;
                     if (diffMode) {
                         targetGraphUri = graphUri + "/staging";
                         targetGraphIri = valueFactory.createIRI(targetGraphUri);
@@ -1997,9 +1995,9 @@ public class SparqlDatasetService {
                                 }
                             }
                             if (partitionByNamespace) {
-                                IRI graphForStatement = resolveNamespaceGraph(valueFactory, graphUri, st);
+                                IRI graphForStatement = resolveNamespaceGraph(valueFactory, finalTargetGraphUri, st);
                                 List<Statement> graphBatch = partitionBatches.computeIfAbsent(
-                                        graphForStatement, key -> new ArrayList<>(batchSize));
+                                        swap.track(graphForStatement), key -> new ArrayList<>(batchSize));
                                 graphBatch.add(st);
                                 if (graphBatch.size() >= batchSize) {
                                     flushBatchWithRetry(projectId, conn, graphBatch, graphForStatement, totalTriples, batchSize, fileSizeBytes);
@@ -2063,13 +2061,12 @@ public class SparqlDatasetService {
                     cleanedStream.mark(headPreviewSize);
                     byte[] preview = cleanedStream.readNBytes(headPreviewSize);
                     cleanedStream.reset();
-                    String previewStr = new String(preview, 0, Math.min(preview.length, 500),
-                            java.nio.charset.StandardCharsets.UTF_8);
-                    log.info("Stream content preview (first 500 chars): {}", previewStr);
+
+
                     self.research.ontology.owlEditor.util.XmlnsDeclarations.mergeRootDeclarations(capturedNamespaces, preview, preview.length);
 
                     long parseStart = System.nanoTime();
-                    parser.parse(cleanedStream, finalTargetGraphUri);
+                    parser.parse(cleanedStream, diffMode ? finalTargetGraphUri : graphUri);
                     log.info("[TIMING] RDF parsing completed in {} ms ({} triples parsed)", elapsedMillis(parseStart), totalTriples.get());
 
                     // Upload remaining triples
@@ -2115,6 +2112,13 @@ public class SparqlDatasetService {
                     conn.commit();
                     long commitDuration = elapsedMillis(commitStart);
                     log.info("✓ FINAL COMMIT completed in {} ms ({} sec)", commitDuration, commitDuration / 1000);
+                    if (shouldClear) {
+                        if (!partitionByNamespace && demoStatements != null) {
+                            swap.checkCount(countGraphTriplesSparql(conn, swap.base()), demoStatements.size());
+                        }
+                        swap.swap(conn, getPartitionGraphs(conn, projectId, graphUri));
+                        partitionGraphCache.remove(projectId);
+                    }
 
                     // VERIFICATION: Check if data is actually readable after commit (SPARQL COUNT is much faster than conn.size())
                     long verifyStart = System.nanoTime();
@@ -2122,7 +2126,10 @@ public class SparqlDatasetService {
                     log.info("✓ VERIFICATION: Graph {} contains {} triples after commit (check took {} ms)",
                             graphUri, verifiedSize, elapsedMillis(verifyStart));
 
-                    if (verifiedSize == 0 && totalTriples.get() > 0) {
+                    if (shouldClear && !partitionByNamespace && demoStatements != null) {
+                        swap.checkCount(verifiedSize, demoStatements.size());
+                    }
+                    if (verifiedSize == 0 && totalTriples.get() > 0 && !partitionByNamespace) {
                         log.error("❌ DATA LOSS DETECTED: Parsed {} triples but graph is empty after commit!", totalTriples.get());
                         throw new RuntimeException(
                                 "Import verification failed: parsed " + totalTriples.get()
@@ -2143,7 +2150,7 @@ public class SparqlDatasetService {
                     // Register any partition graphs that were created during this import
                     if (partitionBatches != null && !partitionBatches.isEmpty()) {
                         List<String> partGraphs = partitionBatches.keySet().stream()
-                                .map(IRI::stringValue)
+                                .map(g -> swap.liveFor(g.stringValue()))
                                 .filter(g -> !g.equals(graphUri))
                                 .toList();
                         registerPartitionGraphs(projectId, partGraphs);
@@ -2165,6 +2172,7 @@ public class SparqlDatasetService {
                         conn.rollback();
                         log.warn("Transaction rolled back for project: {}", projectId);
                     }
+                    swap.discard(conn);
                     throw e;
                 } finally {
                     // With ruleset "empty", inference is never enabled so no re-enable needed.
@@ -2227,6 +2235,16 @@ public class SparqlDatasetService {
             return false;
         }
 
+        try {
+            if (self.research.ontology.owlEditor.util.NamespaceValidator.headDeclaresInvalidNamespace(sourceFile)) {
+                log.warn("[DirectUpload] File declares an invalid prefix IRI; Fuseki would keep it in its shared prefix table, so using chunked upload for project {}", projectId);
+                return false;
+            }
+        } catch (java.io.IOException scanEx) {
+            log.warn("[DirectUpload] Could not scan prefixes ({}); using chunked upload", scanEx.getMessage());
+            return false;
+        }
+
         String contentType = rdfFormat.getDefaultMIMEType();
 
         log.info("[DirectUpload] Starting for project: {} | dedicated={} | file: {} | size: {} MB | format: {}",
@@ -2234,20 +2252,6 @@ public class SparqlDatasetService {
                 fileSizeBytes / (1024 * 1024), rdfFormat);
 
         try {
-            if (mode == ImportOptions.ImportMode.FULL) {
-                long clearStart = System.nanoTime();
-                try (RepositoryConnection conn = binding.repository().getConnection()) {
-                    IRI graphIri = conn.getValueFactory().createIRI(graphUri);
-                    long existingSize = safeGraphSize(conn, graphIri, "before-clear", projectId);
-                    if (existingSize > 0) {
-                        conn.begin();
-                        clearGraph(conn, graphIri, graphUri, projectId);
-                        conn.commit();
-                        log.info("[DirectUpload] Cleared existing graph ({} triples) in {} ms",
-                                existingSize, elapsedMillis(clearStart));
-                    }
-                }
-            }
 
             String url = binding.namedGraphGspUrl();
             log.info("[DirectUpload] PUTting to Fuseki GSP: {}", url);
@@ -2781,7 +2785,8 @@ public class SparqlDatasetService {
             @Override
             public void handleNamespace(String prefix, String uri) {
                 if (ownPrefixes.isEmpty() && prefix != null && !prefix.isEmpty()
-                        && !GRAPHDB_SYSTEM_NAMESPACE_PREFIXES.contains(prefix)) {
+                        && !GRAPHDB_SYSTEM_NAMESPACE_PREFIXES.contains(prefix)
+                        && self.research.ontology.owlEditor.util.NamespaceValidator.isValid(prefix, uri)) {
                     super.handleNamespace(prefix, uri);
                 }
             }
@@ -3078,30 +3083,8 @@ public class SparqlDatasetService {
                                  String mainGraphUri,
                                  String stagingGraphUri,
                                  String projectId) {
-        String deleteQuery = String.format("""
-            DELETE { GRAPH <%s> { ?s ?p ?o } }
-            WHERE {
-              GRAPH <%s> { ?s ?p ?o }
-              FILTER NOT EXISTS { GRAPH <%s> { ?s ?p ?o } }
-            }
-            """, mainGraphUri, mainGraphUri, stagingGraphUri);
-
-        String insertQuery = String.format("""
-            INSERT { GRAPH <%s> { ?s ?p ?o } }
-            WHERE {
-              GRAPH <%s> { ?s ?p ?o }
-              FILTER NOT EXISTS { GRAPH <%s> { ?s ?p ?o } }
-            }
-            """, mainGraphUri, stagingGraphUri, mainGraphUri);
-
-        log.info("[Diff] Applying delete diff for {}", projectId);
-        long diffDeleteStart = System.nanoTime();
-        conn.prepareUpdate(deleteQuery).execute();
-        log.info("[TIMING] applyDiffUpdate DELETE for project {}: {} ms", projectId, elapsedMillis(diffDeleteStart));
-        log.info("[Diff] Applying insert diff for {}", projectId);
-        long diffInsertStart = System.nanoTime();
-        conn.prepareUpdate(insertQuery).execute();
-        log.info("[TIMING] applyDiffUpdate INSERT for project {}: {} ms", projectId, elapsedMillis(diffInsertStart));
+        log.info("[Diff] Applying graph changes for {}", projectId);
+        conn.prepareUpdate(ImportGraphSwap.difference(mainGraphUri, stagingGraphUri)).execute();
     }
 
     private void flushBatch(String projectId,
@@ -3483,8 +3466,8 @@ public class SparqlDatasetService {
     public void markProjectDirty(String projectId) {
         if (projectId == null || projectId.isBlank()) return;
         try {
-            java.nio.file.Path dir = java.nio.file.Path.of(dataDir).toAbsolutePath().normalize()
-                    .resolve("projects").resolve(projectId);
+            java.nio.file.Path dir = ProjectPaths.within(
+                    java.nio.file.Path.of(dataDir).toAbsolutePath().normalize().resolve("projects"), projectId);
             if (java.nio.file.Files.isDirectory(dir)) {
                 java.nio.file.Files.writeString(dir.resolve("ontology.dirty"),
                         String.valueOf(System.currentTimeMillis()));
@@ -3498,8 +3481,8 @@ public class SparqlDatasetService {
     private void clearProjectDirty(String projectId) {
         if (projectId == null || projectId.isBlank()) return;
         try {
-            java.nio.file.Files.deleteIfExists(java.nio.file.Path.of(dataDir).toAbsolutePath().normalize()
-                    .resolve("projects").resolve(projectId).resolve("ontology.dirty"));
+            java.nio.file.Files.deleteIfExists(ProjectPaths.within(java.nio.file.Path.of(dataDir)
+                    .toAbsolutePath().normalize().resolve("projects"), projectId).resolve("ontology.dirty"));
         } catch (Exception e) {
             log.debug("[CACHE] Could not clear dirty marker for {}: {}", projectId, e.getMessage());
         }
@@ -3575,7 +3558,7 @@ public class SparqlDatasetService {
 
     private void clearGraph(RepositoryConnection conn, IRI graphIri, String graphUri, String projectId) {
         long clearStart = System.nanoTime();
-        String clearQuery = String.format("CLEAR GRAPH <%s>", graphUri);
+        String clearQuery = String.format("CLEAR SILENT GRAPH <%s>", graphUri);
         try {
             conn.prepareUpdate(clearQuery).execute();
             log.info("Graph {} cleared via SPARQL CLEAR in {} ms", graphUri, elapsedMillis(clearStart));
@@ -3626,7 +3609,7 @@ public class SparqlDatasetService {
                 "        ?parent a owl:Class . \n" +
                 "        FILTER (?parent != owl:Thing && !isBlank(?parent) && isIRI(?parent)) \n" +
                 "      } \n" +
-                "      FILTER (!BOUND(?parent)) \n" +
+                "      FILTER (!BOUND(?parent)) " + CitationVisibility.notHiddenClass("?class") + " \n" +
                 "    } \n" +
                 "    FILTER(STRSTARTS(STR(?g), \"" + baseGraph + "\")) \n" +
                 "  } \n" +
@@ -3641,7 +3624,7 @@ public class SparqlDatasetService {
                 "      ?parent a owl:Class . \n" +
                 "      FILTER (?parent != owl:Thing && !isBlank(?parent) && isIRI(?parent)) \n" +
                 "    } \n" +
-                "    FILTER (!BOUND(?parent)) \n" +
+                "    FILTER (!BOUND(?parent)) " + CitationVisibility.notHiddenClass("?class") + " \n" +
                 "  } \n" +
                 "} \n" +
                 "ORDER BY ?label ?class";

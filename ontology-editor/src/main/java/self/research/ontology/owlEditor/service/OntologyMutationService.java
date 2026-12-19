@@ -87,7 +87,7 @@ public class OntologyMutationService {
     @Value("${ontology.plugin-service.url:http://localhost:8087}")
     private String pluginServiceUrl;
 
-    @Value("${ontocode.internal.token:ontocode-internal}")
+    @Value("${ontocode.internal.token:}")
     private String internalToken;
 
     private final RestTemplate reasonerCacheInvalidationRestTemplate = buildShortTimeoutRestTemplate();
@@ -369,11 +369,11 @@ public class OntologyMutationService {
 
     public void applyRawUpdateWithHistory(String projectId, String sparql, boolean draft,
                                            String userId, String username, ChangeOrigin origin) {
-        org.eclipse.rdf4j.model.Model before = rawUpdateHistory == null ? null : rawUpdateHistory.snapshot(projectId, draft, userId, origin != null && origin.ruleNote() != null);
+        RawUpdateHistory.Ticket ticket = rawUpdateHistory == null ? null : rawUpdateHistory.begin(projectId, sparql, draft, userId, username, origin);
         applyRawUpdate(projectId, sparql, draft, userId);
-        if (before != null) {
+        if (ticket != null) {
             String actor = RequestActor.recordedId(null, userId, draft);
-            rawUpdateHistory.record(projectId, draft, actor, username == null || username.isBlank() ? actor : username, before, origin);
+            rawUpdateHistory.finish(ticket, projectId, draft, actor, username == null || username.isBlank() ? actor : username, origin);
         }
     }
 
@@ -533,7 +533,7 @@ public class OntologyMutationService {
                 ? "<" + op.target() + ">" : annotationLiteral(op.value(), op.language(), op.datatype());
             return "INSERT DATA {\n"
                 + "<" + op.iri() + "> <" + op.property() + "> " + object + " .\n"
-                + "}";
+                + "}" + EntityDeclarations.followingAnnotationDeclaration(op.property());
         } else if (type.equals("updateAnnotation")) {
             return AnnotationUpdateSparql.build(op, literal(op.oldValue()), literal(op.value()),
                 annotationLiteral(op.value(), op.language(), op.datatype()));
@@ -1698,7 +1698,6 @@ public class OntologyMutationService {
         return sparql;
     }
 
-    private static final Pattern DATATYPE_RESTRICTION_EXPR = Pattern.compile("^(.+?)\\[(.+)]$");
     private static final Pattern FACET_PATTERN = Pattern.compile("(>=|<=|>|<|=)\\s*(.+)");
 
     private String resolvePrefixedIri(String prefixed) {
@@ -1760,12 +1759,14 @@ public class OntologyMutationService {
     }
 
     private String buildDatatypeRestrictionSparql(String subjectIri, String expression, String predicate) {
-        Matcher matcher = DATATYPE_RESTRICTION_EXPR.matcher(expression.trim());
-        if (!matcher.matches()) {
+        String text = expression.trim();
+        int open = text.indexOf('[', 1);
+        if (open < 0 || !text.endsWith("]") || open >= text.length() - 2
+                || text.chars().anyMatch(c -> c == '\n' || c == '\r' || c == '\u0085' || c == '\u2028' || c == '\u2029')) {
             return "";
         }
-        String datatypeIri = resolvePrefixedIri(matcher.group(1).trim());
-        String facetsRaw = matcher.group(2).trim();
+        String datatypeIri = resolvePrefixedIri(text.substring(0, open).trim());
+        String facetsRaw = text.substring(open + 1, text.length() - 1).trim();
         List<DatatypeFacet> facets = parseDatatypeFacets(facetsRaw, datatypeIri);
 
         StringBuilder insert = new StringBuilder();

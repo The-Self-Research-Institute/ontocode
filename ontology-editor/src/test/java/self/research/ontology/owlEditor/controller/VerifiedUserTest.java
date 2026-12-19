@@ -1,6 +1,6 @@
 package self.research.ontology.owlEditor.controller;
 
-import io.jsonwebtoken.security.Keys;
+import self.research.ontology.owlEditor.TestKeys;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,7 +41,7 @@ class VerifiedUserTest {
     void withoutATokenTheBodyIdIsUsedOnlyWhenSignaturesAreNotRequired() {
         assertEquals("claimed", VerifiedUser.resolve(new MockHttpServletRequest(), "claimed").userId());
 
-        JwtIdentityExtractor.requireSignature(Keys.hmacShaKeyFor(new byte[32]));
+        JwtIdentityExtractor.requireSignature(TestKeys.fresh());
         var refused = VerifiedUser.resolve(new MockHttpServletRequest(), "claimed");
         assertNull(refused.userId());
         assertNotNull(refused.denial());

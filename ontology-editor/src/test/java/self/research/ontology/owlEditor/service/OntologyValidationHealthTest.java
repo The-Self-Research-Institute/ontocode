@@ -213,7 +213,7 @@ class OntologyValidationHealthTest {
         assertTrue(result.checks().stream().filter(item -> !item.code().equals("SUBCLASS_CYCLE"))
                 .allMatch(item -> item.status().equals("NOT_RUN") && "TIME_LIMIT".equals(item.reason())), result.checks().toString());
         assertTrue(result.findings().isEmpty());
-        assertEquals(7, heard.size());
+        assertEquals(8, heard.size());
     }
 
     @Test

@@ -23,7 +23,12 @@ class StrictSecurityGuardTest {
     }
 
     @Test
-    void theDefaultsStillStartAsBefore() {
-        assertDoesNotThrow(() -> new StrictSecurityGuard(false, "ontocode-internal"));
+    void thePublicDefaultTokenIsRefusedEvenWithoutStrictMode() {
+        assertThrows(IllegalStateException.class, () -> new StrictSecurityGuard(false, "ontocode-internal"));
+    }
+
+    @Test
+    void aRealTokenStartsWithoutStrictMode() {
+        assertDoesNotThrow(() -> new StrictSecurityGuard(false, "custom-token"));
     }
 }

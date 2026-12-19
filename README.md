@@ -222,7 +222,7 @@ mvn -pl ontology-editor -am test
 
 ### 2. Web Editor (VS Code Extension)
 
-With Node.js 22 installed, install and build the extension and webview:
+With Node.js 26 LTS installed, install and build the extension and webview:
 
 ```sh
 cd ontology-vscode-extension
@@ -249,7 +249,6 @@ ontocode/
 ├── ontology-swrl/                 # SWRL rules engine
 ├── ontology-plugin-service/       # Plugin management service
 ├── ontology-reasoner-worker/      # Isolated reasoning
-├── ontology-data-migrator/        # Legacy data migration
 ├── shared/                        # Shared libraries
 │   ├── common-models/
 │   ├── common-utils/
@@ -289,7 +288,7 @@ npm run bundle:extension
 
 - **Java 25**
 - **Maven 3.9+**
-- **Node.js 22** for frontend development
+- **Node.js 26 LTS** for frontend development
 - **PostgreSQL**
 - **Apache Jena Fuseki**
 - **Docker** (for containerized deployment)
@@ -300,6 +299,8 @@ npm run bundle:extension
 ## Contributing
 
 Contributions are welcome. Fork the repository, create a feature branch, and submit a pull request. See [CONTRIBUTING.md](CONTRIBUTING.md) for the process and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for community standards.
+
+Report bugs and request features in [GitHub Issues](https://github.com/The-Self-Research-Institute/ontocode/issues), or from the app with Help → Report Issue.
 
 Found a security issue? See [SECURITY.md](SECURITY.md) instead of opening a public issue.
 

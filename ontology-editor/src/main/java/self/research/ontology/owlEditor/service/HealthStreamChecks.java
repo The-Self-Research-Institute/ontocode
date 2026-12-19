@@ -34,6 +34,9 @@ final class HealthStreamChecks {
     private record Row(String entity, String type, Note note) {
     }
 
+    static final String CITATION_PREFIX = CitationVisibility.RECORD_PREFIX;
+    static final List<String> CITATION_TYPES = List.of(CitationVisibility.BIBO_DOCUMENT, CitationVisibility.PROV_ENTITY);
+
     private HealthStreamChecks() {
     }
 
@@ -52,7 +55,7 @@ final class HealthStreamChecks {
     }
 
     static String missingLabels(HealthStreamFacts facts, List<Finding> out, int room) {
-        var rows = rows(facts, LABELLED_TYPES, row -> !row.note().has(HealthStreamFacts.HAS_LABEL)
+        var rows = rows(facts, LABELLED_TYPES, row -> !row.entity().startsWith(CITATION_PREFIX) && !CITATION_TYPES.contains(row.entity()) && !row.note().has(HealthStreamFacts.HAS_LABEL)
                 && !row.note().has(HealthStreamFacts.HAS_PREFERRED));
         if (rows.size() > room) return "TOO_MANY";
         for (var row : rows) {

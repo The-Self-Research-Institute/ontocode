@@ -457,7 +457,7 @@ branch_web_remote_build() {
     ontology-swrl/pom.xml ontology-swrl/src/ \
     ontology-plugin-service/pom.xml ontology-plugin-service/src/ \
     ontology-reasoner-worker/pom.xml ontology-reasoner-worker/src/ \
-    ontology-data-migrator/pom.xml licenses/ \
+    licenses/ \
     "${dockerfiles[@]}" "${COMPOSE_FILES[@]}" \
     fuseki-config.ttl scripts/check-release-addresses.sh)
   local webapp_env=""
@@ -911,7 +911,7 @@ branch_desktop_linux_remote_build() {
       ontology-gateway/pom.xml ontology-gateway/src/ \
       ontology-swrl/pom.xml ontology-swrl/src/ \
       ontology-reasoner-worker/pom.xml ontology-reasoner-worker/src/ \
-      ontology-data-migrator/pom.xml licenses/ \
+      licenses/ \
       electron-app/ ontology-vscode-extension/package.json ontology-vscode-extension/webview-src/ \
       plugins/ \
       "$build_target:$remote_dir/" || { rm -f "$desktop_webapp_env"; return 1; }

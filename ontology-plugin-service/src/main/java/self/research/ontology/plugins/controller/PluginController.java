@@ -88,6 +88,7 @@ public class PluginController {
             @PathVariable String pluginId,
             @RequestParam(required = false) String version) {
 
+        if (!pluginId.matches("[A-Za-z0-9_-][A-Za-z0-9._-]*")) return ResponseEntity.badRequest().build();
         log.info("Download plugin - pluginId: {}, version: {}", pluginId, version);
 
         if (desktopPluginsDir != null && !desktopPluginsDir.isEmpty()) {
@@ -101,9 +102,7 @@ public class PluginController {
 
                     h.add(HttpHeaders.CACHE_CONTROL, "no-cache, no-store, must-revalidate");
                     h.add(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "*");
-                    return ResponseEntity.ok().headers(h)
-                        .contentType(MediaType.valueOf("application/javascript"))
-                        .body(new InputStreamResource(localStream));
+                    return ResponseEntity.ok().headers(h).contentType(MediaType.valueOf("application/javascript")).body(new InputStreamResource(localStream));
                 } catch (Exception e) {
                     log.warn("[Desktop] Failed to read local plugin bundle {}: {}", bundle, e.getMessage());
                 }

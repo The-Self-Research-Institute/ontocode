@@ -1,14 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const post = vi.fn();
+const remove = vi.fn();
 let draftActive = false;
 
-vi.mock('../services/apiClient', () => ({ default: { post: (...args: unknown[]) => post(...args) } }));
+vi.mock('../services/apiClient', () => ({ default: { delete: (...args: unknown[]) => remove(...args), post: (...args: unknown[]) => post(...args) } }));
 vi.mock('../utils/draftScope', () => ({
   withDraftAndUser: (url: string) => (draftActive ? `${url}?draft=true&userId=u1` : url),
 }));
 
-import { citationInsertUrl, recordCitationOnServer, standaloneCitationTurtle } from '../utils/citationServer';
+import { citationOnLine, removeCitationOnServer, citationInsertUrl, recordCitationOnServer, standaloneCitationTurtle } from '../utils/citationServer';
 
 const lines = [
   '',
@@ -56,5 +57,31 @@ describe('saving an inserted citation on the server', () => {
   it('lets a failed save reach the caller so the user is told', async () => {
     post.mockRejectedValueOnce(new Error('403'));
     await expect(recordCitationOnServer('p', lines, {}, {})).rejects.toThrow('403');
+  });
+});
+
+describe("removing a citation", () => {
+  it("selects only a complete, unambiguous identifier on the clicked line", () => {
+    expect(citationOnLine("<urn:citation:AB> a owl:NamedIndividual .")).toBe("AB");
+    expect(citationOnLine('<owl:NamedIndividual rdf:about="urn:citation:A">')).toBe("A");
+    expect(citationOnLine('{"@id": "urn:citation:B"}')).toBe("B");
+    expect(citationOnLine("dc:title \"urn:citation:A\"")).toBeNull();
+    expect(citationOnLine("<urn:citation:A> :links <urn:citation:AB> .")).toBeNull();
+    expect(citationOnLine("prov:Entity ;")).toBeNull();
+  });
+
+  it("requires server confirmation and keeps the draft scope", async () => {
+    draftActive = true;
+    remove.mockResolvedValueOnce({success:false}).mockRejectedValueOnce(new Error("denied")).mockResolvedValueOnce({success:true});
+    await expect(removeCitationOnServer("p", "AB")).rejects.toThrow();
+    await expect(removeCitationOnServer("p", "AB")).rejects.toThrow("denied");
+    await removeCitationOnServer("p", "AB");
+    expect(remove).toHaveBeenLastCalledWith("/api/citations/p/urn%3Acitation%3AAB?draft=true&userId=u1");
+    await expect(removeCitationOnServer("p", "A>")).rejects.toThrow();
+    draftActive = false;
+  });
+
+  it("finds the id in an OWL/XML <IRI> element", () => {
+    expect(citationOnLine("        <IRI>urn:citation:AB12</IRI>")).toBe("AB12");
   });
 });

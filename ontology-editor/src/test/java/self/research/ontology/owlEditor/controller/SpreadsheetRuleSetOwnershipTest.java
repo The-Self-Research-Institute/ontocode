@@ -1,6 +1,8 @@
 package self.research.ontology.owlEditor.controller;
 
-import io.jsonwebtoken.Jwts;
+import com.auth0.jwt.algorithms.Algorithm;
+import com.auth0.jwt.JWT;
+import self.research.ontology.owlEditor.TestKeys;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -27,7 +29,7 @@ class SpreadsheetRuleSetOwnershipTest {
 
     private static final String PROJECT = "proj-1--file-1";
 
-    private final SecretKey key = Jwts.SIG.HS256.key().build();
+    private final SecretKey key = TestKeys.fresh();
     private SpreadsheetRuleSetRepository repository;
     private WorkspaceOwnershipService ownership;
     private SpreadsheetRuleSetController controller;
@@ -45,7 +47,7 @@ class SpreadsheetRuleSetOwnershipTest {
     private MockHttpServletRequest as(String userId, String email) {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("Authorization", "Bearer "
-            + Jwts.builder().claims(Map.of("userId", userId, "email", email)).signWith(key).compact());
+            + JWT.create().withPayload(Map.of("userId", userId, "email", email)).sign(Algorithm.HMAC256(key.getEncoded())));
         return request;
     }
 

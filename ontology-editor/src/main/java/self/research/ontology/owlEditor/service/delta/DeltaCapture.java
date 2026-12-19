@@ -84,6 +84,24 @@ public final class DeltaCapture {
         return new Finish(delta.isTooLarge() ? Optional.empty() : Optional.of(delta), false);
     }
 
+    public static Optional<DeltaCapture> resume(Repository repository, String graphUri, Collection<String> candidateSeeds,
+                                                Model canonicalBefore) {
+        List<String> seeds = usable(candidateSeeds);
+        if (seeds.isEmpty() || !isUsableIri(graphUri)) {
+            return Optional.empty();
+        }
+        return Optional.of(new DeltaCapture(repository, graphUri, seeds, List.of(), false, canonicalBefore));
+    }
+
+    public Model beforeModel() {
+        return before;
+    }
+
+    public Optional<Model> readAfter() {
+        Model after = read(repository, graphUri, seeds, incoming, whole);
+        return acceptable(after, whole) ? Optional.of(CanonicalGraph.canonicalise(after)) : Optional.empty();
+    }
+
     private static boolean acceptable(Model model, boolean whole) {
         if (whole && model.size() > Limit.WHOLE_GRAPH_MAX_TRIPLES.value()) {
             return false;

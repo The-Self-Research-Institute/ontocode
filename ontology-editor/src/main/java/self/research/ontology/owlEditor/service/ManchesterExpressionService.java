@@ -312,7 +312,16 @@ private void deleteAxioms(String projectId, Set<? extends OWLAxiom> axioms, bool
         return BARE_IRI.matcher(expression).replaceAll("<$1>");
     }
 
+    private static final int MAX_EXPRESSION_CHARS = 20_000;
+
+    private static void requireReasonableLength(String expression) {
+        if (expression != null && expression.length() > MAX_EXPRESSION_CHARS) {
+            throw new IllegalArgumentException("The expression is too long (the limit is " + MAX_EXPRESSION_CHARS + " characters).");
+        }
+    }
+
     private OWLClassExpression parseClassExpression(OWLOntology ontology, String expression, boolean draft) {
+        requireReasonableLength(expression);
         ManchesterNames names = ManchesterNames.of(ontology);
         String text = wrapBareIris(expression);
         try {
@@ -324,6 +333,7 @@ private void deleteAxioms(String projectId, Set<? extends OWLAxiom> axioms, bool
     }
 
     private OWLDataRange parseDataRange(OWLOntology ontology, String expression, boolean draft) {
+        requireReasonableLength(expression);
         ManchesterNames names = ManchesterNames.of(ontology);
         String text = wrapBareIris(expression);
         try {

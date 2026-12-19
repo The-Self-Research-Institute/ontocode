@@ -1443,8 +1443,8 @@ public class ProjectController {
                 return ResponseEntity.status(403).body(Map.of("error", "Access denied"));
             }
 
-            // Write-permission check (VIEWER role + FREE plan) — must run BEFORE any storage write
-            var writeBlock = checkProjectWriteAccess(project.getWorkspaceId(), projectId, user.getId());
+            // Write-permission check (draft editor, VIEWER role + FREE plan) — must run BEFORE any storage write
+            var writeBlock = self.research.ontology.auth.service.ProjectUploadGuard.draftEditorBlock(project, user.getId()).or(() -> checkProjectWriteAccess(project.getWorkspaceId(), projectId, user.getId()));
             if (writeBlock.isPresent()) return writeBlock.get();
 
             // Check GraphDB for duplicate data BEFORE uploading

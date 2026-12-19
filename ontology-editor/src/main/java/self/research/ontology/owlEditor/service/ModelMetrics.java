@@ -63,11 +63,11 @@ final class ModelMetrics {
     static Map<String, Object> counts(OWLOntology ontology) {
         Imports imp = Imports.INCLUDED;
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("classCount", (int) ontology.classesInSignature(imp).filter(c -> !c.isBuiltIn()).count());
+        out.put("classCount", (int) ontology.classesInSignature(imp).filter(c -> !c.isBuiltIn() && !CitationVisibility.isHiddenClass(ontology, c)).count());
         out.put("objectPropertyCount", (int) ontology.objectPropertiesInSignature(imp).filter(p -> !p.isBuiltIn()).count());
         out.put("dataPropertyCount", (int) ontology.dataPropertiesInSignature(imp).filter(p -> !p.isBuiltIn()).count());
         out.put("annotationPropertyCount", annotationProperties(ontology));
-        out.put("individualCount", (int) ontology.individualsInSignature(imp).filter(i -> !i.isBuiltIn()).count());
+        out.put("individualCount", (int) ontology.individualsInSignature(imp).filter(i -> !i.isBuiltIn() && !CitationVisibility.isHiddenIndividual(i)).count());
         out.put("datatypeCount", datatypes(ontology));
         out.put("axiomCount", ontology.getAxiomCount(imp));
         out.put("logicalAxiomCount", ontology.getLogicalAxiomCount(imp));

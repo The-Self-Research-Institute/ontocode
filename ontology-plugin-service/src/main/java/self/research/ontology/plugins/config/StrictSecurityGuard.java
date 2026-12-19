@@ -10,9 +10,9 @@ public class StrictSecurityGuard {
     public StrictSecurityGuard(@Value("${ontocode.security.strict:false}") boolean strict,
                                @Value("${ontocode.desktop.mode:false}") boolean desktopMode,
                                @Value("${jwt.secret:}") String jwtSecret,
-                               @Value("${ontocode.internal.token:ontocode-internal}") String internalToken) {
+                               @Value("${ontocode.internal.token:}") String internalToken) {
         boolean enforced = strict && !desktopMode;
         StrictSecurity.require(enforced, jwtSecret != null && !jwtSecret.isBlank(), "jwt.secret must be set");
-        StrictSecurity.requireCustomInternalToken(enforced, internalToken);
+        StrictSecurity.requireInternalToken(internalToken);
     }
 }

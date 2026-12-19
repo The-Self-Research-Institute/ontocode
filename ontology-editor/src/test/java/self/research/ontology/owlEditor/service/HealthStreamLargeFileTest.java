@@ -18,10 +18,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class HealthStreamLargeFileTest {
 
     private static final String BIG_MB_PROPERTY = "healthBigMb";
-    private static final int ALL_SEVEN_CHECKS = 7;
+    private static final int ALL_EIGHT_CHECKS = 8;
 
     @TempDir
     Path dir;
+
+    @Test
+    void malformedFileHasADistinctReasonAndNoPartialClaims() throws Exception {
+        Path file = dir.resolve("broken.owl");
+        Files.writeString(file, "<broken>");
+        var report = HealthStreamScan.inspect(file, RDFFormat.RDFXML, HealthScanOptions.all(), 1000);
+        assertEquals(ALL_EIGHT_CHECKS, report.checks().size());
+        assertTrue(report.findings().isEmpty());
+        assertTrue(report.checks().stream().allMatch(c -> "UNAVAILABLE".equals(c.status())
+                && "SAVED_RDF_PARSE_ERROR".equals(c.reason())));
+    }
 
     private static long write(Path file, long targetBytes) throws IOException {
         long items = 0;
@@ -51,12 +62,12 @@ class HealthStreamLargeFileTest {
                 .filter(check -> !"COMPLETE".equals(check.status()))
                 .map(check -> check.code() + ":" + check.status() + ":" + check.reason())
                 .toList();
-        assertEquals(ALL_SEVEN_CHECKS, found.checks().size(), String.valueOf(found.checks()));
+        assertEquals(ALL_EIGHT_CHECKS, found.checks().size(), String.valueOf(found.checks()));
         assertTrue(notComplete.isEmpty(), "checks that did not complete: " + notComplete);
     }
 
     @Test
-    void aSmallGeneratedFileCompletesAllSevenChecksThroughTheStreamingPath() throws Exception {
+    void aSmallGeneratedFileCompletesAllEightChecksThroughTheStreamingPath() throws Exception {
         Path file = dir.resolve("small.owl");
         write(file, 1_000_000);
 
@@ -64,7 +75,7 @@ class HealthStreamLargeFileTest {
     }
 
     @Test
-    void aGeneratedFileOfTheRequestedSizeCompletesAllSevenChecksWithinTheLimits() throws Exception {
+    void aGeneratedFileOfTheRequestedSizeCompletesAllEightChecksWithinTheLimits() throws Exception {
         String requested = System.getProperty(BIG_MB_PROPERTY);
         Assumptions.assumeTrue(requested != null, "set -D" + BIG_MB_PROPERTY + "=<megabytes> to run the large file check");
         long megabytes = Long.parseLong(requested);

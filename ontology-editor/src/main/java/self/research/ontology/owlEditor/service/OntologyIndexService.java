@@ -41,7 +41,7 @@ public class OntologyIndexService {
             } UNION {
               ?any rdfs:subClassOf ?class .
             }
-            FILTER(isIRI(?class) && ?class != owl:Thing)
+            FILTER(isIRI(?class) && ?class != owl:Thing) %s
           }
           UNION
           {
@@ -55,7 +55,7 @@ public class OntologyIndexService {
           }
           UNION
           {
-            ?individual a owl:NamedIndividual .
+            ?individual a owl:NamedIndividual . %s
           }
           UNION
           {
@@ -68,7 +68,7 @@ public class OntologyIndexService {
             BIND(?s AS ?triple)
           }
         }
-        """;
+        """.formatted(CitationVisibility.notHiddenClass("?class"), CitationVisibility.notRecord("?individual"));
 
     private final SparqlDatasetService datasetService;
     private final OntologyMetadataService metadataService;

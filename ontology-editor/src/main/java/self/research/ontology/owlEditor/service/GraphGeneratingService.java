@@ -169,7 +169,7 @@ public class GraphGeneratingService {
 
         // Add classes as nodes
         for (OWLClass owlClass : ontology.getClassesInSignature()) {
-            if (owlClass.isOWLThing() || owlClass.isOWLNothing()) continue;
+            if (owlClass.isOWLThing() || owlClass.isOWLNothing() || CitationVisibility.isHiddenClass(ontology, owlClass)) continue;
             
             String id = getNodeId(owlClass.getIRI());
             String label = getLabel(owlClass, ontology);
@@ -200,6 +200,7 @@ public class GraphGeneratingService {
         // Add individuals if requested
         if (includeIndividuals) {
             for (OWLNamedIndividual individual : ontology.getIndividualsInSignature()) {
+                if (CitationVisibility.isHiddenIndividual(individual)) continue;
                 String id = getNodeId(individual.getIRI());
                 String label = getLabel(individual, ontology);
                 

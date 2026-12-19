@@ -68,7 +68,11 @@ public class OntologyValidationService {
         });
     }
 
-    public record Finding(String code, String entityIri, String entityType, String entityLabel, String propertyIri, String message) {
+    public record Finding(String code, String entityIri, String entityType, String entityLabel, String propertyIri, String message,
+                          Long occurrences) {
+        public Finding(String code, String entityIri, String entityType, String entityLabel, String propertyIri, String message) {
+            this(code, entityIri, entityType, entityLabel, propertyIri, message, null);
+        }
     }
 
     public record HealthFindings(List<Finding> findings, List<HealthReportService.CheckResult> checks) {
@@ -95,6 +99,8 @@ public class OntologyValidationService {
                 { ?entity a owl:DatatypeProperty } UNION
                 { ?entity a owl:NamedIndividual }
                 FILTER NOT EXISTS { ?entity rdfs:label ?label }
+                FILTER(!STRSTARTS(STR(?entity), "urn:citation:"))
+                  FILTER(?entity NOT IN (<http://purl.org/ontology/bibo/Document>, <http://www.w3.org/ns/prov#Entity>))
                 """, "http://www.w3.org/2000/01/rdf-schema#label", "This entity has no asserted rdfs:label.");
 
         private final String pattern;
