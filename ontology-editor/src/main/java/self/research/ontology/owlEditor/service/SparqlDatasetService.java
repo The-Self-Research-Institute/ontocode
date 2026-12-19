@@ -7,10 +7,7 @@ import org.eclipse.rdf4j.model.ValueFactory;
 import org.eclipse.rdf4j.query.*;
 import org.eclipse.rdf4j.repository.Repository;
 import org.eclipse.rdf4j.repository.RepositoryConnection;
-import org.apache.http.auth.AuthScope;
-import org.apache.http.auth.UsernamePasswordCredentials;
-import org.apache.http.impl.client.BasicCredentialsProvider;
-import org.apache.http.impl.client.CloseableHttpClient;
+import org.eclipse.rdf4j.http.client.spi.RDF4JHttpClient;
 import org.eclipse.rdf4j.http.client.SharedHttpClientSessionManager;
 import org.eclipse.rdf4j.repository.sparql.SPARQLRepository;
 import com.github.benmanes.caffeine.cache.Cache;
@@ -259,10 +256,7 @@ public class SparqlDatasetService {
         if (repository == null) {
             log.info("Initializing Fuseki SPARQL connection: query={} update={}", fusekiQueryEndpoint, fusekiUpdateEndpoint);
             try {
-                BasicCredentialsProvider credsProvider = new BasicCredentialsProvider();
-                credsProvider.setCredentials(AuthScope.ANY,
-                        new UsernamePasswordCredentials(fusekiAdminUser, fusekiAdminPassword));
-                CloseableHttpClient httpClient = FusekiHttpClients.pooled(credsProvider,
+                RDF4JHttpClient httpClient = FusekiHttpClients.pooled(
                         FusekiHttpClients.basicAuth(fusekiAdminUser, fusekiAdminPassword));
                 SPARQLRepository sparqlRepo = new PrefixTolerantSparqlRepository(fusekiQueryEndpoint, fusekiUpdateEndpoint);
                 java.util.concurrent.ScheduledExecutorService scheduler =
@@ -690,14 +684,11 @@ public class SparqlDatasetService {
         String queryUrl = fusekiBase + "/" + dsName + "/query";
         String updateUrl = fusekiBase + "/" + dsName + "/update";
         SPARQLRepository repo = new PrefixTolerantSparqlRepository(queryUrl, updateUrl);
-        BasicCredentialsProvider credentials = new BasicCredentialsProvider();
         String authHeader = null;
         if (fusekiAdminUser != null && !fusekiAdminUser.isBlank()) {
-            credentials.setCredentials(AuthScope.ANY,
-                    new UsernamePasswordCredentials(fusekiAdminUser, fusekiAdminPassword));
             authHeader = FusekiHttpClients.basicAuth(fusekiAdminUser, fusekiAdminPassword);
         }
-        CloseableHttpClient client = FusekiHttpClients.pooled(credentials, authHeader);
+        RDF4JHttpClient client = FusekiHttpClients.pooled(authHeader);
         repo.setHttpClient(client);
         perFileClients.register(repo, client);
         repo.init();
@@ -3212,7 +3203,6 @@ public class SparqlDatasetService {
             if (current instanceof java.net.ConnectException
                     || current instanceof java.net.SocketTimeoutException
                     || current instanceof java.net.http.HttpTimeoutException
-                    || current instanceof org.apache.http.conn.HttpHostConnectException
                     || (current.getMessage() != null && (
                             current.getMessage().contains("Connection refused")
                             || current.getMessage().toLowerCase(java.util.Locale.ROOT).contains("timed out")

@@ -32,12 +32,12 @@
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "ts-loader": "^9.4.0",
     "typescript": "~6.0.0",
-    "webpack": "^5.88.0",
-    "webpack-cli": "^7.3.1"
+    "webpack": "^5.113.0",
+    "webpack-cli": "^7.3.3"
   },
   "peerDependencies": {
     "lucide-react": "^1.72.0",

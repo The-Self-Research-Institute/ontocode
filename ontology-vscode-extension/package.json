@@ -270,6 +270,7 @@
   "scripts": {
     "vscode:prepublish": "npm run bundle:extension",
     "compile": "tsc -p ./",
+    "typecheck": "node node_modules/typescript7/bin/tsc --noEmit -p ./",
     "watch": "tsc -watch -p ./",
     "pretest": "npm run compile && npm run lint",
     "lint": "eslint src",
@@ -313,6 +314,7 @@
     "terser-webpack-plugin": "^5.3.16",
     "ts-loader": "^9.5.4",
     "typescript": "~6.0.0",
+    "typescript7": "npm:typescript@^7.0.2",
     "url": "^0.11.4",
     "util": "^0.12.5",
     "webpack": "^5.103.0",
