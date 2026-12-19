@@ -36,6 +36,9 @@ public class WebviewController {
      */
     @GetMapping("/assets/{filename}")
     public ResponseEntity<Resource> serveAsset(@PathVariable String filename) {
+        if (!filename.matches("[A-Za-z0-9_-][A-Za-z0-9._-]*")) {
+            return ResponseEntity.notFound().build();
+        }
         try {
             // Try to load from the dist folder first (for local development)
             Path distPath = Paths.get("../ontology-vscode-extension/webview-src/dist/assets").normalize();

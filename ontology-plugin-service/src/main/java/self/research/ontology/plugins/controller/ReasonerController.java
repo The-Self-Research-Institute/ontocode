@@ -25,9 +25,6 @@ import jakarta.annotation.PreDestroy;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -477,12 +474,6 @@ public class ReasonerController {
                 }
             }
 
-            OWLOntology filesystemOntology = loadOntologyFromFilesystem(lookupId);
-            if (filesystemOntology != null) {
-                ontologyCache.put(lookupId, filesystemOntology);
-                return filesystemOntology;
-            }
-
             return null;
         }
     }
@@ -668,37 +659,6 @@ public class ReasonerController {
             lastLoadFailure.set(e);
             return null;
         }
-    }
-
-    private OWLOntology loadOntologyFromFilesystem(String projectId) {
-        List<Path> candidateFiles = Arrays.asList(
-            Paths.get("..", "ontology-editor", "data", "projects", projectId, "ontology.current.owl"),
-            Paths.get("..", "ontology-editor", "data", "projects", projectId, "ontology.original.owl"),
-            Paths.get("ontology-editor", "data", "projects", projectId, "ontology.current.owl"),
-            Paths.get(projectId + ".owl"),
-            Paths.get("test-reasoner-ontology.owl"),
-            Paths.get("..", "test-reasoner-ontology.owl")
-        );
-
-        for (Path candidate : candidateFiles) {
-            Path absolute = candidate.toAbsolutePath().normalize();
-            if (!Files.exists(absolute)) {
-                continue;
-            }
-
-            log.info("Attempting to load ontology from filesystem path: {}", absolute);
-            try (InputStream inputStream = Files.newInputStream(absolute)) {
-                OWLOntology ontology = loadOntologyFromStream(projectId, inputStream, "filesystem path " + absolute);
-                if (ontology != null) {
-                    return ontology;
-                }
-            } catch (Exception e) {
-                log.error("Failed to read ontology file at {}", absolute, e);
-            }
-        }
-
-        log.warn("No filesystem ontology file found for project: {}", projectId);
-        return null;
     }
 
     /**

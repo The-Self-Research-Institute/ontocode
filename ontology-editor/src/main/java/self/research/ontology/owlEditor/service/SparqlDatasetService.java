@@ -3466,8 +3466,8 @@ public class SparqlDatasetService {
     public void markProjectDirty(String projectId) {
         if (projectId == null || projectId.isBlank()) return;
         try {
-            java.nio.file.Path dir = java.nio.file.Path.of(dataDir).toAbsolutePath().normalize()
-                    .resolve("projects").resolve(projectId);
+            java.nio.file.Path dir = ProjectPaths.within(
+                    java.nio.file.Path.of(dataDir).toAbsolutePath().normalize().resolve("projects"), projectId);
             if (java.nio.file.Files.isDirectory(dir)) {
                 java.nio.file.Files.writeString(dir.resolve("ontology.dirty"),
                         String.valueOf(System.currentTimeMillis()));
@@ -3481,8 +3481,8 @@ public class SparqlDatasetService {
     private void clearProjectDirty(String projectId) {
         if (projectId == null || projectId.isBlank()) return;
         try {
-            java.nio.file.Files.deleteIfExists(java.nio.file.Path.of(dataDir).toAbsolutePath().normalize()
-                    .resolve("projects").resolve(projectId).resolve("ontology.dirty"));
+            java.nio.file.Files.deleteIfExists(ProjectPaths.within(java.nio.file.Path.of(dataDir)
+                    .toAbsolutePath().normalize().resolve("projects"), projectId).resolve("ontology.dirty"));
         } catch (Exception e) {
             log.debug("[CACHE] Could not clear dirty marker for {}: {}", projectId, e.getMessage());
         }

@@ -16,7 +16,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { execSync } = require('child_process');
+const { execSync, execFileSync } = require('child_process');
 const swrlJar = require('./swrlJar');
 
 const ELECTRON_APP = path.resolve(__dirname, '..');
@@ -362,7 +362,7 @@ function runPrepareResources(opts) {
     if (opts.platform === 'win' || process.env.TARGET_PLATFORM === 'win32') {
         env.TARGET_PLATFORM = 'win32';
     }
-    execSync(args.join(' '), { cwd: ELECTRON_APP, stdio: 'inherit', env });
+    execFileSync(process.execPath, args.slice(1), { cwd: ELECTRON_APP, stdio: 'inherit', env });
 }
 
 /** Production deps for app.asar — always refresh so new packages (e.g. electron-updater) are included. */
