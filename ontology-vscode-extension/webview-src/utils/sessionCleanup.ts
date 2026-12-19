@@ -21,6 +21,10 @@ const SESSION_CACHE_KEYS = [
   ...LAST_OPENED_KEYS,
   "pendingSubscription",
   "pendingPaymentRecovery",
+  "zoteroApiKey",
+  "zoteroUserId",
+  "zoteroLibraryType",
+  "zoteroGroupId",
 ];
 
 export function clearLastOpenedProjectState(): void {

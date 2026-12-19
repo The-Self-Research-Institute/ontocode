@@ -6518,7 +6518,7 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
     const handleMessage = (event: MessageEvent) => {
       if (!isTrustedMessage(event)) return;
       const message = event.data;
-      console.log(message, "message");
+      console.log("[Dashboard] message:", message);
       if (message.type === "uploadProgress") {
         const targetProject = message.projectId;
         const isRelevant =
@@ -6754,7 +6754,7 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
           const projId = message.projectId || "";
           setActiveFileId(null);
           setSelectedItem(null);
-          console.log(message, "message=====>", projId);
+          console.log("[Dashboard] message:", message, "projId:", projId);
           setLoadingProjectName(message.uploadedFileName);
           userLoadingChoice.current = null;
 
@@ -6813,7 +6813,7 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
           break;
         case "importStatusUpdate":
           console.log(
-            `[Dashboard] 📨 Import status update for "${message.status.projectId}": ${message.status.type}`,
+            "[Dashboard] 📨 Import status update:", message.status.projectId, message.status.type,
             message.status,
           );
           console.log(
@@ -6887,7 +6887,7 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
                 } else {
                   console.log("[Dashboard] ProjectId is essentially the same (ignoring timestamp), skipping update");
                 }
-                console.log(message, "message--->");
+                console.log("[Dashboard] message:", message);
                 setLoadingProjectName(message.status.filename || message.status.projectId);
                 if (!initialProjectId) {
                   setActiveFileId(message.status.projectId);

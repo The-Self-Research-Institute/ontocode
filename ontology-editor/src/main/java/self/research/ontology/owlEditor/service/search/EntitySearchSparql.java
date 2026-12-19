@@ -131,7 +131,7 @@ public class EntitySearchSparql {
     }
 
     private static int candidateLimit(SearchRequest request) {
-        boolean javaNarrows = request.matcher().isWholeWords() || !request.searchIris();
+        boolean javaNarrows = request.matcher().isWholeWords() || request.matcher().isRegex() || !request.searchIris();
         return javaNarrows ? MAX_CANDIDATES : request.limitPerType() + 1;
     }
 
@@ -147,6 +147,11 @@ public class EntitySearchSparql {
     }
 
     static String matchExpression(String target, SearchMatcher matcher) {
+        if (matcher.isRegex()) {
+            String needle = matcher.regexNeedle();
+            return needle == null ? "true"
+                    : "CONTAINS(LCASE(" + target + "), \"" + SparqlText.escape(needle) + "\")";
+        }
         String flags = matcher.isCaseSensitive() ? "" : ", \"i\"";
         if (matcher.prefilterRegex() != null) {
             return "REGEX(" + target + ", \"" + SparqlText.escape(matcher.prefilterRegex()) + "\"" + flags + ")";

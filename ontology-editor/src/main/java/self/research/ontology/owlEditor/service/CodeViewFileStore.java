@@ -189,14 +189,18 @@ final class CodeViewFileStore {
     }
 
     private Path getDraftCodeViewCacheDir(String projectId, String userId) {
-        return projectDirs.apply(projectId).resolve("codeview-cache-draft").resolve(sanitizeUserId(userId));
+        return ProjectPaths.within(projectDirs.apply(projectId).resolve("codeview-cache-draft"), sanitizeUserId(userId));
     }
 
     private static String sanitizeUserId(String userId) {
         if (userId == null || userId.isBlank()) {
             return "anonymous";
         }
-        return userId.replaceAll("[^a-zA-Z0-9._@-]", "_");
+        String cleaned = userId.replaceAll("[^a-zA-Z0-9._@-]", "_");
+        if (cleaned.chars().allMatch(c -> c == '.')) {
+            return "_" + Integer.toHexString(userId.hashCode());
+        }
+        return cleaned;
     }
 
     private final ConcurrentHashMap<String, long[]> codeViewLineCounts = new ConcurrentHashMap<>();

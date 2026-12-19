@@ -16,10 +16,16 @@ final class CitationRepositioner {
     private static final Pattern XML_OPEN_TAG = Pattern.compile("^\\s*<([\\w:.-]+)[\\s>]");
 
     private static final Logger log = LoggerFactory.getLogger(CitationRepositioner.class);
+    private static final Pattern CITATION_IRI = Pattern.compile("<(urn:citation:[^<>]++)>");
+    private static final Pattern CITATION_ABOUT = Pattern.compile("rdf:about=\"(urn:citation:[^\"]++)\"");
+    private static final Pattern CITATION_IRI_ATTRIBUTE = Pattern.compile("IRI=\"(urn:citation:[^\"]++)\"");
 
     public String repositionCitations(String content, Map<String, String> citationMappings, String format) {
         if (citationMappings.isEmpty()) {
             log.debug("No citation mappings to reposition");
+            return content;
+        }
+        if ("trig".equalsIgnoreCase(format)) {
             return content;
         }
 
@@ -64,11 +70,12 @@ final class CitationRepositioner {
                 continue;
             }
             
+            EntityPatterns entityPatterns = EntityPatterns.of(entityUri, extractLocalName(entityUri));
             boolean found = false;
             for (int lineIdx = 0; lineIdx < outputLines.size(); lineIdx++) {
                 String line = outputLines.get(lineIdx);
                 
-                if (lineContainsEntity(line, entityUri, format)) {
+                if (lineContainsEntity(line, entityUri, entityPatterns)) {
                     int entityEndLine = findEntityEndLine(outputLines, lineIdx, format);
                     
                     log.info("Found entity '{}' at line {}, ends at line {}", 
@@ -139,18 +146,17 @@ final class CitationRepositioner {
     }
 
     String extractCitationUrn(String line, String format) {
-        if (line.contains("urn:citation:")) {
-            if (line.matches(".*<(urn:citation:[^>]+)>.*")) {
-                return line.replaceAll(".*<(urn:citation:[^>]+)>.*", "$1");
-            }
-            if (line.matches(".*rdf:about=\"(urn:citation:[^\"]+)\".*")) {
-                return line.replaceAll(".*rdf:about=\"(urn:citation:[^\"]+)\".*", "$1");
-            }
-            if (line.matches(".*IRI=\"(urn:citation:[^\"]+)\".*")) {
-                return line.replaceAll(".*IRI=\"(urn:citation:[^\"]+)\".*", "$1");
-            }
+        if (!line.contains("urn:citation:")) {
+            return null;
         }
-        return null;
+        String urn = CitationPositions.lastGroup(CITATION_IRI, line);
+        if (urn == null) {
+            urn = CitationPositions.lastGroup(CITATION_ABOUT, line);
+        }
+        if (urn == null) {
+            urn = CitationPositions.lastGroup(CITATION_IRI_ATTRIBUTE, line);
+        }
+        return urn;
     }
 
     private List<String> extractCitationBlock(String[] lines, int startIndex, String format) {
@@ -182,7 +188,21 @@ final class CitationRepositioner {
         return block;
     }
 
-    private boolean lineContainsEntity(String line, String entityUri, String format) {
+    private record EntityPatterns(Pattern prefixed, Pattern local, String localName) {
+        static EntityPatterns of(String entityUri, String localName) {
+            Pattern prefixed = null;
+            if (entityUri != null && entityUri.contains(":") && !entityUri.contains("://")) {
+                prefixed = Pattern.compile("\\b" + Pattern.quote(entityUri) + "\\b");
+            }
+            Pattern local = null;
+            if (localName != null && !localName.isEmpty()) {
+                local = Pattern.compile("[:#]" + Pattern.quote(localName) + "\\b");
+            }
+            return new EntityPatterns(prefixed, local, localName);
+        }
+    }
+
+    private boolean lineContainsEntity(String line, String entityUri, EntityPatterns patterns) {
         if (entityUri == null || entityUri.isEmpty()) {
             return false;
         }
@@ -197,17 +217,14 @@ final class CitationRepositioner {
             return true;
         }
         
-        if (entityUri.contains(":") && !entityUri.contains("://")) {
-            String pattern = "\\b" + entityUri.replace(":", "\\:") + "\\b";
-            if (line.matches(".*" + pattern + ".*")) {
-                log.trace("Entity match (prefixed name): {}", entityUri);
-                return true;
-            }
+        if (patterns.prefixed() != null && patterns.prefixed().matcher(line).find()) {
+            log.trace("Entity match (prefixed name): {}", entityUri);
+            return true;
         }
         
-        String localName = extractLocalName(entityUri);
+        String localName = patterns.localName();
         if (localName != null && !localName.isEmpty()) {
-            if (line.matches(".*[:#]" + localName + "\\b.*")) {
+            if (patterns.local().matcher(line).find()) {
                 log.trace("Entity match (local name after : or #): {}", localName);
                 return true;
             }

@@ -24,6 +24,8 @@ const syncMgr  = require('./services/SyncManager');
 const proxy    = require('./services/ProxyServer');
 const autoUpdater = require('./services/AutoUpdater');
 const { undoRedoKind } = require('./services/UndoShortcut');
+const { installWindowGuards } = require('./services/WindowGuards');
+const { createZoteroKey, registerZoteroKeyIpc } = require('./services/ZoteroKey');
 const detectJava = require('./scripts/detect-java');
 const logHygiene = require('./services/LogHygiene');
 
@@ -278,7 +280,6 @@ function createMainWindow() {
             preload: path.join(__dirname, 'preload.js'),
             contextIsolation: true,
             nodeIntegration: false,
-            webSecurity: false,
             // Allow unload event handlers — Axios uses these to cancel
             // in-flight XHR requests on page exit. Without this Chromium
             // logs a [Violation] Permissions policy violation: unload.
@@ -342,9 +343,10 @@ function createMainWindow() {
         }
     });
 
-    mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-        shell.openExternal(url);
-        return { action: 'deny' };
+    installWindowGuards(mainWindow, {
+        shell,
+        key: svcMgr.DESKTOP_LAUNCH_KEY,
+        devServerUrl: IS_DEV ? VITE_URL : null,
     });
 
     function showMain() {
@@ -594,6 +596,8 @@ ipcMain.handle('assistantKey:set', (_, key) => {
     store.set('assistantKeySealed', safeStorage.encryptString(trimmed).toString('base64'));
     return { secure };
 });
+
+registerZoteroKeyIpc(ipcMain, createZoteroKey({ store, safeStorage, isSecure: assistantKeyEncryptionIsSecure }));
 
 /** Local display-name storage (desktop-only, no account needed) */
 ipcMain.handle('profile:get',  ()      => store.get('localProfile', null));

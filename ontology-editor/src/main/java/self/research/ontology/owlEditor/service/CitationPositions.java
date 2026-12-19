@@ -15,10 +15,21 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 final class CitationPositions {
 
     private static final Logger log = LoggerFactory.getLogger(CitationPositions.class);
+
+    private static final int MAX_ENTITY_CHARS = 2048;
+    private static final Pattern ENTITY_IRI = Pattern.compile("<(https?://[^<>]++|urn:[^<>]++)>");
+    private static final Pattern ABOUT = Pattern.compile("rdf:about=\"([^\"]++)\"");
+    private static final Pattern IRI_ATTRIBUTE = Pattern.compile("IRI=\"([^\"]++)\"");
+    private static final Pattern PREFIXED_NAME =
+            Pattern.compile("(?<![A-Za-z0-9_-])([a-zA-Z_][a-zA-Z0-9_-]*+:[a-zA-Z_][a-zA-Z0-9_-]+)\\b");
+    private static final Pattern STANDARD_PREFIX =
+            Pattern.compile("(rdf|rdfs|owl|dc|dcterms|bibo|prov|foaf|xsd|xmlns|xml):.*");
 
     private final Function<String, Path> projectDirs;
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -31,6 +42,10 @@ final class CitationPositions {
     public void storeCitationEntityMapping(String projectId, String citationUri, String entityUri) throws IOException {
         if (citationUri == null || entityUri == null) {
             log.warn("Cannot store null citation-entity mapping for project {}", projectId);
+            return;
+        }
+        if (!isAcceptableMapping(citationUri, entityUri)) {
+            log.warn("Refusing citation-entity mapping with an unexpected shape for project {}", projectId);
             return;
         }
         
@@ -81,6 +96,7 @@ final class CitationPositions {
                 extractedMappings = extractCitationEntityMappings(content, format);
             }
             
+            extractedMappings.entrySet().removeIf(e -> !isAcceptableMapping(e.getKey(), e.getValue()));
             if (!extractedMappings.isEmpty()) {
                 log.info("Extracted {} citation-entity mappings from uploaded file for project {}", 
                          extractedMappings.size(), projectId);
@@ -189,29 +205,46 @@ final class CitationPositions {
         return null;
     }
 
+    static boolean isAcceptableMapping(String citationUri, String entityUri) {
+        if (!citationUri.startsWith("urn:citation:") || citationUri.length() > MAX_ENTITY_CHARS) {
+            return false;
+        }
+        if (entityUri.isEmpty() || entityUri.length() > MAX_ENTITY_CHARS) {
+            return false;
+        }
+        return entityUri.chars().noneMatch(c -> Character.isWhitespace(c) || c == '<' || c == '>' || c == '"');
+    }
+
+    static String lastGroup(Pattern pattern, String line) {
+        Matcher matcher = pattern.matcher(line);
+        String last = null;
+        while (matcher.find()) {
+            last = matcher.group(1);
+        }
+        return last;
+    }
+
     private String extractEntityFromLine(String line, String format) {
-        if (line.matches(".*<(https?://[^>]+|urn:[^>]+)>.*")) {
-            String uri = line.replaceAll(".*<(https?://[^>]+|urn:[^>]+)>.*", "$1");
-            if (!uri.contains("citation")) {
-                return uri;
-            }
+        String uri = lastGroup(ENTITY_IRI, line);
+        if (uri != null && !uri.contains("citation")) {
+            return uri;
         }
-        
-        if (line.matches(".*rdf:about=\"([^\"]+)\".*")) {
-            return line.replaceAll(".*rdf:about=\"([^\"]+)\".*", "$1");
+
+        String about = lastGroup(ABOUT, line);
+        if (about != null) {
+            return about;
         }
-        
-        if (line.matches(".*IRI=\"([^\"]+)\".*")) {
-            return line.replaceAll(".*IRI=\"([^\"]+)\".*", "$1");
+
+        String iri = lastGroup(IRI_ATTRIBUTE, line);
+        if (iri != null) {
+            return iri;
         }
-        
-        if (line.matches(".*\\b([a-zA-Z_][a-zA-Z0-9_-]*:[a-zA-Z_][a-zA-Z0-9_-]+)\\b.*")) {
-            String prefixedName = line.replaceAll(".*\\b([a-zA-Z_][a-zA-Z0-9_-]*:[a-zA-Z_][a-zA-Z0-9_-]+)\\b.*", "$1");
-            if (!prefixedName.matches("(rdf|rdfs|owl|dc|dcterms|bibo|prov|foaf|xsd|xmlns|xml):.*")) {
-                return prefixedName;
-            }
+
+        String prefixedName = lastGroup(PREFIXED_NAME, line);
+        if (prefixedName != null && !STANDARD_PREFIX.matcher(prefixedName).matches()) {
+            return prefixedName;
         }
-        
+
         return null;
     }
 

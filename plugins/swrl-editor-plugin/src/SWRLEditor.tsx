@@ -32,7 +32,7 @@ import type { AxiomKind, FactOp } from './ruleModel';
 import type { ImportReport, ImportSession } from './ruleModel';
 
 
-function parseSwrlError(raw: string): { title: string; detail: string; hint?: string } {
+export function parseSwrlError(raw: string): { title: string; detail: string; hint?: string } {
   const builtInMatch = raw.match(/built-in (swrlb:\w+)/);
   const builtIn = builtInMatch ? builtInMatch[1] : null;
 
@@ -54,7 +54,7 @@ function parseSwrlError(raw: string): { title: string; detail: string; hint?: st
     };
   }
 
-  const unsupportedMatch = raw.match(/unsupported argument type[^:]*expecting ([^,\]]+(?:,\s*[^,\]]+)*?)(?:,\s*or\s+[^,\]]+)?,?\s*got ([^\]]+)/);
+  const unsupportedMatch = raw.slice(0, 2000).match(/unsupported argument type[^:]*expecting ([^\]]*?),?\s*got ([^\]]+)/);
   if (unsupportedMatch) {
     return {
       title: `Type mismatch${builtIn ? ` in ${builtIn}` : ''}`,

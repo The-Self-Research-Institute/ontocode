@@ -449,7 +449,7 @@ class ApiClient {
   async patch<T = any>(url: string, body?: any, config?: AxiosRequestConfig): Promise<T> {
     let data: T;
     if (this.isVSCode) {
-      console.log(url, 'patch via vs');
+      console.log('[ApiClient] patch via vs:', url);
       data = await this.postViaVSCode<T>({ type: 'apiPatch', url, body, params: config?.params, headers: config?.headers });
     } else {
       const resp = await this.axiosClient!.patch(url, body, config);
@@ -462,7 +462,7 @@ class ApiClient {
   async delete<T = any>(url: string, params?: any, config?: AxiosRequestConfig): Promise<T> {
     let data: T;
     if (this.isVSCode) {
-      console.log(url, 'delete via vs');
+      console.log('[ApiClient] delete via vs:', url);
       data = await this.postViaVSCode<T>({ type: 'apiDelete', url, params, headers: config?.headers });
     } else {
       const resp = await this.axiosClient!.delete(url, { ...config, params });

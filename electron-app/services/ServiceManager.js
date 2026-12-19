@@ -1171,6 +1171,7 @@ async function startSwrl() {
         _JAVA_OPTIONS: '',
         JWT_SECRET: requireDesktopSecrets().jwtSecret,
         ONTOCODE_INTERNAL_TOKEN: DESKTOP_INTERNAL_TOKEN,
+        ONTOCODE_DESKTOP_LAUNCH_KEY: DESKTOP_LAUNCH_KEY,
         ...databaseEnv(),
     };
 

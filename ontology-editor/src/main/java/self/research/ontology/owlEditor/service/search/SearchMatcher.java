@@ -1,17 +1,20 @@
 package self.research.ontology.owlEditor.service.search;
 
+import self.research.ontology.owlEditor.util.DeadlineCharSequence;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
+import java.util.concurrent.atomic.AtomicLong;
 
 public final class SearchMatcher {
 
     public static final int MAX_REGEX_LENGTH = 200;
     public static final int MAX_RANGES_PER_VALUE = 20;
     private static final long REGEX_BUDGET_NANOS = 200_000_000L;
+    private static final long REQUEST_BUDGET_NANOS = 2_000_000_000L;
 
     private final String raw;
     private final Pattern pattern;
@@ -19,6 +22,8 @@ public final class SearchMatcher {
     private final boolean caseSensitive;
     private final boolean wholeWords;
     private final String prefilter;
+    private final String regexNeedle;
+    private final AtomicLong requestNanosLeft = new AtomicLong(REQUEST_BUDGET_NANOS);
 
     private SearchMatcher(String raw, Pattern pattern, boolean regex, boolean caseSensitive, boolean wholeWords,
                           String prefilter) {
@@ -27,7 +32,8 @@ public final class SearchMatcher {
         this.regex = regex;
         this.caseSensitive = caseSensitive;
         this.wholeWords = wholeWords;
-        this.prefilter = prefilter;
+        this.prefilter = regex ? null : prefilter;
+        this.regexNeedle = regex && pattern != null ? RegexLiteral.longestRequiredRun(raw) : null;
     }
 
     public static SearchMatcher plain(String query) {
@@ -106,6 +112,10 @@ public final class SearchMatcher {
         }
     }
 
+    void limitRequestBudget(long nanos) {
+        requestNanosLeft.set(nanos);
+    }
+
     public boolean isWholeWords() {
         return wholeWords;
     }
@@ -116,6 +126,10 @@ public final class SearchMatcher {
 
     public String prefilterRegex() {
         return prefilter;
+    }
+
+    public String regexNeedle() {
+        return regexNeedle;
     }
 
     public boolean isEmpty() {
@@ -152,52 +166,28 @@ public final class SearchMatcher {
             }
             return ranges;
         }
-        Matcher matcher = pattern.matcher(new DeadlineCharSequence(text, System.nanoTime() + REGEX_BUDGET_NANOS));
-        while (ranges.size() < MAX_RANGES_PER_VALUE && matcher.find()) {
-            if (matcher.end() > matcher.start()) {
-                ranges.add(new int[] {matcher.start(), matcher.end()});
-            }
+        long left = requestNanosLeft.get();
+        if (left <= 0) {
+            throw new SearchTimeoutException();
         }
-        return ranges;
+        long started = System.nanoTime();
+        try {
+            Matcher matcher = pattern.matcher(new DeadlineCharSequence(text,
+                    started + Math.min(REGEX_BUDGET_NANOS, left), SearchTimeoutException::new));
+            while (ranges.size() < MAX_RANGES_PER_VALUE && matcher.find()) {
+                if (matcher.end() > matcher.start()) {
+                    ranges.add(new int[] {matcher.start(), matcher.end()});
+                }
+            }
+            return ranges;
+        } finally {
+            requestNanosLeft.addAndGet(started - System.nanoTime());
+        }
     }
 
     public static final class SearchTimeoutException extends RuntimeException {
         public SearchTimeoutException() {
             super("Regular expression took too long to evaluate");
-        }
-    }
-
-    private static final class DeadlineCharSequence implements CharSequence {
-        private final CharSequence inner;
-        private final long deadline;
-        private int calls;
-
-        DeadlineCharSequence(CharSequence inner, long deadline) {
-            this.inner = inner;
-            this.deadline = deadline;
-        }
-
-        @Override
-        public char charAt(int index) {
-            if ((++calls & 0xFFF) == 0 && System.nanoTime() > deadline) {
-                throw new SearchTimeoutException();
-            }
-            return inner.charAt(index);
-        }
-
-        @Override
-        public int length() {
-            return inner.length();
-        }
-
-        @Override
-        public CharSequence subSequence(int start, int end) {
-            return new DeadlineCharSequence(inner.subSequence(start, end), deadline);
-        }
-
-        @Override
-        public String toString() {
-            return inner.toString();
         }
     }
 }

@@ -1,6 +1,7 @@
 
 import { localStorage } from "../utils/appStorage";
 import { citationMetaFrom, renderCitation } from '../utils/citationMeta';
+import { isDesktop, isRealVSCode } from '../utils/desktop';
 export interface CitationItem {
   key: string;
   title: string;
@@ -51,6 +52,14 @@ const STORAGE_KEY_API = 'zoteroApiKey'; const STORAGE_KEY_USER = 'zoteroUserId';
 const STORAGE_KEY_LIB_TYPE = 'zoteroLibraryType';
 const STORAGE_KEY_GROUP = 'zoteroGroupId';
 
+function desktopKeyApi(): {
+  getZoteroKey(): Promise<{ value: string }>;
+  setZoteroKey(key: string): Promise<{ stored: boolean }>;
+  clearZoteroKey(): Promise<unknown>;
+} | undefined {
+  return (window as any).electronAPI;
+}
+
 class Sci2CodeBrowserService {
   private baseUrl = 'https://api.zotero.org';
   private cachedItems: ZoteroItem[] | null = null;
@@ -71,8 +80,38 @@ class Sci2CodeBrowserService {
     return this.getConfig() !== null;
   }
 
-  saveConfig(cfg: { apiKey: string; userId?: string; libraryType?: string; groupId?: string }) {
-    localStorage.setItem(STORAGE_KEY_API, cfg.apiKey);
+  async loadConfig(): Promise<ZoteroConfig | null> {
+    if (!isDesktop()) return this.getConfig();
+    await this.migrateLegacyKey();
+    const apiKey = (await desktopKeyApi()?.getZoteroKey())?.value;
+    const userId = localStorage.getItem(STORAGE_KEY_USER);
+    if (!apiKey || !userId) return null;
+    return {
+      apiKey,
+      userId,
+      libraryType: (localStorage.getItem(STORAGE_KEY_LIB_TYPE) as 'user' | 'group') || 'user',
+      groupId: localStorage.getItem(STORAGE_KEY_GROUP) || undefined,
+    };
+  }
+
+  async migrateLegacyKey(): Promise<void> {
+    const legacy = localStorage.getItem(STORAGE_KEY_API);
+    if (!legacy) return;
+    if (isDesktop()) {
+      const saved = await desktopKeyApi()?.setZoteroKey(legacy);
+      if (saved?.stored) localStorage.removeItem(STORAGE_KEY_API);
+    } else if (isRealVSCode()) {
+      localStorage.removeItem(STORAGE_KEY_API);
+    }
+  }
+
+  async saveConfig(cfg: { apiKey: string; userId?: string; libraryType?: string; groupId?: string }) {
+    if (isDesktop()) {
+      await desktopKeyApi()?.setZoteroKey(cfg.apiKey);
+      localStorage.removeItem(STORAGE_KEY_API);
+    } else if (!isRealVSCode()) {
+      localStorage.setItem(STORAGE_KEY_API, cfg.apiKey);
+    }
     if (cfg.userId) localStorage.setItem(STORAGE_KEY_USER, cfg.userId);
     if (cfg.libraryType) localStorage.setItem(STORAGE_KEY_LIB_TYPE, cfg.libraryType);
     if (cfg.groupId) localStorage.setItem(STORAGE_KEY_GROUP, cfg.groupId);
@@ -82,11 +121,12 @@ class Sci2CodeBrowserService {
   async saveConfigAutoResolve(cfg: { apiKey: string; libraryType?: string; groupId?: string }): Promise<string | null> {
     const userId = await this.fetchUserIdFromApiKey(cfg.apiKey);
     if (!userId) return null;
-    this.saveConfig({ ...cfg, userId });
+    await this.saveConfig({ ...cfg, userId });
     return userId;
   }
 
   clearConfig() {
+    void desktopKeyApi()?.clearZoteroKey();
     localStorage.removeItem(STORAGE_KEY_API);
     localStorage.removeItem(STORAGE_KEY_USER);
     localStorage.removeItem(STORAGE_KEY_LIB_TYPE);
@@ -195,8 +235,8 @@ class Sci2CodeBrowserService {
     return resp.json();
   }
 
-  async testConnection(): Promise<boolean> {
-    const cfg = this.getConfig();
+  async testConnection(explicit?: ZoteroConfig): Promise<boolean> {
+    const cfg = explicit ?? this.getConfig();
     if (!cfg) return false;
 
     const libraryPath = cfg.libraryType === 'group' && cfg.groupId
@@ -296,3 +336,5 @@ class Sci2CodeBrowserService {
 }
 
 export const sci2CodeBrowserService = new Sci2CodeBrowserService();
+
+void sci2CodeBrowserService.migrateLegacyKey().catch(() => undefined);

@@ -2,24 +2,45 @@ package self.research.ontology.auth.controller;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.util.HtmlUtils;
+
+import java.util.regex.Pattern;
 
 @Controller
 public class WebInvitationController {
 
     private static final Logger log = LoggerFactory.getLogger(WebInvitationController.class);
 
+    private static final Pattern TOKEN_PATTERN = Pattern.compile("[A-Za-z0-9-]{8,128}");
+    private static final String CONTENT_SECURITY_POLICY = "default-src 'none'; style-src 'unsafe-inline'";
+
     @GetMapping(value = "/invite", produces = MediaType.TEXT_HTML_VALUE)
     @ResponseBody
-    public String handleInviteRedirect(@RequestParam("token") String token) {
+    public ResponseEntity<String> handleInviteRedirect(@RequestParam(value = "token", required = false) String token) {
+        if (token == null || !TOKEN_PATTERN.matcher(token).matches()) {
+            return page(HttpStatus.BAD_REQUEST, "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\">"
+                    + "<title>OntoCode Invitation</title></head><body><p>This invitation link is not valid.</p></body></html>");
+        }
         log.info("Web invitation accessed");
+        return page(HttpStatus.OK, invitationPage("vscode://self.ontocode-extension/invite?token=" + token));
+    }
 
-        String vscodeLink = "vscode://self.ontocode-extension/invite?token=" + token;
+    private static ResponseEntity<String> page(HttpStatus status, String html) {
+        return ResponseEntity.status(status)
+                .contentType(MediaType.TEXT_HTML)
+                .header("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+                .body(html);
+    }
 
+    private static String invitationPage(String vscodeLink) {
+        String safeLink = HtmlUtils.htmlEscape(vscodeLink);
         return "<!DOCTYPE html>" +
             "<html lang=\"en\">" +
             "<head>" +
@@ -120,37 +141,17 @@ public class WebInvitationController {
             "        <div id=\"status\">" +
             "            <p class=\"status\">Click below to open your invitation in VS Code:</p>" +
             "        </div>" +
-            "        <button id=\"openVSCode\" class=\"button\" onclick=\"openVSCode()\">" +
+            "        <a id=\"openVSCode\" class=\"button\" href=\"" + safeLink + "\">" +
             "            🚀 Open in VS Code" +
-            "        </button>" +
+            "        </a>" +
             "        <div class=\"manual-link\" id=\"manualLink\">" +
             "            <p><strong>Didn't work?</strong> Copy and use this link:</p>" +
-            "            <div class=\"link-box\">" + vscodeLink + "</div>" +
+            "            <div class=\"link-box\">" + safeLink + "</div>" +
             "            <p style=\"margin-top: 12px; font-size: 12px;\">" +
             "                Paste this link in your browser's address bar and press Enter" +
             "            </p>" +
             "        </div>" +
             "    </div>" +
-            "    <script>" +
-            "        const vscodeLink = '" + vscodeLink + "';" +
-            "        const inviteToken = '" + token + "';" +
-            "        " +
-            "        console.log('Invitation page ready - will open in VS Code extension webview');" +
-            "        " +
-            "        // Open in VS Code extension (which will display invitation in its webview)" +
-            "        function openVSCode() {" +
-            "            console.log('Opening invitation in VS Code:', vscodeLink);" +
-            "            try {" +
-            "                window.location.href = vscodeLink;" +
-            "                document.getElementById('status').innerHTML = " +
-            "                    '<p class=\\'status\\' style=\\'color: #10b981;\\'>✓ Opening VS Code...</p>';" +
-            "            } catch (e) {" +
-            "                console.log('Failed to open VS Code:', e);" +
-            "                document.getElementById('status').innerHTML = " +
-            "                    '<p class=\\'status\\' style=\\'color: #ef4444;\\'>Failed to open VS Code. Try the manual link below.</p>';" +
-            "            }" +
-            "        }" +
-            "    </script>" +
             "</body>" +
             "</html>";
     }

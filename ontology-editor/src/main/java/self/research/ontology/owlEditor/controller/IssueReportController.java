@@ -26,6 +26,8 @@ public class IssueReportController {
 
     private static final int MAX_TEXT_CHARS = 20_000;
     private static final int MAX_LOG_CHARS = 200_000;
+    private static final int MAX_EMAIL_CHARS = 254;
+    private static final int MAX_TITLE_CHARS = 300;
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
     private final IssueReportService issueReportService;
@@ -65,7 +67,8 @@ public class IssueReportController {
             String reporterEmail = caller.email();
 
             boolean signedIn = reporterEmail != null && !reporterEmail.isBlank();
-            boolean validContactEmail = userEmail != null && EMAIL_PATTERN.matcher(userEmail.trim()).matches();
+            boolean validContactEmail = userEmail != null && userEmail.length() <= MAX_EMAIL_CHARS
+                    && EMAIL_PATTERN.matcher(userEmail.trim()).matches();
             if (!signedIn && !validContactEmail) {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
                     "success", false,
@@ -81,10 +84,10 @@ public class IssueReportController {
                 .build();
 
             IssueReport issueReport = IssueReport.builder()
-                .title(title)
+                .title(limited(title, MAX_TITLE_CHARS))
                 .description(limited(description, MAX_TEXT_CHARS))
                 .stepsToReproduce(limited(stepsToReproduce, MAX_TEXT_CHARS))
-                .userEmail(userEmail)
+                .userEmail(limited(userEmail, MAX_EMAIL_CHARS))
                 .reporterUsername(reporterUsername)
                 .reporterEmail(reporterEmail)
                 .projectId(projectId)

@@ -1698,7 +1698,6 @@ public class OntologyMutationService {
         return sparql;
     }
 
-    private static final Pattern DATATYPE_RESTRICTION_EXPR = Pattern.compile("^(.+?)\\[(.+)]$");
     private static final Pattern FACET_PATTERN = Pattern.compile("(>=|<=|>|<|=)\\s*(.+)");
 
     private String resolvePrefixedIri(String prefixed) {
@@ -1760,12 +1759,14 @@ public class OntologyMutationService {
     }
 
     private String buildDatatypeRestrictionSparql(String subjectIri, String expression, String predicate) {
-        Matcher matcher = DATATYPE_RESTRICTION_EXPR.matcher(expression.trim());
-        if (!matcher.matches()) {
+        String text = expression.trim();
+        int open = text.indexOf('[', 1);
+        if (open < 0 || !text.endsWith("]") || open >= text.length() - 2
+                || text.chars().anyMatch(c -> c == '\n' || c == '\r' || c == '\u0085' || c == '\u2028' || c == '\u2029')) {
             return "";
         }
-        String datatypeIri = resolvePrefixedIri(matcher.group(1).trim());
-        String facetsRaw = matcher.group(2).trim();
+        String datatypeIri = resolvePrefixedIri(text.substring(0, open).trim());
+        String facetsRaw = text.substring(open + 1, text.length() - 1).trim();
         List<DatatypeFacet> facets = parseDatatypeFacets(facetsRaw, datatypeIri);
 
         StringBuilder insert = new StringBuilder();
