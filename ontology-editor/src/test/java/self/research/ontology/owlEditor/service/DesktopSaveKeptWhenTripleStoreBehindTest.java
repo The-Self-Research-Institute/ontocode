@@ -52,7 +52,7 @@ class DesktopSaveKeptWhenTripleStoreBehindTest {
 
         assertEquals(saved, loader.findFastestParseSource("p").orElseThrow());
 
-        verify(storage, never()).exportOntology("p", "rdfxml");
+        verify(storage, never()).refreshOriginal("p");
         assertTrue(Files.exists(saved));
         assertEquals("saved file with the newest edit", Files.readString(saved));
     }
@@ -72,7 +72,7 @@ class DesktopSaveKeptWhenTripleStoreBehindTest {
         write("ontology.current.owl", "stale on disk", 900);
         write("ontology.dirty", "1", 4);
         Path exported = write("exported.owl", "fresh export", 1);
-        when(storage.exportOntology("p", "rdfxml")).thenReturn(exported);
+        when(storage.refreshOriginal("p")).thenReturn(exported);
 
         assertEquals(exported, loader.findFastestParseSource("p").orElseThrow());
 

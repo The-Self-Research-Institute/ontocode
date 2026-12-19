@@ -11,6 +11,10 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import self.research.ontology.owlEditor.model.ExportJob;
+
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -24,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -171,6 +176,91 @@ class FormatFileNameContainmentTest {
 
         assertEquals(CANARY_TEXT, Files.readString(canary));
         assertFalse(Files.exists(projectDir.resolve("codeview-cache-draft")));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"rdfxml,owl", "owl,owl", "xml,owl", "ttl,ttl", "ntriples,nt", "jsonld,jsonld"})
+    void publicExportsLeaveBothSavedFilesUntouched(String format, String ext) throws Exception {
+        Path original = Files.writeString(projectDir.resolve("ontology.original." + ext), "original");
+        Path current = Files.writeString(projectDir.resolve("ontology.current." + ext), "current");
+        when(datasetService.exportDataset(eq(PROJECT), any())).thenReturn("generated");
+        doAnswer(call -> {
+            call.getArgument(2, OutputStream.class).write("streamed".getBytes(StandardCharsets.UTF_8));
+            return null;
+        }).when(datasetService).exportDatasetToStream(eq(PROJECT), any(), any());
+
+        assertEquals("generated", Files.readString(storage.exportOntology(PROJECT, format)));
+        assertEquals("streamed", Files.readString(storage.exportDownload(PROJECT, format)));
+        storage.storeCodeViewCache(PROJECT, "cached", format);
+        assertEquals("cached", Files.readString(storage.exportDownload(PROJECT, format)));
+        assertEquals("original", Files.readString(original));
+        assertEquals("current", Files.readString(current));
+    }
+
+    @Test
+    void backgroundDownloadKeepsTheOriginalAndCachedCitationPositions() throws Exception {
+        Path original = Files.writeString(projectDir.resolve("ontology.original.owl"), "saved");
+        storage.storeCodeViewCache(PROJECT, "cached citation positions", "rdfxml");
+        var jobs = new OntologyExportJobService(Runnable::run, storage, mock(ProjectImportService.class));
+
+        ExportJob submitted = jobs.submit(PROJECT, "rdfxml");
+        ExportJob result = jobs.getStatus(submitted.getJobId()).orElseThrow();
+
+        assertEquals(ExportJob.Status.COMPLETED, result.getStatus());
+        assertEquals("cached citation positions", Files.readString(result.getResultPath()));
+        assertEquals("saved", Files.readString(original));
+    }
+
+    @Test
+    void convertedExportLeavesFunctionalSyntaxSourceUntouched() throws Exception {
+        Path original = Files.writeString(projectDir.resolve("ontology.original.ofn"), "saved");
+        try (var in = getClass().getResourceAsStream("/gca/web-export.owl")) {
+            when(datasetService.exportDataset(eq(PROJECT), any())).thenReturn(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+        }
+
+        Path result = storage.exportDownload(PROJECT, "functional");
+
+        assertTrue(Files.readString(result).contains("Ontology("));
+        assertEquals("saved", Files.readString(original));
+    }
+
+    @Test
+    void explicitRefreshStillUpdatesTheReloadSource() throws Exception {
+        Path original = Files.writeString(projectDir.resolve("ontology.original.owl"), "old");
+        when(datasetService.exportDataset(eq(PROJECT), any())).thenReturn("saved");
+
+        assertEquals(original, storage.refreshOriginal(PROJECT));
+        assertEquals("saved", Files.readString(original));
+    }
+
+    @Test
+    void rollbackRefreshesSavedFilesWithoutReplacingTheDownload() throws Exception {
+        Path original = Files.writeString(projectDir.resolve("ontology.original.owl"), "saved before undo");
+        Path current = Files.writeString(projectDir.resolve("ontology.current.owl"), "current before undo");
+        Path download = Files.writeString(projectDir.resolve("ontology.export.owl"), "download");
+        when(datasetService.exportDataset(eq(PROJECT), any())).thenReturn("restored");
+        var actions = new StoredFileRollbackActions(storage, mock(ProjectMetadataService.class),
+                mock(OntologyMergeService.class), mock(ProjectImportService.class));
+
+        actions.run(PROJECT, null, false, null);
+
+        assertEquals("restored", Files.readString(original));
+        assertEquals("restored", Files.readString(current));
+        assertEquals("download", Files.readString(download));
+    }
+
+    @Test
+    void aFailedStreamCannotPublishPartialContent() throws Exception {
+        Path original = Files.writeString(projectDir.resolve("ontology.original.owl"), "original");
+        Path previous = Files.writeString(projectDir.resolve("ontology.export.owl"), "previous");
+        doAnswer(call -> {
+            call.getArgument(2, OutputStream.class).write(1);
+            throw new IllegalStateException("stream stopped");
+        }).when(datasetService).exportDatasetToStream(eq(PROJECT), any(), any());
+
+        assertThrows(IllegalStateException.class, () -> storage.exportDownload(PROJECT, "rdfxml"));
+        assertEquals("original", Files.readString(original));
+        assertEquals("previous", Files.readString(previous));
     }
 
     @Test

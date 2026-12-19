@@ -6,6 +6,8 @@ import self.research.ontology.owlEditor.TestKeys;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.core.io.InputStreamResource;
 import self.research.ontology.owlEditor.repository.FileMetadataRepository;
 import org.springframework.http.ResponseEntity;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -44,6 +46,9 @@ import self.research.ontology.owlEditor.service.SparqlDatasetService;
 import self.research.ontology.owlEditor.util.JwtIdentityExtractor;
 
 import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
@@ -265,6 +270,39 @@ class JobRouteOwnershipTest {
         assertEquals(404, controller.downloadExportJobResult("e1", as("eve@x.org", "u-eve")).getStatusCode().value());
         assertEquals(401, controller.downloadExportJobResult("e1", anonymous()).getStatusCode().value());
         assertEquals(404, controller.downloadExportJobResult("missing", as("ann@x.org", "u-ann")).getStatusCode().value());
+    }
+
+    @Test
+    void downloadReturnsTheCachedFileWithoutSavingIt(@TempDir Path dir) throws Exception {
+        var controller = loadController(mock(OntologyExportJobService.class));
+        var storage = new StorageManager(dir.toString(), mock(SparqlDatasetService.class));
+        ReflectionTestUtils.setField(controller, "storageManager", storage);
+        Path original = Files.writeString(storage.prepareProjectDir("p1").resolve("ontology.original.owl"), "original");
+        storage.storeCodeViewCache("p1", "download", "rdfxml");
+
+        var result = controller.export("p1", "rdfxml", false, null, as("ann@x.org", "u-ann"));
+
+        assertEquals(200, result.getStatusCode().value());
+        try (var content = ((InputStreamResource) result.getBody()).getInputStream()) {
+            assertEquals("download", new String(content.readAllBytes(), StandardCharsets.UTF_8));
+        }
+        assertEquals("original", Files.readString(original));
+    }
+
+    @Test
+    void invalidExportReturnsBadRequestBeforeSyncOrAdmission() {
+        OntologyExportJobService jobs = mock(OntologyExportJobService.class);
+        ProjectLoadController controller = loadController(jobs);
+        var request = as("ann@x.org", "u-ann");
+
+        for (boolean draft : List.of(false, true)) {
+            assertEquals(400, controller.export("p1", "unknown", draft, "u-ann", request).getStatusCode().value());
+            assertEquals(400, controller.submitExportJob("p1", "unknown", draft, "u-ann", request).getStatusCode().value());
+        }
+        assertEquals(403, controller.export("p1", "unknown", true, "u-bob", request).getStatusCode().value());
+        assertEquals(403, controller.submitExportJob("p1", "unknown", true, "u-bob", request).getStatusCode().value());
+        org.mockito.Mockito.verifyNoInteractions(jobs, ReflectionTestUtils.getField(controller, "importService"),
+                ReflectionTestUtils.getField(controller, "storageManager"));
     }
 
     @Test

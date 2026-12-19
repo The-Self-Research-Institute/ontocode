@@ -949,6 +949,9 @@ public class ProjectLoadController {
             if (!scope.allowed()) {
                 return ResponseEntity.status(scope.status()).body(Map.of("error", scope.error()));
             }
+            if (!StorageManager.supportsExportFormat(format)) {
+                return ResponseEntity.badRequest().body(Map.of("success", false, "error", "Unsupported export format"));
+            }
             if (scope.draft()) {
                 HttpHeaders draftStamp = new HttpHeaders();
                 if (exportStampSource != null) {
@@ -973,19 +976,7 @@ public class ProjectLoadController {
             }
             self.research.ontology.owlEditor.service.DisabledRulesHeader.into(publicStamp, exportRuleService, projectId, false, null);
 
-            Optional<String> cachedContent = storageManager.getCodeViewCache(projectId, format);
-            if (cachedContent.isPresent()) {
-                log.info("[EXPORT] Using cached code view content to preserve citation positions for project: {}, format: {}", 
-                         projectId, format);
-                
-                String extension = storageManager.extensionFor(format);
-                exportPath = storageManager.resolveProjectFile(projectId, "ontology.export." + extension);
-                Files.writeString(exportPath, cachedContent.get());
-            } else {
-                log.info("[EXPORT] No cache found, exporting from GraphDB for project: {}, format: {}", projectId, format);
-                exportPath = storageManager.exportOntology(projectId, format);
-            }
-            
+            exportPath = storageManager.exportDownload(projectId, format);
             InputStreamResource resource = new InputStreamResource(Files.newInputStream(exportPath));
             return ResponseEntity.ok()
                     .headers(publicStamp)
@@ -1010,6 +1001,9 @@ public class ProjectLoadController {
             var scope = exportScopeResolver.resolve(request, draft, userId);
             if (!scope.allowed()) {
                 return ResponseEntity.status(scope.status()).body(Map.of("success", false, "error", scope.error()));
+            }
+            if (!StorageManager.supportsExportFormat(format)) {
+                return ResponseEntity.badRequest().body(Map.of("success", false, "error", "Unsupported export format"));
             }
             self.research.ontology.owlEditor.model.ExportJob job = exportJobService.submit(projectId, format, scope.contentScope());
             jobAccess.register(request, job.getJobId(), projectId);
@@ -1186,7 +1180,7 @@ public class ProjectLoadController {
                 
                 log.info("[SAVE] Applied {} draft changes", draftResult.getAppliedCount());
 
-            Path exportPath = storageManager.exportOntology(projectId, "rdfxml");
+            Path exportPath = storageManager.refreshOriginal(projectId);
             log.info("[SAVE] Ontology exported to: {}", exportPath);
 
             Path originalPath = storageManager.projectDir(projectId).resolve("ontology.original.owl");

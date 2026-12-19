@@ -144,6 +144,29 @@ public class StorageManager {
         return exporter.exportOntologyForJob(projectId, format);
     }
 
+    public Path refreshOriginal(String projectId) throws IOException {
+        return exporter.refreshOriginal(projectId);
+    }
+
+    public Path exportDownload(String projectId, String format) throws IOException {
+        Path cached = codeViewFiles.getCodeViewCachePath(projectId, format);
+        if (!Files.isRegularFile(cached)) {
+            return exportOntologyForJob(projectId, format);
+        }
+        Path target = exporter.exportPath(projectId, format);
+        AtomicFiles.copy(cached, target);
+        return target;
+    }
+
+    public static boolean supportsExportFormat(String format) {
+        try {
+            OntologyExporter.extensionFor(format);
+            return true;
+        } catch (IllegalArgumentException unsupported) {
+            return false;
+        }
+    }
+
     public String extensionFor(String format) {
         return OntologyExporter.extensionFor(format);
     }

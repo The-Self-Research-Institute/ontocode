@@ -84,8 +84,15 @@ final class OntologyExporter {
             return exportOntologyWithOwlApi(projectId, format);
         }
 
+        return writeRdf(projectId, format, exportPath(projectId, format));
+    }
+
+    Path refreshOriginal(String projectId) throws IOException {
+        return writeRdf(projectId, "rdfxml", ProjectPaths.within(projectDirs.apply(projectId), "ontology.original.owl"));
+    }
+
+    private Path writeRdf(String projectId, String format, Path exportPath) throws IOException {
         RDFFormat rdfFormat = resolveLang(format);
-        Path exportPath = originalExportPath(projectId, format);
         Files.createDirectories(exportPath.getParent());
         requireDisk(exportPath);
         String content = datasetService.exportDataset(projectId, rdfFormat);
@@ -111,7 +118,7 @@ final class OntologyExporter {
             return exportOntology(projectId, format);
         }
 
-        Path exportPath = originalExportPath(projectId, format);
+        Path exportPath = exportPath(projectId, format);
         Files.createDirectories(exportPath.getParent());
         requireDisk(exportPath);
         AtomicFileWrite.write(exportPath, out -> datasetService.exportDatasetToStream(projectId, rdfFormat, out));
@@ -119,8 +126,8 @@ final class OntologyExporter {
         return exportPath;
     }
 
-    private Path originalExportPath(String projectId, String format) {
-        return ProjectPaths.within(projectDirs.apply(projectId), "ontology.original." + extensionFor(format));
+    Path exportPath(String projectId, String format) {
+        return ProjectPaths.within(projectDirs.apply(projectId), "ontology.export." + extensionFor(format));
     }
 
     private static void requireDisk(Path exportPath) throws IOException {
@@ -172,7 +179,7 @@ final class OntologyExporter {
     }
 
     private Path exportOntologyWithOwlApi(String projectId, String format) throws IOException {
-        Path exportPath = originalExportPath(projectId, format);
+        Path exportPath = exportPath(projectId, format);
         Files.createDirectories(exportPath.getParent());
         requireDisk(exportPath);
 

@@ -62,6 +62,14 @@ class RegexSearchSafetyTest {
         assertEquals(1, SearchMatcher.of(regex, true, false, false, false).find(value).size());
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '~', value = {"^[]ABCDEFG]Pizza$~APizza", "^[^]ABCDEFG]Pizza$~ZPizza",
+            "^([]ABCDEFG])Pizza$~BPizza", "^[A-Z&&[^]ABCDEFG]]Pizza$~ZPizza", "^[\\Q]ABCDEFG\\E]Pizza$~CPizza"})
+    void literalClosingBracketsNeverBecomeRequiredText(String regex, String value) throws Exception {
+        assertEquals(1, SearchMatcher.regex(regex).find(value).size());
+        assertTrue(candidates(regex, value).contains("http://example.org/" + value), regex);
+    }
+
     @Test
     void aSearchThatHitsTheCandidateCapReportsTruncated() {
         EntitySearch.EntitySearchResult.Builder builder = EntitySearch.EntitySearchResult.builder(10);

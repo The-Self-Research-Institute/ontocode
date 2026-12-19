@@ -146,7 +146,7 @@ final class CodeViewFileStore {
         }
     }
 
-    private Path getCodeViewCachePath(String projectId, String format) {
+    Path getCodeViewCachePath(String projectId, String format) {
         return ProjectPaths.within(projectDirs.apply(projectId).resolve("codeview-cache"),
                 "content." + OntologyExporter.extensionFor(format));
     }
