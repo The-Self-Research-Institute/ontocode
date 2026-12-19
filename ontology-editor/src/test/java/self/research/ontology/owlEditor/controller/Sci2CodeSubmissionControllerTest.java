@@ -1,26 +1,26 @@
 package self.research.ontology.owlEditor.controller;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import self.research.ontology.owlEditor.dto.Sci2CodeSubmissionList;
-import self.research.ontology.owlEditor.dto.Sci2CodeSubmissionRequest;
-import self.research.ontology.owlEditor.dto.Sci2CodeSubmissionResponse;
-import self.research.ontology.owlEditor.service.Sci2CodeSubmissionService;
-
 import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import org.mockito.Mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.mockito.MockitoAnnotations;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+
+import self.research.ontology.owlEditor.dto.Sci2CodeSubmissionList;
+import self.research.ontology.owlEditor.dto.Sci2CodeSubmissionRequest;
+import self.research.ontology.owlEditor.dto.Sci2CodeSubmissionResponse;
+import self.research.ontology.owlEditor.service.Sci2CodeSubmissionService;
 
 class Sci2CodeSubmissionControllerTest {
 
@@ -65,7 +65,7 @@ class Sci2CodeSubmissionControllerTest {
 
     @Test
     void listAnswers200WithTheUsersSubmissions() {
-        Sci2CodeSubmissionList list = new Sci2CodeSubmissionList(true, List.of());
+        Sci2CodeSubmissionList list = Sci2CodeSubmissionList.loaded(List.of());
         when(submissionService.listSubmissions("1234567")).thenReturn(list);
 
         ResponseEntity<?> response = controller.listSubmissions("1234567");
@@ -79,6 +79,16 @@ class Sci2CodeSubmissionControllerTest {
         assertEquals(HttpStatus.BAD_REQUEST, controller.listSubmissions(null).getStatusCode());
         assertEquals(HttpStatus.BAD_REQUEST, controller.listSubmissions("abc").getStatusCode());
         verify(submissionService, never()).listSubmissions(anyString());
+    }
+
+
+    @Test
+    void listAnswers503WhenNotConfiguredAnd502WhenOpenProjectFails() {
+        when(submissionService.listSubmissions("1234567")).thenReturn(Sci2CodeSubmissionList.notConfigured());
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, controller.listSubmissions("1234567").getStatusCode());
+
+        when(submissionService.listSubmissions("1234567")).thenReturn(Sci2CodeSubmissionList.failed());
+        assertEquals(HttpStatus.BAD_GATEWAY, controller.listSubmissions("1234567").getStatusCode());
     }
 
 }

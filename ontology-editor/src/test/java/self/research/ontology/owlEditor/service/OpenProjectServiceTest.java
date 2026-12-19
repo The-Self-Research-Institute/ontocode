@@ -1,6 +1,16 @@
 package self.research.ontology.owlEditor.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
@@ -12,22 +22,10 @@ import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.ExchangeFunction;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import reactor.core.publisher.Mono;
-
-
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Function;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class OpenProjectServiceTest {
 
@@ -322,41 +320,41 @@ class OpenProjectServiceTest {
     }
 
 
-    @Test
-    void findWorkPackagesAsksForAllIdsInOneRequestAndReadsSubjectAndStatus() {
+        @Test
+    void findWorkPackagesByCustomFieldFiltersSortsAndReadsTheList() {
         OpenProjectService service = newService(true);
+        AtomicReference<String> path = new AtomicReference<>();
         AtomicReference<String> query = new AtomicReference<>();
         responder.set(req -> {
+            path.set(req.url().getPath());
             query.set(URLDecoder.decode(req.url().getRawQuery(), StandardCharsets.UTF_8));
             return Mono.just(jsonResponse(HttpStatus.OK, """
                     {"_embedded":{"elements":[
-                      {"id":6906,"subject":"Quick Log recurrence","_links":{"status":{"title":"In progress"}}}
+                      {"id":6906,"subject":"Quick Log recurrence","createdAt":"2026-12-18T05:12:00.000Z",
+                       "_links":{"status":{"title":"In progress"}}}
                     ]}}"""));
         });
 
-        Map<String, OpenProjectService.WorkPackageSummary> found = service.findWorkPackages(List.of("6906", "6905"));
+        List<OpenProjectService.WorkPackageSummary> found =
+                service.findWorkPackagesByCustomField("SCI2CODE", "customField12", "1234567", 50);
 
-        assertEquals("filters=[{\"id\":{\"operator\":\"=\",\"values\":[\"6906\",\"6905\"]}}]&pageSize=2", query.get());
-        assertEquals(1, found.size(), "6905 is missing, so it was deleted or can't be seen");
-        assertEquals(new OpenProjectService.WorkPackageSummary("6906", "Quick Log recurrence", "In progress"),
-                found.get("6906"));
+        assertEquals("/api/v3/projects/SCI2CODE/work_packages", path.get());
+        assertEquals("filters=[{\"status\":{\"operator\":\"*\",\"values\":[]}},"
+                + "{\"customField12\":{\"operator\":\"=\",\"values\":[\"1234567\"]}}]"
+                + "&sortBy=[[\"createdAt\",\"desc\"]]&pageSize=50", query.get());
+        assertEquals(List.of(new OpenProjectService.WorkPackageSummary("6906", "Quick Log recurrence", "In progress",
+                "https://openproject.test/work_packages/6906", "2026-12-18T05:12:00.000Z")), found);
     }
 
     @Test
-    void findWorkPackagesSendsNoRequestForAnEmptyList() {
-        OpenProjectService service = newService(true);
-        responder.set(req -> {
-            throw new AssertionError("no request expected");
-        });
-
-        assertTrue(service.findWorkPackages(List.of()).isEmpty());
-    }
-
-    @Test
-    void findWorkPackagesThrowsWhenOpenProjectFails() {
+    void findWorkPackagesByCustomFieldThrowsWhenOpenProjectFails() {
         OpenProjectService service = newService(true);
         responder.set(req -> Mono.just(jsonResponse(HttpStatus.UNAUTHORIZED, "{}")));
 
-        assertThrows(WebClientResponseException.class, () -> service.findWorkPackages(List.of("6906")));
+        assertThrows(WebClientResponseException.class,
+                () -> service.findWorkPackagesByCustomField("SCI2CODE", "customField12", "1234567", 50));
     }
+
+    
+
 }

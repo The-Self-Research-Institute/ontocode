@@ -1,5 +1,7 @@
 package self.research.ontology.owlEditor.controller;
 
+import java.util.Map;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -11,12 +13,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+
 import self.research.ontology.owlEditor.dto.Sci2CodeSubmissionList;
 import self.research.ontology.owlEditor.dto.Sci2CodeSubmissionRequest;
 import self.research.ontology.owlEditor.dto.Sci2CodeSubmissionResponse;
 import self.research.ontology.owlEditor.service.Sci2CodeSubmissionService;
-
-import java.util.Map;
 
 
 @RestController
@@ -44,8 +45,16 @@ public class Sci2CodeSubmissionController {
         if (!Sci2CodeSubmissionService.isValidZoteroUserId(zoteroUserId)) {
             return ResponseEntity.badRequest().body(Map.of("message", "A numeric Zotero user ID is required."));
         }
-        Sci2CodeSubmissionList list = submissionService.listSubmissions(zoteroUserId);
-        return ResponseEntity.ok(list);
+               Sci2CodeSubmissionList list = submissionService.listSubmissions(zoteroUserId);
+        return ResponseEntity.status(listStatusFor(list.outcome())).body(list);
+    }
+
+    static HttpStatus listStatusFor(Sci2CodeSubmissionList.Outcome outcome) {
+        return switch (outcome) {
+            case LOADED -> HttpStatus.OK;
+            case NOT_CONFIGURED -> HttpStatus.SERVICE_UNAVAILABLE;
+            case FAILED -> HttpStatus.BAD_GATEWAY;
+        };
     }
  
 

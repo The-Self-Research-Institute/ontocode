@@ -245,6 +245,7 @@ services:
       OPENPROJECT_SCI2CODE_PROJECT_ID: ${OPENPROJECT_SCI2CODE_PROJECT_ID:-}
       OPENPROJECT_SCI2CODE_TYPE: ${OPENPROJECT_SCI2CODE_TYPE:-Task}
       OPENPROJECT_SCI2CODE_PARENT_ID: ${OPENPROJECT_SCI2CODE_PARENT_ID:-}
+      OPENPROJECT_SCI2CODE_ZOTERO_FIELD: ${OPENPROJECT_SCI2CODE_ZOTERO_FIELD:-}
       # Multi-tenant: do NOT mirror whole graphs in editor RAM (was ~400 MB × 3 projects).
       # Hierarchy → database snapshots; repeat reads → Caffeine; cold reads → Fuseki.
       ONTOCODE_MEMCACHE_ENABLED: ${ONTOCODE_MEMCACHE_ENABLED:-false}

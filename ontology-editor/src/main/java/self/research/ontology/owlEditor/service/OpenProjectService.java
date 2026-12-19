@@ -7,9 +7,9 @@ import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Base64;
-import java.util.Collection;
-import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
@@ -132,8 +132,14 @@ public class OpenProjectService {
     }
 
     
-   public OpenProjectIssueResult createWorkPackage(String projectRef, String subject, String description, String type,
+       public OpenProjectIssueResult createWorkPackage(String projectRef, String subject, String description, String type,
                                                    String parentRef) {
+        return createWorkPackage(projectRef, subject, description, type, parentRef, Map.of());
+    }
+
+   
+    public OpenProjectIssueResult createWorkPackage(String projectRef, String subject, String description, String type,
+                                                   String parentRef, Map<String, ?> customFields) {
         if (!isConnectionConfigured()) {
             throw new IllegalStateException("OpenProject integration is not enabled");
         }
@@ -141,6 +147,7 @@ public class OpenProjectService {
         return postWorkPackage(projectRef, () -> {
             ObjectNode payload = basePayload(subject, description, resolver.resolveTypeHref(projectRef, type));
             setParent(payload, resolver.resolveParentId(parentRef));
+            customFields.forEach((name, value) -> payload.set(name, objectMapper.valueToTree(value)));
             return payload;
         });
     }
@@ -242,40 +249,42 @@ public class OpenProjectService {
     }
 
       
-    public Map<String, WorkPackageSummary> findWorkPackages(Collection<String> workPackageIds) {
-        if (workPackageIds.isEmpty()) {
-            return Map.of();
-        }
+     
+    public List<WorkPackageSummary> findWorkPackagesByCustomField(String projectRef, String fieldName, String value,
+                                                                  int limit) {
         if (!isConnectionConfigured()) {
             throw new IllegalStateException("OpenProject connection is not configured");
         }
 
-        ArrayNode ids = objectMapper.createArrayNode();
-        workPackageIds.forEach(ids::add);
-        ObjectNode idFilter = objectMapper.createObjectNode();
-        idFilter.putObject("id").put("operator", "=").set("values", ids);
-        String filters = objectMapper.createArrayNode().add(idFilter).toString();
+        ArrayNode filters = objectMapper.createArrayNode();
+        filters.addObject().putObject("status").put("operator", "*").putArray("values");
+        filters.addObject().putObject(fieldName).put("operator", "=").putArray("values").add(value);
+        String sortBy = "[[\"createdAt\",\"desc\"]]";
 
-        URI uri = UriComponentsBuilder.fromUriString(hostUrl() + "/api/v3/work_packages")
+        URI uri = UriComponentsBuilder.fromUriString(hostUrl() + "/api/v3/projects/{project}/work_packages")
                 .queryParam("filters", "{filters}")
-                .queryParam("pageSize", workPackageIds.size())
+                .queryParam("sortBy", "{sortBy}")
+                .queryParam("pageSize", limit)
                 .encode()
-                .buildAndExpand(filters)
+                .buildAndExpand(Map.of("project", projectRef, "filters", filters.toString(), "sortBy", sortBy))
                 .toUri();
 
         JsonNode page = fetch(uri);
         if (page == null) {
             throw new IllegalStateException("OpenProject returned an empty answer");
         }
-        Map<String, WorkPackageSummary> found = new LinkedHashMap<>();
+        List<WorkPackageSummary> found = new ArrayList<>();
         for (JsonNode workPackage : page.path("_embedded").path("elements")) {
             String id = workPackage.path("id").asText();
-            found.put(id, new WorkPackageSummary(id,
+            found.add(new WorkPackageSummary(id,
                     workPackage.path("subject").asText(""),
-                    workPackage.path("_links").path("status").path("title").asText("")));
+                    workPackage.path("_links").path("status").path("title").asText(""),
+                    hostUrl() + "/work_packages/" + id,
+                    workPackage.path("createdAt").asText("")));
         }
         return found;
     }
+
 
 
     public boolean uploadAttachment(String issueKey, String fileName, byte[] fileData) {
@@ -413,7 +422,7 @@ public class OpenProjectService {
         private String projectName;
     }
 
-    public record WorkPackageSummary(String id, String subject, String status) {
+   public record WorkPackageSummary(String id, String subject, String status, String url, String createdAt) {
     }
 
     @lombok.Data
