@@ -92,8 +92,8 @@ public class PluginController {
         log.info("Download plugin - pluginId: {}, version: {}", pluginId, version);
 
         if (desktopPluginsDir != null && !desktopPluginsDir.isEmpty()) {
-            Path bundle = Paths.get(desktopPluginsDir, pluginId, "index.js");
-            if (Files.exists(bundle)) {
+            Path bundle = Paths.get(desktopPluginsDir, pluginId, "index.js").toAbsolutePath().normalize();
+            if (bundle.startsWith(Paths.get(desktopPluginsDir).toAbsolutePath().normalize()) && Files.exists(bundle)) {
                 try {
                     log.info("[Desktop] Serving plugin {} from local bundle: {}", pluginId, bundle);
                     InputStream localStream = new FileInputStream(bundle.toFile());

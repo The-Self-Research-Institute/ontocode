@@ -679,7 +679,7 @@ public class WorkspaceService {
     private String generateWorkspaceId(String name) {
         String baseId = name.toLowerCase()
                 .replaceAll("[^a-z0-9]+", "-")
-                .replaceAll("^-+|-+$", "");
+                .replaceAll("^-|-$", "");
         
         String workspaceId = baseId;
         int counter = 1;

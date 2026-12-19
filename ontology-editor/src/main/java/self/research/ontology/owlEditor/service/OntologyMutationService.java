@@ -1698,7 +1698,7 @@ public class OntologyMutationService {
         return sparql;
     }
 
-    private static final Pattern FACET_PATTERN = Pattern.compile("(>=|<=|>|<|=)\\s*(.+)");
+    private static final Pattern FACET_PATTERN = Pattern.compile("(>=|<=|>|<|=)\\s*+(.+)");
 
     private String resolvePrefixedIri(String prefixed) {
         if (prefixed == null) return null;

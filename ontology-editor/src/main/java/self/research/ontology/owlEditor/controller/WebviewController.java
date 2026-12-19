@@ -49,7 +49,7 @@ public class WebviewController {
             // Try filesystem first (development)
             if (distFile.exists()) {
                 Path assetPath = distPath.resolve(filename);
-                if (Files.exists(assetPath)) {
+                if (assetPath.normalize().startsWith(distPath) && Files.exists(assetPath)) {
                     resource = new FileSystemResource(assetPath);
                     log.debug("Serving asset from filesystem: {}", assetPath);
                 }

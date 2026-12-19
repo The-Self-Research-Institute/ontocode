@@ -53,6 +53,22 @@ class DatatypeRestrictionParsingTest {
         assertTrue(out.contains("owl:onDatatype <a>"), out);
     }
 
+    @Test
+    void spacesAfterTheOperatorAreIgnored() {
+        String out = sparql("xsd:integer[>     5]");
+
+        assertTrue(out.contains("minExclusive> \"5\""), out);
+    }
+
+    @Test
+    void aLongRunOfSpacesAfterTheOperatorIsHandledQuickly() {
+        String expression = "xsd:integer[>" + " ".repeat(200_000) + "5]";
+
+        String out = assertTimeoutPreemptively(Duration.ofSeconds(2), () -> sparql(expression));
+
+        assertTrue(out.contains("minExclusive> \"5\""), out);
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"xsd:integer[]", "xsd:integer[>= 0", "[x]", "xsd:integer", "", "xsd:integer[>= 0\n]",
             "xsd:int\reger[>= 0]", "xsd:integer[>= 0\u2028]"})
