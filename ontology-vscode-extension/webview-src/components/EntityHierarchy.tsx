@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect } from 'react';
 import {
   ChevronRight,
   ChevronDown,
@@ -21,6 +21,7 @@ import {
   Loader2,
   Hash,
   Lock,
+  Archive,
 } from "lucide-react";
 import type { SelectableItem, TreeNode } from '../types';
 import { useCollaboration } from '../contexts/CollaborationContext';
@@ -48,6 +49,8 @@ interface EntityHierarchyProps {
   onChangeEntityIri?: (item: SelectableItem) => void;
   onQuickSetParent?: (item: SelectableItem) => void;
   onQuickAddNote?: (item: SelectableItem) => void;
+  onDeprecateItem?: (item: SelectableItem) => void;
+  deprecatedIds?: Set<string>;
   viewMode?: 'asserted' | 'inferred';
   onViewModeChange?: (mode: 'asserted' | 'inferred') => void;
   displayMode?: 'label' | 'id' | 'annotation' | 'custom';
@@ -111,6 +114,8 @@ const EntityHierarchy = ({
   onChangeEntityIri,
   onQuickSetParent,
   onQuickAddNote,
+  onDeprecateItem,
+  deprecatedIds,
   viewMode = 'asserted',
   onViewModeChange,
   displayMode = 'label' as EntityHierarchyProps['displayMode'],
@@ -140,6 +145,14 @@ const EntityHierarchy = ({
   const [draggedItem, setDraggedItem] = useState<SelectableItem | null>(null);
   const [renamingItemId, setRenamingItemId] = useState<string | null>(null);
   const contextMenuRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const menu = contextMenuRef.current;
+    if (!contextMenu || !menu) return;
+    const rect = menu.getBoundingClientRect();
+    const y = rect.bottom > window.innerHeight ? Math.max(8, window.innerHeight - rect.height - 8) : contextMenu.y;
+    const x = rect.right > window.innerWidth ? Math.max(8, window.innerWidth - rect.width - 8) : contextMenu.x;
+    if (y !== contextMenu.y || x !== contextMenu.x) setContextMenu({ ...contextMenu, x, y });
+  }, [contextMenu]);
   const { state: collaborationState, publishCursor, requestLock, releaseLock } = useCollaboration();
   const { user: currentAuthUser } = useAuth();
 
@@ -510,7 +523,7 @@ const EntityHierarchy = ({
           <div className="flex items-center gap-1 overflow-hidden">
             <span
               className={`text-xs select-none truncate min-w-0 shrink ${isSelected ? "font-semibold" : ""} ${(item as any).isUnsatisfiable ? "text-red-600 font-bold" : ""
-                }`}
+                } ${deprecatedIds?.has(item.id) ? "line-through opacity-60" : ""}`}
               style={{ color: (item as any).isUnsatisfiable ? '#dc2626' : 'var(--text-primary)' }}
               onDoubleClick={(e) => handleDoubleClick(e, item)}
               title={(() => {
@@ -683,6 +696,22 @@ const EntityHierarchy = ({
   // Desktop: keep the existing sidebar widths.
   // const sidebarWidthClass = isPropertyTab ? 'w-full md:w-[26rem] md:min-w-[24rem]' : 'w-full md:w-80';
   const currentLabel = currentTabConfig?.label || entitiesTab;
+
+  const renderDeprecateButton = (item: SelectableItem) => onDeprecateItem && (
+    <button
+      disabled={!!deprecatedIds?.has(item.id)}
+      title={deprecatedIds?.has(item.id) ? 'Already deprecated' : undefined}
+      className="w-full px-4 py-2 text-left text-sm hover:bg-gray-100 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+      onClick={() => {
+        setContextMenu(null);
+        if (isViewOnly) { onViewOnlyAction?.(); return; }
+        onDeprecateItem(item);
+      }}
+    >
+      <Archive size={14} />
+      Deprecate…
+    </button>
+  );
 
   return (
     <aside
@@ -1050,6 +1079,16 @@ const EntityHierarchy = ({
               Make Siblings Disjoint
             </button>
           )}
+          {renderDeprecateButton(contextMenu.item)}
+        </div>
+      )}
+      {contextMenu && (entitiesTab === 'AnnotationProperties' || entitiesTab === 'Individuals') && onDeprecateItem && (
+        <div
+          ref={contextMenuRef}
+          className="fixed bg-white border border-gray-300 rounded shadow-lg py-1 z-50"
+          style={{ left: contextMenu.x, top: contextMenu.y }}
+        >
+          {renderDeprecateButton(contextMenu.item)}
         </div>
       )}
       {!hideToolbarActions && (

@@ -70,6 +70,7 @@ public class EditOperation {
         AXIOM_REMOVED,
         DISJOINT_ADDED,
         DISJOINT_REMOVED,
+        LOGICAL_AXIOMS_REMOVED,
         EQUIVALENT_ADDED,
         EQUIVALENT_REMOVED,
 

@@ -2,6 +2,7 @@ import { authorKey, fallbackLabel, isRollbackChange, normaliseAuthor, resolveCha
 import { generateWarnings } from './draftWarnings';
 import { ChangeAction, ChangeStats, ChangeStatus, ChangeType, OntologyChange } from './types';
 import { parseServerTime } from '../changeSets/timeFormat';
+import { predicateLabel } from '../changeSets/predicateLabels';
 
 export function extractLabelFromIRI(iri: string): string {
   if (!iri) return '';
@@ -16,6 +17,7 @@ function mapOperationToType(operationType: string): ChangeType {
 function mapOperationToAction(operationType: string): ChangeAction {
   if (!operationType) return 'modified';
   const lower = operationType.toLowerCase();
+  if (lower === 'removelogicalaxioms') return 'modified';
   if (lower.includes('create') || lower.includes('add')) return 'added';
   if (lower.includes('delete') || lower.includes('remove')) return 'deleted';
   return 'modified';
@@ -23,18 +25,22 @@ function mapOperationToAction(operationType: string): ChangeAction {
 
 function formatDraftDescription(draft: any): string {
   const opType = draft.operationType || '';
-  const label = draft.operationData?.label || 'entity';
+  const label = draft.operationData?.label || extractLabelFromIRI(draft.operationData?.iri) || 'entity';
+  const property = draft.operationData?.property;
+  const noteName = property ? predicateLabel(property) : 'annotation';
   const descriptions: Record<string, string> = {
     'createClass': `Created class: ${label}`,
     'deleteClass': `Deleted class: ${label}`,
     'updateClassLabel': `Renamed class to: ${label}`,
-    'addAnnotation': `Added annotation to: ${label}`,
+    'addAnnotation': `Added ${noteName} to: ${label}`,
     'updateAnnotation': `Updated annotation for: ${label}`,
     'deleteAnnotation': `Removed annotation from: ${label}`,
     'createObjectProperty': `Created object property: ${label}`,
     'createDataProperty': `Created data property: ${label}`,
     'createIndividual': `Created individual: ${label}`,
+    'createAnnotationProperty': `Created annotation property: ${label}`,
     'addSubClassOf': `Added subclass axiom for: ${label}`,
+    'removeLogicalAxioms': `Removed logical axioms from: ${label}`,
   };
   return descriptions[opType] || `${opType} operation on ${label}`;
 }
@@ -50,6 +56,7 @@ export function changeMatchesType(change: OntologyChange, filterType: ChangeType
 
 function mapAction(operationType: string): ChangeAction {
   const lowerOp = operationType?.toLowerCase() || '';
+  if (lowerOp === 'removelogicalaxioms') return 'modified';
   if (lowerOp.includes('add') || lowerOp.includes('create') || lowerOp.includes('insert')) return 'added';
   if (lowerOp.includes('delete') || lowerOp.includes('remove')) return 'deleted';
   if (lowerOp.includes('modify') || lowerOp.includes('update') || lowerOp.includes('change') || lowerOp.includes('rename')) return 'modified';
@@ -68,7 +75,7 @@ export function parseDraft(draft: any): OntologyChange {
     entityUri: draft.operationData?.iri || '',
     entityLabel: draft.operationData?.label || extractLabelFromIRI(draft.operationData?.iri) || fallbackLabel({ operationType: draft.operationType }),
     oldValue: draft.operationData?.oldValue,
-    newValue: draft.operationData?.value || draft.operationData?.newValue,
+    newValue: draft.operationData?.value || draft.operationData?.newValue || extractLabelFromIRI(draft.operationData?.target) || undefined,
     description: formatDraftDescription(draft),
     comments: [],
     conflicts: [],

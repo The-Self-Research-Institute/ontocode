@@ -71,6 +71,7 @@ public class EntityUsageIndexService {
             buildRestrictionUsages(projectId, byEntity);
             buildEquivalentUsages(projectId, byEntity);
             buildDisjointUsages(projectId, byEntity);
+            buildDisjointGroupUsages(projectId, byEntity);
             buildDomainRangeUsages(projectId, byEntity);
             buildInstanceUsages(projectId, byEntity);
             buildAnnotationRefUsages(projectId, byEntity);
@@ -210,6 +211,39 @@ public class EntityUsageIndexService {
                    .add(entry("disjoint", b, label(sol, "bLabel", b), "DisjointWith"));
                 out.computeIfAbsent(b, k -> new ArrayList<>())
                    .add(entry("disjoint", a, localName(a), "DisjointWith"));
+            }
+        }
+    }
+
+    private void buildDisjointGroupUsages(String projectId, Map<String, List<Map<String, String>>> out) {
+        String q = PREFIXES + """
+            SELECT DISTINCT ?group ?member ?label WHERE {
+              ?group a owl:AllDisjointClasses ;
+                     owl:members ?list .
+              ?list rdf:rest*/rdf:first ?member .
+              FILTER(isIRI(?member))
+              OPTIONAL { ?member rdfs:label ?label }
+            }
+            """;
+        Map<String, Map<String, String>> groups = new LinkedHashMap<>();
+        try (TupleQueryResult rs = datasetService.execSelect(projectId, q)) {
+            while (rs.hasNext()) {
+                BindingSet sol = rs.next();
+                String member = iri(sol, "member");
+                if (member == null) continue;
+                groups.computeIfAbsent(sol.getValue("group").stringValue(), k -> new LinkedHashMap<>())
+                      .putIfAbsent(member, label(sol, "label", member));
+            }
+        }
+        for (Map<String, String> members : groups.values()) {
+            for (String member : members.keySet()) {
+                Map<String, String> others = new java.util.TreeMap<>();
+                members.forEach((iri, lbl) -> {
+                    if (!iri.equals(member)) others.putIfAbsent(lbl, iri);
+                });
+                if (others.isEmpty()) continue;
+                out.computeIfAbsent(member, k -> new ArrayList<>())
+                   .add(entry("disjoint", others.values().iterator().next(), String.join(", ", others.keySet()), "DisjointClasses"));
             }
         }
     }

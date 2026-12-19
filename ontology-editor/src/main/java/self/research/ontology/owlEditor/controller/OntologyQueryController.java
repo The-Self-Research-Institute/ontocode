@@ -761,6 +761,19 @@ public class OntologyQueryController {
                 queryService.classUsage(projectId, classIri)));
     }
 
+    @GetMapping("/deprecated/{projectId}")
+    public ResponseEntity<?> deprecatedEntities(@PathVariable String projectId) {
+        String deprecatedUserId = SparqlQueryContext.getUserId();
+        boolean deprecatedHasDraft = deprecatedUserId != null && datasetService != null
+                && datasetService.hasActiveDraftOverlay(projectId, deprecatedUserId);
+        if (!deprecatedHasDraft && desktopHierarchyService != null && desktopHierarchyService.hasOntology(projectId)) {
+            return ResponseEntity.ok(Map.of("success", true, "data",
+                    desktopHierarchyService.deprecatedIris(projectId)));
+        }
+        return ResponseEntity.ok(Map.of("success", true, "data",
+                queryService.deprecatedIris(projectId)));
+    }
+
     @GetMapping("/properties/usage/{projectId}")
     public ResponseEntity<?> propertyUsage(@PathVariable String projectId,
                                           @RequestParam String propertyIri) {
