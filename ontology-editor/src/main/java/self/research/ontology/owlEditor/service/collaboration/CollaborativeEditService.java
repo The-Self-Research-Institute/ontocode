@@ -339,6 +339,7 @@ public class CollaborativeEditService {
                  "addSubPropertyOf", "deleteSubPropertyOf", "addInverseProperty", "deleteInverseProperty",
                  "addPropertyChain", "deletePropertyChain", "addCharacteristic", "deleteCharacteristic" -> EditOperation.OperationType.PROPERTY_MODIFIED;
             case "addDisjointWith" -> EditOperation.OperationType.DISJOINT_ADDED;
+            case "removeLogicalAxioms" -> EditOperation.OperationType.LOGICAL_AXIOMS_REMOVED;
             case "deleteDisjointWith", "updateDisjointWith" -> EditOperation.OperationType.DISJOINT_REMOVED;
             case "addEquivalentClass" -> EditOperation.OperationType.EQUIVALENT_ADDED;
             case "deleteEquivalentClass", "updateEquivalentClass" -> EditOperation.OperationType.EQUIVALENT_REMOVED;

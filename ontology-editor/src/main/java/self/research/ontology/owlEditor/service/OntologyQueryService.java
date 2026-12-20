@@ -300,9 +300,10 @@ public class OntologyQueryService {
             SELECT DISTINCT ?c WHERE {
               ?c a owl:Class .
               FILTER(isIRI(?c) && ?c != <http://www.w3.org/2002/07/owl#Thing>)
-              FILTER NOT EXISTS { ?c owl:deprecated true } %s
+              %s
+              %s
             }
-            """.formatted(CitationVisibility.notHiddenClass("?c"));
+            """.formatted(largeGraph ? "FILTER NOT EXISTS { ?c owl:deprecated true }" : "", CitationVisibility.notHiddenClass("?c"));
         String hasParentQueryStr = PREFIXES + """
             SELECT DISTINCT ?c WHERE {
               ?c rdfs:subClassOf ?p .
@@ -2334,6 +2335,24 @@ public class OntologyQueryService {
         );
     }
 
+    public List<String> deprecatedIris(String projectId) {
+        String query = PREFIXES + """
+            SELECT DISTINCT ?entity WHERE {
+              ?entity owl:deprecated ?flag .
+              FILTER(isIRI(?entity) && LCASE(STR(?flag)) = "true")
+            }
+            """;
+        List<String> iris = new ArrayList<>();
+        TupleQueryResult result = datasetService.execSelect(projectId, query);
+        while (result.hasNext()) {
+            String iri = resource(result.next(), "entity");
+            if (iri != null) {
+                iris.add(iri);
+            }
+        }
+        return iris;
+    }
+
     public List<Map<String, String>> classUsage(String projectId, String classIri) {
         safeIri(classIri);
         List<Map<String, String>> usages = new ArrayList<>();
@@ -2404,7 +2423,36 @@ public class OntologyQueryService {
                 usages.add(usage);
             }
         }
-        
+
+        String disjointGroupQuery = PREFIXES + """
+            SELECT DISTINCT ?group ?member ?label WHERE {
+              ?group a owl:AllDisjointClasses ;
+                     owl:members ?list .
+              ?list rdf:rest*/rdf:first <%s> .
+              ?list rdf:rest*/rdf:first ?member .
+              FILTER(isIRI(?member) && ?member != <%s>)
+              OPTIONAL { ?member rdfs:label ?label }
+            }
+            """.formatted(classIri, classIri);
+        Map<String, Map<String, String>> groupMembers = new LinkedHashMap<>();
+        TupleQueryResult disjointGroups = datasetService.execSelect(projectId, disjointGroupQuery);
+        while (disjointGroups.hasNext()) {
+            BindingSet sol = disjointGroups.next();
+            String memberIri = resource(sol, "member");
+            if (memberIri == null) continue;
+            String groupKey = sol.getValue("group").stringValue();
+            String memberLabel = sol.hasBinding("label") ? literal(sol, "label") : localName(memberIri);
+            groupMembers.computeIfAbsent(groupKey, k -> new java.util.TreeMap<>()).putIfAbsent(memberLabel, memberIri);
+        }
+        for (Map<String, String> members : groupMembers.values()) {
+            Map<String, String> usage = new LinkedHashMap<>();
+            usage.put("type", "disjoint");
+            usage.put("subject", members.values().iterator().next());
+            usage.put("subjectLabel", String.join(", ", members.keySet()));
+            usage.put("context", "DisjointClasses");
+            usages.add(usage);
+        }
+
         // 4. Find named superclasses
         String superclassQuery = PREFIXES + """
             SELECT DISTINCT ?superclass ?label WHERE {

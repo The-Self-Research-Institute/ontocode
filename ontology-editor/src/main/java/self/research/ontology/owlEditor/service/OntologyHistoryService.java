@@ -379,7 +379,8 @@ public class OntologyHistoryService {
             case "addAnnotation", "deleteAnnotation" -> {
                 sc.put("predicate", op.property());
                 sc.put("annotationProperty", op.property());
-                sc.put(addition ? "newValue" : "oldValue", op.value());
+                sc.put(addition ? "newValue" : "oldValue",
+                        op.value() != null && !op.value().isBlank() ? op.value() : op.target());
                 putIfPresent(sc, "language", op.language());
                 putIfPresent(sc, "datatype", op.datatype());
             }

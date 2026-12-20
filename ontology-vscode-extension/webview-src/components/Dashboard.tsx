@@ -203,6 +203,7 @@ import {
   AddImportDialog,
   EditOntologyIRIDialog,
   EditEntityIRIDialog,
+  DeprecateEntityDialog,
 } from "./dialogs";
 import { useDebouncedVisible } from "../hooks/useDebouncedVisible";
 import { usePullPending } from "../hooks/usePullPending";
@@ -297,6 +298,8 @@ import PRsModal from "./PRsModal";
 import DraftPRPanel from "./DraftPRPanel";
 import HealthReport from "./healthReport/HealthReport";
 import { sendNativeNotification } from "../utils/nativeNotification";
+import { DEFAULT_REPLACED_BY, deprecationNote, deprecationSettingsUrl } from "../utils/deprecationRelease";
+import DeprecateResultDialog, { type DeprecatedKind } from "./dialogs/DeprecateResultDialog";
 import RevertPrDialog from "./RevertPrDialog";
 import PullPreviewDialog from "./PullPreviewDialog";
 
@@ -1378,6 +1381,26 @@ const Dashboard: React.FC<DashboardProps> = ({
   const [isQuickParentDialogOpen, setQuickParentDialogOpen] = useState(false);
   const [isQuickPropertyParentDialogOpen, setQuickPropertyParentDialogOpen] = useState(false);
   const [isQuickNoteDialogOpen, setQuickNoteDialogOpen] = useState(false);
+  const [deprecateItem, setDeprecateItem] = useState<SelectableItem | null>(null);
+  const [deprecateReplacedBy, setDeprecateReplacedBy] = useState<string | null | undefined>(undefined);
+  const [deprecateTab, setDeprecateTab] = useState<string>("Classes");
+  const openDeprecate = (item: SelectableItem, tab: string) => {
+    const mustUseDraft = !isDesktop()
+      && syncMode === "public"
+      && !isProjectOwner
+      && (isProjectDraftEditorRole || requireDraftForMembers);
+    if (mustUseDraft) {
+      setShowProPromptType('draftRequired');
+      return;
+    }
+    setDeprecateTab(tab);
+    setDeprecateItem(item);
+  };
+  const deprecateKind: DeprecatedKind = deprecateTab === "ObjectProperties" ? "objectProperty"
+    : deprecateTab === "DataProperties" ? "dataProperty"
+    : deprecateTab === "AnnotationProperties" ? "annotationProperty"
+    : deprecateTab === "Individuals" ? "individual" : "class";
+  const [deprecateResult, setDeprecateResult] = useState<{ id: string; label: string; kind: DeprecatedKind } | null>(null);
   const [ontologyAnnotationEditTarget, setOntologyAnnotationEditTarget] = useState<{
     propertyIri: string;
     value: string;
@@ -4975,6 +4998,49 @@ const Dashboard: React.FC<DashboardProps> = ({
       .catch(() => undefined);
   });
 
+  const [deprecatedIds, setDeprecatedIds] = useState<Set<string>>(() => new Set());
+  const loadDeprecatedIds = useCallback(async () => {
+    if (!projectId) {
+      setDeprecatedIds(new Set());
+      return;
+    }
+    try {
+      const res: any = await apiClient.get(withDraftScope(`/api/ontology/deprecated/${encodeProjectId(projectId)}`));
+      const list = res?.data?.data || res?.data || [];
+      setDeprecatedIds(new Set(Array.isArray(list) ? list : []));
+    } catch (error) {
+      console.warn("[Dashboard] Could not load deprecated terms:", error);
+    }
+  }, [projectId, syncMode]);
+  useEffect(() => {
+    setDeprecatedIds(new Set());
+    void loadDeprecatedIds();
+  }, [loadDeprecatedIds]);
+  useCommittedChangeRefresh(projectId, () => void loadDeprecatedIds(), ["APPLY", "UNDO", "REDO"]);
+  useEffect(() => {
+    if (!deprecateItem || !projectId) return;
+    let cancelled = false;
+    setDeprecateReplacedBy(undefined);
+    apiClient.get<any>(deprecationSettingsUrl(projectId))
+      .then((response) => {
+        const data = response?.data || response;
+        if (!cancelled) setDeprecateReplacedBy(data?.replacedByProperty || DEFAULT_REPLACED_BY);
+      })
+      .catch(() => {
+        if (!cancelled) setDeprecateReplacedBy(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [deprecateItem, projectId]);
+  useEffect(() => {
+    const reloadAfterRollback = () => {
+      window.setTimeout(() => void loadDeprecatedIds(), ROLLBACK_REFRESH_DELAY_MS);
+    };
+    window.addEventListener("ontologyRollback", reloadAfterRollback);
+    return () => window.removeEventListener("ontologyRollback", reloadAfterRollback);
+  }, [loadDeprecatedIds]);
+
   const handleSaveOntologyId = async () => {
     if (!projectId || !ontologyIriDraft.trim()) return;
     try {
@@ -8008,6 +8074,11 @@ const updateItemInState = useCallback(
         return;
       }
 
+      if (typeof edit?.type === "string"
+        && (edit.type.startsWith("ANNOTATION_") || edit.type === "ROLLBACK" || edit.type === "CHANGE_SET_APPLIED")) {
+        void loadDeprecatedIds();
+      }
+
       const METADATA_EVENTS = new Set([
         "ONTOLOGY_ANNOTATION_ADDED", "ONTOLOGY_ANNOTATION_MODIFIED", "ONTOLOGY_ANNOTATION_DELETED",
         "IMPORT_ADDED", "IMPORT_REMOVED",
@@ -8135,7 +8206,7 @@ const updateItemInState = useCallback(
                   }
 
                   console.log("[Dashboard] Received updated entity data:", newData);
-                  updateItemInState(newData);
+                  updateItemInState({ ...selectedItem, ...newData });
                   console.log("[Dashboard] ✅ Selected item refreshed with new annotations");
                 })
                 .catch((error) => console.error("[Dashboard] Failed to refresh selected item:", error));
@@ -8190,6 +8261,11 @@ const updateItemInState = useCallback(
         case "DISJOINT_REMOVED":
           console.log("[Dashboard] 🔗 Disjoint axiom changed, refreshing class hierarchy");
           refreshClassHierarchy();
+          break;
+
+        case "LOGICAL_AXIOMS_REMOVED":
+          refreshClassHierarchy();
+          void refreshProperties();
           break;
 
         case "EQUIVALENT_ADDED":
@@ -14892,6 +14968,8 @@ const updateItemInState = useCallback(
                   onOpenPreferences={() => setEntityPreferencesDialogOpen(true)}
                   onRenameItem={handleRenameItem}
                   onChangeEntityIri={handleChangeEntityIri}
+                  onDeprecateItem={(item) => openDeprecate(item, "Classes")}
+                  deprecatedIds={deprecatedIds}
                   onMoveClass={handleMoveClass}
                   viewMode={hierarchyViewModes.Classes || "asserted"}
                   onViewModeChange={(mode) =>
@@ -16151,6 +16229,96 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
         onRefreshProperties={handleRefreshAnnotationProperties}
         ontologyNamespace={effectiveOntologyIri ? `${effectiveOntologyIri}#` : undefined}
       />
+      <DeprecateEntityDialog
+        item={deprecateItem}
+        onClose={() => setDeprecateItem(null)}
+        projectId={projectId}
+        searchType={SEARCH_TYPE_BY_TAB[deprecateTab]}
+        axiomKind={deprecateKind === "annotationProperty" || deprecateKind === "individual" ? undefined : deprecateKind}
+        draft={isDraftScopeActive()}
+        userId={resolveMutationActor(user?.userId || user?.email, user?.username).userId}
+        initialNote={deprecationNote(metadata?.versionIRI)}
+        replacedByProperty={deprecateReplacedBy}
+        onConfirm={async (choices) => {
+          if (!projectId || !deprecateItem) return;
+          const target = deprecateItem;
+          const deprecatedIri = "http://www.w3.org/2002/07/owl#deprecated";
+          let replacedByIri = DEFAULT_REPLACED_BY;
+          if (choices.replacedById) {
+            if (!deprecateReplacedBy) {
+              notificationService.error("Deprecate failed", "Could not read the project's \"replaced by\" setting.");
+              return;
+            }
+            replacedByIri = deprecateReplacedBy;
+          }
+          const editorNoteIri = "http://purl.obolibrary.org/obo/IAO_0000116";
+          const removeAxioms = choices.removeLinks
+            && (deprecateTab === "Classes" || deprecateTab === "ObjectProperties" || deprecateTab === "DataProperties");
+          const knownProperties = await handleRefreshAnnotationProperties();
+          const knownIds = new Set(knownProperties.map((p) => p.id));
+          const declareOps = knownProperties.length === 0
+            ? []
+            : [...(choices.replacedById ? [replacedByIri] : []), editorNoteIri]
+              .filter((iri) => !knownIds.has(iri))
+              .map((iri) => ({ type: "createAnnotationProperty", iri }));
+          const ops = [
+            ...declareOps,
+            {
+              type: "addAnnotation",
+              iri: target.id,
+              property: deprecatedIri,
+              label: target.label,
+              value: "true",
+              datatype: "http://www.w3.org/2001/XMLSchema#boolean",
+            },
+            ...(choices.replacedById
+              ? [{ type: "addAnnotation", iri: target.id, property: replacedByIri, value: "", target: choices.replacedById, label: target.label }]
+              : []),
+            { type: "addAnnotation", iri: target.id, property: editorNoteIri, value: choices.note, label: target.label },
+            ...(removeAxioms ? [{ type: "removeLogicalAxioms", iri: target.id, label: target.label }] : []),
+          ];
+          try {
+            await ontologyMutationService.applyMutations(
+              projectId,
+              ops,
+              undefined,
+              user?.email || "anonymous",
+              user?.username || "Anonymous",
+            );
+            const annotations = (target as any).annotations || {};
+            if (deprecateTab === entitiesTab) {
+              updateItemInState({
+                ...target,
+                annotations: {
+                  ...annotations,
+                  [deprecatedIri]: "true",
+                  ...(choices.replacedById ? { [replacedByIri]: choices.replacedById } : {}),
+                  [editorNoteIri]: choices.note,
+                },
+              } as SelectableItem);
+            }
+            setDeprecateItem(null);
+            markAsUnsaved();
+            if (declareOps.length > 0) void handleRefreshAnnotationProperties();
+            if (removeAxioms) {
+              void (deprecateTab === "Classes" ? refreshClassHierarchy() : refreshProperties());
+              if (selectedItem?.id === target.id) void refreshSelectedEntity();
+            }
+            setDeprecateResult({ id: target.id, label: target.label || target.id, kind: deprecateKind });
+          } catch (error: any) {
+            if (error?.reason === "draftRequired" || error?.reason === "viewOnly") {
+              setDeprecateItem(null);
+              return;
+            }
+            notificationService.error("Deprecate failed", error?.message || "Could not deprecate the term.");
+          }
+        }}
+      />
+      <DeprecateResultDialog
+        result={deprecateResult}
+        projectId={projectId}
+        onClose={() => setDeprecateResult(null)}
+      />
       <AddAnnotationDialog
         isOpen={isQuickNoteDialogOpen}
         onClose={() => {
@@ -17058,6 +17226,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                 <EntityHierarchy
                   entitiesTab={entitiesTab}
                   filteredData={filteredData}
+                  deprecatedIds={deprecatedIds}
                   selectedItem={selectedItem}
                   expandedNodes={expandedNodes}
                   searchQuery={searchQuery}
@@ -17084,6 +17253,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                     setQuickEditNoteItem(item);
                     setQuickNoteDialogOpen(true);
                   }}
+                  onDeprecateItem={(item) => openDeprecate(item, entitiesTab)}
                   viewMode={currentHierarchyViewMode}
                   onViewModeChange={setCurrentHierarchyViewMode}
                   displayMode={hierarchyDisplayMode}
@@ -17766,7 +17936,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
           prId={reapplyPr.prId}
           title={reapplyPr.title}
           onClose={() => setReapplyPr(null)}
-          onDone={() => setReapplyPr(null)}
+          onDone={() => { setReapplyPr(null); void loadDeprecatedIds(); }}
         />
       )}
 
@@ -17776,7 +17946,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
           prId={revertPr.prId}
           title={revertPr.title}
           onClose={() => setRevertPr(null)}
-          onDone={() => setRevertPr(null)}
+          onDone={() => { setRevertPr(null); void loadDeprecatedIds(); }}
         />
       )}
 

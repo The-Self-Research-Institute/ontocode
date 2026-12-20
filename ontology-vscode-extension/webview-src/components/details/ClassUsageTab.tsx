@@ -20,7 +20,7 @@ const desktopGroups: Record<string, string> = {
   rangeOf: 'range', instances: 'instance', annotations: 'annotation',
 };
 
-function usageRows(data: unknown): UsageItem[] {
+export function usageRows(data: unknown): UsageItem[] {
   if (Array.isArray(data)) return data;
   if (!data || typeof data !== 'object' || !Object.keys(data).some(key => key in desktopGroups)) {
     throw new Error('Unexpected Class Usage response');
