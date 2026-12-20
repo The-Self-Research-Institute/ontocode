@@ -1,7 +1,6 @@
 package self.research.ontology.owlEditor.config;
 
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
+import self.research.ontology.common.SessionJwt;
 import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,6 +15,9 @@ import java.util.Set;
 
 @Component
 public class EditorIdentityConfig {
+    @org.springframework.beans.factory.annotation.Autowired
+    private self.research.ontology.common.db.LoginSessions sessions;
+
 
     private static final Logger log = LoggerFactory.getLogger(EditorIdentityConfig.class);
     private static final Set<String> DEPLOYED_PROFILES = Set.of("docker", "production", "prod");
@@ -59,7 +61,12 @@ public class EditorIdentityConfig {
                     + "local development.");
             return;
         }
-        JwtIdentityExtractor.requireSignature(Keys.hmacShaKeyFor(Decoders.BASE64.decode(jwtSecret)));
+        if (deployed && sessions == null) {
+            throw new IllegalStateException("The login session store is missing: without it the editor would accept "
+                    + "any validly signed token. Check the PostgreSQL connection.");
+        }
+        JwtIdentityExtractor.requireSignature(SessionJwt.key(jwtSecret));
+        JwtIdentityExtractor.useSessions(sessions);
         if (!requireJwt) {
             log.warn("[Security] ontocode.editor.require-jwt=false: requests without a token are allowed. Tokens "
                     + "that are sent are still verified and checked for project access.");

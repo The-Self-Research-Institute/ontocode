@@ -79,11 +79,11 @@ export default defineConfig(({ mode }) => {
       }),
     },
     resolve: {
-      dedupe: demoPrefix ? [
+      dedupe: [
         'react', 'react-dom', 'lucide-react', 'd3', 'graphology',
         'graphology-communities-louvain', 'graphology-layout-forceatlas2',
         'graphology-layout-noverlap', 'graphology-types', 'n3', 'sigma', 'vis-network',
-      ] : [],
+      ],
       alias: {
         '@': path.resolve(__dirname, '.'),
         ...(demoPrefix ? {

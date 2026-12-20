@@ -35,6 +35,30 @@ class GatewayCorsConfigTest {
     }
 
     @Test
+    void aCredentialedPreflightListsTheRequestedHeadersByNameInsteadOfAWildcard() {
+        client.options().uri("/api/auth/login")
+                .header("Host", "ontocodedevapi.selfresearch.org")
+                .header("Origin", "https://ontocodedev.selfresearch.org")
+                .header("Access-Control-Request-Method", "POST")
+                .header("Access-Control-Request-Headers", "content-type,x-session-client,authorization")
+                .exchange()
+                .expectStatus().isNoContent()
+                .expectHeader().valueEquals("Access-Control-Allow-Origin", "https://ontocodedev.selfresearch.org")
+                .expectHeader().valueEquals("Access-Control-Allow-Credentials", "true")
+                .expectHeader().valueEquals("Access-Control-Allow-Headers", "content-type,x-session-client,authorization");
+    }
+
+    @Test
+    void aPreflightThatNamesNoHeadersGetsTheKnownSessionHeaders() {
+        client.options().uri("/api/auth/login")
+                .header("Host", "ontocodedevapi.selfresearch.org")
+                .header("Origin", "https://ontocodedev.selfresearch.org")
+                .header("Access-Control-Request-Method", "POST")
+                .exchange()
+                .expectHeader().valueEquals("Access-Control-Allow-Headers", GatewayCorsConfig.DEFAULT_ALLOWED_HEADERS);
+    }
+
+    @Test
     void anErrorThatAlreadyCarriesAStatusKeepsIt() {
         assertEquals(HttpStatus.NOT_FOUND, GatewayCorsConfig.resolveStatus(new ResponseStatusException(HttpStatus.NOT_FOUND)));
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE,
@@ -49,5 +73,49 @@ class GatewayCorsConfigTest {
     @Test
     void anUpstreamTimeoutIsStillAGatewayTimeout() {
         assertEquals(HttpStatus.GATEWAY_TIMEOUT, GatewayCorsConfig.resolveStatus(new TimeoutException()));
+    }
+
+    @Test
+    void rejectsUntrustedPreflightAndActualRequests() {
+        for (var method : java.util.List.of(org.springframework.http.HttpMethod.OPTIONS, org.springframework.http.HttpMethod.POST)) {
+            client.method(method).uri("/api/auth/refresh")
+                    .header("Host", "ontocodedevapi.selfresearch.org")
+                    .header("Origin", "https://other.selfresearch.org")
+                    .header("Access-Control-Request-Method", "POST")
+                    .exchange().expectStatus().isForbidden()
+                    .expectHeader().doesNotExist("Access-Control-Allow-Origin");
+        }
+    }
+
+    @Test
+    void aVsCodeWebviewOriginIsAcceptedOnRoutesThatDoNotUseTheSessionCookie() {
+        client.options().uri("/api/ontology/projects")
+                .header("Host", "ontocodeapi.selfresearch.org")
+                .header("Origin", "vscode-webview://abc")
+                .header("Access-Control-Request-Method", "GET")
+                .exchange()
+                .expectStatus().isNoContent()
+                .expectHeader().valueEquals("Access-Control-Allow-Origin", "vscode-webview://abc");
+    }
+
+    @Test
+    void aVsCodeWebviewOriginIsRejectedOnTheSessionCookieRoutes() {
+        for (String path : java.util.List.of("/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/api/auth/session")) {
+            client.options().uri(path)
+                    .header("Host", "ontocodeapi.selfresearch.org")
+                    .header("Origin", "vscode-webview://abc")
+                    .header("Access-Control-Request-Method", "POST")
+                    .exchange().expectStatus().isForbidden();
+        }
+    }
+
+    @Test
+    void anotherLocalNameIsAcceptedOnRoutesThatDoNotUseTheSessionCookie() {
+        client.options().uri("/api/ontology/projects")
+                .header("Host", "localhost")
+                .header("Origin", "http://127.0.0.1:5173")
+                .header("Access-Control-Request-Method", "GET")
+                .exchange()
+                .expectStatus().isNoContent();
     }
 }

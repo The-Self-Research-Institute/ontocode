@@ -66,7 +66,7 @@ export default function RevertPrDialog({ projectId, prId, title, onClose, onDone
         <b className="block text-sm">{reapply ? "Apply pull request again" : "Revert pull request"}{title ? `: ${title}` : ""}</b>
         {!preview && <div>{reapply ? "Checking what this would apply..." : "Checking what this would remove..."}</div>}
         {preview && (
-          <div className={`rounded border p-2 space-y-1 ${preview.ok ? "border-amber-500" : "border-red-500"}`}>
+          <div className={`rounded-sm border p-2 space-y-1 ${preview.ok ? "border-amber-500" : "border-red-500"}`}>
             <div className="font-medium">{preview.message}</div>
             {preview.changeSets.length > 0 && <RevertSummaryView changeSets={preview.changeSets} mode={mode} />}
             <div className="text-[11px] opacity-60">
@@ -77,7 +77,7 @@ export default function RevertPrDialog({ projectId, prId, title, onClose, onDone
         {!reapply && (
           <label className="block">
             <span className="opacity-60">Reason (required)</span>
-            <textarea className="mt-1 w-full rounded border border-theme-border bg-theme-bg p-1" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+            <textarea className="mt-1 w-full rounded-sm border border-theme-border bg-theme-bg p-1" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
           </label>
         )}
         {error && <div role="alert" className="text-red-500">{error}</div>}

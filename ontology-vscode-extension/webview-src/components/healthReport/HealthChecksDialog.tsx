@@ -30,7 +30,7 @@ export default function HealthChecksDialog({ rows, selected, onClose }: HealthCh
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[70] flex items-end justify-center p-0 sm:items-center sm:p-6"
+      className="fixed inset-0 z-70 flex items-end justify-center p-0 sm:items-center sm:p-6"
       style={{ background: "rgba(0,0,0,0.55)" }}
       onMouseDown={(event) => {
         pressedOnBackdrop.current = event.target === event.currentTarget;

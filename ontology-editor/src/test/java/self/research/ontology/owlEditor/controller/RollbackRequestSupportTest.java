@@ -1,7 +1,8 @@
 package self.research.ontology.owlEditor.controller;
 
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
+import com.auth0.jwt.algorithms.Algorithm;
+import com.auth0.jwt.JWT;
+import self.research.ontology.owlEditor.TestKeys;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,7 +26,7 @@ import static org.mockito.Mockito.when;
 class RollbackRequestSupportTest {
 
     private static final String P = "proj";
-    private static final SecretKey KEY = Keys.hmacShaKeyFor(new byte[32]);
+    private static final SecretKey KEY = TestKeys.fresh();
 
     private WorkspaceOwnershipService ownership;
     private RollbackRequestSupport support;
@@ -52,7 +53,7 @@ class RollbackRequestSupportTest {
 
     private static MockHttpServletRequest signed(Map<String, Object> claims) {
         MockHttpServletRequest request = new MockHttpServletRequest();
-        request.addHeader("Authorization", "Bearer " + Jwts.builder().claims(claims).signWith(KEY).compact());
+        request.addHeader("Authorization", "Bearer " + JWT.create().withPayload(claims).sign(Algorithm.HMAC256(KEY.getEncoded())));
         return request;
     }
 

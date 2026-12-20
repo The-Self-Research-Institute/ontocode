@@ -1,6 +1,8 @@
 package self.research.ontology.owlEditor.util;
 
-import io.jsonwebtoken.Jwts;
+import com.auth0.jwt.algorithms.Algorithm;
+import com.auth0.jwt.JWT;
+import self.research.ontology.owlEditor.TestKeys;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class JwtIdentityExtractorTest {
 
-    private final SecretKey key = Jwts.SIG.HS256.key().build();
+    private final SecretKey key = TestKeys.fresh();
 
     @BeforeEach
     @AfterEach
@@ -45,7 +47,7 @@ class JwtIdentityExtractorTest {
     @Test
     void signedTokenGivesItsEmailWhenSignaturesAreRequired() {
         JwtIdentityExtractor.requireSignature(key);
-        String token = Jwts.builder().subject("u@x.com").claim("email", "u@x.com").signWith(key).compact();
+        String token = JWT.create().withSubject("u@x.com").withClaim("email", "u@x.com").sign(Algorithm.HMAC256(key.getEncoded()));
 
         assertEquals(Optional.of("u@x.com"), JwtIdentityExtractor.extractEmail(withToken(token)));
     }
@@ -53,7 +55,7 @@ class JwtIdentityExtractorTest {
     @Test
     void forgedOrUnsignedTokensAreRejectedWhenSignaturesAreRequired() {
         JwtIdentityExtractor.requireSignature(key);
-        String forged = Jwts.builder().claim("email", "victim@x.com").signWith(Jwts.SIG.HS256.key().build()).compact();
+        String forged = JWT.create().withClaim("email", "victim@x.com").sign(Algorithm.HMAC256(TestKeys.fresh().getEncoded()));
 
         assertEquals(Optional.empty(), JwtIdentityExtractor.extractEmail(withToken(forged)));
         assertEquals(Optional.empty(), JwtIdentityExtractor.extractEmail(withToken(unsigned("{\"email\":\"victim@x.com\"}"))));

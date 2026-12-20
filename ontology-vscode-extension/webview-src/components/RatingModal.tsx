@@ -85,7 +85,7 @@ export const RatingModal: React.FC<RatingModalProps> = ({
                   onClick={() => setStars(star)}
                   onMouseEnter={() => setHoveredStars(star)}
                   onMouseLeave={() => setHoveredStars(0)}
-                  className="focus:outline-none transition-transform hover:scale-110"
+                  className="focus:outline-hidden transition-transform hover:scale-110"
                 >
                   <Star
                     size={32}
@@ -110,7 +110,7 @@ export const RatingModal: React.FC<RatingModalProps> = ({
                 type="checkbox"
                 checked={recommended}
                 onChange={(e) => setRecommended(e.target.checked)}
-                className="w-4 h-4 text-purple-600 rounded focus:ring-purple-500"
+                className="w-4 h-4 text-purple-600 rounded-sm focus:ring-purple-500"
               />
               <ThumbsUp size={16} className="text-gray-600" />
               <span className="text-sm font-medium text-gray-700">

@@ -1,6 +1,7 @@
 package self.research.ontology.owlEditor.controller;
 
 import self.research.ontology.owlEditor.util.OWLFormatConverter;
+import self.research.ontology.owlEditor.service.CitationVisibility;
 import self.research.ontology.owlEditor.service.Limit;
 import org.semanticweb.owlapi.model.*;
 import org.semanticweb.owlapi.reasoner.Node;
@@ -860,7 +861,7 @@ public class ReasonerController {
 
             Set<OWLClass> subClasses = reasonerService.getInferredSubClasses(reasoner, owlClass, direct);
 
-            List<Map<String, Object>> subClassesList = subClasses.stream()
+            List<Map<String, Object>> subClassesList = subClasses.stream().filter(cls -> !CitationVisibility.isHiddenClass(ontology, cls))
                 .map(cls -> {
                     boolean hasChildren = reasoner.getSubClasses(cls, true).getNodes().stream()
                             .anyMatch(n -> !n.isBottomNode() && !n.contains(cls));
@@ -1100,13 +1101,13 @@ public class ReasonerController {
         } else {
             NodeSet<OWLClass> subClassesNodeSet = reasoner.getSubClasses(owlClass, true);
             hasAnyChildren = subClassesNodeSet.getNodes().stream()
-                    .anyMatch(n -> !n.isBottomNode() && !n.contains(owlClass));
+                    .anyMatch(n -> !n.isBottomNode() && !n.contains(owlClass) && !CitationVisibility.isHiddenClass(ontology, n.getRepresentativeElement()));
 
             if (maxDepth > 0) {
                 for (Node<OWLClass> subClassNode : subClassesNodeSet) {
                     if (subClassNode.isBottomNode()) continue;
                     OWLClass representative = subClassNode.getRepresentativeElement();
-                    if (representative.equals(owlClass)) continue;
+                    if (representative.equals(owlClass) || CitationVisibility.isHiddenClass(ontology, representative)) continue;
                     children.add(buildClassNode(ontology, reasoner, representative, visited, maxDepth - 1));
                 }
                 children.sort(Comparator.comparing(m -> m.get("label").toString()));
@@ -1537,7 +1538,7 @@ public class ReasonerController {
             boolean truncated = false;
             List<Map<String, Object>> individualsList = new ArrayList<>();
             for (OWLNamedIndividual ind : ontology.getIndividualsInSignature()) {
-                if (!ind.isNamed()) continue;
+                if (!ind.isNamed() || CitationVisibility.isHiddenIndividual(ind)) continue;
                 if (System.currentTimeMillis() > deadline) {
                     log.warn("Inferred-individuals computation exceeded {} ms budget with {} of {} individuals "
                             + "processed for project {} — returning partial results",
@@ -1551,7 +1552,7 @@ public class ReasonerController {
                 map.put("id", ind.getIRI().toString());
                 map.put("label", getLabel(ind, ontology));
                 map.put("type", "Individual");
-                map.put("inferredTypes", types.stream()
+                map.put("inferredTypes", types.stream().filter(cls -> !CitationVisibility.isHiddenClass(ontology, cls))
                         .map(cls -> Map.of("iri", cls.getIRI().toString(), "label", getLabel(cls, ontology)))
                         .collect(Collectors.toList()));
                 individualsList.add(map);

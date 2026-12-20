@@ -50,7 +50,7 @@ const TeamMemberRow: React.FC<TeamMemberRowProps> = ({
       <div className="flex items-center gap-2">
         <div className="flex items-center gap-2">
           {member.roles.map((role) => (
-            <span key={role} className={`px-2 py-0.5 text-[10px] font-bold rounded border ${roleBadgeStyle(role)}`}>
+            <span key={role} className={`px-2 py-0.5 text-[10px] font-bold rounded-sm border ${roleBadgeStyle(role)}`}>
               {roleDisplayLabel(role).toUpperCase()}
             </span>
           ))}
@@ -58,7 +58,7 @@ const TeamMemberRow: React.FC<TeamMemberRowProps> = ({
         {isWorkspaceOwner && !isSelf && member.status !== "PENDING" && !isOwnerMember && (
           <button
             onClick={() => onTransferOwnership(member)}
-            className="px-2 py-1 text-xs font-medium text-purple-600 hover:bg-purple-50 rounded border border-purple-200"
+            className="px-2 py-1 text-xs font-medium text-purple-600 hover:bg-purple-50 rounded-sm border border-purple-200"
             title="Transfer workspace ownership to this member"
           >
             Make Owner
@@ -67,7 +67,7 @@ const TeamMemberRow: React.FC<TeamMemberRowProps> = ({
         {canInviteMembers && !isSelf && member.status !== "PENDING" && !isOwnerMember && (
           <button
             onClick={() => onRemove(member)}
-            className="p-1.5 hover:bg-red-50 rounded text-red-600 hover:text-red-700 transition-colors"
+            className="p-1.5 hover:bg-red-50 rounded-sm text-red-600 hover:text-red-700 transition-colors"
             title="Remove member"
           >
             <Trash2 size={16} />
@@ -76,7 +76,7 @@ const TeamMemberRow: React.FC<TeamMemberRowProps> = ({
         {isSelf && !isOwnerMember && member.status !== "PENDING" && (
           <button
             onClick={() => onRemove(member)}
-            className="px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 rounded border border-red-200"
+            className="px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 rounded-sm border border-red-200"
             title="Leave this workspace"
           >
             Leave
@@ -85,7 +85,7 @@ const TeamMemberRow: React.FC<TeamMemberRowProps> = ({
         {canInviteMembers && member.status === "PENDING" && (
           <button
             onClick={() => onCancelInvitation(member)}
-            className="p-1.5 hover:bg-red-50 rounded text-red-600 hover:text-red-700 transition-colors"
+            className="p-1.5 hover:bg-red-50 rounded-sm text-red-600 hover:text-red-700 transition-colors"
             title="Cancel invitation"
           >
             <Trash2 size={16} />

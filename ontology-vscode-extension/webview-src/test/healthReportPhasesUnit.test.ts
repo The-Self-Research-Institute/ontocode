@@ -140,6 +140,9 @@ describe("library badge text", () => {
   });
 
   it("names severities in words in the tooltip", () => {
+    const incomplete = summaryText({ ...base, status: "INCOMPLETE", errors: 0, warnings: 0, info: 0 });
+    expect(incomplete.label).toBe("Health · incomplete");
+    expect(incomplete.tone).toBe("var(--warning)");
     expect(summaryText({ ...base, status: "COMPLETE", errors: 1, warnings: 2, info: 0 }).title).toBe("Saved version: 1 error, 2 warnings");
   });
 });

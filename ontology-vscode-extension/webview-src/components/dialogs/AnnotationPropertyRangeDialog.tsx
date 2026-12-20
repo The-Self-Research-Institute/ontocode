@@ -118,12 +118,12 @@ const AnnotationPropertyRangeDialog: React.FC<AnnotationPropertyRangeDialogProps
         {/* Header */}
         <div className="px-4 py-3 border-b bg-gray-100 flex justify-between items-center">
           <div className="flex items-center gap-2">
-            <span className="w-4 h-4 bg-orange-500 rounded-sm" />
+            <span className="w-4 h-4 bg-orange-500 rounded-xs" />
             <h3 className="text-sm font-medium text-gray-900">{title}</h3>
           </div>
           <button
             onClick={handleClose}
-            className="text-gray-500 hover:text-gray-700 p-1 hover:bg-gray-200 rounded transition-colors"
+            className="text-gray-500 hover:text-gray-700 p-1 hover:bg-gray-200 rounded-sm transition-colors"
           >
             <X size={18} />
           </button>
@@ -164,7 +164,7 @@ const AnnotationPropertyRangeDialog: React.FC<AnnotationPropertyRangeDialogProps
                   placeholder="Search datatypes..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500"
+                  className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-sm focus:outline-hidden focus:ring-1 focus:ring-orange-500 focus:border-orange-500"
                 />
               </div>
 
@@ -195,7 +195,7 @@ const AnnotationPropertyRangeDialog: React.FC<AnnotationPropertyRangeDialogProps
                           }}
                         >
                           {/* Datatype Icon (purple rectangle ) */}
-                          <span className={`w-3 h-3 rounded-sm flex-shrink-0 ${
+                          <span className={`w-3 h-3 rounded-xs shrink-0 ${
                             isSelected ? 'bg-purple-300' : 'bg-purple-500'
                           }`} />
                           
@@ -236,7 +236,7 @@ const AnnotationPropertyRangeDialog: React.FC<AnnotationPropertyRangeDialogProps
                 placeholder="http://www.w3.org/2001/XMLSchema#string"
                 value={rawIri}
                 onChange={(e) => setRawIri(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500"
+                className="w-full px-3 py-2 text-sm font-mono border border-gray-300 rounded-sm focus:outline-hidden focus:ring-1 focus:ring-orange-500 focus:border-orange-500"
               />
               <p className="mt-2 text-xs text-gray-500">
                 Enter a valid IRI to specify the range for this annotation property.
@@ -250,14 +250,14 @@ const AnnotationPropertyRangeDialog: React.FC<AnnotationPropertyRangeDialogProps
         <div className="px-4 py-3 border-t bg-gray-50 flex justify-end gap-2">
           <button
             onClick={handleClose}
-            className="px-4 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50"
+            className="px-4 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-sm hover:bg-gray-50"
           >
             Cancel
           </button>
           <button
             onClick={handleConfirm}
             disabled={!isValidSelection}
-            className="px-4 py-1.5 text-sm font-medium text-white bg-orange-600 rounded hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-4 py-1.5 text-sm font-medium text-white bg-orange-600 rounded-sm hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             OK
           </button>

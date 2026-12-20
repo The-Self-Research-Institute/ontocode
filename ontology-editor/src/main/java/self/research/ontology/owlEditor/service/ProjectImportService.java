@@ -16,6 +16,7 @@ import self.research.ontology.owlEditor.model.ImportQueueItem;
 import self.research.ontology.owlEditor.model.ProjectStatus;
 import self.research.ontology.owlEditor.model.collaboration.ImportStatusMessage;
 import self.research.ontology.owlEditor.model.collaboration.QueueStatusMessage;
+import self.research.ontology.owlEditor.util.ImportFailureExplainer;
 import self.research.ontology.owlEditor.util.OWLFormatConverter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -35,7 +36,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import self.research.ontology.owlEditor.util.AtomicFiles;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -272,7 +273,7 @@ public class ProjectImportService {
         return trySubmitImport(projectId, owlFile, null, ImportOptions.defaults());
     }
 
-    private boolean trySubmitImport(String projectId, Path owlFile, String ownerEmail, ImportOptions options) {
+    public boolean trySubmitImport(String projectId, Path owlFile, String ownerEmail, ImportOptions options) {
         String filename = owlFile.getFileName().toString();
 
         importLog.info("[SUBMIT] project={} file={} size={}", projectId, filename, owlFile.toFile().length());
@@ -421,6 +422,17 @@ public class ProjectImportService {
         activeImportFutures.put(item.getProjectId(), future);
     }
 
+    private String failureReason(Path owlFile, Exception e) {
+        if (isRetryableError(e)) {
+            return e.getMessage();
+        }
+        try {
+            return ImportFailureExplainer.explain(owlFile, detectFormat(owlFile), e.getMessage());
+        } catch (RuntimeException explainFailure) {
+            return e.getMessage();
+        }
+    }
+
     /**
      * Determine if an error is retryable (connection issues, timeouts)
      */
@@ -484,7 +496,7 @@ public class ProjectImportService {
                 .orElse(owlFile.getFileName().toString());
 
         // Cloud / legacy: warm OWLAPI in parallel with Fuseki. OWLAPI-first desktop handles warm separately.
-        if (desktopOntologyLoader != null && !owlApiFirst) {
+        if (desktopOntologyLoader != null && !owlApiFirst && !ReplacementUpload.pending(owlFile)) {
             desktopOntologyLoader.loadAndCacheAsync(projectId, owlFile);
         }
 
@@ -553,7 +565,7 @@ public class ProjectImportService {
             metadataService.writeImportProgress(projectId, 60, "graphdb-loading", "Loading ontology data…");
 
             // OWLAPI warm competes with Fuseki ingest for heap on large files — defer until after load.
-            if (desktopOntologyLoader != null && fileSizeBytes < 50L * 1024 * 1024) {
+            if (desktopOntologyLoader != null && !ReplacementUpload.pending(owlFile) && fileSizeBytes < 50L * 1024 * 1024) {
                 desktopOntologyLoader.startParallelWarm(projectId, owlFile);
             } else if (desktopOntologyLoader != null) {
                 log.info("[Import {}] Deferring OWLAPI warm until after Fuseki load ({} MB) — protects editor heap",
@@ -823,18 +835,13 @@ public class ProjectImportService {
             log.info("[Import {}] [TIMING] GraphDB bulk load completed in {} ms (total import so far: {} ms)",
                     projectId, bulkLoadDurationMs, elapsedMillis(importStart));
 
-            // Copy file to current location
             stage = "persist-copy";
             stageStart = System.nanoTime();
             Path current = storageManager.resolveProjectFile(projectId, "ontology.current." + extensionFor(format));
-            Files.createDirectories(current.getParent());
-            Files.copy(owlFile, current, StandardCopyOption.REPLACE_EXISTING);
+            Path importDirectory = ReplacementUpload.baseDirectory(owlFile, current);
+            ReplacementUpload.publish(owlFile, current, storageManager, metadataService, projectId);
             log.info("[Import {}] [TIMING] File copy to current: {} ms", projectId, elapsedMillis(stageStart));
 
-            // Ensure OWLAPI warm is queued from persisted file if parallel parse did not finish.
-            // Evict first: this file may be replacing a previously-loaded project (e.g. a
-            // merge/re-import), and startParallelWarm's cache-hit fast-path would otherwise
-            // keep serving the stale pre-write model instead of re-parsing what was just copied.
             if (desktopOntologyLoader != null) {
                 desktopOntologyLoader.evictCache(projectId);
                 desktopOntologyLoader.startParallelWarm(projectId, current);
@@ -976,7 +983,7 @@ public class ProjectImportService {
                     // Wrapped in its own try-catch so a network failure doesn't abort metadata indexing.
                     Map<String, Object> importResolution = Map.of();
                     try {
-                        importResolution = resolveOwlImports(projectId, filename, owlFile.getParent());
+                        importResolution = resolveOwlImports(projectId, filename, importDirectory);
                         HealthImportEvidence.persist(metadataService, projectId, healthImportRevision, importResolution);
                     } catch (Exception importResolutionEx) {
                         log.warn("[Import {}] owl:imports resolution failed (continuing): {}",
@@ -1035,13 +1042,14 @@ public class ProjectImportService {
             // Only set ERROR status if import wasn't already marked as COMPLETED
             // This prevents overwriting COMPLETED -> ERROR after IMPORT_COMPLETED was sent
             if (!importMarkedCompleted.get()) {
-                metadataService.writeStatus(projectId, ProjectStatus.error(filename, e.getMessage()));
+                String reason = failureReason(owlFile, e);
+                metadataService.writeStatus(projectId, ProjectStatus.error(filename, reason));
 
                 // Notify: Import failed
                 Map<String, Object> errorMeta = new HashMap<>();
-                errorMeta.put("error", e.getMessage());
+                errorMeta.put("error", reason);
                 sendImportNotification(projectId, ImportStatusMessage.ImportStatusType.IMPORT_FAILED,
-                        "ERROR", "Import failed: " + e.getMessage(), filename, errorMeta);
+                        "ERROR", "Import failed: " + reason, filename, errorMeta);
             } else {
                 // Import was already marked COMPLETED - log but don't change status
                 log.warn("[Import {}|run:{}] Exception occurred after import was marked COMPLETED (status not changed): {}",
@@ -1061,6 +1069,7 @@ public class ProjectImportService {
                         "ERROR", "Import failed: " + reason, filename, errorMeta);
             }
         } finally {
+            ReplacementUpload.discard(owlFile);
             log.info("[Import {}|run:{}] Finalizing import (lastStage={}, totalElapsedMs={})",
                     projectId, runId, stage, elapsedMillis(importStart));
             releaseImport(projectId);
@@ -1482,15 +1491,12 @@ public class ProjectImportService {
 
         Path current = storageManager.resolveProjectFile(projectId, "ontology.current." + extensionFor(format));
         Files.createDirectories(current.getParent());
-        Files.copy(owlFile, current, StandardCopyOption.REPLACE_EXISTING);
+        boolean replacing = ReplacementUpload.pending(owlFile);
+        Path loading = replacing ? owlFile : current;
+        if (!replacing) AtomicFiles.copy(owlFile, current);
 
-        // This path runs for re-imports (e.g. merge results) as well as first-time imports —
-        // if the project's OWLAPI model is already cached from before this file was written,
-        // startParallelWarm's cache-hit fast-path would report success without ever re-parsing
-        // the file we just copied, leaving the UI showing pre-merge/pre-import content. Evict
-        // first so the warm below always reflects what's actually on disk now.
         desktopOntologyLoader.evictCache(projectId);
-        desktopOntologyLoader.startParallelWarm(projectId, current);
+        desktopOntologyLoader.startParallelWarm(projectId, loading);
         Map<String, Object> warm = desktopOntologyLoader.warmProject(projectId, 600_000L);
         boolean ready = Boolean.TRUE.equals(warm.get("ready")) || Boolean.TRUE.equals(warm.get("owlapiReady"));
 
@@ -1512,6 +1518,9 @@ public class ProjectImportService {
                     projectId, current);
         }
 
+        if (replacing) {
+            ReplacementUpload.publish(owlFile, current, storageManager, metadataService, projectId);
+        }
         markFusekiSyncPending(projectId);
 
         long durationMs = elapsedMillis(importStart);

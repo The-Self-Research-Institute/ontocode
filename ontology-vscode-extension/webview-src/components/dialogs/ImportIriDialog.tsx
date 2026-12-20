@@ -57,7 +57,7 @@ const ImportIriDialog: React.FC<ImportIriDialogProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[70] bg-black/50 flex items-center justify-center">
+    <div className="fixed inset-0 z-70 bg-black/50 flex items-center justify-center">
       <div
         className="bg-white rounded-lg shadow-xl max-w-2xl w-full mx-4"
         style={{ backgroundColor: "var(--surface-1)", border: "1px solid var(--border)" }}
@@ -82,10 +82,10 @@ const ImportIriDialog: React.FC<ImportIriDialogProps> = ({
               Import IRI or File Path
             </label>
             <div
-              className="text-[11px] mb-3 p-2 rounded flex items-start gap-2"
+              className="text-[11px] mb-3 p-2 rounded-sm flex items-start gap-2"
               style={{ backgroundColor: "var(--surface-2)", color: "var(--text-secondary)" }}
             >
-              <Info size={12} className="flex-shrink-0 mt-0.5" style={{ color: "var(--accent)" }} />
+              <Info size={12} className="shrink-0 mt-0.5" style={{ color: "var(--accent)" }} />
               <span>
                 Specify the IRI of the ontology to import. This can be a web URL (http/https) or a local file path.
                 Web addresses are checked while you type.
@@ -98,7 +98,7 @@ const ImportIriDialog: React.FC<ImportIriDialogProps> = ({
                 value={data.iri}
                 onChange={(e) => type(e.target.value)}
                 placeholder="Enter ontology IRI or file path (e.g., C:\\ontologies\\import.owl)"
-                className="w-full px-3 py-2.5 text-sm border rounded font-mono"
+                className="w-full px-3 py-2.5 text-sm border rounded-sm font-mono"
                 style={{ backgroundColor: "var(--bg)", color: "var(--text-primary)", borderColor: "var(--border)" }}
                 autoFocus
               />
@@ -107,7 +107,7 @@ const ImportIriDialog: React.FC<ImportIriDialogProps> = ({
                   role="status"
                   data-testid="import-check-status"
                   data-tone={checking ? "checking" : answer?.tone}
-                  className="text-[11px] px-2 py-1.5 rounded flex items-start gap-1.5"
+                  className="text-[11px] px-2 py-1.5 rounded-sm flex items-start gap-1.5"
                   style={{ color: colors.color, backgroundColor: colors.background }}
                 >
                   <ToneIcon answer={answer} checking={checking} />
@@ -146,7 +146,7 @@ const ImportIriDialog: React.FC<ImportIriDialogProps> = ({
                       type(ontology.iri);
                       checkNow(ontology.iri);
                     }}
-                    className="px-3 py-2 text-[11px] rounded text-left border transition-colors"
+                    className="px-3 py-2 text-[11px] rounded-sm text-left border transition-colors"
                     style={{
                       backgroundColor: selected ? "var(--accent-tint)" : "var(--surface-2)",
                       color: selected ? "var(--accent)" : "var(--text-primary)",
@@ -169,7 +169,7 @@ const ImportIriDialog: React.FC<ImportIriDialogProps> = ({
             <div className="flex gap-2">
               <button
                 onClick={onClose}
-                className="px-4 py-2 text-xs rounded transition-colors"
+                className="px-4 py-2 text-xs rounded-sm transition-colors"
                 style={{ backgroundColor: "var(--surface-3)", color: "var(--text-primary)" }}
               >
                 Cancel
@@ -177,7 +177,7 @@ const ImportIriDialog: React.FC<ImportIriDialogProps> = ({
               <button
                 onClick={save}
                 disabled={isSaving || blocked}
-                className="px-4 py-2 text-xs rounded transition-colors flex items-center gap-1.5 disabled:opacity-60"
+                className="px-4 py-2 text-xs rounded-sm transition-colors flex items-center gap-1.5 disabled:opacity-60"
                 style={{ backgroundColor: "var(--accent)", color: "var(--on-accent)" }}
               >
                 <Download size={12} />

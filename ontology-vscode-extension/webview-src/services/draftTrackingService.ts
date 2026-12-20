@@ -1,5 +1,4 @@
 import apiClient from './apiClient';
-import { MutationOp } from './ontologyMutationService';
 
 export interface DraftChange {
   id: string;
@@ -23,15 +22,6 @@ export interface DraftStatistics {
 }
 
 export const draftTrackingService = {
-
-  async recordDrafts(projectId: string, operations: MutationOp[], userId?: string, username?: string, sessionId?: string): Promise<void> {
-    await apiClient.post(`/api/ontology/${projectId}/drafts`, {
-      ops: operations,
-      userId: userId || 'anonymous',
-      username: username || 'Anonymous',
-      sessionId: sessionId || this.generateSessionId()
-    });
-  },
 
   async getDrafts(projectId: string, userId?: string): Promise<DraftChange[]> {
     const params = userId ? { userId, _cb: Date.now() } : { _cb: Date.now() };
@@ -132,8 +122,4 @@ export const draftTrackingService = {
       requireDraftForMembers: value,
     });
   },
-
-  generateSessionId(): string {
-    return `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-  }
 };

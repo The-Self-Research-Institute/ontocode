@@ -1,3 +1,4 @@
+import { sessionResponse, sessionHeaders } from '../utils/clientSession';
 import { localStorage } from "../utils/appStorage";
 // services/apiClient.ts
 import axios, { AxiosError, AxiosInstance, AxiosRequestConfig } from 'axios';
@@ -201,7 +202,6 @@ class ApiClient {
       if (error) {
         // Check for 401 Unauthorized
         if (error.status === 401 && this.onUnauthorized) {
-          console.log('[ApiClient] 401 Unauthorized - Token expired');
           this.onUnauthorized();
         }
         const failure = { status: error.status, code: error.code, data: error.maintenance ? { ...error.data, maintenance: true } : error.data };
@@ -273,6 +273,7 @@ class ApiClient {
     // sets window.__DESKTOP_API_URL__. Re-read it on every request so the first
     // call after page load picks up the correct desktop port (18083).
     this.axiosClient.interceptors.request.use((config) => {
+      sessionHeaders(config, isDesktop());
       const desktopUrl = (window as any).__DESKTOP_API_URL__;
       if (desktopUrl && config.baseURL !== desktopUrl) {
         config.baseURL = desktopUrl;
@@ -327,7 +328,6 @@ class ApiClient {
 
         // Check for 401 Unauthorized
         if (status === 401 && this.onUnauthorized) {
-          console.log('[ApiClient] 401 Unauthorized - Token expired');
           this.onUnauthorized();
         }
 
@@ -350,7 +350,7 @@ class ApiClient {
       const resp = await this.axiosClient!.get(url, { ...config, params });
       data = resp.data as T;
     }
-    return data;
+    return sessionResponse(url, data);
   }
 
   async post<T = any>(url: string, body?: any, config?: AxiosRequestConfig): Promise<T> {
@@ -432,7 +432,7 @@ class ApiClient {
       const resp = await this.axiosClient!.post(url, body, postConfig);
       data = resp.data as T;
     }
-    return announceOntologyHeaderWrite(url, data);
+    return announceOntologyHeaderWrite(url, sessionResponse(url, data));
   }
 
   async put<T = any>(url: string, body?: any, config?: AxiosRequestConfig): Promise<T> {
@@ -443,13 +443,13 @@ class ApiClient {
       const resp = await this.axiosClient!.put(url, body, config);
       data = resp.data as T;
     }
-    return announceOntologyHeaderWrite(url, data);
+    return announceOntologyHeaderWrite(url, sessionResponse(url, data));
   }
 
   async patch<T = any>(url: string, body?: any, config?: AxiosRequestConfig): Promise<T> {
     let data: T;
     if (this.isVSCode) {
-      console.log(url, 'patch via vs');
+      console.log('[ApiClient] patch via vs:', url);
       data = await this.postViaVSCode<T>({ type: 'apiPatch', url, body, params: config?.params, headers: config?.headers });
     } else {
       const resp = await this.axiosClient!.patch(url, body, config);
@@ -462,7 +462,7 @@ class ApiClient {
   async delete<T = any>(url: string, params?: any, config?: AxiosRequestConfig): Promise<T> {
     let data: T;
     if (this.isVSCode) {
-      console.log(url, 'delete via vs');
+      console.log('[ApiClient] delete via vs:', url);
       data = await this.postViaVSCode<T>({ type: 'apiDelete', url, params, headers: config?.headers });
     } else {
       const resp = await this.axiosClient!.delete(url, { ...config, params });

@@ -121,7 +121,7 @@ const ResolutionChoices: React.FC<{
           type="button"
           aria-pressed={value === option}
           onClick={() => onChoose(value === option ? null : option)}
-          className={`text-[10px] px-1.5 py-0.5 rounded border ${value === option ? "bg-blue-600 text-white border-blue-600" : ""}`}
+          className={`text-[10px] px-1.5 py-0.5 rounded-sm border ${value === option ? "bg-blue-600 text-white border-blue-600" : ""}`}
           style={value === option ? undefined : { borderColor: "var(--color-border)" }}
         >
           {text}
@@ -156,10 +156,10 @@ export const DraftFullChanges: React.FC<{
   return (
     <div className="mt-2 flex flex-col gap-1.5 text-[11px]" data-testid="full-changes">
       {notice && (
-        <div className="rounded px-2 py-1.5 border text-red-600" style={{ borderColor: "rgba(239,68,68,0.4)" }}>{notice}</div>
+        <div className="rounded-sm px-2 py-1.5 border text-red-600" style={{ borderColor: "rgba(239,68,68,0.4)" }}>{notice}</div>
       )}
       {diff.publicChangedSinceDraft && (
-        <div className="flex items-center gap-1 rounded px-2 py-1.5 border text-amber-600" style={CONFLICT_STYLE}>
+        <div className="flex items-center gap-1 rounded-sm px-2 py-1.5 border text-amber-600" style={CONFLICT_STYLE}>
           <AlertTriangle size={11} />
           Public changed since this draft started
         </div>
@@ -171,7 +171,7 @@ export const DraftFullChanges: React.FC<{
       )}
       {empty && <div className="opacity-50">No differences found between this draft and its starting point.</div>}
       {diff.header.length > 0 && (
-        <div className="rounded border" style={{ borderColor: "var(--color-border)" }}>
+        <div className="rounded-sm border" style={{ borderColor: "var(--color-border)" }}>
           <div className="px-2 py-1.5 font-medium">Ontology header</div>
           <div className="border-t divide-y" style={{ borderColor: "var(--color-border)" }}>
             {diff.header.map((h) => {
@@ -181,7 +181,7 @@ export const DraftFullChanges: React.FC<{
                 <div key={h.field} className={`px-2 py-1.5 ${h.conflict ? "border-l-2" : ""}`} style={h.conflict ? CONFLICT_STYLE : undefined}
                   data-conflict={h.conflict ? "true" : undefined}>
                   <div className="flex items-start gap-1.5">
-                    {h.conflict && <AlertTriangle size={10} className="text-amber-500 mt-0.5 flex-shrink-0" />}
+                    {h.conflict && <AlertTriangle size={10} className="text-amber-500 mt-0.5 shrink-0" />}
                     <span className="opacity-80 break-all">
                       {label}: {displayValue(h.baselineValue)} → {displayValue(h.yourValue)}
                       {showPublic && <span className="opacity-60"> (public: {displayValue(h.publicValue)})</span>}
@@ -205,7 +205,7 @@ export const DraftFullChanges: React.FC<{
           .map(([change, count]) => `${count} ${change}`);
         const open = !closedKinds.has(kind);
         return (
-          <div key={kind} className="rounded border" style={{ borderColor: "var(--color-border)" }}>
+          <div key={kind} className="rounded-sm border" style={{ borderColor: "var(--color-border)" }}>
             <button type="button" className="w-full flex items-center justify-between px-2 py-1.5 font-medium"
               onClick={() => setClosedKinds((prev) => toggle(prev, kind))}>
               <span className="flex items-center gap-1.5">
@@ -225,12 +225,12 @@ export const DraftFullChanges: React.FC<{
                       style={c.conflict ? CONFLICT_STYLE : undefined} data-conflict={c.conflict ? "true" : undefined}>
                       <button type="button" className="w-full flex items-start gap-2 text-left"
                         onClick={() => setOpenRows((prev) => toggle(prev, c.entityIri))}>
-                        <span className={`font-bold flex-shrink-0 ${meta.cls}`}>{meta.symbol}</span>
+                        <span className={`font-bold shrink-0 ${meta.cls}`}>{meta.symbol}</span>
                         <span className="flex-1 min-w-0 opacity-80 truncate" title={c.entityIri}>
                           {c.entityLabel || extractLocalName(c.entityIri)}
                         </span>
-                        {c.conflict && <AlertTriangle size={10} className="text-amber-500 mt-0.5 flex-shrink-0" />}
-                        <span className="opacity-40 text-[10px] flex-shrink-0">{c.change}</span>
+                        {c.conflict && <AlertTriangle size={10} className="text-amber-500 mt-0.5 shrink-0" />}
+                        <span className="opacity-40 text-[10px] shrink-0">{c.change}</span>
                       </button>
                       {c.conflict && (
                         <ResolutionChoices value={resolutions[c.entityIri]} allowMerge
@@ -259,7 +259,7 @@ export const DraftFullChanges: React.FC<{
         );
       })}
       {(diff.otherAxioms.added > 0 || diff.otherAxioms.removed > 0 || diff.otherAxioms.items.length > 0) && (
-        <div className="rounded border" style={{ borderColor: "var(--color-border)" }}>
+        <div className="rounded-sm border" style={{ borderColor: "var(--color-border)" }}>
           <div className="px-2 py-1.5 font-medium">
             Other axioms: {diff.otherAxioms.added} added, {diff.otherAxioms.removed} removed
           </div>
@@ -267,7 +267,7 @@ export const DraftFullChanges: React.FC<{
             <div className="border-t divide-y" style={{ borderColor: "var(--color-border)" }}>
               {diff.otherAxioms.items.map((item, i) => (
                 <div key={i} className="flex items-start gap-2 px-2 py-1">
-                  <span className={`font-bold flex-shrink-0 ${CHANGE_SYMBOL[item.change].cls}`}>{CHANGE_SYMBOL[item.change].symbol}</span>
+                  <span className={`font-bold shrink-0 ${CHANGE_SYMBOL[item.change].cls}`}>{CHANGE_SYMBOL[item.change].symbol}</span>
                   <span className="opacity-70 break-all">{item.axiom}</span>
                 </div>
               ))}
@@ -298,8 +298,8 @@ export const DraftMergeRow: React.FC<{ change: DraftChange; expanded: boolean; o
     <div className="px-2 py-1.5" data-testid="merge-row">
       <button type="button" className="w-full flex items-start gap-2 text-left" onClick={onToggle}
         aria-expanded={kinds.length ? expanded : undefined} disabled={!kinds.length}>
-        {kinds.length > 0 && (expanded ? <ChevronDown size={11} className="mt-0.5 flex-shrink-0" /> : <ChevronRight size={11} className="mt-0.5 flex-shrink-0" />)}
-        <span className="font-bold flex-shrink-0 text-green-500">+</span>
+        {kinds.length > 0 && (expanded ? <ChevronDown size={11} className="mt-0.5 shrink-0" /> : <ChevronRight size={11} className="mt-0.5 shrink-0" />)}
+        <span className="font-bold shrink-0 text-green-500">+</span>
         <span className="flex-1 min-w-0 opacity-80">{headline}</span>
       </button>
       {expanded && kinds.map((kind) => (
@@ -310,7 +310,7 @@ export const DraftMergeRow: React.FC<{ change: DraftChange; expanded: boolean; o
             return (
               <div key={c} className="mt-0.5">
                 <span className="font-medium opacity-70">{mergeKindTitle(kind.kind)} — {CHANGE_TITLES[c]} ({count}): </span>
-                <span className="opacity-60 break-words">
+                <span className="opacity-60 wrap-break-word">
                   {names.join(", ")}
                   {count > names.length && ` +${count - names.length} more`}
                 </span>

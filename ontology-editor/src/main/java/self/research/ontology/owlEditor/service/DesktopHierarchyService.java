@@ -625,11 +625,11 @@ public class DesktopHierarchyService {
         for (OWLClassAssertionAxiom ax : ont.getAxioms(org.semanticweb.owlapi.model.AxiomType.CLASS_ASSERTION)) {
             OWLIndividual ind = ax.getIndividual();
             OWLClassExpression ce = ax.getClassExpression();
-            if (!ind.isNamed() || ce.isAnonymous()) {
+            if (!ind.isNamed() || ce.isAnonymous() || CitationVisibility.isRecord(ind.asOWLNamedIndividual().getIRI().toString())) {
                 continue;
             }
             OWLClass cls = ce.asOWLClass();
-            if (cls.isOWLThing() || cls.isOWLNothing()) {
+            if (cls.isOWLThing() || cls.isOWLNothing() || CitationVisibility.isHiddenClass(ont, cls)) {
                 continue;
             }
             String classIri = cls.getIRI().toString();
@@ -659,7 +659,7 @@ public class DesktopHierarchyService {
                 continue;
             }
             String iri = ind.asOWLNamedIndividual().getIRI().toString();
-            if (!assertedIris.add(iri)) {
+            if (CitationVisibility.isRecord(iri) || !assertedIris.add(iri)) {
                 continue;
             }
             instances.add(individualInstanceEntry(ont, ind.asOWLNamedIndividual(), classIri, false));
@@ -673,7 +673,7 @@ public class DesktopHierarchyService {
             try {
                 for (OWLNamedIndividual ind : r.getInstances(cls, false).getFlattened()) {
                     String iri = ind.getIRI().toString();
-                    if (assertedIris.contains(iri)) {
+                    if (CitationVisibility.isRecord(iri) || assertedIris.contains(iri)) {
                         continue;
                     }
                     instances.add(individualInstanceEntry(ont, ind, classIri, true));

@@ -122,6 +122,10 @@ public class OWLFormatConverter {
         
         // Get original format info
         OWLDocumentFormat originalFormat = manager.getOntologyFormat(ontology);
+        if (OwlDocumentGate.isFalseOboFallback(originalFormat, fileToLoad)) {
+            throw new IOException("The file is not a readable ontology document (it is not valid RDF/XML, Turtle, "
+                    + "OWL/XML or any other supported format): " + inputPath.getFileName());
+        }
         log.info("Original format: {}", 
             originalFormat != null ? originalFormat.getClass().getSimpleName() : "Unknown");
         
@@ -880,6 +884,10 @@ public class OWLFormatConverter {
                 return;
             }
             OWLDocumentFormat originalFormat = manager.getOntologyFormat(ontology);
+            if (OwlDocumentGate.isFalseOboFallback(originalFormat, filePath)) {
+                log.warn("{} is not a readable ontology document — keeping the original file unchanged", filePath.getFileName());
+                return;
+            }
             RDFXMLDocumentFormat rdfXmlFormat = new RDFXMLDocumentFormat();
             if (originalFormat != null && originalFormat.isPrefixOWLDocumentFormat()) {
                 PrefixDocumentFormat prefixFormat = originalFormat.asPrefixOWLDocumentFormat();

@@ -10,7 +10,7 @@ import {
 } from '../services/LlmInsightsService';
 import type { LlmSettingsMessage } from '../hooks/useLlmModelList';
 
-const INPUT_CLASS = 'w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent';
+const INPUT_CLASS = 'w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-indigo-500 focus:border-transparent';
 
 export const ApiKeyField: React.FC<{
   apiKey: string;
@@ -33,7 +33,7 @@ export const ApiKeyField: React.FC<{
         onChange={(e) => setApiKey(e.target.value)}
         onBlur={() => { if (apiKey.trim()) onRefreshModels(); }}
         placeholder={`Enter your ${providerLabel} API key`}
-        className="w-full px-4 py-2 pr-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+        className="w-full px-4 py-2 pr-10 border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
       />
       <button
         type="button"

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import { exportBaseName } from './exportBaseName';
 import { localStorage, sessionStorage, graphApiBaseUrl, isScopedGraphHost } from './utils/hostStorage';
 import * as d3 from 'd3';
 import { createThemeColours, swapThemeColours } from './services/ExportThemeService';
@@ -6458,12 +6459,11 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       const nodes = allNodes.filter(n => !isInferredEntity(n));
       const edges = allEdges.filter(e => !isInferredEntity(e));
       const doc = buildWebVowlJson(nodes, edges, header);
-      const baseName = (header.title || (header.iri || '').split(/[#/]/).filter(Boolean).pop() || projectId).replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'ontology-graph';
       const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `${baseName}${draftMode ? '-draft' : ''}.json`;
+      link.download = `${exportBaseName(header.title, header.iri, projectId)}${draftMode ? '-draft' : ''}.json`;
       link.click();
       URL.revokeObjectURL(url);
       return;
@@ -6486,13 +6486,12 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         allEdges: allEdges.filter(matchesAssertion),
         header
       });
-      const baseName = (header.title || (header.iri || '').split(/[#/]/).filter(Boolean).pop() || projectId).replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'ontology-graph';
       const blob = new Blob([text], { type: 'text/turtle' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
       const viewName = isVowl ? 'vowl' : isTree ? 'tree' : 'network';
-      link.download = `${baseName}-${viewName}${draftMode ? '-draft' : ''}.ttl`;
+      link.download = `${exportBaseName(header.title, header.iri, projectId)}-${viewName}${draftMode ? '-draft' : ''}.ttl`;
       link.click();
       URL.revokeObjectURL(url);
       return;

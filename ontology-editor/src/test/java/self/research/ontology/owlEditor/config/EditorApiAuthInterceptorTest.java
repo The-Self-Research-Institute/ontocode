@@ -1,8 +1,8 @@
 package self.research.ontology.owlEditor.config;
 
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Encoders;
-import io.jsonwebtoken.security.Keys;
+import com.auth0.jwt.algorithms.Algorithm;
+import com.auth0.jwt.JWT;
+import self.research.ontology.owlEditor.TestKeys;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -30,7 +30,7 @@ import static org.mockito.Mockito.when;
 
 class EditorApiAuthInterceptorTest {
 
-    private final SecretKey key = Jwts.SIG.HS256.key().build();
+    private final SecretKey key = TestKeys.fresh();
     private ProjectAccessService projectAccessService;
     private AssistantSessionRepository sessionRepository;
     private JobProjectResolver jobProjectResolver;
@@ -43,7 +43,7 @@ class EditorApiAuthInterceptorTest {
         jobProjectResolver = mock(JobProjectResolver.class);
         when(jobProjectResolver.projectIdOf(anyString())).thenReturn(Optional.empty());
         interceptor = new EditorApiAuthInterceptor(projectAccessService, sessionRepository,
-                new JwtVerifier(Encoders.BASE64.encode(key.getEncoded())), jobProjectResolver);
+                new JwtVerifier(java.util.Base64.getEncoder().encodeToString(key.getEncoded())), jobProjectResolver);
         ReflectionTestUtils.setField(interceptor, "requireJwt", true);
         ReflectionTestUtils.setField(interceptor, "desktopMode", false);
     }
@@ -51,7 +51,7 @@ class EditorApiAuthInterceptorTest {
     private MockHttpServletRequest request(String method, String uri, String email) {
         MockHttpServletRequest request = new MockHttpServletRequest(method, uri);
         request.setRemoteAddr("10.0.0.5");
-        request.addHeader("Authorization", "Bearer " + Jwts.builder().subject(email).signWith(key).compact());
+        request.addHeader("Authorization", "Bearer " + JWT.create().withSubject(email).sign(Algorithm.HMAC256(key.getEncoded())));
         return request;
     }
 
@@ -171,7 +171,7 @@ class EditorApiAuthInterceptorTest {
         MockHttpServletRequest forged = new MockHttpServletRequest("POST", "/api/v1/code-assistant/sessions/s1/tools/run_sparql");
         forged.setRemoteAddr("10.0.0.5");
         forged.addHeader("Authorization", "Bearer "
-                + Jwts.builder().subject("victim@x.com").signWith(Jwts.SIG.HS256.key().build()).compact());
+                + JWT.create().withSubject("victim@x.com").sign(Algorithm.HMAC256(TestKeys.fresh().getEncoded())));
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         assertFalse(interceptor.preHandle(forged, response, new Object()));
@@ -182,7 +182,7 @@ class EditorApiAuthInterceptorTest {
         MockHttpServletRequest request = new MockHttpServletRequest(method, uri);
         request.setRemoteAddr("10.0.0.5");
         request.addHeader("Authorization", "Bearer "
-                + Jwts.builder().subject(email).claim("userId", userId).signWith(key).compact());
+                + JWT.create().withSubject(email).withClaim("userId", userId).sign(Algorithm.HMAC256(key.getEncoded())));
         return request;
     }
 
@@ -241,7 +241,7 @@ class EditorApiAuthInterceptorTest {
         upload.setAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE, Map.of("projectId", projectId));
         if (tokenEmail != null) {
             upload.addHeader("Authorization", "Bearer "
-                    + Jwts.builder().subject(tokenEmail).claim("isAdmin", admin).signWith(key).compact());
+                    + JWT.create().withSubject(tokenEmail).withClaim("isAdmin", admin).sign(Algorithm.HMAC256(key.getEncoded())));
         }
         return upload;
     }
@@ -258,7 +258,7 @@ class EditorApiAuthInterceptorTest {
     void ownerUploadWithAForgedTokenIsRefused() throws Exception {
         MockHttpServletRequest upload = ownerUpload("p1", "a@x.com", null, false);
         upload.addHeader("Authorization", "Bearer "
-                + Jwts.builder().subject("a@x.com").signWith(Jwts.SIG.HS256.key().build()).compact());
+                + JWT.create().withSubject("a@x.com").sign(Algorithm.HMAC256(TestKeys.fresh().getEncoded())));
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         assertFalse(interceptor.preHandle(upload, response, new Object()));

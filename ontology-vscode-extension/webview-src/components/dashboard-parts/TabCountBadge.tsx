@@ -7,7 +7,7 @@ type TabCountBadgeProps = {
 };
 
 export const TabCountBadge: React.FC<TabCountBadgeProps> = ({ loading, count }) => (
-  <span className="inline-flex items-center justify-center min-w-[1.25rem] h-5">
+  <span className="inline-flex items-center justify-center min-w-5 h-5">
     {loading ? (
       <Loader2
         size={12}
@@ -16,7 +16,7 @@ export const TabCountBadge: React.FC<TabCountBadgeProps> = ({ loading, count }) 
       />
     ) : (
       <span
-        className="bg-gray-200 text-gray-700 px-1.5 py-0.5 rounded-sm font-bold transition-opacity duration-200 opacity-100"
+        className="bg-gray-200 text-gray-700 px-1.5 py-0.5 rounded-xs font-bold transition-opacity duration-200 opacity-100"
         aria-label={`${count} items`}
       >
         {count || 0}

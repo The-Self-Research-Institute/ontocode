@@ -182,7 +182,7 @@ public class HierarchySnapshotBuildService {
         Path dirtyMarker = dir.resolve("ontology.dirty");
         if (Files.exists(dirtyMarker)) {
             try {
-                Path fresh = storageManager.exportOntology(projectId, "rdfxml");
+                Path fresh = storageManager.refreshOriginal(projectId);
                 for (String stale : List.of("ontology.original.ofn", "ontology.original.ttl",
                         "ontology.original.nt", "ontology.current.ttl", "ontology.current.owl")) {
                     Path p = dir.resolve(stale);

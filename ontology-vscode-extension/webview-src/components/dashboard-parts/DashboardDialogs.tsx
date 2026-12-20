@@ -97,7 +97,7 @@ export const LintProblemsPanel = ({
       className="border-t-2 border-amber-500 bg-[#1e1e1e] text-gray-200 flex flex-col"
       style={{ maxHeight: "40%", fontFamily: 'Consolas, "Courier New", monospace' }}
     >
-      <div className="flex items-center justify-between px-3 py-1.5 bg-[#252526] border-b border-gray-700 flex-shrink-0">
+      <div className="flex items-center justify-between px-3 py-1.5 bg-[#252526] border-b border-gray-700 shrink-0">
         <div className="flex items-center gap-2 text-xs">
           <AlertTriangle size={13} className="text-amber-400" />
           <span className="font-semibold">
@@ -106,7 +106,7 @@ export const LintProblemsPanel = ({
         </div>
         <button
           onClick={onDismiss}
-          className="text-gray-400 hover:text-white p-0.5 rounded"
+          className="text-gray-400 hover:text-white p-0.5 rounded-sm"
           title="Close (does not save)"
         >
           <X size={14} />
@@ -119,25 +119,25 @@ export const LintProblemsPanel = ({
             onClick={() => onJumpToLine(issue.line)}
             className="w-full text-left px-3 py-1.5 text-xs hover:bg-[#2a2d2e] border-b border-gray-800 flex items-start gap-2"
           >
-            <span className="text-amber-400 flex-shrink-0">⚠</span>
-            <span className="text-blue-400 flex-shrink-0">Line {issue.line}:</span>
+            <span className="text-amber-400 shrink-0">⚠</span>
+            <span className="text-blue-400 shrink-0">Line {issue.line}:</span>
             <span className="text-gray-300">{issue.message}</span>
           </button>
         ))}
       </div>
-      <div className="flex items-center justify-end gap-2 px-3 py-2 bg-[#252526] border-t border-gray-700 flex-shrink-0">
+      <div className="flex items-center justify-end gap-2 px-3 py-2 bg-[#252526] border-t border-gray-700 shrink-0">
         <span className="text-xs text-gray-500 mr-auto">
           Click an issue to jump to it. These are warnings — you can still save if intentional.
         </span>
         <button
           onClick={onDismiss}
-          className="px-3 py-1 text-xs bg-gray-700 text-white rounded hover:bg-gray-600"
+          className="px-3 py-1 text-xs bg-gray-700 text-white rounded-sm hover:bg-gray-600"
         >
           Keep Editing
         </button>
         <button
           onClick={onSaveAnyway}
-          className="px-3 py-1 text-xs bg-amber-600 text-white rounded hover:bg-amber-700"
+          className="px-3 py-1 text-xs bg-amber-600 text-white rounded-sm hover:bg-amber-700"
         >
           Save Anyway
         </button>

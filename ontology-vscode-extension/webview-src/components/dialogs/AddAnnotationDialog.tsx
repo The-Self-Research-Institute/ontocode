@@ -159,7 +159,7 @@ const AddAnnotationDialog: React.FC<AddAnnotationDialogProps> = ({
 
   return (
     <div
-      className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[100]"
+      className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-100"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && e.button === 0) onClose();
       }}
@@ -168,7 +168,7 @@ const AddAnnotationDialog: React.FC<AddAnnotationDialogProps> = ({
         {/* Header */}
         <div className="bg-white px-4 py-2 flex justify-between items-center border-b border-gray-300">
           <div className="flex items-center gap-2">
-            <div className="w-5 h-5 bg-purple-600 rounded flex items-center justify-center">
+            <div className="w-5 h-5 bg-purple-600 rounded-sm flex items-center justify-center">
               <Plus size={12} className="text-white" />
             </div>
             <span className="text-sm font-medium text-gray-800">{editMode ? 'Edit Annotation' : 'Create Annotation'}</span>
@@ -185,7 +185,7 @@ const AddAnnotationDialog: React.FC<AddAnnotationDialogProps> = ({
             <div className="p-2 flex gap-2 border-b border-gray-200 bg-gray-50">
               <button
                 onClick={() => { setShowCreate((prev: boolean) => !prev); setNewPropLabel(''); setNewPropIri(''); }}
-                className={`p-1 rounded ${onCreateProperty ? 'hover:bg-gray-200 text-gray-600' : 'text-gray-300 cursor-not-allowed'}`}
+                className={`p-1 rounded-sm ${onCreateProperty ? 'hover:bg-gray-200 text-gray-600' : 'text-gray-300 cursor-not-allowed'}`}
                 title={onCreateProperty ? 'Add annotation property' : 'Not available'}
                 disabled={!onCreateProperty}
               >
@@ -207,7 +207,7 @@ const AddAnnotationDialog: React.FC<AddAnnotationDialogProps> = ({
               </button>
               <button
                 onClick={handleRefresh}
-                className={`p-1 rounded ${onRefreshProperties ? 'hover:bg-gray-200 text-gray-600' : 'text-gray-300 cursor-not-allowed'}`}
+                className={`p-1 rounded-sm ${onRefreshProperties ? 'hover:bg-gray-200 text-gray-600' : 'text-gray-300 cursor-not-allowed'}`}
                 title={onRefreshProperties ? 'Refresh properties list' : 'Not available'}
                 disabled={!onRefreshProperties}
               >
@@ -224,7 +224,7 @@ const AddAnnotationDialog: React.FC<AddAnnotationDialogProps> = ({
                   value={newPropLabel}
                   onChange={e => handleNewLabelChange(e.target.value)}
                   placeholder="Label (e.g. Review Status)"
-                  className="w-full px-2 py-1 text-xs border border-blue-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  className="w-full px-2 py-1 text-xs border border-blue-300 rounded-sm focus:outline-hidden focus:ring-1 focus:ring-blue-500"
                   autoFocus
                 />
                 <input
@@ -233,7 +233,7 @@ const AddAnnotationDialog: React.FC<AddAnnotationDialogProps> = ({
                   onChange={e => setNewPropIri(e.target.value)}
                   placeholder="IRI"
                   style={{ direction: 'rtl', textAlign: 'left' }}
-                  className={`w-full px-2 py-1 text-xs border rounded focus:outline-none focus:ring-1 font-mono ${
+                  className={`w-full px-2 py-1 text-xs border rounded focus:outline-hidden focus:ring-1 font-mono ${
                     isDuplicateProp
                       ? 'border-red-300 bg-red-50 text-red-700 focus:ring-red-500'
                       : 'border-blue-300 focus:ring-blue-500'
@@ -247,7 +247,7 @@ const AddAnnotationDialog: React.FC<AddAnnotationDialogProps> = ({
                 <div className="flex gap-1 justify-end">
                   <button
                     onClick={() => setShowCreate(false)}
-                    className="p-1 rounded hover:bg-blue-100 text-blue-400"
+                    className="p-1 rounded-sm hover:bg-blue-100 text-blue-400"
                     title="Cancel"
                   >
                     <X size={14} />
@@ -255,7 +255,7 @@ const AddAnnotationDialog: React.FC<AddAnnotationDialogProps> = ({
                   <button
                     onClick={handleCreateProperty}
                     disabled={!newPropLabel.trim() || !newPropIri.trim() || isCreating || isDuplicateProp}
-                    className="p-1 rounded hover:bg-blue-100 text-blue-600 disabled:text-blue-200 disabled:cursor-not-allowed"
+                    className="p-1 rounded-sm hover:bg-blue-100 text-blue-600 disabled:text-blue-200 disabled:cursor-not-allowed"
                     title="Create property"
                   >
                     <Check size={14} />
@@ -273,7 +273,7 @@ const AddAnnotationDialog: React.FC<AddAnnotationDialogProps> = ({
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
                   placeholder="Search properties..."
-                  className="w-full pl-8 pr-2 py-1 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  className="w-full pl-8 pr-2 py-1 text-xs border border-gray-300 rounded-sm focus:outline-hidden focus:ring-1 focus:ring-blue-500"
                 />
               </div>
             </div>
@@ -286,7 +286,7 @@ const AddAnnotationDialog: React.FC<AddAnnotationDialogProps> = ({
                   onClick={() => setSelectedProperty(prop.iri)}
                   className={`flex items-center gap-2 px-3 py-1.5 cursor-pointer hover:bg-blue-50 ${selectedProperty === prop.iri ? 'bg-blue-100' : ''}`}
                 >
-                  <div className="w-3 h-3 bg-[#B87333] rounded-sm flex-shrink-0" />
+                  <div className="w-3 h-3 bg-[#B87333] rounded-xs shrink-0" />
                   <span className={`text-xs truncate ${selectedProperty === prop.iri ? 'text-blue-700 font-medium' : 'text-gray-700'}`}>
                     {prop.label}
                   </span>
@@ -319,7 +319,7 @@ const AddAnnotationDialog: React.FC<AddAnnotationDialogProps> = ({
                     <textarea
                       value={value}
                       onChange={e => setValue(e.target.value)}
-                      className="flex-1 w-full p-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 text-sm font-mono min-h-[200px]"
+                      className="flex-1 w-full p-2 border border-gray-300 rounded-sm focus:outline-hidden focus:ring-1 focus:ring-blue-500 text-sm font-mono min-h-[200px]"
                     />
                   </div>
 
@@ -330,7 +330,7 @@ const AddAnnotationDialog: React.FC<AddAnnotationDialogProps> = ({
                       value={lang}
                       onChange={e => setLang(e.target.value)}
                       placeholder="Language Tag"
-                      className="w-full p-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 text-sm"
+                      className="w-full p-2 border border-gray-300 rounded-sm focus:outline-hidden focus:ring-1 focus:ring-blue-500 text-sm"
                     />
                   </div>
 
@@ -341,7 +341,7 @@ const AddAnnotationDialog: React.FC<AddAnnotationDialogProps> = ({
                       <select
                         value={datatype}
                         onChange={e => setDatatype(e.target.value)}
-                        className="w-full pl-8 pr-2 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 text-sm appearance-none bg-white"
+                        className="w-full pl-8 pr-2 py-2 border border-gray-300 rounded-sm focus:outline-hidden focus:ring-1 focus:ring-blue-500 text-sm appearance-none bg-white"
                       >
                         <option value="xsd:string">xsd:string</option>
                         <option value="xsd:boolean">xsd:boolean</option>
@@ -364,14 +364,14 @@ const AddAnnotationDialog: React.FC<AddAnnotationDialogProps> = ({
                 <div className="flex-1 flex flex-col gap-4 overflow-hidden">
                   <div className="flex flex-col flex-1 overflow-hidden">
                     <label className="text-sm font-bold text-black mb-1">Select Entity</label>
-                    <div className="border border-gray-300 rounded flex flex-col overflow-hidden flex-1">
+                    <div className="border border-gray-300 rounded-sm flex flex-col overflow-hidden flex-1">
                       <div className="p-2 bg-gray-50 border-b border-gray-200">
                         <div className="relative">
                           <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400" />
                           <input
                             type="text"
                             placeholder="Search entities..."
-                            className="w-full pl-8 pr-2 py-1 text-xs border border-gray-300 rounded focus:outline-none"
+                            className="w-full pl-8 pr-2 py-1 text-xs border border-gray-300 rounded-sm focus:outline-hidden"
                           />
                         </div>
                       </div>
@@ -383,7 +383,7 @@ const AddAnnotationDialog: React.FC<AddAnnotationDialogProps> = ({
                               setValue(entity.id || entity.iri);
                               setDatatype('xsd:anyURI');
                             }}
-                            className={`px-2 py-1 text-xs cursor-pointer hover:bg-blue-50 rounded ${value === (entity.id || entity.iri) ? 'bg-blue-100 text-blue-700 font-medium' : 'text-gray-700'}`}
+                            className={`px-2 py-1 text-xs cursor-pointer hover:bg-blue-50 rounded-sm ${value === (entity.id || entity.iri) ? 'bg-blue-100 text-blue-700 font-medium' : 'text-gray-700'}`}
                           >
                             {entity.label || (entity.id || entity.iri).split('#').pop()}
                           </div>
@@ -397,7 +397,7 @@ const AddAnnotationDialog: React.FC<AddAnnotationDialogProps> = ({
                       type="text"
                       value={value}
                       readOnly
-                      className="w-full p-2 border border-gray-200 bg-gray-50 rounded text-xs font-mono"
+                      className="w-full p-2 border border-gray-200 bg-gray-50 rounded-sm text-xs font-mono"
                     />
                   </div>
                 </div>
@@ -415,10 +415,10 @@ const AddAnnotationDialog: React.FC<AddAnnotationDialogProps> = ({
                         setDatatype('xsd:anyURI');
                       }}
                       placeholder="http://example.com/resource"
-                      className="w-full p-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 text-sm font-mono"
+                      className="w-full p-2 border border-gray-300 rounded-sm focus:outline-hidden focus:ring-1 focus:ring-blue-500 text-sm font-mono"
                     />
                   </div>
-                  <div className="bg-blue-50 p-3 rounded border border-blue-100">
+                  <div className="bg-blue-50 p-3 rounded-sm border border-blue-100">
                     <p className="text-xs text-blue-700">
                       Enter a full IRI for the annotation value. This will be treated as an object property value (IRI) rather than a literal.
                     </p>
@@ -440,13 +440,13 @@ const AddAnnotationDialog: React.FC<AddAnnotationDialogProps> = ({
           <button
             onClick={handleAdd}
             disabled={!selectedProperty || !value.trim()}
-            className="px-6 py-1.5 bg-white border border-gray-400 rounded text-sm hover:bg-gray-50 text-black min-w-[80px] disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-6 py-1.5 bg-white border border-gray-400 rounded-sm text-sm hover:bg-gray-50 text-black min-w-[80px] disabled:opacity-50 disabled:cursor-not-allowed"
           >
             OK
           </button>
           <button
             onClick={onClose}
-            className="px-6 py-1.5 bg-white border border-gray-400 rounded text-sm hover:bg-gray-50 text-black min-w-[80px]"
+            className="px-6 py-1.5 bg-white border border-gray-400 rounded-sm text-sm hover:bg-gray-50 text-black min-w-[80px]"
           >
             Cancel
           </button>

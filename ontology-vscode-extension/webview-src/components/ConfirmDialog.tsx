@@ -48,7 +48,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     const theme = colors[variant];
 
     return (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center">
+        <div className="fixed inset-0 z-9999 flex items-center justify-center">
             {/* Backdrop */}
             <div 
                 className="absolute inset-0 bg-black bg-opacity-50"
@@ -58,7 +58,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             {/* Dialog */}
             <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full mx-4 p-6">
                 <div className="flex items-start gap-4">
-                    <div className={`flex-shrink-0 w-12 h-12 rounded-full ${theme.iconBg} flex items-center justify-center`}>
+                    <div className={`shrink-0 w-12 h-12 rounded-full ${theme.iconBg} flex items-center justify-center`}>
                         <AlertCircle className={`w-6 h-6 ${theme.icon}`} />
                     </div>
                     <div className="flex-1">
@@ -76,7 +76,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                 <div className="flex justify-end gap-3 mt-6">
                     <button
                         onClick={onCancel}
-                        className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                        className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
                     >
                         {cancelText}
                     </button>
@@ -85,7 +85,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                             onConfirm();
                             onCancel();
                         }}
-                        className={`px-4 py-2 text-sm font-medium text-white rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 ${theme.button}`}
+                        className={`px-4 py-2 text-sm font-medium text-white rounded-md focus:outline-hidden focus:ring-2 focus:ring-offset-2 ${theme.button}`}
                     >
                         {confirmText}
                     </button>

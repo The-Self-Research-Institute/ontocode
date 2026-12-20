@@ -2,6 +2,33 @@
 
 All notable changes to OntoCode Studio are listed here, newest first. The same notes appear in the app under What's new.
 
+## [1.2.13] - 2026-12-17
+
+**OWL 2 profiles**
+
+- OWL 2 profiles — A new Profiles check tells you whether your ontology fits OWL 2 DL, EL, QL and RL. Open it from the toolbar button. The Profiles page groups the problems by kind, gives a short reason for each, and shows the expression that causes it.
+- OWL 2 profiles — Names that OntoCode itself writes (creator and date annotations, spreadsheet annotations and inserted citations) no longer make every profile fail, and the page tells you how to fix an undeclared name.
+- OWL 2 profiles — A finished report says when your project or draft has changed since the check ran, and the page explains that the ELK reasoner skips what does not fit EL instead of saying it cannot reason.
+
+**Imports, citations and undo**
+
+- Citations — Inserting a citation in the Turtle or Manchester Code view adds the prefix lines it needs, so exported files open in Protégé without errors.
+- Imports — A text import that fails now tells you the line and the prefix that was never declared, and the project dashboard shows the reason instead of just "Import failed".
+- Imports — A failed re-import no longer empties your project. The new file is checked first and replaces the old one only if it reads correctly.
+- Undo — A raw SPARQL update on a large project no longer reads the whole graph so that Undo can work. An update that cannot be undone safely is refused before anything is written.
+- Entities — A general class axiom with a single restriction on the left is shown in full, and several of them no longer collapse into one.
+
+**Graph View**
+
+- Graph View — Export the graph as PNG or SVG with a light or dark background.
+- Graph View — Copy a link that opens the same graph view (mode, selection, focus and zoom) for other project members.
+- Graph View — WebVOWL JSON and TTL exports now match the original WebVOWL files, including header annotations, prefixes, union groups and data ranges.
+- Dashboard — Hovering the header shows the full workspace name and version.
+
+**Security and platform**
+
+- Security and platform — Fixes known security problems in two server libraries: LZ4 compression moves to its maintained version (CVE-2025-66566, CVE-2025-12183), and sign-in tokens use java-jwt instead of JJWT (CVE-2026-142242). Build tools also got security updates.
+
 ## [1.2.12] - 2026-12-10
 
 **Health**

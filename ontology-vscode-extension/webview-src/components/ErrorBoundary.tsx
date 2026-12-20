@@ -43,7 +43,7 @@ class ErrorBoundary extends Component<Props, State> {
                         
                         <div className="bg-gray-100 rounded-lg p-4 mb-6">
                             <h2 className="font-semibold text-gray-800 mb-2">Error Details:</h2>
-                            <pre className="text-sm text-red-600 whitespace-pre-wrap break-words">
+                            <pre className="text-sm text-red-600 whitespace-pre-wrap wrap-break-word">
                                 {this.state.error?.message || 'Unknown error'}
                             </pre>
                         </div>

@@ -38,7 +38,7 @@ jobs:
       OUT: ${{ github.workspace }}/pgmas
       MACOSX_DEPLOYMENT_TARGET: "14.0"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Semaphore name prefix from the Apple team id
         env:
@@ -242,7 +242,7 @@ jobs:
           echo "$name $(stat -f %z "$name") bytes sha256 $sha"
           echo "::notice title=PostgreSQL Mac App Store ${{ matrix.arch }}::$name sha256 $sha"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: postgres-macos-mas-${{ matrix.arch }}
           path: |

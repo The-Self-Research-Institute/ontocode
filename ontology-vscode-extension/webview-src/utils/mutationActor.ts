@@ -1,3 +1,4 @@
+import { profileFor } from './clientSession';
 import { localStorage } from "./appStorage";
 import { isDesktop } from './desktop';
 
@@ -18,7 +19,7 @@ function authTokenPayload(): Record<string, unknown> | null {
     if (!token) return null;
     const parts = token.split('.');
     if (parts.length !== 3) return null;
-    return JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return profileFor(token) ?? JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
   } catch {
     return null;
   }

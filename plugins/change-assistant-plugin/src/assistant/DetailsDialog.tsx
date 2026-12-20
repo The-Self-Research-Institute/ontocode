@@ -54,7 +54,7 @@ const DetailsDialog: React.FC<DetailsDialogProps> = ({ loading, onClose, ...body
         </div>
       )}
       <div className="mt-4 pt-3 border-t flex justify-end">
-        <button onClick={() => onClose()} className="px-4 py-2 border rounded hover:bg-gray-50">
+        <button onClick={() => onClose()} className="px-4 py-2 border rounded-sm hover:bg-gray-50">
           Close
         </button>
       </div>

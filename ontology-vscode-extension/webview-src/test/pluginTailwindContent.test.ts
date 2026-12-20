@@ -1,29 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import postcss from 'postcss';
+import tailwindcss from '@tailwindcss/postcss';
 
 const root = process.cwd();
-const cli = path.join(root, 'node_modules', 'tailwindcss', 'lib', 'cli.js');
+const cssPath = path.join(root, 'index.css');
+const pluginSourceDirective = "@source '../../plugins/*/src/**/*.{ts,tsx}';";
 const pluginOnlyClass = String.raw`.max-w-\[200px\]`;
 
-function build(extraArgs: string[]) {
-  return execFileSync(process.execPath, [cli, '-i', 'index.css', ...extraArgs], {
-    cwd: root,
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-  });
+async function build(css: string) {
+  const result = await postcss([tailwindcss()]).process(css, { from: cssPath });
+  return result.css;
 }
 
 describe('tailwind content globs', () => {
   it('list the plugin source folders', () => {
-    const source = fs.readFileSync(path.join(root, 'tailwind.config.js'), 'utf8');
-    expect(source).toContain('../../plugins/*/src/**/*.{ts,tsx}');
+    const source = fs.readFileSync(cssPath, 'utf8');
+    expect(source).toContain(pluginSourceDirective);
   });
 
-  it('generate a class that only a plugin panel uses', () => {
-    const appOnly = build(['--content', './index.html,./components/**/*.{ts,tsx},./services/**/*.{ts,tsx},./utils/**/*.{ts,tsx}']);
-    const configured = build([]);
+  it('generate a class that only a plugin panel uses', async () => {
+    const source = fs.readFileSync(cssPath, 'utf8');
+    const appOnly = await build(source.replace(pluginSourceDirective, ''));
+    const configured = await build(source);
     expect(appOnly).not.toContain(pluginOnlyClass);
     expect(configured).toContain(pluginOnlyClass);
   }, 120000);

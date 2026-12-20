@@ -32,4 +32,13 @@ class StrictSecurityTest {
         assertDoesNotThrow(() -> StrictSecurity.requireCustomInternalToken(true, "a-long-random-secret"));
         assertDoesNotThrow(() -> StrictSecurity.requireCustomInternalToken(false, "ontocode-internal"));
     }
+
+    @Test
+    void everyModeNeedsARealInternalToken() {
+        for (String bad : new String[] {"ontocode-internal", "", " ", null}) {
+            IllegalStateException e = assertThrows(IllegalStateException.class, () -> StrictSecurity.requireInternalToken(bad));
+            assertTrue(e.getMessage().contains("ONTOCODE_INTERNAL_TOKEN"));
+        }
+        assertDoesNotThrow(() -> StrictSecurity.requireInternalToken("a-long-random-secret"));
+    }
 }

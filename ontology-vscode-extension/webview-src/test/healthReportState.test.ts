@@ -49,7 +49,7 @@ describe("health report button and message per state", () => {
       ],
     });
     const view = pageToView(incomplete, null);
-    expect(buttonLabel(view)).toBe("Health · 0 (partial)");
+    expect(buttonLabel(view)).toBe("Health · incomplete");
     expect(buttonTone(view)).not.toBe("ok");
     const message = healthMessage(view, NOW);
     expect(message?.title).toBe("Time limit reached: 1 of 4 checks finished.");

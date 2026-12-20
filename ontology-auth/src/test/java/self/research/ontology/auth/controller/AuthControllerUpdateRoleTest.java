@@ -140,4 +140,20 @@ class AuthControllerUpdateRoleTest {
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertFalse(((Map<?, ?>) response.getBody()).containsKey("jwt"));
     }
+
+    @Test
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void refreshFailureDoesNotExposeParserDiagnostics(org.springframework.boot.test.system.CapturedOutput output) {
+        var request = new org.springframework.mock.web.MockHttpServletRequest();
+        request.addHeader("Authorization", "Bearer synthetic-marker");
+        var sessions = mock(self.research.ontology.auth.service.AuthSessions.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(controller, "sessions", sessions);
+        when(sessions.beginRefresh())
+                .thenThrow(new IllegalArgumentException("synthetic-marker"));
+        var result = controller.refreshToken(request);
+        org.mockito.Mockito.verify(sessions).beginRefresh();
+        assertEquals(HttpStatus.UNAUTHORIZED, result.getStatusCode());
+        assertFalse(String.valueOf(result.getBody()).contains("synthetic-marker"));
+        assertFalse(output.getAll().contains("synthetic-marker"));
+    }
 }

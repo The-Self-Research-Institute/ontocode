@@ -484,7 +484,7 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
     return (
       <div key={node.id}>
         <div
-          className="flex items-center gap-1 px-1.5 py-1 rounded hover:bg-purple-50 cursor-pointer text-xs group"
+          className="flex items-center gap-1 px-1.5 py-1 rounded-sm hover:bg-purple-50 cursor-pointer text-xs group"
           style={{ paddingLeft: `${level * 14 + 6}px` }}
           title={node.id}
           onClick={() => !isBuiltinThing && useClassInQuery(node)}
@@ -499,7 +499,7 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
           >
             {hasChildren ? (isExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />) : null}
           </button>
-          <span className={`w-3 h-3 rounded-sm border flex items-center justify-center flex-shrink-0 ${
+          <span className={`w-3 h-3 rounded-xs border flex items-center justify-center shrink-0 ${
             isDefined ? 'bg-amber-300 border-amber-600' : 'bg-amber-400 border-amber-600'
           }`}>
             {isDefined ? <span className="text-white text-[8px] leading-none font-bold">≡</span> : null}
@@ -585,7 +585,7 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
               value={classTreeSearch}
               onChange={e => setClassTreeSearch(e.target.value)}
               placeholder="Find class..."
-              className="w-full pl-7 pr-2 py-1.5 text-xs border border-gray-200 rounded bg-white text-gray-800 focus:ring-1 focus:ring-purple-500"
+              className="w-full pl-7 pr-2 py-1.5 text-xs border border-gray-200 rounded-sm bg-white text-gray-800 focus:ring-1 focus:ring-purple-500"
             />
           </div>
           <p className="text-[10px] text-gray-500 mt-1">Click a class to use it as the query expression.</p>
@@ -602,7 +602,7 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
       {/* Main Query Area */}
       <main className="flex-1 flex flex-col p-3 overflow-hidden">
         {/* Query Input Section */}
-        <div className="bg-white rounded-lg border border-gray-200 shadow-sm mb-3">
+        <div className="bg-white rounded-lg border border-gray-200 shadow-xs mb-3">
           <div className="p-3 border-b border-gray-100 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Layers size={18} className="text-accent" />
@@ -626,32 +626,32 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
                 <div>
                   <p className="font-medium text-purple-700">Logical Operators:</p>
                   <ul className="text-purple-600 ml-2">
-                    <li><code className="bg-purple-100 px-1 rounded">and</code> - Intersection</li>
-                    <li><code className="bg-purple-100 px-1 rounded">or</code> - Union</li>
-                    <li><code className="bg-purple-100 px-1 rounded">not</code> - Complement</li>
+                    <li><code className="bg-purple-100 px-1 rounded-sm">and</code> - Intersection</li>
+                    <li><code className="bg-purple-100 px-1 rounded-sm">or</code> - Union</li>
+                    <li><code className="bg-purple-100 px-1 rounded-sm">not</code> - Complement</li>
                   </ul>
                 </div>
                 <div>
                   <p className="font-medium text-purple-700">Restrictions:</p>
                   <ul className="text-purple-600 ml-2">
-                    <li><code className="bg-purple-100 px-1 rounded">some</code> - Existential (∃)</li>
-                    <li><code className="bg-purple-100 px-1 rounded">only</code> - Universal (∀)</li>
-                    <li><code className="bg-purple-100 px-1 rounded">value</code> - Has value</li>
+                    <li><code className="bg-purple-100 px-1 rounded-sm">some</code> - Existential (∃)</li>
+                    <li><code className="bg-purple-100 px-1 rounded-sm">only</code> - Universal (∀)</li>
+                    <li><code className="bg-purple-100 px-1 rounded-sm">value</code> - Has value</li>
                   </ul>
                 </div>
                 <div>
                   <p className="font-medium text-purple-700">Cardinality:</p>
                   <ul className="text-purple-600 ml-2">
-                    <li><code className="bg-purple-100 px-1 rounded">min N</code> - At least N</li>
-                    <li><code className="bg-purple-100 px-1 rounded">max N</code> - At most N</li>
-                    <li><code className="bg-purple-100 px-1 rounded">exactly N</code> - Exactly N</li>
+                    <li><code className="bg-purple-100 px-1 rounded-sm">min N</code> - At least N</li>
+                    <li><code className="bg-purple-100 px-1 rounded-sm">max N</code> - At most N</li>
+                    <li><code className="bg-purple-100 px-1 rounded-sm">exactly N</code> - Exactly N</li>
                   </ul>
                 </div>
                 <div>
                   <p className="font-medium text-purple-700">Examples:</p>
                   <ul className="text-purple-600 ml-2">
-                    <li><code className="bg-purple-100 px-1 rounded">Person and hasAge some integer</code></li>
-                    <li><code className="bg-purple-100 px-1 rounded">hasChild min 2 Woman</code></li>
+                    <li><code className="bg-purple-100 px-1 rounded-sm">Person and hasAge some integer</code></li>
+                    <li><code className="bg-purple-100 px-1 rounded-sm">hasChild min 2 Woman</code></li>
                   </ul>
                 </div>
               </div>
@@ -754,7 +754,7 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
         {/* Error Message */}
         {error && (
           <div className="mb-3 p-3 bg-red-50 border border-red-200 rounded-lg flex items-start gap-2">
-            <AlertCircle size={18} className="text-red-600 mt-0.5 flex-shrink-0" />
+            <AlertCircle size={18} className="text-red-600 mt-0.5 shrink-0" />
             <div>
               <p className="text-sm text-red-800 font-medium">Query Error</p>
               <p className="text-xs text-red-600 mt-1">{error}</p>
@@ -764,13 +764,13 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
         
         {results?.downgradedWarning && (
           <div className="mb-3 p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-start gap-2">
-            <AlertCircle size={18} className="text-amber-600 mt-0.5 flex-shrink-0" />
+            <AlertCircle size={18} className="text-amber-600 mt-0.5 shrink-0" />
             <p className="text-xs text-amber-800">{results.downgradedWarning}</p>
           </div>
         )}
 
         {/* Results Section */}
-        <div className="flex-1 bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden flex flex-col">
+        <div className="flex-1 bg-white rounded-lg border border-gray-200 shadow-xs overflow-hidden flex flex-col">
           <div className="p-3 border-b border-gray-100 flex items-center justify-between bg-gray-50">
             <div className="flex items-center gap-2">
               <h3 className="font-semibold text-gray-800">Query Results</h3>
@@ -789,7 +789,7 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
                 value={nameFilter}
                 onChange={e => setNameFilter(e.target.value)}
                 placeholder="Filter results..."
-                className="text-xs border border-gray-200 rounded px-2 py-1 w-40 focus:ring-1 focus:ring-purple-500"
+                className="text-xs border border-gray-200 rounded-sm px-2 py-1 w-40 focus:ring-1 focus:ring-purple-500"
               />
             </div>
           </div>
@@ -822,13 +822,13 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
                         {filteredItems.map((item, idx) => (
                           <div
                             key={`${item.iri}-${idx}`}
-                            className="px-2 py-1.5 text-sm hover:bg-purple-50 rounded cursor-pointer flex items-center gap-2"
+                            className="px-2 py-1.5 text-sm hover:bg-purple-50 rounded-sm cursor-pointer flex items-center gap-2"
                             title={item.iri}
                           >
                             {item.type === 'class' ? (
                               <div className="w-3 h-3 rounded-full bg-amber-400 border border-amber-500" />
                             ) : (
-                              <div className="w-3 h-3 rounded-sm bg-purple-400 border border-purple-500" />
+                              <div className="w-3 h-3 rounded-xs bg-purple-400 border border-purple-500" />
                             )}
                             <span className="text-gray-800">{item.label}</span>
                           </div>
@@ -866,14 +866,14 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
             {QUERY_TYPES.map(type => (
               <label
                 key={type.id}
-                className="flex items-center gap-2 p-1.5 rounded hover:bg-gray-50 cursor-pointer group"
+                className="flex items-center gap-2 p-1.5 rounded-sm hover:bg-gray-50 cursor-pointer group"
                 title={type.description}
               >
                 <input
                   type="checkbox"
                   checked={selectedTypes.includes(type.id)}
                   onChange={() => toggleQueryType(type.id)}
-                  className="rounded text-purple-600 focus:ring-purple-500"
+                  className="rounded-sm text-purple-600 focus:ring-purple-500"
                 />
                 <type.icon size={14} className="text-gray-400 group-hover:text-purple-500" />
                 <span className="text-xs text-gray-700">{type.label}</span>
@@ -904,7 +904,7 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
                     <button
                       key={ex.name}
                       onClick={() => loadExample(ex.expression)}
-                      className="w-full text-left px-2 py-1.5 text-xs rounded hover-overlay group"
+                      className="w-full text-left px-2 py-1.5 text-xs rounded-sm hover-overlay group"
                       title={ex.description}
                     >
                       <div className="font-medium text-secondary group-hover:text-accent">{ex.name}</div>
@@ -921,19 +921,19 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
         <div className="p-3 border-t border-gray-100 bg-gray-50">
           <h3 className="text-xs font-semibold text-gray-600 mb-2">Available Entities</h3>
           <div className="grid grid-cols-2 gap-2 text-xs">
-            <div className="bg-white rounded p-2 border">
+            <div className="bg-white rounded-sm p-2 border">
               <div className="font-bold text-amber-600">{metrics?.classCount ?? classes.length}</div>
               <div className="text-gray-700">Classes</div>
             </div>
-            <div className="bg-white rounded p-2 border">
+            <div className="bg-white rounded-sm p-2 border">
               <div className="font-bold text-blue-600">{metrics?.objectPropertyCount ?? objectProperties.length}</div>
               <div className="text-gray-700">Obj Props</div>
             </div>
-            <div className="bg-white rounded p-2 border">
+            <div className="bg-white rounded-sm p-2 border">
               <div className="font-bold text-green-600">{metrics?.dataPropertyCount ?? dataProperties.length}</div>
               <div className="text-gray-700">Data Props</div>
             </div>
-            <div className="bg-white rounded p-2 border">
+            <div className="bg-white rounded-sm p-2 border">
               <div className="font-bold text-purple-600">{metrics?.individualCount ?? individuals.length}</div>
               <div className="text-gray-700">Individuals</div>
             </div>
@@ -961,7 +961,7 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
               />
               <div className="mt-3">
                 <label className="block text-xs font-medium text-gray-800 mb-1">Definition</label>
-                <code className="block text-xs text-gray-800 bg-white border border-gray-200 rounded px-2 py-1.5 break-all">{query}</code>
+                <code className="block text-xs text-gray-800 bg-white border border-gray-200 rounded-sm px-2 py-1.5 break-all">{query}</code>
               </div>
             </div>
             <div className="p-4 bg-gray-50 border-t border-gray-200 flex justify-end gap-2">

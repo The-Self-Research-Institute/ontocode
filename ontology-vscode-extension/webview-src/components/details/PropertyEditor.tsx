@@ -164,10 +164,10 @@ const PropertyEditor: React.FC<{
     // Theme colors based on property type
     const themeColor = isObjectProperty ? 'blue' : isDataProperty ? 'green' : 'orange';
     const headerGradient = isObjectProperty 
-        ? 'bg-gradient-to-r from-blue-500 to-blue-600' 
+        ? 'bg-linear-to-r from-blue-500 to-blue-600' 
         : isDataProperty 
-        ? 'bg-gradient-to-r from-green-500 to-green-600' 
-        : 'bg-gradient-to-r from-orange-500 to-amber-500';
+        ? 'bg-linear-to-r from-green-500 to-green-600' 
+        : 'bg-linear-to-r from-orange-500 to-amber-500';
     
     const characteristics = isObjectProperty 
         ? [
@@ -338,7 +338,7 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
             {/* Header with IRI */}
             <div className="bg-gray-100 border-b border-gray-200 p-3 flex items-center justify-between">
                 <div className="flex items-center gap-2 overflow-hidden">
-                    <div className={`p-1 rounded text-xs font-bold ${isObjectProperty ? 'bg-blue-200 text-blue-800' : isDataProperty ? 'bg-green-200 text-green-800' : 'bg-orange-200 text-orange-800'}`}>
+                    <div className={`p-1 rounded-sm text-xs font-bold ${isObjectProperty ? 'bg-blue-200 text-blue-800' : isDataProperty ? 'bg-green-200 text-green-800' : 'bg-orange-200 text-orange-800'}`}>
                         {isObjectProperty ? 'OP' : isDataProperty ? 'DP' : 'AP'}
                     </div>
                     <div className="flex flex-col min-w-0">
@@ -348,7 +348,7 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
                 </div>
                 <button
                     onClick={isViewOnly ? () => onViewOnlyAction?.() : openIRIEditor}
-                    className="p-1.5 hover:bg-gray-200 rounded text-gray-600 hover:text-purple-600 flex-shrink-0"
+                    className="p-1.5 hover:bg-gray-200 rounded-sm text-gray-600 hover:text-purple-600 shrink-0"
                     title={isViewOnly ? "View-only: upgrade to edit" : "Edit IRI and Label"}
                 >
                     <Edit3 size={16} />
@@ -401,7 +401,7 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
                         <div className={`${headerGradient} text-white px-3 py-2 flex items-center justify-between rounded-t-sm`}>
                             <span className="text-sm font-semibold">Annotations: {item.label}</span>
                             <div className="flex items-center gap-1">
-                                <button onClick={isViewOnly ? () => onViewOnlyAction?.() : onAddAnnotation} className="p-1 hover:bg-white/20 rounded transition-colors" title={isViewOnly ? "View-only: upgrade to edit" : "Add annotation"}>
+                                <button onClick={isViewOnly ? () => onViewOnlyAction?.() : onAddAnnotation} className="p-1 hover:bg-white/20 rounded-sm transition-colors" title={isViewOnly ? "View-only: upgrade to edit" : "Add annotation"}>
                                     <Plus size={16} />
                                 </button>
                             </div>
@@ -439,7 +439,7 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
                                     <div className="bg-white border border-t-0 border-gray-200 rounded-b-sm p-2">
                                         <div className="grid grid-cols-2 gap-2">
                                             {characteristics.map(({ key, label }) => (
-                                                <label key={key} className="flex items-center gap-2 text-sm cursor-pointer hover:bg-gray-50 p-1 rounded">
+                                                <label key={key} className="flex items-center gap-2 text-sm cursor-pointer hover:bg-gray-50 p-1 rounded-sm">
                                                     <input 
                                                         type="checkbox" 
                                                         checked={item.characteristics?.includes(key)} 

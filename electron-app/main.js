@@ -24,6 +24,8 @@ const syncMgr  = require('./services/SyncManager');
 const proxy    = require('./services/ProxyServer');
 const autoUpdater = require('./services/AutoUpdater');
 const { undoRedoKind } = require('./services/UndoShortcut');
+const { installWindowGuards } = require('./services/WindowGuards');
+const { createZoteroKey, registerZoteroKeyIpc } = require('./services/ZoteroKey');
 const detectJava = require('./scripts/detect-java');
 const logHygiene = require('./services/LogHygiene');
 
@@ -278,7 +280,6 @@ function createMainWindow() {
             preload: path.join(__dirname, 'preload.js'),
             contextIsolation: true,
             nodeIntegration: false,
-            webSecurity: false,
             // Allow unload event handlers — Axios uses these to cancel
             // in-flight XHR requests on page exit. Without this Chromium
             // logs a [Violation] Permissions policy violation: unload.
@@ -342,9 +343,12 @@ function createMainWindow() {
         }
     });
 
-    mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-        shell.openExternal(url);
-        return { action: 'deny' };
+    installWindowGuards(mainWindow, {
+        shell,
+        key: svcMgr.DESKTOP_LAUNCH_KEY,
+        devServerUrl: IS_DEV ? VITE_URL : null,
+        ports: () => [proxy.PROXY_PORT, svcMgr.DESKTOP_PORT, svcMgr.SWRL_PORT]
+            .concat(IS_DEV ? [Number(new URL(DEV_API_URL).port) || 80] : []),
     });
 
     function showMain() {
@@ -561,9 +565,10 @@ ipcMain.handle('file:clearActivePath', () => {
 });
 
 /** Auth token storage (used by the React app via preload bridge) */
-ipcMain.handle('auth:get',   ()         => store.get('authToken', null));
-ipcMain.handle('auth:save',  (_, token) => store.set('authToken', token));
-ipcMain.handle('auth:clear', ()         => store.delete('authToken'));
+const authVault = require('./services/authVault')(store, safeStorage, assistantKeyEncryptionIsSecure);
+ipcMain.handle('auth:get', () => authVault.read());
+ipcMain.handle('auth:save', (_, token) => authVault.save(token));
+ipcMain.handle('auth:clear', () => authVault.clear());
 
 function assistantKeyEncryptionIsSecure() {
     if (!safeStorage.isEncryptionAvailable()) return false;
@@ -593,6 +598,8 @@ ipcMain.handle('assistantKey:set', (_, key) => {
     store.set('assistantKeySealed', safeStorage.encryptString(trimmed).toString('base64'));
     return { secure };
 });
+
+registerZoteroKeyIpc(ipcMain, createZoteroKey({ store, safeStorage, isSecure: assistantKeyEncryptionIsSecure }));
 
 /** Local display-name storage (desktop-only, no account needed) */
 ipcMain.handle('profile:get',  ()      => store.get('localProfile', null));

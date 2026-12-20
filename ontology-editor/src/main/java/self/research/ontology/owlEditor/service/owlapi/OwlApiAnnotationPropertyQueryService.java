@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Conditional;
 import org.springframework.stereotype.Service;
 import self.research.ontology.owlEditor.config.FastOpenCondition;
 import self.research.ontology.owlEditor.dto.AnnotationPropertyDto;
+import self.research.ontology.owlEditor.service.CitationVisibility;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -105,7 +106,7 @@ public class OwlApiAnnotationPropertyQueryService {
         for (OWLAnnotationAssertionAxiom ax : ont.getAxioms(AxiomType.ANNOTATION_ASSERTION)) {
             if (!ax.getProperty().getIRI().equals(iri)) continue;
             String subjectIri = subjectIri(ax.getSubject());
-            if (subjectIri == null || subjectIri.equals(propertyIri)) continue;
+            if (subjectIri == null || subjectIri.equals(propertyIri) || CitationVisibility.isRecord(subjectIri)) continue;
             String value = ax.getValue().asLiteral().map(OWLLiteral::getLiteral)
                 .orElseGet(() -> ax.getValue().asIRI().map(IRI::toString).orElse(""));
             String subjectLabel = subjectLabel(ont, ax.getSubject(), subjectIri);

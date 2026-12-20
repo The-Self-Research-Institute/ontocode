@@ -32,7 +32,7 @@ const _importPollers = new Map(); // projectId → intervalId
 async function getAuthToken() {
 
     try { const t = await ipcRenderer.invoke('auth:get'); if (t) return t; } catch (_) {}
-    try { return localStorage.getItem('authToken'); } catch (_) { return null; }
+    return null;
 }
 
 const EXPORT_POLL_INTERVAL_MS = 3000;
@@ -262,8 +262,18 @@ window.__ONTOCODE_BROWSER_BRIDGE__ = true;
 let _zoteroPaging = null;
 let _zoteroLibrarySessionSeq = 0;
 
+async function _readZoteroKey() {
+    const legacy = localStorage.getItem('zoteroApiKey');
+    if (legacy) {
+        const saved = await ipcRenderer.invoke('zoteroKey:set', legacy);
+        if (saved && saved.stored) localStorage.removeItem('zoteroApiKey');
+    }
+    const result = await ipcRenderer.invoke('zoteroKey:get');
+    return result && result.value ? result.value : '';
+}
+
 async function _fetchZoteroPage(start, pageSize, searchQuery) {
-    const apiKey = localStorage.getItem('zoteroApiKey');
+    const apiKey = await _readZoteroKey();
     const userId = localStorage.getItem('zoteroUserId');
 
     if (!apiKey || !userId) throw new Error('ZOTERO_NOT_CONFIGURED');
@@ -679,6 +689,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
     openFile:  ()                    => ipcRenderer.invoke('file:open'),
     saveAs:    (content, name)       => ipcRenderer.invoke('file:saveAs', { content, defaultName: name }),
 
+    getZoteroKey: ()                 => ipcRenderer.invoke('zoteroKey:get'),
+    setZoteroKey: (key)              => ipcRenderer.invoke('zoteroKey:set', key),
+    clearZoteroKey: ()               => ipcRenderer.invoke('zoteroKey:clear'),
     getAssistantKey: ()              => ipcRenderer.invoke('assistantKey:get'),
     setAssistantKey: (key)           => ipcRenderer.invoke('assistantKey:set', key),
 

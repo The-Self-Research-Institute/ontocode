@@ -172,18 +172,18 @@ const AnnotationPropertySuperpropertyDialog: React.FC<AnnotationPropertySuperpro
                   e.stopPropagation();
                   handleToggleNode(node.id);
                 }}
-                className={`p-0.5 rounded flex-shrink-0 ${
+                className={`p-0.5 rounded shrink-0 ${
                   isSelected ? 'hover:bg-blue-500' : 'hover:bg-gray-200'
                 }`}
               >
                 {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
               </button>
             ) : (
-              <span className="w-5 flex-shrink-0" />
+              <span className="w-5 shrink-0" />
             )}
 
             {/* Annotation Property Icon (orange tag ) */}
-            <Tag size={12} className={`flex-shrink-0 ${
+            <Tag size={12} className={`shrink-0 ${
               isSelected ? 'text-orange-300' : 'text-orange-500'
             }`} />
 
@@ -232,7 +232,7 @@ const AnnotationPropertySuperpropertyDialog: React.FC<AnnotationPropertySuperpro
           </div>
           <button
             onClick={handleClose}
-            className="text-gray-500 hover:text-gray-700 p-1 hover:bg-gray-200 rounded transition-colors"
+            className="text-gray-500 hover:text-gray-700 p-1 hover:bg-gray-200 rounded-sm transition-colors"
           >
             <X size={18} />
           </button>
@@ -247,7 +247,7 @@ const AnnotationPropertySuperpropertyDialog: React.FC<AnnotationPropertySuperpro
                 onClick={() => selectedProperty && onAddSubproperty(selectedProperty.id)}
                 disabled={!selectedProperty}
                 title="Add subproperty"
-                className="flex items-center gap-1 px-2 py-1 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center gap-1 px-2 py-1 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-sm hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Plus size={12} />
                 <Tag size={12} className="text-orange-500" />
@@ -261,7 +261,7 @@ const AnnotationPropertySuperpropertyDialog: React.FC<AnnotationPropertySuperpro
                 onClick={() => selectedProperty && onAddSiblingProperty(selectedProperty.id)}
                 disabled={!selectedProperty}
                 title="Add sibling property"
-                className="flex items-center gap-1 px-2 py-1 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center gap-1 px-2 py-1 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-sm hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Plus size={12} />
                 <Tag size={12} className="text-orange-500" />
@@ -275,7 +275,7 @@ const AnnotationPropertySuperpropertyDialog: React.FC<AnnotationPropertySuperpro
                 onClick={() => selectedProperty && onDeleteProperty(selectedProperty.id)}
                 disabled={!selectedProperty}
                 title="Delete property"
-                className="flex items-center gap-1 px-2 py-1 text-xs font-medium text-red-600 bg-white border border-gray-300 rounded hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center gap-1 px-2 py-1 text-xs font-medium text-red-600 bg-white border border-gray-300 rounded-sm hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Trash2 size={12} />
                 <span className="sr-only">Delete property</span>
@@ -289,7 +289,7 @@ const AnnotationPropertySuperpropertyDialog: React.FC<AnnotationPropertySuperpro
             <select
               value={filterMode}
               onChange={(e) => setFilterMode(e.target.value as FilterMode)}
-              className="px-2 py-1 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50 focus:outline-none focus:ring-1 focus:ring-orange-500"
+              className="px-2 py-1 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-sm hover:bg-gray-50 focus:outline-hidden focus:ring-1 focus:ring-orange-500"
             >
               <option value="asserted">Asserted</option>
               <option value="inferred">Inferred</option>
@@ -335,7 +335,7 @@ const AnnotationPropertySuperpropertyDialog: React.FC<AnnotationPropertySuperpro
                     placeholder="Search annotation properties..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-8 pr-3 py-1.5 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500"
+                    className="w-full pl-8 pr-3 py-1.5 text-sm border border-gray-300 rounded-sm focus:outline-hidden focus:ring-1 focus:ring-orange-500 focus:border-orange-500"
                   />
                 </div>
               </div>
@@ -371,7 +371,7 @@ const AnnotationPropertySuperpropertyDialog: React.FC<AnnotationPropertySuperpro
                 placeholder="http://www.w3.org/2000/01/rdf-schema#label"
                 value={rawIri}
                 onChange={(e) => setRawIri(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500"
+                className="w-full px-3 py-2 text-sm font-mono border border-gray-300 rounded-sm focus:outline-hidden focus:ring-1 focus:ring-orange-500 focus:border-orange-500"
               />
               <p className="mt-2 text-xs text-gray-500">
                 Enter a valid annotation property IRI to add as a superproperty.
@@ -384,14 +384,14 @@ const AnnotationPropertySuperpropertyDialog: React.FC<AnnotationPropertySuperpro
         <div className="px-4 py-3 border-t bg-gray-50 flex justify-end gap-2">
           <button
             onClick={handleClose}
-            className="px-4 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50"
+            className="px-4 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-sm hover:bg-gray-50"
           >
             Cancel
           </button>
           <button
             onClick={handleConfirm}
             disabled={!isValidSelection}
-            className="px-4 py-1.5 text-sm font-medium text-white bg-orange-600 rounded hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-4 py-1.5 text-sm font-medium text-white bg-orange-600 rounded-sm hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             OK
           </button>

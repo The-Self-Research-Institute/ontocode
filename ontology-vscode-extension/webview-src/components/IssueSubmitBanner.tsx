@@ -33,8 +33,8 @@ export const IssueSubmitBanner: React.FC<Props> = ({ result, kind, priority }) =
   }, [result]);
 
   return (
-    <div ref={box} role="alert" className={`scroll-mt-4 mx-6 mt-6 p-5 rounded-lg flex items-start gap-4 shadow-md bg-gradient-to-r border-2 ${tone.box}`}>
-      <div className={`flex-shrink-0 p-2 rounded-full ${tone.icon}`}>
+    <div ref={box} role="alert" className={`scroll-mt-4 mx-6 mt-6 p-5 rounded-lg flex items-start gap-4 shadow-md bg-linear-to-r border-2 ${tone.box}`}>
+      <div className={`shrink-0 p-2 rounded-full ${tone.icon}`}>
         <Icon className={tone.text} size={24} />
       </div>
       <div className="flex-1">

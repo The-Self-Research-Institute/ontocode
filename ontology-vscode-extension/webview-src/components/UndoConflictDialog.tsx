@@ -82,7 +82,7 @@ export default function UndoConflictDialog({ status, menu, onClose }: { status: 
           <dd>{status.pending} change {status.pending === 1 ? "set" : "sets"}</dd>
         </dl>
         {!unknown && status.othersOnTop && status.othersOnTop.length > 0 && (
-          <div className="rounded border border-amber-500 p-2 space-y-1">
+          <div className="rounded-sm border border-amber-500 p-2 space-y-1">
             <div>These changes by other people are on top of yours. Undoing yours also undoes them, newest first:</div>
             <ul className="list-disc pl-4">
               {status.othersOnTop.map((other) => (

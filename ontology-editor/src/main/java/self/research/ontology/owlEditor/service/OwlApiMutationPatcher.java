@@ -275,6 +275,7 @@ public class OwlApiMutationPatcher {
             case "addAnnotation" -> {
                 boolean iriValue = (op.value() == null || op.value().isBlank()) && op.target() != null && !op.target().isBlank();
                 if (op.iri() == null || op.property() == null || op.value() == null && !iriValue) yield false;
+                EntityDeclarations.cacheDeclaration(ontology, df, op.property()).ifPresent(toAdd::add);
                 toAdd.add(df.getOWLAnnotationAssertionAxiom(
                         df.getOWLAnnotationProperty(IRI.create(op.property())),
                         IRI.create(op.iri()),

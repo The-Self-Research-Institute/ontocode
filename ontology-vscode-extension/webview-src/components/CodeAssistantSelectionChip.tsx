@@ -15,7 +15,7 @@ export const SelectionChip: React.FC<SelectionChipProps> = ({ selection, onClear
     <div className="flex items-center gap-2 px-2 py-1 bg-purple-50 border border-purple-200 rounded-md text-xs text-purple-900">
       <span>Using your selection: {label}</span>
       {onClear && (
-        <button type="button" onClick={onClear} aria-label="Stop using the selection" className="ml-auto p-0.5 rounded hover:bg-purple-100">
+        <button type="button" onClick={onClear} aria-label="Stop using the selection" className="ml-auto p-0.5 rounded-sm hover:bg-purple-100">
           <X size={12} />
         </button>
       )}

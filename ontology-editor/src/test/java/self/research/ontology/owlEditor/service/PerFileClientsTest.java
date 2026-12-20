@@ -1,6 +1,6 @@
 package self.research.ontology.owlEditor.service;
 
-import org.apache.http.impl.client.CloseableHttpClient;
+import org.eclipse.rdf4j.http.client.spi.RDF4JHttpClient;
 import org.eclipse.rdf4j.repository.Repository;
 import org.junit.jupiter.api.Test;
 
@@ -19,7 +19,7 @@ class PerFileClientsTest {
     void aRepositoryThatIsThrownAwayHasItsConnectionPoolClosedAtOnce() throws Exception {
         PerFileClients clients = new PerFileClients();
         Repository repository = mock(Repository.class);
-        CloseableHttpClient pool = mock(CloseableHttpClient.class);
+        RDF4JHttpClient pool = mock(RDF4JHttpClient.class);
         clients.register(repository, pool);
 
         clients.closeNow(repository);
@@ -38,7 +38,7 @@ class PerFileClientsTest {
             return scheduled::add;
         });
         Repository repository = mock(Repository.class);
-        CloseableHttpClient pool = mock(CloseableHttpClient.class);
+        RDF4JHttpClient pool = mock(RDF4JHttpClient.class);
         clients.register(repository, pool);
 
         clients.closeAfterGrace(repository);

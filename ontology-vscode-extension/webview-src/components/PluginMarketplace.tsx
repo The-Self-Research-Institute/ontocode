@@ -557,19 +557,19 @@ export const PluginMarketplace: React.FC<PluginMarketplaceProps> = ({
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex items-center gap-2">
                       {plugin.icon ? (
-                        <img src={plugin.icon} alt={plugin.name} className="w-10 h-10 rounded" />
+                        <img src={plugin.icon} alt={plugin.name} className="w-10 h-10 rounded-sm" />
                       ) : (
-                        <div className="w-10 h-10 bg-purple-100 rounded flex items-center justify-center">
+                        <div className="w-10 h-10 bg-purple-100 rounded-sm flex items-center justify-center">
                           <Package className="w-6 h-6 text-purple-600" />
                         </div>
                       )}
                       {plugin.verified && (
-                        <div className="bg-blue-100 text-blue-700 px-2 py-0.5 rounded text-xs font-medium">
+                        <div className="bg-blue-100 text-blue-700 px-2 py-0.5 rounded-sm text-xs font-medium">
                           ✓ Verified
                         </div>
                       )}
                       {plugin.hasUpdate && (
-                        <div className="bg-green-100 text-green-700 px-2 py-0.5 rounded text-xs font-medium animate-pulse">
+                        <div className="bg-green-100 text-green-700 px-2 py-0.5 rounded-sm text-xs font-medium animate-pulse">
                           Update Available
                         </div>
                       )}
@@ -594,7 +594,7 @@ export const PluginMarketplace: React.FC<PluginMarketplaceProps> = ({
                   </div>
 
                   {/* Real Stats from Backend */}
-                  <div className="space-y-2 mb-4 bg-gray-50 p-3 rounded">
+                  <div className="space-y-2 mb-4 bg-gray-50 p-3 rounded-sm">
                     {/* Rating (REAL DATA) */}
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-gray-800 font-medium">Rating:</span>
@@ -738,7 +738,7 @@ export const PluginMarketplace: React.FC<PluginMarketplaceProps> = ({
           UNINSTALL CONFIRMATION MODAL
           =================================================================== */}
       {showUninstallConfirm && uninstallPluginId && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[60]">
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-60">
           <div className="bg-white rounded-lg shadow-xl p-6 max-w-md w-full mx-4">
             <h3 className="text-lg font-semibold text-gray-900 mb-3">Confirm Uninstall</h3>
             <p className="text-gray-600 mb-6">
@@ -770,7 +770,7 @@ export const PluginMarketplace: React.FC<PluginMarketplaceProps> = ({
           =================================================================== */}
       {toast && (
         <div
-          className={`fixed bottom-4 right-4 px-6 py-3 rounded-lg shadow-lg z-[70] animate-fade-in ${
+          className={`fixed bottom-4 right-4 px-6 py-3 rounded-lg shadow-lg z-70 animate-fade-in ${
             toast.type === "success" ? "bg-green-600 text-white" : "bg-red-600 text-white"
           }`}
         >

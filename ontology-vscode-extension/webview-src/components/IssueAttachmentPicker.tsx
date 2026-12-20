@@ -23,11 +23,11 @@ const stop = (event: React.DragEvent) => {
 const Thumbnail: React.FC<{ file: File; preview?: string }> = ({ file, preview }) => {
   const { icon: Icon, color, iconColor } = getFileVisual(file);
   if (preview?.startsWith("video:")) {
-    return <video src={preview.substring(6)} controls preload="metadata" className="w-full h-full object-cover rounded bg-black" />;
+    return <video src={preview.substring(6)} controls preload="metadata" className="w-full h-full object-cover rounded-sm bg-black" />;
   }
   if (preview?.startsWith("text:")) {
     return (
-      <div className="w-full h-full bg-white rounded border border-gray-200 p-2 overflow-hidden">
+      <div className="w-full h-full bg-white rounded-sm border border-gray-200 p-2 overflow-hidden">
         <pre className="text-[7px] leading-tight text-gray-700 font-mono whitespace-pre-wrap break-all">{preview.substring(5)}</pre>
       </div>
     );
@@ -36,7 +36,7 @@ const Thumbnail: React.FC<{ file: File; preview?: string }> = ({ file, preview }
     const isPdf = preview.startsWith("pdf:");
     const tone = isPdf ? "from-red-50 to-red-100 border-red-200 text-red-600" : "from-blue-50 to-blue-100 border-blue-200 text-blue-600";
     return (
-      <div className={`w-full h-full bg-gradient-to-br ${tone} rounded border-2 flex flex-col items-center justify-center p-2`}>
+      <div className={`w-full h-full bg-linear-to-br ${tone} rounded-sm border-2 flex flex-col items-center justify-center p-2`}>
         <FileText size={28} className="mb-1" />
         <span className="text-xs font-bold">{isPdf ? "PDF" : "Word"}</span>
         <span className="text-[7px] mt-0.5">Document</span>
@@ -44,7 +44,7 @@ const Thumbnail: React.FC<{ file: File; preview?: string }> = ({ file, preview }
     );
   }
   if (preview && file.type.startsWith("image/")) {
-    return <img src={preview} alt={file.name} className="w-full h-full object-cover rounded" />;
+    return <img src={preview} alt={file.name} className="w-full h-full object-cover rounded-sm" />;
   }
   return (
     <div className={`${color} p-3 rounded-lg`}>
@@ -140,7 +140,7 @@ export const IssueAttachmentPicker: React.FC<Props> = ({ attachments, onChange, 
           <div className="border-t border-gray-200 pt-4 px-4 pb-2">
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
               {attachments.map((file, index) => (
-                <div key={`${file.name}-${index}`} className="relative group bg-white rounded-lg border-2 border-gray-200 hover:border-purple-400 shadow-sm hover:shadow-md transition-all overflow-hidden">
+                <div key={`${file.name}-${index}`} className="relative group bg-white rounded-lg border-2 border-gray-200 hover:border-purple-400 shadow-xs hover:shadow-md transition-all overflow-hidden">
                   <button
                     onClick={() => removeFile(index)}
                     className="absolute top-2 right-2 p-1.5 bg-white rounded-full border border-gray-300 text-gray-400 hover:text-red-600 hover:bg-red-50 hover:border-red-300 transition-colors opacity-0 group-hover:opacity-100 z-10 shadow-md"
@@ -149,7 +149,7 @@ export const IssueAttachmentPicker: React.FC<Props> = ({ attachments, onChange, 
                   >
                     <X size={14} />
                   </button>
-                  <div className="w-full aspect-[4/3] flex items-center justify-center p-2 bg-gray-50">
+                  <div className="w-full aspect-4/3 flex items-center justify-center p-2 bg-gray-50">
                     <Thumbnail file={file} preview={previews.get(file.name)} />
                   </div>
                   <div className="p-2 border-t border-gray-100">

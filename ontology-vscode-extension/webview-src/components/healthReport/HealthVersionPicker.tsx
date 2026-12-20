@@ -38,7 +38,7 @@ export default function HealthVersionPicker({ version, disabled, onChange, note,
           const on = version === option.value;
           return (
             <label key={option.value} title={option.label}
-              className="flex min-h-[30px] flex-1 cursor-pointer items-center justify-center whitespace-nowrap rounded-md px-1.5 text-[13px] focus-within:outline focus-within:outline-2"
+              className="flex min-h-[30px] flex-1 cursor-pointer items-center justify-center whitespace-nowrap rounded-md px-1.5 text-[13px] focus-within:outline-solid focus-within:outline-2"
               style={{ background: on ? "var(--surface-2, var(--surface-1))" : "transparent", color: on ? "var(--text-primary)" : "var(--text-secondary)", fontWeight: on ? 600 : 400, opacity: disabled ? 0.6 : 1 }}>
               <input type="radio" name="health-version" value={option.value} checked={on} className="sr-only"
                 aria-label={option.label} onChange={() => onChange(option.value)} />

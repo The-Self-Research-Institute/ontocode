@@ -29,8 +29,67 @@ public class RawUpdateHistory {
     @Autowired(required = false) @Nullable
     private ProjectOntologyCache ontologyCache;
 
+    @Autowired(required = false) @Nullable
+    private BoundedUpdateHistory bounded;
+
     public RawUpdateHistory(SparqlDatasetService datasetService) {
         this.datasetService = datasetService;
+    }
+
+    public record Ticket(Model whole, BoundedUpdateHistory.Plan plan) {}
+
+    public Ticket begin(String projectId, String sparql, boolean draft, String userId, String username, ChangeOrigin origin) {
+        if (historyService == null || draft && (userId == null || userId.isBlank())) {
+            return null;
+        }
+        boolean rule = origin != null && origin.ruleNote() != null;
+        if (rule || !draft && desktopOwlApi != null && desktopOwlApi.isAuthoritative(projectId)) {
+            Model whole = snapshot(projectId, draft, userId, rule);
+            return whole == null ? null : new Ticket(whole, null);
+        }
+        Model whole = cappedSnapshot(projectId, draft, userId);
+        if (whole == null) {
+            return null;
+        }
+        if (whole.size() <= Limit.WHOLE_GRAPH_MAX_TRIPLES.value()) {
+            return new Ticket(whole, null);
+        }
+        String actor = RequestActor.recordedId(null, userId, draft);
+        return bounded == null ? refuse() : bounded.begin(projectId, draft, actor, username, sparql)
+                .map(plan -> new Ticket(null, plan)).orElseGet(RawUpdateHistory::refuse);
+    }
+
+    public void finish(Ticket ticket, String projectId, boolean draft, String userId, String username, ChangeOrigin base) {
+        if (ticket.plan() != null) {
+            bounded.finish(ticket.plan(), userId, username, base);
+        } else {
+            record(projectId, draft, userId, username, ticket.whole(), base);
+        }
+    }
+
+    private static Ticket refuse() {
+        throw new SparqlUpdateTooLargeException("This project is too large to record an update that matches patterns "
+                + "for Undo. Change named items instead, for example with INSERT DATA or DELETE DATA on one item.");
+    }
+
+    private Model cappedSnapshot(String projectId, boolean draft, String userId) {
+        try {
+            return draft ? readDraft(projectId, userId, false) : readPublicCapped(projectId);
+        } catch (RuntimeException e) {
+            log.warn("[UNDO] Could not read the graph before the raw update for project {}: {}", projectId, e.getMessage());
+            return null;
+        }
+    }
+
+    private Model readPublicCapped(String projectId) {
+        Model model = new org.eclipse.rdf4j.model.impl.LinkedHashModel();
+        int cap = Limit.WHOLE_GRAPH_MAX_TRIPLES.value();
+        try (var result = datasetService.execConstructAll(projectId)) {
+            while (result.hasNext() && model.size() <= cap) {
+                model.add(result.next());
+            }
+        }
+        return model;
     }
 
     public boolean enabled() {

@@ -44,7 +44,7 @@ const AssertionList: React.FC<{ assertions?: Assertions | null }> = ({ assertion
           <p className={SECTION}>Class assertions</p>
           <div className="flex flex-wrap gap-1">
             {assertions.classes.map(c => (
-              <span key={c} className="px-2 py-0.5 rounded border border-gray-200 bg-white text-gray-700 text-xs">{c}</span>
+              <span key={c} className="px-2 py-0.5 rounded-sm border border-gray-200 bg-white text-gray-700 text-xs">{c}</span>
             ))}
           </div>
         </>
@@ -53,7 +53,7 @@ const AssertionList: React.FC<{ assertions?: Assertions | null }> = ({ assertion
         <>
           <p className={SECTION}>Object property assertions</p>
           {assertions.objects.map((l, i) => (
-            <div key={`${l.propertyIri}-${i}`} className="px-2 py-1 mb-1 rounded border border-gray-200 bg-white text-xs">
+            <div key={`${l.propertyIri}-${i}`} className="px-2 py-1 mb-1 rounded-sm border border-gray-200 bg-white text-xs">
               <span className="font-medium text-gray-800" title={l.propertyIri}>{l.property}</span>
               <span className="text-gray-400"> → </span>
               <span className="text-gray-700" title={l.targetIri || undefined}>{l.target}</span>
@@ -65,10 +65,10 @@ const AssertionList: React.FC<{ assertions?: Assertions | null }> = ({ assertion
         <>
           <p className={SECTION}>Data property assertions</p>
           {assertions.data.map((v, i) => (
-            <div key={`${v.propertyIri}-${i}`} className="px-2 py-1 mb-1 rounded border border-gray-200 bg-white text-xs">
+            <div key={`${v.propertyIri}-${i}`} className="px-2 py-1 mb-1 rounded-sm border border-gray-200 bg-white text-xs">
               <span className="font-medium text-gray-800" title={v.propertyIri}>{v.property}</span>
               <span className="text-gray-400"> = </span>
-              <span className="text-gray-700 break-words">{v.value}</span>
+              <span className="text-gray-700 wrap-break-word">{v.value}</span>
             </div>
           ))}
         </>
@@ -77,10 +77,10 @@ const AssertionList: React.FC<{ assertions?: Assertions | null }> = ({ assertion
         <>
           <p className={SECTION}>Annotation assertions</p>
           {assertions.annotations.map((v, i) => (
-            <div key={`${v.propertyIri}-${i}`} className="px-2 py-1 mb-1 rounded border border-gray-200 bg-white text-xs">
+            <div key={`${v.propertyIri}-${i}`} className="px-2 py-1 mb-1 rounded-sm border border-gray-200 bg-white text-xs">
               <span className="font-medium text-gray-700" title={v.propertyIri}>{v.property}</span>
               <span className="text-gray-400"> = </span>
-              <span className="text-gray-700 break-words">{v.value}</span>
+              <span className="text-gray-700 wrap-break-word">{v.value}</span>
             </div>
           ))}
         </>
@@ -89,7 +89,7 @@ const AssertionList: React.FC<{ assertions?: Assertions | null }> = ({ assertion
         <>
           <p className={SECTION}>Other</p>
           {assertions.other.map((l, i) => (
-            <div key={`${l.propertyIri}-${i}`} className="px-2 py-1 mb-1 rounded border border-gray-200 bg-white text-xs">
+            <div key={`${l.propertyIri}-${i}`} className="px-2 py-1 mb-1 rounded-sm border border-gray-200 bg-white text-xs">
               <span className="font-medium text-gray-700">{l.property}</span>
               <span className="text-gray-400"> → </span>
               <span className="text-gray-700">{l.target}</span>
@@ -184,7 +184,7 @@ const ImportedItems: React.FC<{ projectId: string; details: any }> = ({ projectI
                     ))}
                   </div>
                 ) : (
-                  <p className="text-sm text-gray-600 break-words">
+                  <p className="text-sm text-gray-600 wrap-break-word">
                     {group.items.map((item, i) => (
                       <React.Fragment key={item.iri}>
                         {i > 0 && ', '}

@@ -6,6 +6,7 @@ import org.semanticweb.owlapi.reasoner.OWLReasoner;
 import org.springframework.stereotype.Component;
 import self.research.ontology.common.owl.ManchesterNames;
 import self.research.ontology.owlEditor.dto.OntologyDto;
+import self.research.ontology.owlEditor.service.CitationVisibility;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -33,7 +34,7 @@ public class HierarchySnapshotBuilder {
                 .getSubClasses(df.getOWLThing(), true)
                 .entities()
                 .filter(c -> !c.isOWLNothing() && !c.isAnonymous())
-                .filter(c -> !isBuiltInOrPlaceholder(c))
+                .filter(c -> !isBuiltInOrPlaceholder(c) && !CitationVisibility.isHiddenClass(ont, c))
                 .filter(c -> importsScope == Imports.INCLUDED || isInActiveOntology(ont, c))
                 .filter(c -> !hasNamedSuperclassViaReasoner(reasoner, df, c))
                 .count();
@@ -51,7 +52,7 @@ public class HierarchySnapshotBuilder {
                 .getSubClasses(df.getOWLThing(), true)
                 .entities()
                 .filter(c -> !c.isOWLNothing() && !c.isAnonymous())
-                .filter(c -> !isBuiltInOrPlaceholder(c))
+                .filter(c -> !isBuiltInOrPlaceholder(c) && !CitationVisibility.isHiddenClass(ont, c))
                 .filter(c -> importsScope == Imports.INCLUDED || isInActiveOntology(ont, c))
                 .filter(c -> !hasNamedSuperclassViaReasoner(reasoner, df, c))
                 .sorted(Comparator.comparing(c -> getLabel(ont, c, importsScope).toLowerCase(Locale.ROOT)))
@@ -100,7 +101,7 @@ public class HierarchySnapshotBuilder {
     public List<OntologyDto.TreeNode> buildAllClasses(OWLOntology ont, int limit, Imports importsScope) {
         List<OntologyDto.TreeNode> result = new ArrayList<>();
         for (OWLClass cls : ont.getClassesInSignature(importsScope)) {
-            if (cls.isBuiltIn() || cls.isOWLNothing() || cls.isOWLThing() || isBuiltInOrPlaceholder(cls)) {
+            if (cls.isBuiltIn() || cls.isOWLNothing() || cls.isOWLThing() || isBuiltInOrPlaceholder(cls) || CitationVisibility.isHiddenClass(ont, cls)) {
                 continue;
             }
             OntologyDto.TreeNode node = new OntologyDto.TreeNode();
@@ -232,7 +233,7 @@ public class HierarchySnapshotBuilder {
     public Set<OWLClass> assertedTopLevelCandidates(OWLOntology ont, Imports importsScope) {
         Set<OWLClass> roots = new LinkedHashSet<>();
         for (OWLClass cls : ont.getClassesInSignature(importsScope)) {
-            if (cls.isBuiltIn() || cls.isOWLNothing() || isBuiltInOrPlaceholder(cls)) {
+            if (cls.isBuiltIn() || cls.isOWLNothing() || isBuiltInOrPlaceholder(cls) || CitationVisibility.isHiddenClass(ont, cls)) {
                 continue;
             }
             if (structuralNamedParents(ont, cls, importsScope).isEmpty()) {

@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.stereotype.Service;
 import self.research.ontology.owlEditor.config.FastOpenCondition;
+import self.research.ontology.owlEditor.service.CitationVisibility;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -68,7 +69,7 @@ public class OwlApiOntologyMetadataQueryService {
         Map<String, Object> schema = new LinkedHashMap<>();
 
         List<String> classes = ont.classesInSignature(IMPORTS_EXCLUDED)
-            .filter(c -> !c.isOWLThing() && !c.isOWLNothing())
+            .filter(c -> !c.isOWLThing() && !c.isOWLNothing() && !CitationVisibility.isHiddenClass(ont, c))
             .map(c -> c.getIRI().toString())
             .sorted()
             .limit(1000)

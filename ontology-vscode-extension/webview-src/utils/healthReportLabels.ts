@@ -8,6 +8,7 @@ const CHECK_NAMES: Record<string, string> = {
   UNUSED_PROPERTY: "Unused properties",
   DEPRECATED_IN_USE: "Deprecated but used",
   LABEL_LANGUAGE: "Label languages",
+  STRUCTURAL_INTEGRITY: "RDF and OWL structure",
   SHACL_SHAPES: "Shape rules",
 };
 
@@ -20,6 +21,7 @@ const ISSUE_NAMES: Record<string, string> = {
   UNUSED_PROPERTY: "Unused property",
   DEPRECATED_IN_USE: "Deprecated but used",
   LABEL_LANGUAGE: "Label languages",
+  STRUCTURAL_INTEGRITY: "Structural warning",
   SHACL_RESULT: "Shape rule",
 };
 
@@ -50,12 +52,14 @@ export function isSettledCheck(check: HealthCheckResult): boolean {
 const REASON_TEXT: Record<string, string> = {
   TIME_LIMIT: "Time limit reached",
   STOPPED: "Stopped",
+  STRUCTURE_LIMIT: "Scan limit reached, findings and counts may be incomplete",
   TOO_MANY: "Too many issues to list",
   TOO_BIG: "Too big to check",
   CHECK_FAILED: "Failed",
   SAVED_GRAPH_SCOPE_UNVERIFIED: "Couldn't read this file's graphs",
   SAVED_INPUT_LIMIT: "Too big to read on this computer",
   UNSUPPORTED_SAVED_FORMAT: "Saved file format isn't supported by Health",
+  SAVED_RDF_PARSE_ERROR: "Could not parse the saved file, check its format and syntax",
   SAVED_GRAPH_UNAVAILABLE: "Couldn't read the saved file",
   SHAPES_LIMIT: "Shape rules exceed the size limit",
   SHAPES_UNSUPPORTED: "Shape rules use a feature Health doesn't support",
@@ -68,7 +72,7 @@ const REASON_TEXT: Record<string, string> = {
 export const isNotPicked = (check: HealthCheckResult): boolean => check.status === "NOT_RUN" && !check.reason;
 
 const NEVER_WORTH_RETRYING = new Set([
-  "SAVED_INPUT_LIMIT", "UNSUPPORTED_SAVED_FORMAT", "TOO_BIG", "SHAPES_LIMIT", "SHAPES_UNSUPPORTED", "SHAPES_INVALID",
+  "SAVED_RDF_PARSE_ERROR", "STRUCTURE_LIMIT", "SAVED_INPUT_LIMIT", "UNSUPPORTED_SAVED_FORMAT", "TOO_BIG", "SHAPES_LIMIT", "SHAPES_UNSUPPORTED", "SHAPES_INVALID",
   "SHACL_DATA_LIMIT", "SHACL_DATA_FORMAT",
 ]);
 
@@ -140,7 +144,7 @@ export function issueTitle(issue: HealthIssue): { name: string; kind: string } {
     return { name: shortIri(target.importIri), kind: "Import" };
   }
   if (target.type === "NONE") {
-    return { name: target.entityLabel || shortIri(target.entityIri) || "Unnamed item", kind: "Item" };
+    return { name: target.entityLabel || shortIri(target.entityIri) || "Unnamed item", kind: issue.code === "STRUCTURAL_INTEGRITY" ? "" : "Item" };
   }
   return { name: target.entityLabel || shortIri(target.entityIri), kind: entityTypeName(target.entityType) };
 }

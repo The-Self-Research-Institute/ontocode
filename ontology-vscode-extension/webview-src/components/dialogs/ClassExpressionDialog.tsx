@@ -1047,14 +1047,14 @@ const localName = (iri: string): string => {
                         }
                       }}
                       placeholder="Enter class name..."
-                      className="flex-1 px-2 py-1 text-sm border border-amber-300 rounded focus:outline-none focus:ring-1 focus:ring-amber-500 bg-white"
+                      className="flex-1 px-2 py-1 text-sm border border-amber-300 rounded-sm focus:outline-hidden focus:ring-1 focus:ring-amber-500 bg-white"
                       autoFocus
                       disabled={isCreatingClass}
                     />
                     <button
                       onClick={handleInlineCreateSubmit}
                       disabled={!inlineClassName.trim() || isCreatingClass}
-                      className="px-3 py-1 text-xs bg-amber-600 text-white rounded hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="px-3 py-1 text-xs bg-amber-600 text-white rounded-sm hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {isCreatingClass ? 'Creating...' : 'Create'}
                     </button>
@@ -1080,7 +1080,7 @@ const localName = (iri: string): string => {
                     <button
                       onClick={handleInlineDeleteConfirm}
                       disabled={isDeletingClass}
-                      className="px-3 py-1 text-xs bg-red-600 text-white rounded hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="px-3 py-1 text-xs bg-red-600 text-white rounded-sm hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {isDeletingClass ? 'Deleting...' : 'Delete'}
                     </button>
@@ -1142,14 +1142,14 @@ const localName = (iri: string): string => {
                           }
                         }}
                         placeholder="Enter property name..."
-                        className="flex-1 px-2 py-1 text-sm border border-blue-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 bg-white"
+                        className="flex-1 px-2 py-1 text-sm border border-blue-300 rounded-sm focus:outline-hidden focus:ring-1 focus:ring-blue-500 bg-white"
                         autoFocus
                         disabled={isCreatingProperty}
                       />
                       <button
                         onClick={handleInlinePropertyCreateSubmit}
                         disabled={!inlinePropertyName.trim() || isCreatingProperty}
-                        className="px-3 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="px-3 py-1 text-xs bg-blue-600 text-white rounded-sm hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         {isCreatingProperty ? 'Creating...' : 'Create'}
                       </button>
@@ -1224,7 +1224,7 @@ const localName = (iri: string): string => {
                     }
                   }}
                   placeholder={"e.g., Pizza and (hasTopping some Cheese)\n      not VegetarianPizza\n      {IndividualA, IndividualB}\n\nLeave a blank line to add another expression at once.\nCtrl+Enter (Cmd+Enter on Mac) to confirm."}
-                  className="flex-1 p-4 border border-gray-300 rounded font-mono text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none bg-white text-black"
+                  className="flex-1 p-4 border border-gray-300 rounded-sm font-mono text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-500 resize-none bg-white text-black"
                 />
                 {projectId && manchesterExpression.trim() && (
                   <div className={`mt-2 flex flex-wrap items-center gap-2 text-xs px-2 py-1 rounded ${
@@ -1244,7 +1244,7 @@ const localName = (iri: string): string => {
                   </div>
                 )}
               </div>
-              <div className="mt-4 p-4 bg-amber-50 rounded border border-amber-200">
+              <div className="mt-4 p-4 bg-amber-50 rounded-sm border border-amber-200">
                 <p className="text-xs font-semibold text-amber-900 mb-2">MANCHESTER OWL SYNTAX</p>
                 <p className="text-xs text-amber-800 mb-2">
                   Full Manchester syntax is validated against your ontology signature (OWLAPI parser).
@@ -1281,19 +1281,19 @@ const localName = (iri: string): string => {
                           }
                         }}
                         placeholder="Enter data property name..."
-                        className="flex-1 px-2 py-1 text-sm border border-green-300 rounded focus:outline-none focus:ring-2 focus:ring-green-500"
+                        className="flex-1 px-2 py-1 text-sm border border-green-300 rounded-sm focus:outline-hidden focus:ring-2 focus:ring-green-500"
                         autoFocus
                       />
                       <button
                         onClick={handleInlinePropertyCreateSubmit}
                         disabled={!inlinePropertyName.trim() || isCreatingProperty}
-                        className="px-3 py-1 text-xs font-semibold text-white bg-green-600 rounded hover:bg-green-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
+                        className="px-3 py-1 text-xs font-semibold text-white bg-green-600 rounded-sm hover:bg-green-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
                       >
                         {isCreatingProperty ? 'Creating...' : 'Create'}
                       </button>
                       <button
                         onClick={handleInlinePropertyCreateCancel}
-                        className="px-3 py-1 text-xs font-semibold text-green-800 bg-white border border-green-300 rounded hover:bg-green-100"
+                        className="px-3 py-1 text-xs font-semibold text-green-800 bg-white border border-green-300 rounded-sm hover:bg-green-100"
                       >
                         Cancel
                       </button>
@@ -1330,7 +1330,7 @@ const localName = (iri: string): string => {
                       key={dt}
                       onClick={() => setDatatype(dt)}
                       className={`flex items-center gap-2 px-3 py-1.5 cursor-pointer transition-colors text-sm border-b ${
-                        datatype === dt ? 'font-semibold' : 'hover:bg-[var(--hover-overlay)]'
+                        datatype === dt ? 'font-semibold' : 'hover:bg-(--hover-overlay)'
                       }`}
                       style={{
                         borderColor: 'var(--divider)',
@@ -1339,7 +1339,7 @@ const localName = (iri: string): string => {
                         boxShadow: datatype === dt ? 'inset 3px 0 0 var(--accent)' : undefined,
                       }}
                     >
-                      <span className={`w-3.5 h-3.5 rounded-sm border flex-shrink-0 ${
+                      <span className={`w-3.5 h-3.5 rounded-xs border shrink-0 ${
                         datatype === dt ? 'bg-red-600 border-red-700' : 'bg-red-400 border-red-600'
                       }`} />
                       <span className="font-mono text-xs">{dt}</span>
@@ -1365,7 +1365,7 @@ const localName = (iri: string): string => {
                     setDataRestrictionType(val);
                   }
                 }}
-                className="flex-1 max-w-xs px-3 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="flex-1 max-w-xs px-3 py-2 text-sm border border-gray-300 rounded-sm focus:outline-hidden focus:ring-2 focus:ring-blue-500"
               >
                 {restrictionTypes
                   .filter(t => activeTab === 'dataRestriction' ? t.value !== 'value' : true)
@@ -1390,7 +1390,7 @@ const localName = (iri: string): string => {
                         setDataCardinality(val);
                       }
                     }}
-                    className="w-24 px-3 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-24 px-3 py-2 text-sm border border-gray-300 rounded-sm focus:outline-hidden focus:ring-2 focus:ring-blue-500"
                   />
                 </>
               )}
@@ -1402,14 +1402,14 @@ const localName = (iri: string): string => {
         <div className="px-6 py-3 border-t border-gray-300 flex justify-end gap-3 bg-gray-50">
           <button
             onClick={handleClose}
-            className="px-5 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-100 transition-colors"
+            className="px-5 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-sm hover:bg-gray-100 transition-colors"
           >
             Cancel
           </button>
           <button
             onClick={() => void handleConfirm()}
             disabled={!isOkEnabled}
-            className="px-5 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors inline-flex items-center gap-2"
+            className="px-5 py-2 text-sm font-medium text-white bg-blue-600 rounded-sm hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors inline-flex items-center gap-2"
           >
             {isSavingConfirm && <Loader2 size={14} className="animate-spin" />}
             {isSavingConfirm ? 'Saving…' : 'OK'}

@@ -43,7 +43,7 @@ const ProjectMemberRow: React.FC<ProjectMemberRowProps> = ({
       </div>
       <div className="flex items-center gap-2">
         {!canManage ? (
-          <span className="text-sm px-2 py-1 bg-gray-100 text-gray-700 rounded">{roleDisplayLabel(member.role)}</span>
+          <span className="text-sm px-2 py-1 bg-gray-100 text-gray-700 rounded-sm">{roleDisplayLabel(member.role)}</span>
         ) : (
           <>
             <select

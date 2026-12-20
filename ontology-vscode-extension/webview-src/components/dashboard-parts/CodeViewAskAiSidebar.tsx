@@ -14,13 +14,13 @@ export const CodeViewAskAiSidebar: React.FC<CodeViewAskAiSidebarProps> = ({ resi
     <>
       <div
         onMouseDown={resize.onDragStart}
-        className="hidden md:block w-1 flex-shrink-0 cursor-col-resize bg-gray-200 hover:bg-purple-400 active:bg-purple-500"
+        className="hidden md:block w-1 shrink-0 cursor-col-resize bg-gray-200 hover:bg-purple-400 active:bg-purple-500"
         title="Drag to resize"
       />
       <div
         ref={resize.panelRef}
         style={{ ['--panel-width' as any]: `${resize.width}px` }}
-        className="w-full md:w-[var(--panel-width)] flex-shrink-0 border-l border-gray-200 overflow-hidden"
+        className="w-full md:w-(--panel-width) shrink-0 border-l border-gray-200 overflow-hidden"
       >
         <CodeAssistantPanel {...panelProps} recoveryShownByHost />
       </div>

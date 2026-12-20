@@ -15,6 +15,15 @@ public final class RequestUserIds {
     private RequestUserIds() {
     }
 
+    public static String verified() {
+        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes
+                && attributes.getRequest().getAttribute(JwtAuthenticationFilter.AUTHENTICATED_USER_ID_ATTRIBUTE) instanceof String id
+                && !id.isBlank()) {
+            return id;
+        }
+        return null;
+    }
+
     public static String resolve(String clientSuppliedUserId) {
         if (clientSuppliedUserId == null || clientSuppliedUserId.isBlank()) {
             return clientSuppliedUserId;

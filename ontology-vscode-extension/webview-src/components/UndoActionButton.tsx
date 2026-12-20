@@ -14,7 +14,7 @@ export default function UndoActionButton({ tone, onClick, children, disabled }: 
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`whitespace-nowrap shrink-0 rounded border px-2.5 py-1 font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${TONES[tone]}`}
+      className={`whitespace-nowrap shrink-0 rounded-sm border px-2.5 py-1 font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${TONES[tone]}`}
       style={tone === "neutral" ? { borderColor: "var(--color-border)" } : undefined}
     >
       {children}

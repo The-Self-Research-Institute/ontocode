@@ -32,7 +32,7 @@ const AddImportDialog: React.FC<AddImportDialogProps> = ({ isOpen, onClose, onAd
 
   return (
     <div
-      className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[110]"
+      className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-110"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && e.button === 0) onClose();
       }}
@@ -41,7 +41,7 @@ const AddImportDialog: React.FC<AddImportDialogProps> = ({ isOpen, onClose, onAd
         {/* Header */}
         <div className="bg-white px-4 py-2 flex justify-between items-center border-b border-gray-300">
           <div className="flex items-center gap-2">
-            <div className="w-5 h-5 bg-blue-600 rounded flex items-center justify-center">
+            <div className="w-5 h-5 bg-blue-600 rounded-sm flex items-center justify-center">
               <Globe size={12} className="text-white" />
             </div>
             <span className="text-sm font-medium text-gray-800">Add Ontology Import</span>
@@ -103,7 +103,7 @@ const AddImportDialog: React.FC<AddImportDialogProps> = ({ isOpen, onClose, onAd
               value={importIri}
               onChange={e => setImportIri(e.target.value)}
               placeholder={importType === 'url' ? 'http://example.com/ontology.owl' : 'file:///C:/ontologies/my-ontology.owl'}
-              className="w-full px-3 py-2 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="w-full px-3 py-2 border border-gray-300 rounded-sm text-sm focus:outline-hidden focus:ring-1 focus:ring-blue-500"
               autoFocus
             />
           </div>
@@ -114,13 +114,13 @@ const AddImportDialog: React.FC<AddImportDialogProps> = ({ isOpen, onClose, onAd
           <button
             onClick={handleSubmit}
             disabled={isSubmitting || !importIri.trim()}
-            className={`px-6 py-1.5 bg-white border border-gray-400 rounded text-sm hover:bg-gray-50 text-black min-w-[80px] flex items-center justify-center ${isSubmitting || !importIri.trim() ? 'opacity-50 cursor-not-allowed' : ''}`}
+            className={`px-6 py-1.5 bg-white border border-gray-400 rounded-sm text-sm hover:bg-gray-50 text-black min-w-[80px] flex items-center justify-center ${isSubmitting || !importIri.trim() ? 'opacity-50 cursor-not-allowed' : ''}`}
           >
             {isSubmitting ? 'Adding...' : 'OK'}
           </button>
           <button
             onClick={onClose}
-            className="px-6 py-1.5 bg-white border border-gray-400 rounded text-sm hover:bg-gray-50 text-black min-w-[80px]"
+            className="px-6 py-1.5 bg-white border border-gray-400 rounded-sm text-sm hover:bg-gray-50 text-black min-w-[80px]"
           >
             Cancel
           </button>

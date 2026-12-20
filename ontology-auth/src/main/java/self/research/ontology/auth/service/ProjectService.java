@@ -142,7 +142,7 @@ public class ProjectService {
         }
         
         // Validate special characters that are filesystem-unsafe
-        if (name.matches(".*[<>/\\\\:*?\"'|].*")) {
+        if (name.chars().anyMatch(c -> "<>/\\:*?\"'|".indexOf(c) >= 0)) {
             throw new IllegalArgumentException("Project name contains invalid characters");
         }
         
@@ -422,7 +422,7 @@ public class ProjectService {
                 throw new IllegalArgumentException("Project name cannot contain path traversal characters");
             }
             
-            if (name.matches(".*[<>/\\\\:*?\"'|].*")) {
+            if (name.chars().anyMatch(c -> "<>/\\:*?\"'|".indexOf(c) >= 0)) {
                 throw new IllegalArgumentException("Project name contains invalid characters");
             }
             

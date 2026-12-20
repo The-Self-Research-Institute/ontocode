@@ -13,7 +13,7 @@ public class InternalTokenVerifier {
 
     private final String expected;
 
-    public InternalTokenVerifier(@Value("${ontocode.internal.token:ontocode-internal}") String expected) {
+    public InternalTokenVerifier(@Value("${ontocode.internal.token:}") String expected) {
         this.expected = expected;
     }
 

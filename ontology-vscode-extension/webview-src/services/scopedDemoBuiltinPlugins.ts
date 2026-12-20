@@ -1,3 +1,4 @@
+import { loadSwrlEditor } from './swrlHost';
 import type React from 'react';
 import { configureGraphHost } from '../../../plugins/graph-view-plugin/src/utils/hostStorage';
 
@@ -11,12 +12,7 @@ export async function loadDemoBuiltin(
     return SparqlQueryEditor;
   }
   if (id === 'swrl-editor-plugin') {
-    const [{ default: SWRLEditor }, { default: api }] = await Promise.all([
-      import('../../../plugins/swrl-editor-plugin/src/SWRLEditor'),
-      import('../../../plugins/swrl-editor-plugin/src/apiClient'),
-    ]);
-    api.configureScopedHost(baseUrl, local);
-    return SWRLEditor;
+    return loadSwrlEditor(baseUrl, local);
   }
   if (id === 'graph-view-plugin') {
     configureGraphHost({ baseUrl, local, session });

@@ -15,18 +15,18 @@ const CommentDialog: React.FC<CommentDialogProps> = ({ newComment, setNewComment
         value={newComment}
         onChange={(e) => setNewComment(e.target.value)}
         placeholder="Enter your comment..."
-        className="w-full border rounded p-2 text-sm h-24 resize-none bg-white text-black"
+        className="w-full border rounded-sm p-2 text-sm h-24 resize-none bg-white text-black"
       />
       <div className="flex gap-2 mt-3">
         <button
           onClick={onAdd}
-          className="flex-1 px-4 py-2 bg-purple-600 text-white rounded hover:bg-purple-700"
+          className="flex-1 px-4 py-2 bg-purple-600 text-white rounded-sm hover:bg-purple-700"
         >
           Add Comment
         </button>
         <button
           onClick={() => onCancel()}
-          className="px-4 py-2 border rounded hover:bg-gray-50"
+          className="px-4 py-2 border rounded-sm hover:bg-gray-50"
         >
           Cancel
         </button>

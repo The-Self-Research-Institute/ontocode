@@ -160,6 +160,54 @@ class CitationInsertTest {
         assertNotNull(recordedInsert(false).exact());
     }
 
+    private boolean declared(String graph, String iri, String type) {
+        try (RepositoryConnection c = repository.getConnection()) {
+            return c.hasStatement(VF.createIRI(iri), org.eclipse.rdf4j.model.vocabulary.RDF.TYPE, VF.createIRI(type), false, VF.createIRI(graph));
+        }
+    }
+
+    @Test
+    void aPublicInsertDeclaresTheAnnotationPropertiesAndTheClassItUses() {
+        citations.insertCitation(P, TURTLE, "turtle", Map.of(), new RequestActor("u1", "User One"), false);
+
+        assertTrue(declared(MAIN, "http://purl.org/dc/terms/title", "http://www.w3.org/2002/07/owl#AnnotationProperty"));
+        ChangeOrigin origin = recordedInsert(false);
+        Map<String, Object> stamped = new HashMap<>();
+        origin.exact().stamp(stamped, "edit-1");
+        assertTrue(((String) stamped.get("exactInserted")).contains("AnnotationProperty"), "undo must be able to remove the declaration");
+    }
+
+    @Test
+    void aDraftInsertDeclaresInTheDraftAndLeavesTheSharedGraphAlone() {
+        citations.insertCitation(P, TURTLE, "turtle", Map.of(), new RequestActor("u1", "User One"), true);
+
+        assertTrue(declared(DRAFT, "http://purl.org/dc/terms/title", "http://www.w3.org/2002/07/owl#AnnotationProperty"));
+        assertFalse(declared(MAIN, "http://purl.org/dc/terms/title", "http://www.w3.org/2002/07/owl#AnnotationProperty"));
+    }
+
+    @Test
+    void theCitationTheWebAppSendsDeclaresProvEntityAsAClassAndNeverOwlNamedIndividual() {
+        String turtle = "@prefix owl: <http://www.w3.org/2002/07/owl#> . @prefix prov: <http://www.w3.org/ns/prov#> . @prefix dc: <http://purl.org/dc/elements/1.1/> ."
+                + " <" + CITATION + "> a owl:NamedIndividual , prov:Entity ; dc:title \"A new paper\" ; dc:subject \"x\" , \"y\" .";
+
+        citations.insertCitation(P, turtle, "turtle", Map.of(), new RequestActor("u1", "User One"), false);
+
+        assertTrue(declared(MAIN, "http://www.w3.org/ns/prov#Entity", "http://www.w3.org/2002/07/owl#Class"));
+        assertTrue(declared(MAIN, "http://purl.org/dc/elements/1.1/subject", "http://www.w3.org/2002/07/owl#AnnotationProperty"));
+        assertFalse(declared(MAIN, "http://www.w3.org/2002/07/owl#NamedIndividual", "http://www.w3.org/2002/07/owl#Class"));
+    }
+
+    @Test
+    void insertingTwoCitationsDeclaresEachPropertyOnce() {
+        citations.insertCitation(P, TURTLE, "turtle", Map.of(), new RequestActor("u1", "User One"), false);
+        citations.insertCitation(P, TURTLE.replace("jones2021", "smith2022"), "turtle", Map.of(), new RequestActor("u1", "User One"), false);
+
+        try (RepositoryConnection c = repository.getConnection()) {
+            long count = c.getStatements(VF.createIRI("http://purl.org/dc/terms/title"), org.eclipse.rdf4j.model.vocabulary.RDF.TYPE, null, false, VF.createIRI(MAIN)).stream().count();
+            assertEquals(1, count);
+        }
+    }
+
     @Test
     void aProjectIdWithASuffixIsWrittenAndRecordedOnTheSameProject() {
         citations.insertCitation(P + "$codeview", TURTLE, "turtle", Map.of(), new RequestActor("u1", "User One"), false);

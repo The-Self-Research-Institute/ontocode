@@ -52,7 +52,7 @@ const EMPTY_RULE: SimpleRuleModel = {
   then: { cls: '' },
 };
 
-const inputClass = 'px-2 py-1 text-xs border border-gray-300 rounded bg-white text-black focus:outline-none focus:ring-1 focus:ring-purple-400';
+const inputClass = 'px-2 py-1 text-xs border border-gray-300 rounded-sm bg-white text-black focus:outline-hidden focus:ring-1 focus:ring-purple-400';
 
 function withCurrent(options: string[], current: string): string[] {
   return current && !options.includes(current) ? [current, ...options] : options;
@@ -223,7 +223,7 @@ const RuleBuilder: React.FC<RuleBuilderProps> = ({ ruleText, schema, onUse, onCl
                 ))}
               </select>
             ) : (
-              <span className="px-2 py-1 bg-white border border-gray-200 rounded">calculated</span>
+              <span className="px-2 py-1 bg-white border border-gray-200 rounded-sm">calculated</span>
             )}
             <span>as</span>
             <input
@@ -379,7 +379,7 @@ const RuleBuilder: React.FC<RuleBuilderProps> = ({ ruleText, schema, onUse, onCl
 
       <div>
         <div className="text-[10px] font-bold tracking-wide text-gray-500 mb-1">PREVIEW</div>
-        <pre className="font-mono text-xs bg-gray-900 text-green-300 rounded-lg px-3 py-2 whitespace-pre-wrap break-words min-h-[2rem]">
+        <pre className="font-mono text-xs bg-gray-900 text-green-300 rounded-lg px-3 py-2 whitespace-pre-wrap wrap-break-word min-h-8">
           {preview || ' '}
         </pre>
         {problems.length > 0 && (

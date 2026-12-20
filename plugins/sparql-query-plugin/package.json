@@ -31,16 +31,17 @@
     "watch": "webpack --mode development --watch"
   },
   "dependencies": {
-    "lucide-react": "^1.72.0",
+    "lucide-react": "^1.93.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@types/react": "^19.3.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "ts-loader": "^9.4.4",
-    "typescript": "~6.0.0",
-    "webpack": "^5.88.2",
-    "webpack-cli": "^7.3.1"
+    "ts-loader": "^10.0.0",
+    "typescript": "^7.1.2",
+    "webpack": "^5.113.0",
+    "webpack-cli": "^7.3.3"
   }
 }

@@ -56,9 +56,9 @@ function composerPlaceholder(
 const PanelHeader: React.FC<{ documentPath?: string; onClose?: () => void; onOpenHelp?: () => void }> = ({
   documentPath, onClose, onOpenHelp,
 }) => (
-  <div className="bg-gradient-to-r from-purple-600 to-indigo-600 px-4 py-3 flex items-center justify-between flex-shrink-0">
+  <div className="bg-linear-to-r from-purple-600 to-indigo-600 px-4 py-3 flex items-center justify-between shrink-0">
     <div className="flex items-center gap-2.5 min-w-0">
-      <div className="bg-white bg-opacity-20 p-1.5 rounded-[50%_50%_50%_4px] flex-shrink-0">
+      <div className="bg-white bg-opacity-20 p-1.5 rounded-[50%_50%_50%_4px] shrink-0">
         <AskAiIcon className="text-white" size={20} />
       </div>
       <div className="min-w-0">
@@ -66,7 +66,7 @@ const PanelHeader: React.FC<{ documentPath?: string; onClose?: () => void; onOpe
         {documentPath && <p className="text-purple-100 text-xs truncate max-w-[280px]">{documentPath}</p>}
       </div>
     </div>
-    <div className="flex items-center gap-1 flex-shrink-0">
+    <div className="flex items-center gap-1 shrink-0">
       {onOpenHelp && (
         <button
           onClick={onOpenHelp}
@@ -140,7 +140,7 @@ const PanelFooter: React.FC<{
   onClearEditorSelection?: () => void;
   onSubmit: () => void;
 }> = ({ c, projectId, editorSelection, onClearEditorSelection, onSubmit }) => (
-  <div className="border-t border-gray-200 px-4 py-3 flex-shrink-0 space-y-2">
+  <div className="border-t border-gray-200 px-4 py-3 shrink-0 space-y-2">
     {c.chat.entries.length > 0 && (
       <CodeAssistantActionChips action={c.action} onSelect={c.setAction} editLocked={c.isFree} editLockedMessage={c.editLockedMessage} compact />
     )}

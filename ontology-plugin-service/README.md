@@ -1,131 +1,38 @@
 # Ontology Plugin Service
 
-A Spring Boot 3.4 microservice for managing OntoCode plugins. Provides a remote plugin marketplace to keep the VS Code extension lightweight.
+The plugin service provides OntoCode's plugin marketplace API and reasoner endpoints. It stores plugin metadata in PostgreSQL and plugin bundles in the configured file store.
 
-## Architecture
+## Requirements
 
-**Phase 1: Minimal Cost (Current)**
-- **Storage**: PostgreSQL and the file store
-- **Authentication**: JWT validation (reuses ontology-auth)
-- **Deployment**: Docker container on existing infrastructure
+- Java 25 and Maven 3.9+
+- PostgreSQL
+- The editor service for operations that need ontology data
 
-**Migration Path**:
-- Phase 2: Add S3 + CloudFront CDN (when traffic grows)
-- Phase 3: Add Redis caching (when needed)
-- Phase 4: Add code signing & sandboxing (security hardening)
+The service listens on port 8087 by default. See the [project README](../README.md#local-development-setup) for local database and service setup.
 
-All storage operations use abstraction layer (`PluginStorageService`) for easy migration.
+Configuration is in [application.properties](src/main/resources/application.properties). Important environment variables include `ONTOCODE_DB_URL`, `ONTOCODE_DB_USER`, `ONTOCODE_DB_PASSWORD`, `ONTOCODE_BLOBS_DIR`, `JWT_SECRET`, and `ONTOLOGY_EDITOR_URL`. The JWT secret must match the one used by the authentication service.
 
-## Technology Stack
+## API
 
-- **Java 21** with Spring Boot 3.4
-- **PostgreSQL** for plugin metadata
-- **File store** for VSIX file storage
-- **JWT** for authentication
-- **Docker** for deployment
+The plugin API includes:
 
-## API Endpoints
-
-### Public (No Auth Required)
-
-```
-GET  /api/plugins                 - Browse plugins (paginated)
-GET  /api/plugins/search          - Search plugins
-GET  /api/plugins/{id}            - Get plugin details
-GET  /api/plugins/{id}/versions   - Get all versions
-GET  /api/plugins/{id}/download   - Download VSIX file
+```text
+GET  /api/plugins
+GET  /api/plugins/search?query=...
+GET  /api/plugins/{pluginId}
+GET  /api/plugins/{pluginId}/versions
+GET  /api/plugins/{pluginId}/download
+POST /api/plugins
 ```
 
-### Protected (JWT Required)
+Publishing requires authentication and a multipart request containing `metadata` and `vsixFile`. The service also exposes reasoner operations under `/api/reasoner` and a health endpoint at `/actuator/health`.
 
-```
-POST /api/plugins                 - Publish new plugin/version
-```
+## Build and test
 
-## Running Locally
-
-### Prerequisites
-- Java 21
-- PostgreSQL running on localhost:5432
-- Maven
-
-### Development Mode
+From the repository root:
 
 ```bash
-cd ontology-plugin-service
-mvn spring-boot:run
+mvn -pl ontology-plugin-service -am test
 ```
 
-Service runs on `http://localhost:8087`
-
-### Docker Mode
-
-```bash
-# From project root
-docker-compose up plugin-service
-```
-
-## Configuration
-
-Edit `src/main/resources/application.properties`:
-
-```properties
-# PostgreSQL (set the password through the environment, there is no default)
-spring.datasource.url=jdbc:postgresql://localhost:5432/ontocode
-
-# JWT Secret (must match ontology-auth)
-jwt.secret=your-secret-key-min-256-bits
-
-# File Upload
-spring.servlet.multipart.max-file-size=50MB
-```
-
-## Database Tables
-
-### plugins
-Main plugin metadata (name, description, latest version, downloads, etc.)
-
-### plugin_versions
-Version history for each plugin (changelog, VSIX file reference, dependencies)
-
-### plugin_installations
-User installation tracking (which users have which plugins installed)
-
-## Publishing a Plugin
-
-```bash
-curl -X POST http://localhost:8087/api/plugins \
-  -H "Authorization: Bearer YOUR_JWT_TOKEN" \
-  -F "metadata=@plugin-metadata.json;type=application/json" \
-  -F "vsixFile=@my-plugin-1.0.0.vsix"
-```
-
-**plugin-metadata.json**:
-```json
-{
-  "pluginId": "my-awesome-plugin",
-  "name": "My Awesome Plugin",
-  "version": "1.0.0",
-  "description": "Does awesome things",
-  "category": "Visualization",
-  "keywords": ["ontology", "viewer"],
-  "license": "MIT",
-  "repository": "https://github.com/user/plugin",
-  "entryPoint": "dist/extension.js"
-}
-```
-
-## Monitoring
-
-Health check: `http://localhost:8087/actuator/health`
-
-## Future Enhancements
-
-- [ ] S3 storage backend implementation
-- [ ] CloudFront CDN integration
-- [ ] Redis caching layer
-- [ ] Code signing for verified plugins
-- [ ] Sandboxed execution environment
-- [ ] Plugin ratings & reviews
-- [ ] Analytics & download stats
-- [ ] Auto-update notifications
+See the [contribution guide](../CONTRIBUTING.md) for the pull request process.

@@ -44,7 +44,7 @@ describe('same-host demo', () => {
     expect(window.localStorage.getItem('ontocode.demo.x')).toBeNull();
   });
 
-  it('preserves normal storage behavior when the prefix is empty', async () => {
+  it('isolates the guest and keeps normal access only in memory', async () => {
     vi.stubEnv('VITE_ONTOCODE_DEMO_PREFIX', '');
     const storage = await import('../utils/appStorage');
     storage.localStorage.setItem('authToken', 'normal');
@@ -54,7 +54,8 @@ describe('same-host demo', () => {
     expect(window.localStorage.getItem('authToken')).toBeNull();
     expect(window.localStorage.getItem('ontocode.demo.authToken')).toBe('guest');
     storage.localStorage.setItem('authToken', 'normal');
-    expect(window.localStorage.getItem('authToken')).toBe('normal');
+    expect(storage.localStorage.getItem('authToken')).toBe('normal');
+    expect(window.localStorage.getItem('authToken')).toBeNull();
   });
 
   it('keeps the existing dedicated-origin demo gateway without a prefix', async () => {

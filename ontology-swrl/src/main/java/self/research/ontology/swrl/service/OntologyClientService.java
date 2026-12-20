@@ -33,7 +33,7 @@ public class OntologyClientService {
     private final RestTemplate restTemplate;
     private final String editorServiceUrl;
 
-    @Value("${ontocode.internal.token:ontocode-internal}")
+    @Value("${ontocode.internal.token:}")
     private String internalToken;
 
     @Value("${ontocode.capacity.swrl-execute.max-ontology-axioms:0}")

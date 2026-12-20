@@ -15,15 +15,15 @@ const ICONS = { ok: CheckCircle2, error: XCircle, warn: AlertTriangle, neutral: 
 
 export const ToneIcon: React.FC<{ answer: ImportCheckAnswer | null; checking: boolean }> = ({ answer, checking }) => {
   if (checking) {
-    return <Loader2 size={12} className="animate-spin flex-shrink-0 mt-0.5" />;
+    return <Loader2 size={12} className="animate-spin shrink-0 mt-0.5" />;
   }
   const Icon = ICONS[answer?.tone ?? "neutral"];
-  return <Icon size={12} className="flex-shrink-0 mt-0.5" />;
+  return <Icon size={12} className="shrink-0 mt-0.5" />;
 };
 
 export const FilePickerField: React.FC<{ onPick: (path: string) => void }> = ({ onPick }) => (
   <label
-    className="flex items-center justify-center gap-2 px-4 py-3 border-2 border-dashed rounded cursor-pointer transition-all"
+    className="flex items-center justify-center gap-2 px-4 py-3 border-2 border-dashed rounded-sm cursor-pointer transition-all"
     style={{ borderColor: "var(--border)", color: "var(--text-secondary)" }}
     onMouseEnter={(e) => (e.currentTarget.style.borderColor = "var(--accent)")}
     onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--border)")}

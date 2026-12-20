@@ -130,4 +130,18 @@ class BlobFileServiceTest {
 
         assertTrue(service.fileExistsForProject("proj-3"));
     }
+
+    @Test
+    void unpublishedReplacementIsNotServedByProject() throws Exception {
+        var projects = org.mockito.Mockito.mock(self.research.ontology.owlEditor.repository.ProjectRepository.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "projects", projects);
+        String id = service.storeFile("p", "a.owl", "application/rdf+xml", stream("published"));
+        var project = new self.research.ontology.owlEditor.document.ProjectDocument();
+        project.setGridfsFileId(id);
+        org.mockito.Mockito.when(projects.findById("p")).thenReturn(java.util.Optional.of(project));
+        String pending = service.storeFile("p", "a.owl", "application/rdf+xml", stream("pending"));
+        assertEquals("published", read(service.getFileByProjectId("p").orElseThrow()));
+        project.setGridfsFileId(pending);
+        assertEquals("pending", read(service.getFileByProjectId("p").orElseThrow()));
+    }
 }

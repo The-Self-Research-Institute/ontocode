@@ -33,12 +33,22 @@ class StrictSecurityGuardTest {
     }
 
     @Test
-    void theDefaultsStillStartAsBefore() {
-        assertDoesNotThrow(() -> new StrictSecurityGuard(false, false, false, "ontocode-internal", new JwtVerifier("")));
+    void thePublicDefaultTokenIsRefusedEvenWithoutStrictMode() {
+        assertThrows(IllegalStateException.class, () -> new StrictSecurityGuard(false, false, false, "ontocode-internal", new JwtVerifier("")));
     }
 
     @Test
-    void theDesktopAppIsNeverBlocked() {
-        assertDoesNotThrow(() -> new StrictSecurityGuard(true, true, false, "ontocode-internal", new JwtVerifier("")));
+    void theDesktopAppAlsoNeedsARealToken() {
+        assertThrows(IllegalStateException.class, () -> new StrictSecurityGuard(true, true, false, "ontocode-internal", new JwtVerifier("")));
+    }
+
+    @Test
+    void aRealTokenStartsWithoutStrictMode() {
+        assertDoesNotThrow(() -> new StrictSecurityGuard(false, false, false, "custom-token", new JwtVerifier("")));
+    }
+
+    @Test
+    void aRealTokenStartsTheDesktopApp() {
+        assertDoesNotThrow(() -> new StrictSecurityGuard(true, true, false, "custom-token", new JwtVerifier("")));
     }
 }

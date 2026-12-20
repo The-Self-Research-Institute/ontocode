@@ -66,7 +66,7 @@ public class HealthLabelGuard {
                 return issue;
             }
             return new HealthReportService.Issue(issue.id(), issue.code(), issue.severity(), issue.message(),
-                    issue.navigationTarget(), issue.propertyIri(), false, issue.shacl(), "LABEL_IN_UNSAVED_COPY");
+                    issue.navigationTarget(), issue.propertyIri(), false, issue.shacl(), "LABEL_IN_UNSAVED_COPY", issue.occurrences());
         }).toList();
         return new HealthReportService.Page(page.reportId(), page.scope(), page.revision(), page.status(), issues,
                 page.nextCursor(), page.totalIssues(), page.totalsBySeverity(), page.checks(), page.checkedAt(),

@@ -23,7 +23,7 @@ function anonymousFallbackId(): string {
     if (!id) {
       id = 'anon-' + (typeof crypto !== 'undefined' && crypto.randomUUID
         ? crypto.randomUUID()
-        : Math.random().toString(36).slice(2) + Date.now().toString(36));
+        : Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join(''));
       localStorage.setItem(key, id);
     }
     return id;

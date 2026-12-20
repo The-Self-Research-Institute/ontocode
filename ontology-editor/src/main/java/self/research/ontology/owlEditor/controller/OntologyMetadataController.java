@@ -439,7 +439,7 @@ public class OntologyMetadataController {
             }
             String userId = request.get("userId");
             String actorId = RequestActor.recordedId(httpRequest, request.getOrDefault("actorUserId", userId), draft);
-            metadataService.updatePrefix(projectId, prefix, iri, oldPrefix, draft, userId, actorId,
+            metadataService.updatePrefix(projectId, prefix, self.research.ontology.owlEditor.util.NamespaceValidator.requireValid(prefix, iri), oldPrefix, draft, userId, actorId,
                     request.get("actorUsername"));
             return ResponseEntity.ok(Map.of("success", true));
         } catch (Exception e) {
