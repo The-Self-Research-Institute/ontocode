@@ -64,4 +64,14 @@ class ProjectShareAuthLookupTest {
 
         auth.verify();
     }
+
+    @Test
+    void aUsernameWithControlCharactersOrAbsurdLengthIsNeverSentToTheAuthService() {
+        ProjectShare control = service.createShare("p1", "al\r\nice", "view");
+        ProjectShare tooLong = service.createShare("p1", "a".repeat(255), "view");
+
+        assertEquals("al\r\nice", control.getOwnerEmail());
+        assertEquals("a".repeat(255), tooLong.getOwnerEmail());
+        auth.verify();
+    }
 }

@@ -60,6 +60,10 @@ public class ProjectShareService {
      * Get user email from auth service by username
      */
     private String getEmailFromUsername(String username) {
+        if (username == null || username.isBlank() || username.length() > 254
+                || username.chars().anyMatch(Character::isISOControl)) {
+            return username;
+        }
         try {
             java.net.URI url = org.springframework.web.util.UriComponentsBuilder.fromUriString(authServiceUrl)
                     .path("/api/internal/users/email").queryParam("username", username).build().encode().toUri();
