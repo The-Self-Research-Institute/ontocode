@@ -66,7 +66,7 @@ export const SectionLoadingBar: React.FC<SectionLoadingBarProps> = ({
 
         >
 
-          <Loader2 size={14} className="animate-spin flex-shrink-0" />
+          <Loader2 size={14} className="animate-spin shrink-0" />
 
           <span className="font-medium">{label}</span>
 

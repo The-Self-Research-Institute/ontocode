@@ -1,3 +1,4 @@
+import { localStorage } from '../utils/appStorage';
 import { afterEach, describe, expect, it } from 'vitest';
 import { USER_SCOPED_PREFIX, clearUserScopedStorage, userScopedKey } from '../utils/userScopedKey';
 import { clearSessionCache } from '../utils/sessionCleanup';

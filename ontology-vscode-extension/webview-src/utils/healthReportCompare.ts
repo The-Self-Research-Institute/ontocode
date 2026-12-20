@@ -88,9 +88,16 @@ export function compareReports(
   const canClaim = (code: string | undefined) => (perCheck ? code !== undefined && perCheck.shared.has(code) : wholeReport);
   const newIds = new Set<string>();
   const alreadyIds = new Set<string>();
+  const savedCounts = new Map(savedIds.ids.map((entry) => [entry.id, entry.occurrences]));
+  const draftCounts = new Map(draftIds.ids.map((entry) => [entry.id, entry.occurrences]));
+  const grew = (id: string, code: string | undefined) => {
+    const before = savedCounts.get(id);
+    const after = draftCounts.get(id);
+    return typeof before === "number" && typeof after === "number" && after > before && canClaim(code);
+  };
   draftCodes.forEach((code, id) => {
     if (savedCodes.has(id)) {
-      alreadyIds.add(id);
+      (grew(id, code) ? newIds : alreadyIds).add(id);
     } else if (canClaim(code)) {
       newIds.add(id);
     }

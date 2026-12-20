@@ -380,7 +380,7 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
         "CLASS_MODIFIED", "CLASS_RENAMED",
         "EQUIVALENT_ADDED", "EQUIVALENT_REMOVED",
         "SUBCLASS_ADDED", "SUBCLASS_REMOVED",
-        "DISJOINT_ADDED", "DISJOINT_REMOVED",
+        "DISJOINT_ADDED", "DISJOINT_REMOVED", "LOGICAL_AXIOMS_REMOVED",
         "ANNOTATION_ADDED", "ANNOTATION_MODIFIED", "ANNOTATION_DELETED",
       ]);
       if (CLASS_CHANGE_TYPES.has(edit.type)) {
@@ -1858,14 +1858,14 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
   return (
     <div className="flex flex-col h-full bg-white">
       {activeTab === "annotations" && loadingAnnotations && (
-        <div className="sticky top-0 left-0 right-0 bg-blue-50 border-b border-blue-200 text-xs text-blue-800 px-3 py-1.5 z-20 flex items-center justify-center shadow-sm pointer-events-none">
+        <div className="sticky top-0 left-0 right-0 bg-blue-50 border-b border-blue-200 text-xs text-blue-800 px-3 py-1.5 z-20 flex items-center justify-center shadow-xs pointer-events-none">
           <div className="animate-spin mr-2 h-3 w-3 border-2 border-blue-600 border-t-transparent rounded-full"></div>
           Loading annotations for <span className="font-semibold mx-1">{item.label || "class"}</span>…
         </div>
       )}
       <div className="bg-gray-100 border-b border-gray-200 p-3 flex items-center justify-between">
         <div className="flex items-center gap-2 overflow-hidden">
-          <div className="bg-yellow-200 text-yellow-800 p-1 rounded text-xs font-bold">C</div>
+          <div className="bg-yellow-200 text-yellow-800 p-1 rounded-sm text-xs font-bold">C</div>
           <div className="flex flex-col min-w-0">
             <span className="font-bold text-sm truncate">{item.label}</span>
             <span className="text-xs text-gray-500 truncate font-mono">{item.id}</span>
@@ -1873,7 +1873,7 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
         </div>
         <button
           onClick={openIRIEditor}
-          className="p-1.5 hover:bg-gray-200 rounded text-gray-600 hover:text-purple-600 flex-shrink-0"
+          className="p-1.5 hover:bg-gray-200 rounded-sm text-gray-600 hover:text-purple-600 shrink-0"
           title="Edit IRI and Label"
         >
           <Edit3 size={16} />
@@ -1914,7 +1914,7 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
               <span className="text-xs font-medium text-stone-700">Annotations: {item.label}</span>
               <button
                 onClick={isViewOnly ? () => onViewOnlyAction?.() : onAddAnnotation}
-                className="p-1 hover:bg-stone-200 rounded text-stone-500 hover:text-stone-700"
+                className="p-1 hover:bg-stone-200 rounded-sm text-stone-500 hover:text-stone-700"
                 title={isViewOnly ? "View-only: upgrade to edit" : "Add annotation"}
               >
                 <Plus size={14} />
@@ -1973,7 +1973,7 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
                       type="button"
                       onClick={() => void loadDescription()}
                       data-testid="load-description-btn"
-                      className="px-4 py-2 text-sm rounded bg-amber-600 text-white hover:bg-amber-700 shadow-sm"
+                      className="px-4 py-2 text-sm rounded-sm bg-amber-600 text-white hover:bg-amber-700 shadow-xs"
                     >
                       Retry
                     </button>
@@ -2008,8 +2008,8 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
             )}
 
             {isSavingAxiom && (
-              <div className="flex items-center gap-2 px-4 py-2 text-sm text-purple-700 bg-purple-50 border border-purple-200 rounded">
-                <div className="animate-spin h-3.5 w-3.5 border-2 border-purple-600 border-t-transparent rounded-full flex-shrink-0" />
+              <div className="flex items-center gap-2 px-4 py-2 text-sm text-purple-700 bg-purple-50 border border-purple-200 rounded-sm">
+                <div className="animate-spin h-3.5 w-3.5 border-2 border-purple-600 border-t-transparent rounded-full shrink-0" />
                 Saving…
               </div>
             )}

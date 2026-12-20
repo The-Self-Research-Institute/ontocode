@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 public class ProjectMetadataService {
@@ -161,6 +162,27 @@ public class ProjectMetadataService {
 
     public void setRequireDraftForMembers(String projectId, boolean value) {
         projectRepository.setRequireDraftForMembers(projectId, ProjectAccessService.parentOf(projectId), value, Instant.now());
+    }
+
+    public static final String DEFAULT_REPLACED_BY = "http://purl.org/dc/terms/isReplacedBy";
+    public static final Set<String> REPLACED_BY_CHOICES = Set.of(
+            DEFAULT_REPLACED_BY,
+            "http://purl.obolibrary.org/obo/IAO_0100001");
+
+    public String getReplacedByProperty(String projectId) {
+        if (projectId == null || projectId.isBlank()) {
+            return DEFAULT_REPLACED_BY;
+        }
+        String stored = projectRepository.getReplacedByProperty(ProjectAccessService.parentOf(projectId));
+        return stored != null && REPLACED_BY_CHOICES.contains(stored) ? stored : DEFAULT_REPLACED_BY;
+    }
+
+    public boolean setReplacedByProperty(String projectId, String propertyIri) {
+        if (projectId == null || projectId.isBlank() || propertyIri == null || !REPLACED_BY_CHOICES.contains(propertyIri)) {
+            return false;
+        }
+        projectRepository.setReplacedByProperty(ProjectAccessService.parentOf(projectId), propertyIri, Instant.now());
+        return true;
     }
 
     /**

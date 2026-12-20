@@ -66,7 +66,7 @@ const ProjectsPanel: React.FC<ProjectsPanelProps> = ({
       </div>
     </div>
 
-    <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+    <div className="bg-white rounded-lg shadow-xs border border-gray-200 p-6">
       <div className="flex items-center justify-between mb-6">
         <h2 className="text-xl font-semibold text-gray-900 flex items-center gap-2">
           <FolderOpen size={24} className="text-purple-600" />

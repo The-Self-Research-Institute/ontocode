@@ -51,6 +51,11 @@ public record ChangeOrigin(String changeSetId, String source, HistoryChange.AiIn
         this(changeSetId, source, ai, revertsChangeSetId, rollbackAuditId, null, null, null);
     }
 
+    public ChangeOrigin withChangeSetId(String id) {
+        return new ChangeOrigin(id, source, ai, revertsChangeSetId, rollbackAuditId, exact, toolSource, toolLabel, ruleNote,
+                batch);
+    }
+
     public ChangeOrigin withExact(ExactCarrier carrier) {
         return new ChangeOrigin(changeSetId, source, ai, revertsChangeSetId, rollbackAuditId, carrier, toolSource,
                 toolLabel, ruleNote, batch);

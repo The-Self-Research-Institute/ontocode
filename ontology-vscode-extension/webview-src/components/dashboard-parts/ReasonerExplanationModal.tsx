@@ -26,7 +26,7 @@ export const ReasonerExplanationModal = ({
         : "Explanation";
 
   return (
-    <div className="fixed inset-0 z-[70] bg-black/50 flex items-center justify-center">
+    <div className="fixed inset-0 z-70 bg-black/50 flex items-center justify-center">
       <div
         className="bg-white rounded-xl shadow-2xl max-w-3xl w-full mx-4 overflow-hidden border"
         style={{ borderColor: "var(--color-border)" }}
@@ -88,7 +88,7 @@ export const ReasonerExplanationModal = ({
                       {cause.classes && Array.isArray(cause.classes) && (
                         <div className="text-[11px] text-gray-700 space-y-1">
                           {cause.classes.map((cls: any, i: number) => (
-                            <div key={i} className="bg-white border rounded px-2 py-1">
+                            <div key={i} className="bg-white border rounded-sm px-2 py-1">
                               <div className="font-semibold">{cls.label || cls.iri || "Class"}</div>
                               {cls.reason && <div className="text-gray-600">{cls.reason}</div>}
                               {cls.iri && <div className="text-gray-500">{cls.iri}</div>}
@@ -102,7 +102,7 @@ export const ReasonerExplanationModal = ({
                             const isPropertyViolation = !!(violation.property || violation.propertyIri);
                             const isDisjointViolation = !isPropertyViolation && !!violation.individual;
                             return (
-                              <div key={i} className="bg-white border rounded px-2 py-1">
+                              <div key={i} className="bg-white border rounded-sm px-2 py-1">
                                 {isDisjointViolation && (
                                   <>
                                     <div className="font-semibold">{violation.individual}</div>
@@ -157,7 +157,7 @@ export const ReasonerExplanationModal = ({
                       {cause.axioms && Array.isArray(cause.axioms) && (
                         <div className="text-[11px] text-gray-700 space-y-1">
                           {cause.axioms.map((axiom: string, i: number) => (
-                            <div key={i} className="bg-white border rounded px-2 py-1 font-mono">
+                            <div key={i} className="bg-white border rounded-sm px-2 py-1 font-mono">
                               {axiom}
                             </div>
                           ))}

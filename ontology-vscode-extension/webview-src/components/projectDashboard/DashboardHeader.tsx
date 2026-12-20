@@ -58,7 +58,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   onOpenSubscriptionPlans,
   notifications,
 }) => (
-  <header className="bg-white border-b border-gray-200 flex-shrink-0">
+  <header className="bg-white border-b border-gray-200 shrink-0">
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 py-3 sm:py-4">
         <div className="flex items-center gap-3 min-w-0">
@@ -74,14 +74,17 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl font-bold text-gray-900 truncate flex items-center gap-2">
               <OntoCodeLogo size={24} />
-              <span className="truncate">{currentWorkspaceName}</span>
+              <span className="truncate" title={currentWorkspaceName}>{currentWorkspaceName}</span>
             </h1>
-            <p className="text-xs sm:text-sm text-gray-500 truncate">
+            <p
+              className="text-xs sm:text-sm text-gray-500 truncate"
+              title={`OntoCode Studio Project Dashboard${appVersion ? ` v${appVersion}` : ""} · Welcome, ${user?.username ?? ""}`}
+            >
               OntoCode Studio Project Dashboard{appVersion ? ` v${appVersion}` : ""} · Welcome, {user?.username}
               {!isDesktop() && currentWorkspaceName && (
                 <button
                   onClick={() => switchWorkspace()}
-                  className="ml-2 px-2.5 py-0.5 bg-gradient-to-r from-purple-50 to-indigo-50 text-purple-700 border border-purple-200 rounded-full text-xs hover:from-purple-100 hover:to-indigo-100 hover:border-purple-300 hover:shadow-sm transition-all inline-flex items-center gap-1.5 font-medium max-w-[55vw] sm:max-w-none"
+                  className="ml-2 px-2.5 py-0.5 bg-linear-to-r from-purple-50 to-indigo-50 text-purple-700 border border-purple-200 rounded-full text-xs hover:from-purple-100 hover:to-indigo-100 hover:border-purple-300 hover:shadow-xs transition-all inline-flex items-center gap-1.5 font-medium max-w-[55vw] sm:max-w-none"
                   title="Click to switch workspace"
                 >
                   <Building2 size={11} />
@@ -104,7 +107,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           {!isDesktop() && (
             <button
               onClick={() => switchWorkspace()}
-              className="h-9 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-semibold rounded-lg transition-all hover:shadow-lg cursor-pointer bg-gradient-to-r from-indigo-500 to-purple-500 text-white hover:from-indigo-600 hover:to-purple-600"
+              className="h-9 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-semibold rounded-lg transition-all hover:shadow-lg cursor-pointer bg-linear-to-r from-indigo-500 to-purple-500 text-white hover:from-indigo-600 hover:to-purple-600"
               title="Switch Workspace"
             >
               <Building2 size={14} />
@@ -114,7 +117,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           {canCreateProjects && (
             <button
               onClick={onCreateProject}
-              className="h-9 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-semibold rounded-lg transition-all hover:shadow-lg cursor-pointer bg-gradient-to-r from-purple-500 to-blue-500 text-white hover:from-purple-600 hover:to-blue-600"
+              className="h-9 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-semibold rounded-lg transition-all hover:shadow-lg cursor-pointer bg-linear-to-r from-purple-500 to-blue-500 text-white hover:from-purple-600 hover:to-blue-600"
               title="Create New Project"
             >
               <Plus size={14} />

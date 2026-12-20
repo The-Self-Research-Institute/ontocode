@@ -64,7 +64,7 @@ const PropertyExpressionDialog: React.FC<PropertyExpressionDialogProps> = ({
                   e.stopPropagation();
                   handleToggleNode(node.id);
                 }}
-                className="p-0.5 hover:bg-gray-200 rounded"
+                className="p-0.5 hover:bg-gray-200 rounded-sm"
               >
                 {expandedNodes.includes(node.id) ? (
                   <ChevronDown size={14} className="text-gray-600" />
@@ -79,7 +79,7 @@ const PropertyExpressionDialog: React.FC<PropertyExpressionDialogProps> = ({
               onClick={() => onSelect(node)}
               className="flex items-center gap-2 flex-1"
             >
-              <span className={`w-2.5 h-2.5 rounded-sm ${
+              <span className={`w-2.5 h-2.5 rounded-xs ${
                 selected?.id === node.id
                   ? propertyType === 'object' ? 'bg-blue-700' : 'bg-green-700'
                   : propertyType === 'object' ? 'bg-blue-400' : 'bg-green-400'
@@ -171,7 +171,7 @@ const PropertyExpressionDialog: React.FC<PropertyExpressionDialogProps> = ({
                   <h4 className="text-sm font-semibold text-gray-700">
                     {propertyType === 'object' ? 'Object Properties' : 'Data Properties'}
                   </h4>
-                  <select className="ml-auto px-2 py-1 text-xs border rounded bg-white">
+                  <select className="ml-auto px-2 py-1 text-xs border rounded-sm bg-white">
                     <option>Asserted</option>
                   </select>
                 </div>
@@ -182,7 +182,7 @@ const PropertyExpressionDialog: React.FC<PropertyExpressionDialogProps> = ({
                     placeholder="Search properties..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className={`w-full pl-9 pr-3 py-2 text-sm border border-${propertyColor}-200 rounded-md focus:outline-none focus:ring-2 focus:ring-${propertyColor}-500 bg-white`}
+                    className={`w-full pl-9 pr-3 py-2 text-sm border border-${propertyColor}-200 rounded-md focus:outline-hidden focus:ring-2 focus:ring-${propertyColor}-500 bg-white`}
                   />
                 </div>
               </div>
@@ -207,17 +207,17 @@ const PropertyExpressionDialog: React.FC<PropertyExpressionDialogProps> = ({
                   value={manchesterExpression}
                   onChange={(e) => setManchesterExpression(e.target.value)}
                   placeholder="Enter Manchester OWL Syntax expression for property"
-                  className={`flex-1 p-4 border-2 border-${propertyColor}-200 rounded-lg font-mono text-sm focus:outline-none focus:ring-2 focus:ring-${propertyColor}-500 focus:border-transparent resize-none bg-white text-black shadow-sm`}
+                  className={`flex-1 p-4 border-2 border-${propertyColor}-200 rounded-lg font-mono text-sm focus:outline-hidden focus:ring-2 focus:ring-${propertyColor}-500 focus:border-transparent resize-none bg-white text-black shadow-xs`}
                 />
               </div>
-              <div className={`mt-4 p-4 bg-white rounded-lg border border-${propertyColor}-200 shadow-sm`}>
+              <div className={`mt-4 p-4 bg-white rounded-lg border border-${propertyColor}-200 shadow-xs`}>
                 <p className="text-xs font-bold text-gray-700 mb-2">KEYWORDS</p>
                 <div className="flex flex-wrap gap-2 mb-3">
                   {['inverse'].map(kw => (
                     <button
                       key={kw}
                       onClick={() => setManchesterExpression(prev => prev + (prev ? ' ' : '') + kw + ' ')}
-                      className="px-3 py-1 bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-mono rounded border transition-colors"
+                      className="px-3 py-1 bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-mono rounded-sm border transition-colors"
                     >
                       {kw}
                     </button>
@@ -234,10 +234,10 @@ const PropertyExpressionDialog: React.FC<PropertyExpressionDialogProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t bg-gradient-to-r from-gray-50 to-gray-100 flex justify-end gap-3">
+        <div className="px-6 py-4 border-t bg-linear-to-r from-gray-50 to-gray-100 flex justify-end gap-3">
           <button
             onClick={handleClose}
-            className="px-6 py-2.5 text-sm font-semibold text-gray-700 bg-white border-2 border-gray-300 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-all shadow-sm"
+            className="px-6 py-2.5 text-sm font-semibold text-gray-700 bg-white border-2 border-gray-300 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-all shadow-xs"
           >
             Cancel
           </button>
@@ -247,7 +247,7 @@ const PropertyExpressionDialog: React.FC<PropertyExpressionDialogProps> = ({
               (activeTab === 'hierarchy' && !selectedProperty) ||
               (activeTab === 'propertyExpression' && !manchesterExpression.trim())
             }
-            className={`px-6 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-${propertyColor}-600 to-${propertyColor}-700 rounded-lg hover:from-${propertyColor}-700 hover:to-${propertyColor}-800 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-md hover:shadow-lg`}
+            className={`px-6 py-2.5 text-sm font-semibold text-white bg-linear-to-r from-${propertyColor}-600 to-${propertyColor}-700 rounded-lg hover:from-${propertyColor}-700 hover:to-${propertyColor}-800 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-md hover:shadow-lg`}
           >
             OK
           </button>

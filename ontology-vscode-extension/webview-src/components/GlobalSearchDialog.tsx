@@ -284,7 +284,7 @@ const GlobalSearchDialog: React.FC<GlobalSearchDialogProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[9999] flex items-start justify-center"
+      className="fixed inset-0 z-9999 flex items-start justify-center"
       style={{ paddingTop: "10vh" }}
     >
       <div className="absolute inset-0" style={{ background: "var(--overlay)" }} onClick={onClose} />

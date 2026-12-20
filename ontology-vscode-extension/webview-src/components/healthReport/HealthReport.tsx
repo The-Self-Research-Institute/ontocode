@@ -229,7 +229,7 @@ export default function HealthReport(props: HealthReportProps) {
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls="health-report-panel"
-        className="flex items-center gap-1 text-xs px-2 py-1 rounded border transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+        className="flex items-center gap-1 text-xs px-2 py-1 rounded-sm border transition-colors disabled:cursor-not-allowed disabled:opacity-60"
         style={{ borderColor: "var(--color-border)" }}
         title={disabled ? "You no longer have access to this project's report." : "Ontology health report for the saved version"}
       >

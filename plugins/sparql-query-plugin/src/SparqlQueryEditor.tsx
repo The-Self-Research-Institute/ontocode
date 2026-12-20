@@ -609,7 +609,7 @@ export const SparqlQueryEditor: React.FC<SparqlQueryEditorProps> = ({
                 handleLoadSample(sample);
               }
             }}
-            className="text-sm rounded px-2 py-1.5 theme-input"
+            className="text-sm rounded-sm px-2 py-1.5 theme-input"
           >
             <option value="">Load sample query...</option>
             {SAMPLE_QUERIES.map((s, i) => (
@@ -866,7 +866,7 @@ export const SparqlQueryEditor: React.FC<SparqlQueryEditorProps> = ({
                     type="button"
                     onClick={() => setShowIncluded(v => !v)}
                     aria-expanded={showIncluded}
-                    className="px-2 py-1 text-xs text-secondary hover-overlay rounded"
+                    className="px-2 py-1 text-xs text-secondary hover-overlay rounded-sm"
                   >
                     What is included
                   </button>
@@ -953,7 +953,7 @@ export const SparqlQueryEditor: React.FC<SparqlQueryEditorProps> = ({
                     value={graphResult.format}
                     onChange={(e) => handleGraphFormatChange(e.target.value as GraphFormat)}
                     disabled={isLoading}
-                    className="text-xs rounded px-2 py-1 theme-input"
+                    className="text-xs rounded-sm px-2 py-1 theme-input"
                   >
                     {GRAPH_FORMATS.map(f => (
                       <option key={f.value} value={f.value}>{f.label}</option>
@@ -961,14 +961,14 @@ export const SparqlQueryEditor: React.FC<SparqlQueryEditorProps> = ({
                   </select>
                   <button
                     onClick={handleCopyResults}
-                    className="flex items-center gap-1 px-2 py-1 text-xs text-secondary hover-overlay rounded transition-colors"
+                    className="flex items-center gap-1 px-2 py-1 text-xs text-secondary hover-overlay rounded-sm transition-colors"
                     title="Copy to clipboard"
                   >
                     {copied ? <Check size={14} style={{ color: 'var(--success)' }} /> : <Copy size={14} />}
                   </button>
                   <button
                     onClick={downloadGraph}
-                    className="flex items-center gap-1 px-2 py-1 text-xs text-secondary hover-overlay rounded transition-colors"
+                    className="flex items-center gap-1 px-2 py-1 text-xs text-secondary hover-overlay rounded-sm transition-colors"
                     title="Download results"
                   >
                     <Download size={14} /> Download
@@ -1009,28 +1009,28 @@ export const SparqlQueryEditor: React.FC<SparqlQueryEditorProps> = ({
                   
                   <button
                     onClick={handleCopyResults}
-                    className="flex items-center gap-1 px-2 py-1 text-xs text-secondary hover-overlay rounded transition-colors"
+                    className="flex items-center gap-1 px-2 py-1 text-xs text-secondary hover-overlay rounded-sm transition-colors"
                     title="Copy this page to clipboard"
                   >
                     {copied ? <Check size={14} style={{ color: 'var(--success)' }} /> : <Copy size={14} />}
                   </button>
                   <button
                     onClick={downloadCsv}
-                    className="flex items-center gap-1 px-2 py-1 text-xs text-secondary hover-overlay rounded transition-colors"
+                    className="flex items-center gap-1 px-2 py-1 text-xs text-secondary hover-overlay rounded-sm transition-colors"
                     title="Download CSV"
                   >
                     <Download size={14} /> CSV
                   </button>
                   <button
                     onClick={downloadTsv}
-                    className="flex items-center gap-1 px-2 py-1 text-xs text-secondary hover-overlay rounded transition-colors"
+                    className="flex items-center gap-1 px-2 py-1 text-xs text-secondary hover-overlay rounded-sm transition-colors"
                     title="Download TSV"
                   >
                     <Download size={14} /> TSV
                   </button>
                   <button
                     onClick={downloadJson}
-                    className="flex items-center gap-1 px-2 py-1 text-xs text-secondary hover-overlay rounded transition-colors"
+                    className="flex items-center gap-1 px-2 py-1 text-xs text-secondary hover-overlay rounded-sm transition-colors"
                     title="Download JSON"
                   >
                     <FileText size={14} /> JSON
@@ -1113,7 +1113,7 @@ export const SparqlQueryEditor: React.FC<SparqlQueryEditorProps> = ({
                       onChange={(e) => setFilterInput(e.target.value)}
                       placeholder="Filter all columns"
                       aria-label="Filter results"
-                      className="px-2 py-1 rounded text-xs theme-input"
+                      className="px-2 py-1 rounded-sm text-xs theme-input"
                     />
                     {pageNote && <span className="text-xs" style={{ color: 'var(--warning, #f59e0b)' }} data-testid="page-note">{pageNote}</span>}
                     <label className="ml-auto flex items-center gap-1 text-xs text-secondary">
@@ -1121,7 +1121,7 @@ export const SparqlQueryEditor: React.FC<SparqlQueryEditorProps> = ({
                       <select
                         value={pageSize}
                         onChange={(e) => { setPageSize(Number(e.target.value)); setPage(0); }}
-                        className="px-1 py-0.5 rounded text-xs theme-input"
+                        className="px-1 py-0.5 rounded-sm text-xs theme-input"
                         aria-label="Rows per page"
                       >
                         {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
@@ -1168,7 +1168,7 @@ export const SparqlQueryEditor: React.FC<SparqlQueryEditorProps> = ({
                     {expired && (
                       <div className="p-3 text-sm flex items-center gap-2 border-t border-default" data-testid="results-expired">
                         {EXPIRED_MESSAGE}
-                        <button onClick={() => handleExecuteQuery()} className="px-2 py-1 rounded text-xs btn-outline">Run again</button>
+                        <button onClick={() => handleExecuteQuery()} className="px-2 py-1 rounded-sm text-xs btn-outline">Run again</button>
                       </div>
                     )}
                     {!expired && filteredCount === 0 && !pageLoading && (
@@ -1182,10 +1182,10 @@ export const SparqlQueryEditor: React.FC<SparqlQueryEditorProps> = ({
                       {pageLoading ? 'Loading page...' : showingText(filteredCount, meta?.storedRows ?? results.results.bindings.length, safePage, pageSize)}
                     </span>
                     <span className="ml-auto flex items-center gap-1">
-                      <button onClick={() => setPage(0)} disabled={safePage === 0} className="px-2 py-1 rounded btn-outline disabled:opacity-50" aria-label="First page">First</button>
-                      <button onClick={() => setPage(safePage - 1)} disabled={safePage === 0} className="px-2 py-1 rounded btn-outline disabled:opacity-50">Previous</button>
-                      <button onClick={() => setPage(safePage + 1)} disabled={safePage >= lastPage} className="px-2 py-1 rounded btn-outline disabled:opacity-50">Next</button>
-                      <button onClick={() => setPage(lastPage)} disabled={safePage >= lastPage} className="px-2 py-1 rounded btn-outline disabled:opacity-50" aria-label="Last page">Last</button>
+                      <button onClick={() => setPage(0)} disabled={safePage === 0} className="px-2 py-1 rounded-sm btn-outline disabled:opacity-50" aria-label="First page">First</button>
+                      <button onClick={() => setPage(safePage - 1)} disabled={safePage === 0} className="px-2 py-1 rounded-sm btn-outline disabled:opacity-50">Previous</button>
+                      <button onClick={() => setPage(safePage + 1)} disabled={safePage >= lastPage} className="px-2 py-1 rounded-sm btn-outline disabled:opacity-50">Next</button>
+                      <button onClick={() => setPage(lastPage)} disabled={safePage >= lastPage} className="px-2 py-1 rounded-sm btn-outline disabled:opacity-50" aria-label="Last page">Last</button>
                     </span>
                   </div>
                 </div>

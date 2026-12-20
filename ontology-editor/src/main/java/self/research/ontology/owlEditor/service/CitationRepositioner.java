@@ -4,17 +4,28 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.HashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 final class CitationRepositioner {
 
+    private static final Pattern XML_OPEN_TAG = Pattern.compile("^\\s*<([\\w:.-]+)[\\s>]");
+
     private static final Logger log = LoggerFactory.getLogger(CitationRepositioner.class);
+    private static final Pattern CITATION_IRI = Pattern.compile("<(urn:citation:[^<>]++)>");
+    private static final Pattern CITATION_ABOUT = Pattern.compile("rdf:about=\"(urn:citation:[^\"]++)\"");
+    private static final Pattern CITATION_IRI_ATTRIBUTE = Pattern.compile("IRI=\"(urn:citation:[^\"]++)\"");
 
     public String repositionCitations(String content, Map<String, String> citationMappings, String format) {
         if (citationMappings.isEmpty()) {
             log.debug("No citation mappings to reposition");
+            return content;
+        }
+        if ("trig".equalsIgnoreCase(format)) {
             return content;
         }
 
@@ -59,11 +70,12 @@ final class CitationRepositioner {
                 continue;
             }
             
+            EntityPatterns entityPatterns = EntityPatterns.of(entityUri, extractLocalName(entityUri));
             boolean found = false;
             for (int lineIdx = 0; lineIdx < outputLines.size(); lineIdx++) {
                 String line = outputLines.get(lineIdx);
                 
-                if (lineContainsEntity(line, entityUri, format)) {
+                if (lineContainsEntity(line, entityUri, entityPatterns)) {
                     int entityEndLine = findEntityEndLine(outputLines, lineIdx, format);
                     
                     log.info("Found entity '{}' at line {}, ends at line {}", 
@@ -134,18 +146,17 @@ final class CitationRepositioner {
     }
 
     String extractCitationUrn(String line, String format) {
-        if (line.contains("urn:citation:")) {
-            if (line.matches(".*<(urn:citation:[^>]+)>.*")) {
-                return line.replaceAll(".*<(urn:citation:[^>]+)>.*", "$1");
-            }
-            if (line.matches(".*rdf:about=\"(urn:citation:[^\"]+)\".*")) {
-                return line.replaceAll(".*rdf:about=\"(urn:citation:[^\"]+)\".*", "$1");
-            }
-            if (line.matches(".*IRI=\"(urn:citation:[^\"]+)\".*")) {
-                return line.replaceAll(".*IRI=\"(urn:citation:[^\"]+)\".*", "$1");
-            }
+        if (!line.contains("urn:citation:")) {
+            return null;
         }
-        return null;
+        String urn = CitationPositions.lastGroup(CITATION_IRI, line);
+        if (urn == null) {
+            urn = CitationPositions.lastGroup(CITATION_ABOUT, line);
+        }
+        if (urn == null) {
+            urn = CitationPositions.lastGroup(CITATION_IRI_ATTRIBUTE, line);
+        }
+        return urn;
     }
 
     private List<String> extractCitationBlock(String[] lines, int startIndex, String format) {
@@ -168,12 +179,8 @@ final class CitationRepositioner {
                 }
             }
         } else if ("rdfxml".equalsIgnoreCase(format) || "owl".equalsIgnoreCase(format)) {
-            for (int i = startIndex; i < lines.length; i++) {
-                block.add(lines[i]);
-                if (lines[i].contains("</rdf:Description>") || lines[i].contains("/>")) {
-                    break;
-                }
-            }
+            int end = xmlElementEnd(Arrays.asList(lines), startIndex);
+            block.addAll(Arrays.asList(lines).subList(startIndex, end + 1));
         } else {
             block.add(lines[startIndex]);
         }
@@ -181,7 +188,21 @@ final class CitationRepositioner {
         return block;
     }
 
-    private boolean lineContainsEntity(String line, String entityUri, String format) {
+    private record EntityPatterns(Pattern prefixed, Pattern local, String localName) {
+        static EntityPatterns of(String entityUri, String localName) {
+            Pattern prefixed = null;
+            if (entityUri != null && entityUri.contains(":") && !entityUri.contains("://")) {
+                prefixed = Pattern.compile("\\b" + Pattern.quote(entityUri) + "\\b");
+            }
+            Pattern local = null;
+            if (localName != null && !localName.isEmpty()) {
+                local = Pattern.compile("[:#]" + Pattern.quote(localName) + "\\b");
+            }
+            return new EntityPatterns(prefixed, local, localName);
+        }
+    }
+
+    private boolean lineContainsEntity(String line, String entityUri, EntityPatterns patterns) {
         if (entityUri == null || entityUri.isEmpty()) {
             return false;
         }
@@ -196,17 +217,14 @@ final class CitationRepositioner {
             return true;
         }
         
-        if (entityUri.contains(":") && !entityUri.contains("://")) {
-            String pattern = "\\b" + entityUri.replace(":", "\\:") + "\\b";
-            if (line.matches(".*" + pattern + ".*")) {
-                log.trace("Entity match (prefixed name): {}", entityUri);
-                return true;
-            }
+        if (patterns.prefixed() != null && patterns.prefixed().matcher(line).find()) {
+            log.trace("Entity match (prefixed name): {}", entityUri);
+            return true;
         }
         
-        String localName = extractLocalName(entityUri);
+        String localName = patterns.localName();
         if (localName != null && !localName.isEmpty()) {
-            if (line.matches(".*[:#]" + localName + "\\b.*")) {
+            if (patterns.local().matcher(line).find()) {
                 log.trace("Entity match (local name after : or #): {}", localName);
                 return true;
             }
@@ -268,20 +286,7 @@ final class CitationRepositioner {
             log.trace("Entity ends at line {} (N-Triples single line)", startIndex);
             return startIndex;
         } else if ("rdfxml".equals(formatLower) || "owl".equals(formatLower)) {
-            int depth = 0;
-            for (int i = startIndex; i < lines.size(); i++) {
-                String line = lines.get(i);
-                
-                int opens = countOccurrences(line, "<") - countOccurrences(line, "/>");
-                int closes = countOccurrences(line, "</") + countOccurrences(line, "/>");
-                
-                depth += opens - closes;
-                
-                if (depth <= 0 || line.contains("/>")) {
-                    log.trace("Entity ends at line {} (RDF/XML closing tag)", i);
-                    return i;
-                }
-            }
+            return xmlElementEnd(lines, startIndex);
         } else if ("owlxml".equals(formatLower)) {
             for (int i = startIndex; i < lines.size(); i++) {
                 if (lines.get(i).contains("</") || lines.get(i).trim().endsWith("/>")) {
@@ -317,6 +322,34 @@ final class CitationRepositioner {
         return startIndex;
     }
     
+    private static int xmlElementEnd(List<String> lines, int startIndex) {
+        Matcher open = XML_OPEN_TAG.matcher(lines.get(startIndex));
+        if (!open.find() || lines.get(startIndex).trim().endsWith("/>")) {
+            return startIndex;
+        }
+        String name = open.group(1);
+        Pattern sameOpen = Pattern.compile("<" + Pattern.quote(name) + "(?=[\\s>/])[^>]*?(/?)>");
+        String closing = "</" + name + ">";
+        int depth = 0;
+        for (int i = startIndex; i < lines.size(); i++) {
+            Matcher opens = sameOpen.matcher(lines.get(i));
+            while (opens.find()) {
+                if (opens.group(1).isEmpty()) {
+                    depth++;
+                }
+            }
+            int from = 0;
+            while ((from = lines.get(i).indexOf(closing, from)) >= 0) {
+                depth--;
+                from += closing.length();
+            }
+            if (depth <= 0) {
+                return i;
+            }
+        }
+        return startIndex;
+    }
+
     private int countOccurrences(String str, String substr) {
         int count = 0;
         int index = 0;

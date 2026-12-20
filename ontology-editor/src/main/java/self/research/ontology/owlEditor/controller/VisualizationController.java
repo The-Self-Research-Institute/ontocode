@@ -191,10 +191,10 @@ public class VisualizationController {
 
             Map<String, Object> stats = new HashMap<>();
             stats.put("success", true);
-            stats.put("classCount", ontology.getClassesInSignature().size());
+            stats.put("classCount", ontology.getClassesInSignature().stream().filter(c -> !self.research.ontology.owlEditor.service.CitationVisibility.isHiddenClass(ontology, c)).count());
             stats.put("objectPropertyCount", ontology.getObjectPropertiesInSignature().size());
             stats.put("dataPropertyCount", ontology.getDataPropertiesInSignature().size());
-            stats.put("individualCount", ontology.getIndividualsInSignature().size());
+            stats.put("individualCount", ontology.getIndividualsInSignature().stream().filter(i -> !self.research.ontology.owlEditor.service.CitationVisibility.isHiddenIndividual(i)).count());
             stats.put("axiomCount", ontology.getAxiomCount());
 
             long subclassCount = ontology.getAxioms(org.semanticweb.owlapi.model.AxiomType.SUBCLASS_OF).size();

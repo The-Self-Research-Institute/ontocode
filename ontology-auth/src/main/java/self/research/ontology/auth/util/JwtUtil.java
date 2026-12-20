@@ -1,19 +1,13 @@
 package self.research.ontology.auth.util;
 
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
+import self.research.ontology.common.SessionJwt.Claims;
+import self.research.ontology.common.SessionJwt;
 import jakarta.annotation.PostConstruct;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 import org.springframework.security.core.GrantedAuthority;
 
-import java.security.Key;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -23,9 +17,10 @@ import java.util.stream.Collectors;
 
 @Component
 public class JwtUtil {
+    @org.springframework.beans.factory.annotation.Autowired
+    private self.research.ontology.auth.service.AuthSessions sessions;
 
-    private static final Logger log = LoggerFactory.getLogger(JwtUtil.class);
-    private static final long REFRESH_GRACE_MILLIS = 24L * 60 * 60 * 1000;
+
 
     @Value("${jwt.secret}")
     private String SECRET_KEY;
@@ -42,7 +37,7 @@ public class JwtUtil {
         }
         byte[] decoded;
         try {
-            decoded = Decoders.BASE64.decode(SECRET_KEY);
+            decoded = java.util.Base64.getDecoder().decode(SECRET_KEY);
         } catch (Exception e) {
             throw new IllegalStateException(
                 "[SECURITY] jwt.secret is not valid Base64. " +
@@ -53,7 +48,6 @@ public class JwtUtil {
                 "[SECURITY] jwt.secret must decode to at least 256 bits (32 bytes). " +
                 "Current length: " + decoded.length + " bytes.");
         }
-        log.info("JWT secret validated — {} bytes.", decoded.length);
     }
 
     public String extractEmail(String token) {
@@ -67,17 +61,10 @@ public class JwtUtil {
      * produce a hard 401 and force the user out.
      */
     public String extractEmailAllowExpired(String token) {
-        try {
-            return extractClaim(token, Claims::getSubject);
-        } catch (io.jsonwebtoken.ExpiredJwtException e) {
-            java.util.Date expired = e.getClaims().getExpiration();
-            if (expired == null || System.currentTimeMillis() - expired.getTime() > REFRESH_GRACE_MILLIS) {
-                throw new IllegalArgumentException("Session expired, please sign in again");
-            }
-            return e.getClaims().getSubject();
-        } catch (io.jsonwebtoken.JwtException e) {
-            throw new IllegalArgumentException("Invalid or expired session token: " + e.getMessage(), e);
+        if (sessions != null) {
+            throw new IllegalArgumentException("Refresh credential required");
         }
+        return SessionJwt.refreshSubject(token, SECRET_KEY);
     }
 
     public Date extractExpiration(String token) {
@@ -90,11 +77,15 @@ public class JwtUtil {
     }
 
     private Claims extractAllClaims(String token) {
-        return Jwts.parser().setSigningKey(getSigningKey()).build().parseClaimsJws(token).getBody();
+        return sessions != null ? sessions.verify(token, SECRET_KEY) : SessionJwt.verify(token, SessionJwt.key(SECRET_KEY));
     }
 
     private Boolean isTokenExpired(String token) {
         return extractExpiration(token).before(new Date());
+    }
+
+    public Object issuedProfile() {
+        return sessions == null ? Map.of() : sessions.issuedProfile();
     }
 
     public String generateToken(UserDetails userDetails, String email) {
@@ -128,13 +119,10 @@ public class JwtUtil {
     }
 
     private String createToken(Map<String, Object> claims, String subject) {
-        return Jwts.builder()
-                .setClaims(claims)
-                .setSubject(subject)
-                .setIssuedAt(new Date(System.currentTimeMillis()))
-                .setExpiration(new Date(System.currentTimeMillis() + EXPIRATION_TIME))
-                .signWith(getSigningKey(), SignatureAlgorithm.HS256)
-                .compact();
+        if (sessions != null) {
+            return sessions.issue(SECRET_KEY, claims, subject);
+        }
+        return SessionJwt.issue(SECRET_KEY, claims, subject, EXPIRATION_TIME);
     }
 
     public Boolean validateToken(String token, UserDetails userDetails) {
@@ -143,8 +131,4 @@ public class JwtUtil {
         return (email.equals(userDetails.getUsername()) && !isTokenExpired(token));
     }
 
-    private Key getSigningKey() {
-        byte[] keyBytes = Decoders.BASE64.decode(SECRET_KEY);
-        return Keys.hmacShaKeyFor(keyBytes);
-    }
 }

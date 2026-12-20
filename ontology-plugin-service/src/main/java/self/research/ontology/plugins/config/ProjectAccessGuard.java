@@ -34,7 +34,7 @@ public class ProjectAccessGuard implements HandlerInterceptor {
     @Value("${ontology.editor.url:http://owl-editor:8083}")
     private String editorServiceUrl;
 
-    @Value("${ontocode.internal.token:ontocode-internal}")
+    @Value("${ontocode.internal.token:}")
     private String internalToken;
 
     @Value("${ontocode.desktop.mode:false}")

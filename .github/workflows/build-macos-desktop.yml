@@ -40,14 +40,14 @@ jobs:
       NODE_OPTIONS: --max-old-space-size=4096
       ONTOCODE_UPDATE_HOST: ontocodeapi.selfresearch.org
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         id: j25
         with: { distribution: temurin, java-version: "25", cache: maven }
       - run: echo "JAVA_HOME_25=${{ steps.j25.outputs.path }}" >> "$GITHUB_ENV"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "26"
           cache: npm
           cache-dependency-path: |
             electron-app/package-lock.json
@@ -250,21 +250,21 @@ jobs:
           xcrun altool --validate-app -f "$PKG" -t macos -u "$APPLE_ID" -p @env:APPLE_APP_SPECIFIC_PASSWORD
           xcrun altool --upload-app -f "$PKG" -t macos -u "$APPLE_ID" -p @env:APPLE_APP_SPECIFIC_PASSWORD
           echo "::notice title=TestFlight::Build $GITHUB_RUN_NUMBER uploaded. It shows in App Store Connect > TestFlight after Apple finishes processing (usually 10 to 30 minutes)."
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: inputs.target == 'mas'
         with:
           name: ontocode-macos-appstore-${{ matrix.arch }}
           path: electron-app/dist-electron/OntoCode-Studio-appstore-*.pkg
           if-no-files-found: error
           retention-days: 14
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: inputs.target == 'mas-dev'
         with:
           name: ontocode-macos-sandbox-test-${{ matrix.arch }}
           path: electron-app/dist-electron/OntoCode-Studio-mas-dev-*.zip
           if-no-files-found: error
           retention-days: 14
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: inputs.target == 'dmg'
         with:
           name: ontocode-macos-${{ matrix.arch }}

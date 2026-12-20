@@ -98,11 +98,11 @@ useEffect(() => {
         <div className="p-4 border-b border-gray-200 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <h3 className="text-lg font-semibold text-black">Rename Entity</h3>
-            <span className="text-xs px-2 py-1 bg-purple-100 text-purple-700 rounded font-semibold">
+            <span className="text-xs px-2 py-1 bg-purple-100 text-purple-700 rounded-sm font-semibold">
               {entityType}
             </span>
           </div>
-          <button onClick={handleClose} className="p-1 rounded hover:bg-gray-100 text-gray-500" title="Close">
+          <button onClick={handleClose} className="p-1 rounded-sm hover:bg-gray-100 text-gray-500" title="Close">
             <X size={20} />
           </button>
         </div>
@@ -136,7 +136,7 @@ useEffect(() => {
                 type="text"
                 value={localName}
                 onChange={(e) => setLocalName(e.target.value)}
-                className="flex-1 px-3 py-2 text-sm font-mono outline-none min-w-0"
+                className="flex-1 px-3 py-2 text-sm font-mono outline-hidden min-w-0"
                 placeholder="localName"
               />
             </div>
@@ -158,7 +158,7 @@ useEffect(() => {
           {/* Rename warning — only shown when the IRI is actually changing */}
           {/* {iriChanged && localNameValid && (
             <div className="flex gap-2 p-3 bg-amber-50 border border-amber-200 rounded-md">
-              <AlertTriangle size={16} className="text-amber-600 flex-shrink-0 mt-0.5" />
+              <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
               <p className="text-xs text-amber-800">
                 Renaming this {entityType.toLowerCase()} will update every axiom in the ontology that
                 references it — including subclass/domain/range restrictions, general class axioms,

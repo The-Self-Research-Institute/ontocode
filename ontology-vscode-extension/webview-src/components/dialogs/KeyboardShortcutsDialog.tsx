@@ -43,14 +43,14 @@ const KeyboardShortcutsDialog: React.FC<KeyboardShortcutsDialogProps> = ({
     >
       <div className="bg-white rounded-lg shadow-xl max-w-3xl w-full mx-4 flex flex-col max-h-[85vh]" onClick={e => e.stopPropagation()}>
         {/* Header */}
-        <div className="p-4 border-b border-gray-200 flex items-center justify-between flex-shrink-0">
+        <div className="p-4 border-b border-gray-200 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
             <Keyboard size={20} className="text-purple-600" />
             <h3 className="text-lg font-semibold text-black">Keyboard Shortcuts</h3>
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded hover:bg-gray-100 text-gray-500"
+            className="p-1 rounded-sm hover:bg-gray-100 text-gray-500"
             title="Close"
           >
             <X size={20} />
@@ -59,14 +59,14 @@ const KeyboardShortcutsDialog: React.FC<KeyboardShortcutsDialogProps> = ({
 
         {/* Info Banner */}
         {isVSCode && (
-          <div className="p-3 bg-blue-50 border-b border-blue-200 text-xs text-blue-800 flex-shrink-0">
+          <div className="p-3 bg-blue-50 border-b border-blue-200 text-xs text-blue-800 shrink-0">
             <p className="font-semibold mb-1">🔵 Running in VSCode Extension</p>
             <p>Some shortcuts are disabled to avoid conflicts with VSCode. Use VSCode's keybinding settings for those actions.</p>
           </div>
         )}
 
         {/* Search */}
-        <div className="p-3 border-b border-gray-200 flex-shrink-0">
+        <div className="p-3 border-b border-gray-200 shrink-0">
           <div className="relative">
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
             <input
@@ -111,7 +111,7 @@ const KeyboardShortcutsDialog: React.FC<KeyboardShortcutsDialogProps> = ({
                               {shortcut.name}
                             </span>
                             {isDisabledInVSCode && (
-                              <span className="text-[10px] px-1.5 py-0.5 bg-gray-200 text-gray-600 rounded font-semibold">
+                              <span className="text-[10px] px-1.5 py-0.5 bg-gray-200 text-gray-600 rounded-sm font-semibold">
                                 DISABLED IN VSCODE
                               </span>
                             )}
@@ -135,7 +135,7 @@ const KeyboardShortcutsDialog: React.FC<KeyboardShortcutsDialogProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-gray-200 flex justify-between items-center text-xs text-gray-600 flex-shrink-0">
+        <div className="p-4 border-t border-gray-200 flex justify-between items-center text-xs text-gray-600 shrink-0">
           <div>
             {isMac ? (
               <span>⌘ Command · ⌃ Control · ⌥ Option · ⇧ Shift</span>

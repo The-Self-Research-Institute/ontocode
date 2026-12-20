@@ -16,7 +16,7 @@ export const PRIORITIES = [
 
 const tabClass = (active: boolean) =>
   `px-4 py-2 text-sm font-semibold rounded-md transition-colors ${
-    active ? "bg-purple-600 text-white shadow" : "text-gray-600 hover:text-gray-900 hover:bg-gray-100"
+    active ? "bg-purple-600 text-white shadow-sm" : "text-gray-600 hover:text-gray-900 hover:bg-gray-100"
   }`;
 
 interface HeaderProps {
@@ -42,7 +42,7 @@ export const IssueFormHeader: React.FC<HeaderProps> = ({ kind, projectName, busy
           Back to app
         </button>
         <div className="flex items-center gap-3 min-w-0">
-          <div className="bg-gradient-to-br from-purple-600 to-indigo-600 p-2 rounded-lg">
+          <div className="bg-linear-to-br from-purple-600 to-indigo-600 p-2 rounded-lg">
             <Icon className="text-white" size={20} />
           </div>
           <div className="min-w-0">
@@ -84,7 +84,7 @@ export const IssueSidebar: React.FC<SidebarProps> = ({ kind, projectName, ontolo
             {projectName && (
               <div>
                 <dt className="text-xs uppercase tracking-wide text-gray-500">Project</dt>
-                <dd className="font-medium text-gray-800 break-words">{projectName}</dd>
+                <dd className="font-medium text-gray-800 wrap-break-word">{projectName}</dd>
               </div>
             )}
             {ontologyFilePath && (
@@ -122,7 +122,7 @@ export const IssueEmailField: React.FC<EmailProps> = ({ signedIn, signedInEmail,
   if (signedIn) {
     return (
       <p className="text-sm text-gray-600 flex items-center gap-2">
-        <Mail size={16} className="text-purple-600 flex-shrink-0" />
+        <Mail size={16} className="text-purple-600 shrink-0" />
         <span className="min-w-0 break-all">
           Reporting as <span className="font-semibold text-gray-800">{signedInEmail}</span>
         </span>
@@ -181,7 +181,7 @@ export const IssueFormFooter: React.FC<FooterProps> = ({ kind, submitting, block
             onClick={onSubmit}
             disabled={submitting || !!blockReason}
             title={blockReason}
-            className="px-6 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-purple-600 to-indigo-600 rounded-lg hover:from-purple-700 hover:to-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 shadow-lg hover:shadow-xl transition-all"
+            className="px-6 py-2.5 text-sm font-semibold text-white bg-linear-to-r from-purple-600 to-indigo-600 rounded-lg hover:from-purple-700 hover:to-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 shadow-lg hover:shadow-xl transition-all"
           >
             {submitting ? (
               <>

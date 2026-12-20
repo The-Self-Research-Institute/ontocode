@@ -146,9 +146,9 @@ final class CodeViewFileStore {
         }
     }
 
-    private Path getCodeViewCachePath(String projectId, String format) {
-        String extension = OntologyExporter.extensionFor(format);
-        return projectDirs.apply(projectId).resolve("codeview-cache").resolve("content." + extension);
+    Path getCodeViewCachePath(String projectId, String format) {
+        return ProjectPaths.within(projectDirs.apply(projectId).resolve("codeview-cache"),
+                "content." + OntologyExporter.extensionFor(format));
     }
 
     public Path ensureDraftCodeViewFile(String projectId, String userId, String format) throws IOException {
@@ -184,19 +184,23 @@ final class CodeViewFileStore {
     }
 
     private Path getDraftCodeViewCachePath(String projectId, String userId, String format) {
-        String extension = OntologyExporter.extensionFor(format);
-        return getDraftCodeViewCacheDir(projectId, userId).resolve("content." + extension);
+        return ProjectPaths.within(getDraftCodeViewCacheDir(projectId, userId),
+                "content." + OntologyExporter.extensionFor(format));
     }
 
     private Path getDraftCodeViewCacheDir(String projectId, String userId) {
-        return projectDirs.apply(projectId).resolve("codeview-cache-draft").resolve(sanitizeUserId(userId));
+        return ProjectPaths.within(projectDirs.apply(projectId).resolve("codeview-cache-draft"), sanitizeUserId(userId));
     }
 
     private static String sanitizeUserId(String userId) {
         if (userId == null || userId.isBlank()) {
             return "anonymous";
         }
-        return userId.replaceAll("[^a-zA-Z0-9._@-]", "_");
+        String cleaned = userId.replaceAll("[^a-zA-Z0-9._@-]", "_");
+        if (cleaned.chars().allMatch(c -> c == '.')) {
+            return "_" + Integer.toHexString(userId.hashCode());
+        }
+        return cleaned;
     }
 
     private final ConcurrentHashMap<String, long[]> codeViewLineCounts = new ConcurrentHashMap<>();

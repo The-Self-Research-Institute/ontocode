@@ -22,7 +22,6 @@ import java.util.Map;
 public class SwrlRuleClient {
 
     private static final String TOKEN_HEADER = "X-Ontocode-Internal-Token";
-    private static final String DEFAULT_INTERNAL_TOKEN = "ontocode-internal";
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     public record Answer(int status, String body) {
@@ -60,7 +59,7 @@ public class SwrlRuleClient {
     public SwrlRuleClient(Transport transport, String baseUrl, String internalToken) {
         this.transport = transport;
         this.baseUrl = baseUrl == null ? "" : baseUrl.replaceAll("/+$", "");
-        this.internalToken = internalToken == null || internalToken.isBlank() ? DEFAULT_INTERNAL_TOKEN : internalToken;
+        this.internalToken = internalToken == null ? "" : internalToken;
     }
 
     private static String encode(String value) {

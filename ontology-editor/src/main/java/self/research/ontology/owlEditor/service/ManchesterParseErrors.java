@@ -27,6 +27,7 @@ final class ManchesterParseErrors {
     private static final String STRUCTURE = "(){}[],'";
     private static final int LONGEST_PHRASE = 12;
     private static final int REPAIR_DEPTH = 3;
+    private static final int FILLER_WINDOW = 512;
 
     private record Phrase(String text, int end) {
     }
@@ -123,7 +124,7 @@ final class ManchesterParseErrors {
         if (start < 0 || start > text.length()) {
             return null;
         }
-        Matcher matcher = DATA_FILLER.matcher(text.substring(0, start));
+        Matcher matcher = DATA_FILLER.matcher(text.substring(Math.max(0, start - FILLER_WINDOW), start));
         if (!matcher.find()) {
             return null;
         }

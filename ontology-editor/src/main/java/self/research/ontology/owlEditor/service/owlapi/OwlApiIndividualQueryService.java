@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Conditional;
 import org.springframework.stereotype.Service;
 import self.research.ontology.owlEditor.config.FastOpenCondition;
 import self.research.ontology.owlEditor.dto.IndividualDto;
+import self.research.ontology.owlEditor.service.CitationVisibility;
 import self.research.ontology.owlEditor.service.ReasonerIndividualAssertionMerger;
 import self.research.ontology.owlEditor.service.ReasonerService;
 
@@ -33,7 +34,8 @@ public class OwlApiIndividualQueryService {
 
     public long count(String projectId) {
         return context.withOntology(projectId,
-            (ont, reasoner) -> ont.individualsInSignature(IMPORTS_EXCLUDED).filter(OWLIndividual::isNamed).count(),
+            (ont, reasoner) -> ont.individualsInSignature(IMPORTS_EXCLUDED).filter(OWLIndividual::isNamed)
+                .filter(i -> !CitationVisibility.isRecord(i.asOWLNamedIndividual().getIRI().toString())).count(),
             0L);
     }
 
@@ -66,7 +68,7 @@ public class OwlApiIndividualQueryService {
 
     private List<IndividualDto> buildList(OWLOntology ont, int limit, int offset) {
         List<IndividualDto> all = new ArrayList<>();
-        ont.individualsInSignature(IMPORTS_EXCLUDED).forEach(ind -> all.add(toDto(ont, ind)));
+        ont.individualsInSignature(IMPORTS_EXCLUDED).filter(ind -> !CitationVisibility.isHiddenIndividual(ind)).forEach(ind -> all.add(toDto(ont, ind)));
         all.sort(Comparator.comparing(IndividualDto::getLabel, String.CASE_INSENSITIVE_ORDER));
         return paginate(all, limit, offset);
     }

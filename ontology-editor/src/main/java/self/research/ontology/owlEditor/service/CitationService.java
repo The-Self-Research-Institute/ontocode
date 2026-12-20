@@ -51,6 +51,9 @@ public class CitationService {
     @org.springframework.context.annotation.Lazy
     private DraftTrackingService draftTracking;
 
+    @Autowired(required = false)
+    private OntologySpringCacheEvictionService springCacheEviction;
+
     private final HttpClient doiResolverClient = HttpClient.newBuilder()
         .followRedirects(HttpClient.Redirect.NORMAL)
         .connectTimeout(Duration.ofSeconds(10))
@@ -69,7 +72,8 @@ public class CitationService {
             List<String> seeds = citationModel.subjects().stream()
                 .filter(subject -> subject instanceof org.eclipse.rdf4j.model.IRI)
                 .map(org.eclipse.rdf4j.model.Value::stringValue)
-                .toList();
+                .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+            seeds.addAll(CitationSparql.declaredIris(citationModel));
             CitationHistory.Entry entry = new CitationHistory.Entry("INSERT_CITATION", citationIri, title, null, citationContent,
                 "Inserted citation: " + title);
             write(project, actor, draft, entry, seeds, List.of(), DraftRecords.ADD_CITATION, CitationSparql.insertData(citationModel));
@@ -81,6 +85,17 @@ public class CitationService {
     }
 
     private void write(String projectId, RequestActor actor, boolean draft, CitationHistory.Entry entry, List<String> seeds,
+                       List<String> incoming, String draftRecord, String sparqlUpdate) {
+        try {
+            apply(projectId, actor, draft, entry, seeds, incoming, draftRecord, sparqlUpdate);
+        } finally {
+            if (springCacheEviction != null) {
+                springCacheEviction.evictForProject(projectId);
+            }
+        }
+    }
+
+    private void apply(String projectId, RequestActor actor, boolean draft, CitationHistory.Entry entry, List<String> seeds,
                        List<String> incoming, String draftRecord, String sparqlUpdate) {
         if (!draft) {
             citationHistory.around(projectId, actor, entry, seeds, incoming, () -> datasetService.execUpdate(projectId, sparqlUpdate));
@@ -191,44 +206,33 @@ public class CitationService {
                 ORDER BY ?title
                 """;
 
-            List<Map<String, Object>> citations = new ArrayList<>();
-            
-            // Use SparqlDatasetService to execute query
+            Map<String, Map<String, Object>> byIri = new LinkedHashMap<>();
+            Map<String, Set<String>> creators = new HashMap<>();
             RepositoryConnection conn = datasetService.getConnection();
             try {
                 TupleQueryResult results = datasetService.executeQuery(conn, projectId, sparqlQuery);
-                
                 while (results.hasNext()) {
                     BindingSet binding = results.next();
-                    Map<String, Object> citation = new HashMap<>();
-                    
-                    if (binding.hasBinding("citation")) {
-                        citation.put("iri", binding.getValue("citation").stringValue());
+                    String iri = binding.hasBinding("citation") ? binding.getValue("citation").stringValue() : "";
+                    Map<String, Object> citation = byIri.computeIfAbsent(iri, key -> new HashMap<>());
+                    if (!iri.isEmpty()) {
+                        citation.put("iri", iri);
                     }
-                    
-                    if (binding.hasBinding("title")) {
-                        citation.put("title", binding.getValue("title").stringValue());
+                    for (String field : List.of("title", "date", "doi")) {
+                        if (binding.hasBinding(field)) {
+                            citation.putIfAbsent(field, binding.getValue(field).stringValue());
+                        }
                     }
-                    
                     if (binding.hasBinding("creator")) {
-                        citation.put("creator", binding.getValue("creator").stringValue());
+                        creators.computeIfAbsent(iri, key -> new LinkedHashSet<>()).add(binding.getValue("creator").stringValue());
                     }
-                    
-                    if (binding.hasBinding("date")) {
-                        citation.put("date", binding.getValue("date").stringValue());
-                    }
-                    
-                    if (binding.hasBinding("doi")) {
-                        citation.put("doi", binding.getValue("doi").stringValue());
-                    }
-                    
-                    citations.add(citation);
                 }
-                
                 results.close();
             } finally {
                 conn.close();
             }
+            creators.forEach((iri, names) -> byIri.get(iri).put("creator", String.join(", ", names)));
+            List<Map<String, Object>> citations = new ArrayList<>(byIri.values());
 
             log.info("[CitationService] Found {} citations for project: {}", citations.size(), projectId);
             return citations;
@@ -257,27 +261,14 @@ public class CitationService {
         try {
             log.info("[CitationService] Deleting citation {} from project: {}", citationIRI, projectId);
 
-            // Delete all triples where citation is the subject OR object
-            String sparqlUpdate = String.format("""
-                DELETE {
-                  <%s> ?p ?o .
-                  ?s ?p2 <%s> .
-                }
-                WHERE {
-                  {
-                    <%s> ?p ?o .
-                  }
-                  UNION
-                  {
-                    ?s ?p2 <%s> .
-                  }
-                }
-                """, citationIRI, citationIRI, citationIRI, citationIRI);
-
+            CitationRemoval.Declared declared = CitationRemoval.declared(datasetService, projectId, citationIRI, draft, actor.userId())
+                    .orElse(CitationRemoval.Declared.NONE);
+            List<String> seeds = declared.all();
+            seeds.add(citationIRI);
             CitationHistory.Entry entry = new CitationHistory.Entry("DELETE_CITATION", citationIRI, "Citation", citationIRI, null,
                     "Deleted citation: " + citationIRI);
-            write(projectId, actor, draft, entry, List.of(citationIRI), List.of(citationIRI), DraftRecords.DELETE_CITATION,
-                    sparqlUpdate);
+            write(projectId, actor, draft, entry, seeds, List.of(citationIRI), DraftRecords.DELETE_CITATION,
+                    CitationRemoval.update(citationIRI, declared));
 
             log.info("[CitationService] Successfully deleted citation from project: {}", projectId);
 

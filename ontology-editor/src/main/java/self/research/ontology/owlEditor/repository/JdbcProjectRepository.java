@@ -138,10 +138,13 @@ public class JdbcProjectRepository implements ProjectRepository {
     @Override
     public void upsertMetadata(String id, Map<String, Object> metadata, String statusOnInsert, Instant now) {
         EditorSql.update(jdbc, "insert into ontology_file (id, name, created_at, status, metadata, updated_at) "
-                        + "values (?, ?, ?, ?, ?::jsonb - 'requireDraftForMembers' - 'healthImportResolution', ?) "
+                        + "values (?, ?, ?, ?, ?::jsonb - 'requireDraftForMembers' - 'healthImportResolution' - 'replacedByProperty', ?) "
                         + "on conflict (id) do update set metadata = excluded.metadata || "
                         + "case when jsonb_exists(ontology_file.metadata, 'requireDraftForMembers') then "
                         + "jsonb_build_object('requireDraftForMembers', ontology_file.metadata -> 'requireDraftForMembers') "
+                        + "else '{}'::jsonb end || "
+                        + "case when jsonb_exists(ontology_file.metadata, 'replacedByProperty') then "
+                        + "jsonb_build_object('replacedByProperty', ontology_file.metadata -> 'replacedByProperty') "
                         + "else '{}'::jsonb end || "
                         + "case when jsonb_exists(ontology_file.metadata, 'healthImportResolution') then "
                         + "jsonb_build_object('healthImportResolution', ontology_file.metadata -> 'healthImportResolution') "
@@ -180,6 +183,29 @@ public class JdbcProjectRepository implements ProjectRepository {
                 + "(project_id = ? or id = ? or starts_with(id, ? || '--')) "
                 + "and metadata @> '{\"requireDraftForMembers\": true}'::jsonb)", Boolean.class,
                 parentProjectId, parentProjectId, parentProjectId));
+    }
+
+    @Override
+    public void setReplacedByProperty(String parentProjectId, String propertyIri, Instant now) {
+        int updated = EditorSql.update(jdbc, "update ontology_file set metadata = jsonb_set("
+                        + "coalesce(metadata, '{}'::jsonb), '{replacedByProperty}', to_jsonb(?::text), true) "
+                        + "where project_id = ? or id = ? or starts_with(id, ? || '--')",
+                propertyIri, parentProjectId, parentProjectId, parentProjectId);
+        if (updated == 0) {
+            EditorSql.update(jdbc, "insert into ontology_file (id, name, created_at, status, metadata, updated_at) "
+                            + "values (?, ?, ?, 'UPLOADED', jsonb_build_object('replacedByProperty', ?::text), ?) "
+                            + "on conflict (id) do update set metadata = jsonb_set(coalesce(ontology_file.metadata, "
+                            + "'{}'::jsonb), '{replacedByProperty}', to_jsonb(?::text), true)",
+                    parentProjectId, parentProjectId, Instants.toDb(now), propertyIri, Instants.toDb(now), propertyIri);
+        }
+    }
+
+    @Override
+    public String getReplacedByProperty(String parentProjectId) {
+        return EditorSql.first(jdbc.queryForList("select metadata ->> 'replacedByProperty' from ontology_file where "
+                + "(project_id = ? or id = ? or starts_with(id, ? || '--')) "
+                + "and jsonb_exists(metadata, 'replacedByProperty') order by id limit 1", String.class,
+                parentProjectId, parentProjectId, parentProjectId)).orElse(null);
     }
 
     @Override

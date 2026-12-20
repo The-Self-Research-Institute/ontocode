@@ -33,32 +33,32 @@ export const EntityIcon: React.FC<{
   switch (type) {
     case 'class':
       // Yellow/Orange filled circle for classes
-      return <span className={`inline-block ${sizeClass} rounded-full bg-amber-400 mr-1.5 flex-shrink-0`} />;
+      return <span className={`inline-block ${sizeClass} rounded-full bg-amber-400 mr-1.5 shrink-0`} />;
     case 'objectProperty':
       // Blue filled square for object properties
-      return <span className={`inline-block ${sizeClass} bg-blue-500 mr-1.5 flex-shrink-0`} />;
+      return <span className={`inline-block ${sizeClass} bg-blue-500 mr-1.5 shrink-0`} />;
     case 'dataProperty':
       // Green filled square for data properties
-      return <span className={`inline-block ${sizeClass} bg-green-500 mr-1.5 flex-shrink-0`} />;
+      return <span className={`inline-block ${sizeClass} bg-green-500 mr-1.5 shrink-0`} />;
     case 'individual':
       // Purple diamond for individuals
-      return <span className={`inline-block ${sizeClass} bg-purple-500 mr-1.5 flex-shrink-0 rotate-45`} />;
+      return <span className={`inline-block ${sizeClass} bg-purple-500 mr-1.5 shrink-0 rotate-45`} />;
     case 'datatype':
       // Red filled circle for datatypes
-      return <span className={`inline-block ${sizeClass} rounded-full bg-red-500 mr-1.5 flex-shrink-0`} />;
+      return <span className={`inline-block ${sizeClass} rounded-full bg-red-500 mr-1.5 shrink-0`} />;
     case 'annotationProperty':
       // Light blue square for annotation properties
-      return <span className={`inline-block ${sizeClass} bg-sky-400 mr-1.5 flex-shrink-0`} />;
+      return <span className={`inline-block ${sizeClass} bg-sky-400 mr-1.5 shrink-0`} />;
     case 'mixed':
       // Mixed: half blue, half green (for mixed property lists)
       return (
-        <span className={`inline-flex mr-1.5 flex-shrink-0`}>
+        <span className={`inline-flex mr-1.5 shrink-0`}>
           <span className={`inline-block w-1.5 h-2.5 bg-blue-500`} />
           <span className={`inline-block w-1.5 h-2.5 bg-green-500`} />
         </span>
       );
     default:
-      return <span className={`inline-block ${sizeClass} rounded-full bg-gray-400 mr-1.5 flex-shrink-0`} />;
+      return <span className={`inline-block ${sizeClass} rounded-full bg-gray-400 mr-1.5 shrink-0`} />;
   }
 };
 
@@ -486,7 +486,7 @@ export const ExplanationModal: React.FC<{
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[9999] bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-9999 bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
       <div
         className="bg-white rounded-xl shadow-2xl max-w-2xl w-full max-h-[80vh] flex flex-col border overflow-hidden"
         style={{ borderColor: 'var(--color-border)' }}
@@ -525,7 +525,7 @@ export const ExplanationModal: React.FC<{
                   e.currentTarget.blur();
                 }
               }}
-              className="w-12 px-1 py-0 border border-gray-300 rounded text-[11px]"
+              className="w-12 px-1 py-0 border border-gray-300 rounded-sm text-[11px]"
             />
           </label>
           <label className="flex items-center gap-1.5 cursor-pointer">
@@ -540,7 +540,7 @@ export const ExplanationModal: React.FC<{
 
         <div className="flex-1 overflow-y-auto p-4 text-xs">
           {warnings && warnings.length > 0 && (
-            <div className="mb-3 px-3 py-2 rounded bg-amber-50 border border-amber-200 text-amber-800 space-y-1">
+            <div className="mb-3 px-3 py-2 rounded-sm bg-amber-50 border border-amber-200 text-amber-800 space-y-1">
               {warnings.map((w, wi) => <div key={wi}>{w}</div>)}
             </div>
           )}
@@ -839,9 +839,9 @@ export const AxiomRow: React.FC<{
         </div>
       ) : (
         <>
-          <div className={`flex flex-1 min-w-0 items-start text-sm break-words leading-relaxed ${isInActiveOntology ? 'font-bold' : ''}`}>
+          <div className={`flex flex-1 min-w-0 items-start text-sm wrap-break-word leading-relaxed ${isInActiveOntology ? 'font-bold' : ''}`}>
             <EntityIcon type={getEntityTypeFromAxiom(axiom, dataProperties, properties)} />
-            <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">
+            <div className="flex-1 min-w-0 wrap-anywhere">
               <ColorizedAxiomDefinition 
                 definition={axiom.definition}
                 axiom={axiom}
@@ -851,7 +851,7 @@ export const AxiomRow: React.FC<{
               />
               {isInferred && (
                 <span
-                  className="ml-2 text-[10px] px-1.5 py-0.5 rounded font-medium"
+                  className="ml-2 text-[10px] px-1.5 py-0.5 rounded-sm font-medium"
                   style={{ backgroundColor: 'var(--warning-tint)', color: 'var(--warning)' }}
                 >
                   Inferred
@@ -859,7 +859,7 @@ export const AxiomRow: React.FC<{
               )}
               {isImported && (
                 <span
-                  className="ml-2 text-[10px] px-1.5 py-0.5 rounded font-medium"
+                  className="ml-2 text-[10px] px-1.5 py-0.5 rounded-sm font-medium"
                   style={{ backgroundColor: 'var(--info-tint)', color: 'var(--info)' }}
                   title="Comes from an imported ontology. Edit it in that ontology."
                 >
@@ -868,12 +868,12 @@ export const AxiomRow: React.FC<{
               )}
             </div>
           </div>
-          <div className="flex flex-shrink-0 items-center gap-1 ml-2">
+          <div className="flex shrink-0 items-center gap-1 ml-2">
 
             {explainPayload && (
               <button
                 onClick={(e) => { e.stopPropagation(); setShowExplain(true); }}
-                className={`p-1 rounded hover:bg-blue-100 transition-all ${isFocused ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} text-gray-400 hover:text-blue-600`}
+                className={`p-1 rounded-sm hover:bg-blue-100 transition-all ${isFocused ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} text-gray-400 hover:text-blue-600`}
                 title="Explain inference"
                 aria-label="Explanation"
               >
@@ -883,7 +883,7 @@ export const AxiomRow: React.FC<{
 
             <CopyIriButtons
               iri={relatedIri}
-              buttonClassName={`p-1 rounded hover:bg-blue-100 transition-all ${isFocused ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} text-gray-400 hover:text-blue-600`}
+              buttonClassName={`p-1 rounded-sm hover:bg-blue-100 transition-all ${isFocused ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} text-gray-400 hover:text-blue-600`}
             />
 
             {/* Axiom Annotations button */}
@@ -915,7 +915,7 @@ export const AxiomRow: React.FC<{
                     setIsEditing(true);
                   }
                 }}
-                className={`p-1 rounded hover:bg-blue-100 text-gray-400 hover:text-blue-600 transition-all ${isFocused ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
+                className={`p-1 rounded-sm hover:bg-blue-100 text-gray-400 hover:text-blue-600 transition-all ${isFocused ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
                 title={isViewOnly ? "View-only: upgrade to edit" : "Edit axiom (or press Enter)"}
                 aria-label="Edit"
               >
@@ -933,7 +933,7 @@ export const AxiomRow: React.FC<{
                   try { await onDelete(axiom.id); } finally { setIsDeleting(false); }
                 }}
                 disabled={isDeleting}
-                className={`p-1 rounded hover:bg-red-100 text-gray-400 hover:text-red-600 transition-all disabled:opacity-50 disabled:cursor-not-allowed ${isFocused ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
+                className={`p-1 rounded-sm hover:bg-red-100 text-gray-400 hover:text-red-600 transition-all disabled:opacity-50 disabled:cursor-not-allowed ${isFocused ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
                 title="Delete axiom (or press Delete)"
                 aria-label="Delete"
               >
@@ -947,14 +947,14 @@ export const AxiomRow: React.FC<{
 
       {/* Axiom Annotations Panel */}
       {showAxiomAnnotations && (
-        <div className="mx-3 mb-2 p-2 bg-amber-50 border border-amber-200 rounded text-xs">
+        <div className="mx-3 mb-2 p-2 bg-amber-50 border border-amber-200 rounded-sm text-xs">
           <div className="font-semibold text-amber-800 mb-1">Axiom Annotations</div>
           {annotationsLoading ? (
             <div className="text-gray-500 italic">Loading…</div>
           ) : (
             <>
               {axiomAnnotations.map((ann, idx) => (
-                <div key={idx} className={`flex items-start justify-between bg-white border border-amber-100 rounded px-2 py-1 mb-1 transition-opacity duration-300 ${deletingAnnotIdx === idx ? 'opacity-40' : ''}`}>
+                <div key={idx} className={`flex items-start justify-between bg-white border border-amber-100 rounded-sm px-2 py-1 mb-1 transition-opacity duration-300 ${deletingAnnotIdx === idx ? 'opacity-40' : ''}`}>
                   <div>
                     <div className="text-[10px] font-medium text-amber-700">{ann.property.split('#').pop() || ann.property.split('/').pop()}</div>
                     <div className="text-[10px] text-gray-700">{ann.value}</div>
@@ -988,11 +988,11 @@ export const AxiomRow: React.FC<{
               ))}
               {!isInferred && !isViewOnly && projectId && parentEntityIri && (
                 showAddAxiomAnnotForm ? (
-                  <div className="mt-1 p-2 bg-white border border-amber-300 rounded" onClick={(e) => e.stopPropagation()}>
+                  <div className="mt-1 p-2 bg-white border border-amber-300 rounded-sm" onClick={(e) => e.stopPropagation()}>
                     <select
                       value={newAnnotProp}
                       onChange={(e) => setNewAnnotProp(e.target.value)}
-                      className="w-full mb-1 px-2 py-1 text-[10px] border border-amber-200 rounded"
+                      className="w-full mb-1 px-2 py-1 text-[10px] border border-amber-200 rounded-sm"
                     >
                       <option value="http://www.w3.org/2000/01/rdf-schema#comment">rdfs:comment</option>
                       <option value="http://www.w3.org/2000/01/rdf-schema#label">rdfs:label</option>
@@ -1004,14 +1004,14 @@ export const AxiomRow: React.FC<{
                       value={newAnnotValue}
                       onChange={(e) => setNewAnnotValue(e.target.value)}
                       rows={2}
-                      className="w-full mb-1 px-2 py-1 text-[10px] border border-amber-200 rounded resize-none"
+                      className="w-full mb-1 px-2 py-1 text-[10px] border border-amber-200 rounded-sm resize-none"
                       placeholder="Annotation value…"
                     />
                     <div className="flex justify-end gap-1">
-                      <button className="px-2 py-0.5 text-[10px] bg-gray-100 rounded" onClick={() => { setShowAddAxiomAnnotForm(false); setNewAnnotValue(''); }}>Cancel</button>
+                      <button className="px-2 py-0.5 text-[10px] bg-gray-100 rounded-sm" onClick={() => { setShowAddAxiomAnnotForm(false); setNewAnnotValue(''); }}>Cancel</button>
                       <button
                         disabled={!newAnnotValue.trim() || isSavingAnnot}
-                        className="px-2 py-0.5 text-[10px] bg-amber-500 text-white rounded disabled:opacity-40 flex items-center gap-1"
+                        className="px-2 py-0.5 text-[10px] bg-amber-500 text-white rounded-sm disabled:opacity-40 flex items-center gap-1"
                         onClick={async () => {
                           setIsSavingAnnot(true);
                           try {
@@ -1185,7 +1185,7 @@ export const AxiomSubsection: React.FC<{
         <button 
           onClick={handleAddButtonClick}
           onKeyDown={handleHeaderKeyDown}
-          className={`w-full flex justify-between items-center px-3 py-2 transition-colors ${isFocused ? 'ring-2 ring-amber-300' : ''} font-medium shadow-sm text-gray-900`}
+          className={`w-full flex justify-between items-center px-3 py-2 transition-colors ${isFocused ? 'ring-2 ring-amber-300' : ''} font-medium shadow-xs text-gray-900`}
           style={{
             backgroundColor: isFocused ? 'var(--selected-bg)' : '#FEF3C7',
             borderLeft: `3px solid ${themeBorder}`,
@@ -1204,7 +1204,7 @@ export const AxiomSubsection: React.FC<{
       ) : (
         // Default header style
         <div
-          className={`flex justify-between items-center mb-1 px-2 py-1 rounded ${isFocused ? 'ring-2 ring-purple-300' : ''}`}
+          className={`flex justify-between items-center mb-1 px-2 py-1 rounded-sm ${isFocused ? 'ring-2 ring-purple-300' : ''}`}
           tabIndex={0}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
@@ -1216,7 +1216,7 @@ export const AxiomSubsection: React.FC<{
           </h4>
           <button
             onClick={handleAddButtonClick}
-            className="p-1 hover-overlay rounded text-tertiary hover-text-accent transition-colors"
+            className="p-1 hover-overlay rounded-sm text-tertiary hover-text-accent transition-colors"
             title={isViewOnly ? "View-only: upgrade to edit" : `Add ${title} (Enter when focused)`}
           >
             <Plus size={14} />
@@ -1224,7 +1224,7 @@ export const AxiomSubsection: React.FC<{
         </div>
       )}
       <div
-        className={`border shadow-sm ${theme ? 'border-t-0 rounded-b-sm' : 'rounded-md'} ${allAxioms.length > 5 ? 'overflow-y-auto max-h-48' : 'overflow-hidden'}`}
+        className={`border shadow-xs ${theme ? 'border-t-0 rounded-b-sm' : 'rounded-md'} ${allAxioms.length > 5 ? 'overflow-y-auto max-h-48' : 'overflow-hidden'}`}
         style={{ backgroundColor: 'var(--surface-1)', borderColor: 'var(--border)' }}
       >
         {hasContent ? (
@@ -1387,7 +1387,7 @@ export const AnnotationsDisplay = ({ annotations, literals, onDelete, onEdit, is
   });
   
   return (
-    <div className="rounded-sm overflow-hidden" style={{ border: '1px solid var(--border)' }}>
+    <div className="rounded-xs overflow-hidden" style={{ border: '1px solid var(--border)' }}>
       {sortedRows.map((row) => {
         const propertyLabel = getPropertyLabel(row.property);
         
@@ -1411,7 +1411,7 @@ export const AnnotationsDisplay = ({ annotations, literals, onDelete, onEdit, is
                 {onEdit && (
                   <button
                     onClick={() => isViewOnly ? onViewOnlyAction?.() : onEdit(row.property, row.value, row.literal)}
-                    className="p-1 rounded hover-overlay transition-all"
+                    className="p-1 rounded-sm hover-overlay transition-all"
                     title={isViewOnly ? "View-only: upgrade to edit" : `Edit ${propertyLabel}`}
                   >
                     <Edit2 size={12} className="text-tertiary hover-text-accent" />
@@ -1419,7 +1419,7 @@ export const AnnotationsDisplay = ({ annotations, literals, onDelete, onEdit, is
                 )}
                 <button
                   onClick={() => isViewOnly ? onViewOnlyAction?.() : onDelete(row.property, row.value, row.literal)}
-                  className="p-1 rounded hover-overlay transition-all"
+                  className="p-1 rounded-sm hover-overlay transition-all"
                   title={isViewOnly ? "View-only: upgrade to edit" : `Delete ${propertyLabel}`}
                 >
                   <Trash2 size={12} className="text-tertiary hover-text-error" />
@@ -1455,7 +1455,7 @@ export const Panel = ({
 }) => {
     const [isOpen, setIsOpen] = useState(defaultOpen);
     const contentRef = useRef<HTMLDivElement>(null);
-    const themeClasses = themeColor || 'bg-gradient-to-b from-[#F5F0E6] to-[#E1C688] text-black border-[#D6C9AD]';
+    const themeClasses = themeColor || 'bg-linear-to-b from-[#F5F0E6] to-[#E1C688] text-black border-[#D6C9AD]';
     
     useEffect(() => {
       const handleWheel = (e: WheelEvent) => {
@@ -1480,12 +1480,12 @@ export const Panel = ({
     }, [isOpen]);
     
     return (
-        <div className="border rounded-sm flex flex-col" style={{ backgroundColor: 'var(--color-surface)', borderColor: 'var(--color-border)' }}>
+        <div className="border rounded-xs flex flex-col" style={{ backgroundColor: 'var(--color-surface)', borderColor: 'var(--color-border)' }}>
             <div className="text-xs font-semibold p-1.5 flex items-center justify-between border-b" style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-background)', color: 'var(--color-text)' }}>
                 <div className="flex items-center">
                     <button 
                       onClick={() => setIsOpen(!isOpen)} 
-                      className="mr-1 p-0.5 rounded hover:opacity-70"
+                      className="mr-1 p-0.5 rounded-sm hover:opacity-70"
                       aria-expanded={isOpen}
                       aria-controls={`panel-content-${title}`}
                     >
@@ -1669,18 +1669,18 @@ export const MultiSelectItem: React.FC<{
     const getIcon = () => {
         switch (detectedType) {
             case 'objectProperty':
-                return <span className="w-2.5 h-2.5 bg-blue-500 mr-1 flex-shrink-0" title="Object Property" />;
+                return <span className="w-2.5 h-2.5 bg-blue-500 mr-1 shrink-0" title="Object Property" />;
             case 'dataProperty':
-                return <span className="w-2.5 h-2.5 bg-green-500 mr-1 flex-shrink-0" title="Data Property" />;
+                return <span className="w-2.5 h-2.5 bg-green-500 mr-1 shrink-0" title="Data Property" />;
             case 'datatype':
-                return <span className="w-2.5 h-2.5 bg-red-500 rounded-full mr-1 flex-shrink-0" title="Datatype" />;
+                return <span className="w-2.5 h-2.5 bg-red-500 rounded-full mr-1 shrink-0" title="Datatype" />;
             case 'individual':
-                return <span className="w-2.5 h-2.5 bg-purple-500 rotate-45 mr-1 flex-shrink-0" title="Individual" />;
+                return <span className="w-2.5 h-2.5 bg-purple-500 rotate-45 mr-1 shrink-0" title="Individual" />;
             case 'annotationProperty':
-                return <span className="w-2.5 h-2.5 bg-sky-400 mr-1 flex-shrink-0" title="Annotation Property" />;
+                return <span className="w-2.5 h-2.5 bg-sky-400 mr-1 shrink-0" title="Annotation Property" />;
             case 'class':
             default:
-                return <span className="w-2.5 h-2.5 bg-amber-400 rounded-full mr-1 flex-shrink-0" title="Class" />;
+                return <span className="w-2.5 h-2.5 bg-amber-400 rounded-full mr-1 shrink-0" title="Class" />;
         }
     };
     
@@ -1742,14 +1742,14 @@ export const MultiSelectItem: React.FC<{
                         <span className="text-sm font-bold">'{displayName}'</span>
                     )}
                     {isInferred && (
-                        <span className="ml-2 text-[10px] bg-yellow-200 text-yellow-800 px-1.5 py-0.5 rounded">Inferred</span>
+                        <span className="ml-2 text-[10px] bg-yellow-200 text-yellow-800 px-1.5 py-0.5 rounded-sm">Inferred</span>
                     )}
                 </div>
                 <div className={`flex items-center gap-1 transition-all ${(isDeleting || showExplain) ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
                     {explainPayload && (
                         <button
                             onClick={(e) => { e.stopPropagation(); setShowExplain(true); }}
-                            className="p-1 rounded transition-all text-gray-400 hover:bg-blue-100 hover:text-blue-600"
+                            className="p-1 rounded-sm transition-all text-gray-400 hover:bg-blue-100 hover:text-blue-600"
                             title={`Explanation for '${displayName}'`}
                             aria-label="Explanation"
                         >
@@ -1758,14 +1758,14 @@ export const MultiSelectItem: React.FC<{
                     )}
                     <CopyIriButtons
                         iri={displayItem}
-                        buttonClassName="p-1 rounded transition-all text-gray-400 hover:bg-blue-100 hover:text-blue-600"
+                        buttonClassName="p-1 rounded-sm transition-all text-gray-400 hover:bg-blue-100 hover:text-blue-600"
                     />
                     {!isInferred && (
                         <>
                             {/* @ — Axiom annotations */}
                             <button
                                 onClick={(e) => { e.stopPropagation(); setShowAnnotations(v => !v); }}
-                                className={`p-1 rounded transition-all ${showAnnotations ? 'text-amber-600 bg-amber-50 opacity-100' : 'text-gray-400 hover:bg-amber-100 hover:text-amber-600'}`}
+                                className={`p-1 rounded-sm transition-all ${showAnnotations ? 'text-amber-600 bg-amber-50 opacity-100' : 'text-gray-400 hover:bg-amber-100 hover:text-amber-600'}`}
                                 title={`Annotations for ${sectionName || 'axiom'}`}
                                 aria-label="Axiom annotations"
                             >
@@ -1775,7 +1775,7 @@ export const MultiSelectItem: React.FC<{
                             {onEdit && (
                                 <button
                                     onClick={(e) => { e.stopPropagation(); onEdit(item); }}
-                                    className="p-1 rounded text-gray-400 hover:bg-blue-100 hover:text-blue-600 transition-all"
+                                    className="p-1 rounded-sm text-gray-400 hover:bg-blue-100 hover:text-blue-600 transition-all"
                                     title={`Edit '${displayName}'`}
                                     aria-label={`Edit ${displayName}`}
                                 >
@@ -1786,7 +1786,7 @@ export const MultiSelectItem: React.FC<{
                             {onNavigate && (
                                 <button
                                     onClick={(e) => { e.stopPropagation(); onNavigate(propertyIri, detectedType || 'class'); }}
-                                    className="p-1 rounded text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition-all"
+                                    className="p-1 rounded-sm text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition-all"
                                     title={`Navigate to '${displayName}'`}
                                     aria-label={`Navigate to ${displayName}`}
                                 >
@@ -1799,7 +1799,7 @@ export const MultiSelectItem: React.FC<{
                                     try { await onDelete(item); } finally { setIsDeleting(false); }
                                 }}
                                 disabled={isDeleting}
-                                className="p-1 rounded hover:bg-red-100 text-gray-400 hover:text-red-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="p-1 rounded-sm hover:bg-red-100 text-gray-400 hover:text-red-600 disabled:opacity-50 disabled:cursor-not-allowed"
                                 title={`Remove '${displayName}'`}
                                 aria-label={`Remove ${displayName}`}
                             >
@@ -1831,12 +1831,12 @@ export const MultiSelectItem: React.FC<{
 
             {/* Annotations panel — "Annotations for DataPropertyRange" dialog */}
             {showAnnotations && !isInferred && (
-                <div className="mx-1.5 mb-1.5 p-2 bg-amber-50 border border-amber-200 rounded text-xs">
+                <div className="mx-1.5 mb-1.5 p-2 bg-amber-50 border border-amber-200 rounded-sm text-xs">
                     <div className="text-[10px] font-semibold text-amber-700 uppercase tracking-wide mb-1.5">
                         Annotations for {sectionName || 'Axiom'}
                     </div>
                     {/* The axiom expression this annotation applies to */}
-                    <div className="bg-white border border-amber-100 rounded px-2 py-1.5 mb-2 text-gray-700 text-xs">
+                    <div className="bg-white border border-amber-100 rounded-sm px-2 py-1.5 mb-2 text-gray-700 text-xs">
                         <span className="font-semibold">'{displayName}'</span>
                         {sectionName && <span className="text-blue-600 mx-1">{sectionName}</span>}
                         <span className="font-mono">{displayName}</span>
@@ -1855,11 +1855,11 @@ export const MultiSelectItem: React.FC<{
                     </div>
                     {/* Inline add form */}
                     {showAddAnnotationForm && (
-                        <div className="mb-2 p-2 bg-white border border-amber-300 rounded" onClick={(e) => e.stopPropagation()}>
+                        <div className="mb-2 p-2 bg-white border border-amber-300 rounded-sm" onClick={(e) => e.stopPropagation()}>
                             <select
                                 value={newAnnotProp}
                                 onChange={(e) => setNewAnnotProp(e.target.value)}
-                                className="w-full mb-1 px-2 py-1 text-[10px] border border-amber-200 rounded bg-white text-gray-700"
+                                className="w-full mb-1 px-2 py-1 text-[10px] border border-amber-200 rounded-sm bg-white text-gray-700"
                             >
                                 <option value="http://www.w3.org/2000/01/rdf-schema#comment">rdfs:comment</option>
                                 <option value="http://www.w3.org/2000/01/rdf-schema#label">rdfs:label</option>
@@ -1873,16 +1873,16 @@ export const MultiSelectItem: React.FC<{
                                 onChange={(e) => setNewAnnotValue(e.target.value)}
                                 placeholder="Annotation value..."
                                 rows={2}
-                                className="w-full mb-1 px-2 py-1 text-[10px] border border-amber-200 rounded bg-white text-gray-700 resize-none"
+                                className="w-full mb-1 px-2 py-1 text-[10px] border border-amber-200 rounded-sm bg-white text-gray-700 resize-none"
                             />
                             <div className="flex justify-end gap-1">
                                 <button
-                                    className="px-2 py-0.5 text-[10px] bg-gray-100 text-gray-600 rounded hover:bg-gray-200"
+                                    className="px-2 py-0.5 text-[10px] bg-gray-100 text-gray-600 rounded-sm hover:bg-gray-200"
                                     onClick={(e) => { e.stopPropagation(); setShowAddAnnotationForm(false); setNewAnnotValue(''); }}
                                 >Cancel</button>
                                 <button
                                     disabled={!newAnnotValue.trim() || !projectId || !parentEntityIri}
-                                    className="px-2 py-0.5 text-[10px] bg-amber-500 text-white rounded hover:bg-amber-600 disabled:opacity-40"
+                                    className="px-2 py-0.5 text-[10px] bg-amber-500 text-white rounded-sm hover:bg-amber-600 disabled:opacity-40"
                                     onClick={async (e) => {
                                         e.stopPropagation();
                                         if (!newAnnotValue.trim() || !projectId || !parentEntityIri) return;
@@ -1905,7 +1905,7 @@ export const MultiSelectItem: React.FC<{
                     {localAnnotations.length > 0 ? (
                         <div className="space-y-1 mb-1">
                             {localAnnotations.map((ann, idx) => (
-                                <div key={idx} className="flex items-start justify-between bg-white border border-amber-100 rounded px-2 py-1">
+                                <div key={idx} className="flex items-start justify-between bg-white border border-amber-100 rounded-sm px-2 py-1">
                                     <div>
                                         <div className="text-[10px] font-medium text-amber-700">{ann.property.split('#').pop()}</div>
                                         <div className="text-[10px] text-gray-700">{ann.value}</div>
@@ -2065,13 +2065,13 @@ export const CollaboratorPresenceBar: React.FC<{ entityId: string }> = ({ entity
           style={{ backgroundColor: "#F59E0B20", color: "#B45309", border: "1px solid #F59E0B60" }}
           title={`Locked by ${lock.username} — editing in progress`}
         >
-          <Lock size={10} className="flex-shrink-0" />
+          <Lock size={10} className="shrink-0" />
           Locked by {lock.username}
         </span>
       )}
       {viewers.length > 0 && (
         <>
-          <MousePointer2 size={11} className="text-indigo-400 flex-shrink-0" />
+          <MousePointer2 size={11} className="text-indigo-400 shrink-0" />
           <span className="text-[10px] text-indigo-500 mr-0.5">Also viewing:</span>
           {viewers.map(u => (
             <span
@@ -2081,10 +2081,10 @@ export const CollaboratorPresenceBar: React.FC<{ entityId: string }> = ({ entity
               title={u.username}
             >
               <span
-                className="w-2 h-2 rounded-full flex-shrink-0"
+                className="w-2 h-2 rounded-full shrink-0"
                 style={{ backgroundColor: u.color }}
               />
-              <span className="truncate max-w-[7rem]">{String(u.username || "Someone").split('@')[0]}</span>
+              <span className="truncate max-w-28">{String(u.username || "Someone").split('@')[0]}</span>
             </span>
           ))}
         </>

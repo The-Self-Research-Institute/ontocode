@@ -16,7 +16,7 @@ import java.util.function.Supplier;
 final class HealthGraphScan {
 
     static final List<String> ORDER = List.of("SUBCLASS_CYCLE", "MISSING_LABEL", "IMPORT_RESOLUTION",
-            HealthTermQueries.DEPRECATED_IN_USE, "UNUSED_PROPERTY", HealthTermQueries.LABEL_LANGUAGE, "ISOLATED_CLASS");
+            HealthTermQueries.DEPRECATED_IN_USE, "UNUSED_PROPERTY", HealthTermQueries.LABEL_LANGUAGE, "ISOLATED_CLASS", HealthStructure.CODE);
     static final String IMPORT_NOT_CHECKED = "IMPORT_NOT_CHECKED";
 
     private static final String PREFIXES = """
@@ -92,6 +92,16 @@ final class HealthGraphScan {
         scan.inspect(HealthTermQueries.LABEL_LANGUAGE, () -> scan.terms(HealthTermQueries.LABEL_LANGUAGE,
                 HealthTermQueries::labelLanguage, HealthTermQueries::labelMessage, HealthTermQueries.LABEL_PROPERTY));
         scan.inspect("ISOLATED_CLASS", () -> scan.entities(Check.ISOLATED_CLASS, "BIND(\"CLASS\" AS ?entityType)"));
+        int more = HealthEntities.ROW_LIMIT + 1;
+        scan.inspect(HealthStructure.CODE, () -> new HealthStructure().entities(
+                scan.select(HealthEntities.PROPERTIES + more, more), scan.select(HealthEntities.CLASSES + more, more),
+                scan.select(HealthEntities.DATATYPES + more, more), scan.select(HealthEntities.KINDS + more, more),
+                scan.select(HealthEntities.IMPORTS + 1, 1), scan.select(HealthEntities.LISTS + more, more)).collect(
+                scan.select(HealthStructure.query(scan.room()), scan.room() * 4 + 1),
+                scan.select(HealthStructure.REST_LINKS + (HealthStructure.EDGE_LIMIT + 1), HealthStructure.EDGE_LIMIT + 1),
+                scan.select(HealthVocabulary.TERMS + (HealthVocabulary.ROW_LIMIT + 1), HealthVocabulary.ROW_LIMIT + 1),
+                scan.select(HealthVocabulary.DATATYPES + (HealthVocabulary.ROW_LIMIT + 1), HealthVocabulary.ROW_LIMIT + 1),
+                scan.current, scan.room()));
         return new HealthFindings(List.copyOf(scan.findings), List.copyOf(scan.checks));
     }
 
@@ -104,6 +114,7 @@ final class HealthGraphScan {
         scan.inspect("UNUSED_PROPERTY", () -> HealthStreamChecks.unusedProperties(facts, scan.current, scan.room()));
         scan.inspect(HealthTermQueries.LABEL_LANGUAGE, () -> HealthStreamChecks.labelLanguages(facts, scan.current, scan.room()));
         scan.inspect("ISOLATED_CLASS", () -> HealthStreamChecks.isolatedClasses(facts, scan.current, scan.room()));
+        scan.inspect(HealthStructure.CODE, () -> facts.structure.streaming(facts, scan.current, scan.room(), options));
         return new HealthFindings(List.copyOf(scan.findings), List.copyOf(scan.checks));
     }
 
@@ -120,7 +131,7 @@ final class HealthGraphScan {
         String reason;
         try {
             reason = check.get();
-            if ("IMPORT_RESOLUTION_UNVERIFIED".equals(reason)) status = "UNAVAILABLE";
+            if ("IMPORT_RESOLUTION_UNVERIFIED".equals(reason) || HealthStructure.PARTIAL.equals(reason)) status = "UNAVAILABLE";
             else if (reason != null) status = "FAILED";
         } catch (QueryInterruptedException e) {
             status = "NOT_RUN";
@@ -155,6 +166,8 @@ final class HealthGraphScan {
                     (owl:DatatypeProperty "DATA_PROPERTY") (owl:NamedIndividual "INDIVIDUAL")
                 }
                 ?entity a ?owlType .
+                FILTER(!STRSTARTS(STR(?entity), "urn:citation:"))
+                FILTER(?entity NOT IN (<http://purl.org/ontology/bibo/Document>, <http://www.w3.org/ns/prov#Entity>))
                 FILTER NOT EXISTS {
                     ?entity <http://www.w3.org/2004/02/skos/core#prefLabel> ?preferred .
                     FILTER(isLiteral(?preferred))

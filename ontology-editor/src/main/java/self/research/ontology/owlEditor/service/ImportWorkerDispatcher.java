@@ -21,7 +21,7 @@ public class ImportWorkerDispatcher {
     @Value("${import.worker.url:}")
     private String workerUrl;
 
-    @Value("${ontocode.internal.token:ontocode-internal}")
+    @Value("${ontocode.internal.token:}")
     private String internalToken;
 
     public ImportWorkerDispatcher(WebClient.Builder webClientBuilder,
@@ -37,12 +37,20 @@ public class ImportWorkerDispatcher {
                          String gridfsFileId,
                          ImportOptions options) {
         if (workerUrl == null || workerUrl.isBlank()) {
-            importService.submitImport(projectId, owlFile, ownerEmail, options);
+            if (ReplacementUpload.pending(owlFile)) {
+                if (!importService.trySubmitImport(projectId, owlFile, ownerEmail, options)) {
+                    throw new ImportQueueFullException("IMPORT_IN_PROGRESS", 5, "An import is already running for this project");
+                }
+            } else {
+                importService.submitImport(projectId, owlFile, ownerEmail, options);
+            }
             return;
         }
 
         ImportWorkerRequest request = new ImportWorkerRequest();
         request.setProjectId(projectId);
+        request.setReplacement(ReplacementUpload.pending(owlFile));
+        request.setPackageRoot(ReplacementUpload.packageRoot(owlFile));
         request.setFilename(filename);
         request.setOwnerEmail(ownerEmail);
         request.setGridfsFileId(gridfsFileId);
@@ -59,6 +67,7 @@ public class ImportWorkerDispatcher {
                 .retrieve()
                 .toBodilessEntity()
                 .doOnError(err -> log.error("[ImportWorker] Dispatch failed: {}", err.getMessage()))
+                .doFinally(signal -> ReplacementUpload.discard(owlFile))
                 .subscribe();
     }
 }

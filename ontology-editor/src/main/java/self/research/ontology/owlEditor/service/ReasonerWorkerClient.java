@@ -28,7 +28,7 @@ public class ReasonerWorkerClient {
     private final String internalToken;
 
     public ReasonerWorkerClient(@Value("${ontocode.reasoner-worker.url}") String workerUrl,
-                                @Value("${ontocode.internal.token:ontocode-internal}") String internalToken) {
+                                @Value("${ontocode.internal.token:}") String internalToken) {
         this.workerUrl = workerUrl.endsWith("/") ? workerUrl.substring(0, workerUrl.length() - 1) : workerUrl;
         this.internalToken = internalToken;
         org.springframework.http.client.SimpleClientHttpRequestFactory factory =

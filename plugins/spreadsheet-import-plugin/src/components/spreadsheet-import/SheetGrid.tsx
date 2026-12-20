@@ -26,7 +26,7 @@ const SheetGrid: React.FC<SheetGridProps> = ({ sheet, highlight }) => {
   }
 
   return (
-    <div className="overflow-auto h-full border rounded" style={{ borderColor: "var(--color-border)" }}>
+    <div className="overflow-auto h-full border rounded-sm" style={{ borderColor: "var(--color-border)" }}>
       <table className="text-xs border-collapse font-mono">
         <thead className="sticky top-0 z-10">
           <tr>

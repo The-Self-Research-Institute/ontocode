@@ -1,18 +1,20 @@
 package self.research.ontology.owlEditor.service;
 
-import org.apache.http.HttpRequestInterceptor;
-import org.apache.http.client.CredentialsProvider;
-import org.apache.http.client.config.RequestConfig;
-import org.apache.http.client.protocol.HttpClientContext;
-import org.apache.http.impl.client.CloseableHttpClient;
-import org.apache.http.impl.client.HttpClients;
-import org.apache.http.impl.conn.PoolingHttpClientConnectionManager;
+import org.eclipse.rdf4j.http.client.spi.HttpRequest;
+import org.eclipse.rdf4j.http.client.spi.HttpResponse;
+import org.eclipse.rdf4j.http.client.spi.RDF4JHttpClient;
+import org.eclipse.rdf4j.http.client.spi.RDF4JHttpClientConfig;
+import org.eclipse.rdf4j.http.client.spi.RDF4JHttpClients;
+
+import java.io.IOException;
+import java.time.Duration;
 
 import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
 
 final class FusekiHttpClients {
 
+    static final String HTTP_CLIENT_FACTORY = "apache5";
     static final int MAX_CONNECTIONS = 60;
     static final int CONNECT_TIMEOUT_MILLIS = 30_000;
     static final int SOCKET_TIMEOUT_MILLIS = 7_200_000;
@@ -53,45 +55,43 @@ final class FusekiHttpClients {
         return (remainingCountMillis() + 999) / 1000;
     }
 
-    private static int limit(int configured, int budget) {
-        return configured > 0 ? Math.min(configured, budget) : budget;
+    static RDF4JHttpClient pooled(String basicAuthHeader) {
+        RDF4JHttpClientConfig.Builder config = RDF4JHttpClientConfig.newBuilder()
+                .maxConnectionsTotal(MAX_CONNECTIONS)
+                .maxConnectionsPerRoute(MAX_CONNECTIONS)
+                .connectTimeoutMs(CONNECT_TIMEOUT_MILLIS)
+                .socketTimeoutMs(SOCKET_TIMEOUT_MILLIS)
+                .connectionRequestTimeoutMs(POOL_WAIT_MILLIS);
+        if (basicAuthHeader != null) {
+            config.defaultHeader("Authorization", basicAuthHeader);
+        }
+        return new CountBoundedClient(RDF4JHttpClients.factory(HTTP_CLIENT_FACTORY).create(config.build()));
     }
 
-    static PoolingHttpClientConnectionManager pool() {
-        PoolingHttpClientConnectionManager pool = new PoolingHttpClientConnectionManager();
-        pool.setMaxTotal(MAX_CONNECTIONS);
-        pool.setDefaultMaxPerRoute(MAX_CONNECTIONS);
-        return pool;
-    }
+    private static final class CountBoundedClient implements RDF4JHttpClient {
 
-    static RequestConfig requestConfig() {
-        return RequestConfig.custom()
-                .setConnectTimeout(CONNECT_TIMEOUT_MILLIS)
-                .setSocketTimeout(SOCKET_TIMEOUT_MILLIS)
-                .setConnectionRequestTimeout(POOL_WAIT_MILLIS)
-                .build();
-    }
+        private final RDF4JHttpClient delegate;
 
-    static CloseableHttpClient pooled(CredentialsProvider credentials, String basicAuthHeader) {
-        return HttpClients.custom()
-                .setConnectionManager(pool())
-                .setDefaultRequestConfig(requestConfig())
-                .setDefaultCredentialsProvider(credentials)
-                .addInterceptorFirst((HttpRequestInterceptor) (request, context) -> {
-                    int remaining = remainingCountMillis();
-                    if (remaining > 0) {
-                        HttpClientContext requestContext = HttpClientContext.adapt(context);
-                        RequestConfig config = requestContext.getRequestConfig();
-                        requestContext.setRequestConfig(RequestConfig.copy(config)
-                                .setConnectTimeout(limit(config.getConnectTimeout(), Math.min(5_000, remaining)))
-                                .setConnectionRequestTimeout(limit(config.getConnectionRequestTimeout(), remaining))
-                                .setSocketTimeout(limit(config.getSocketTimeout(), remaining))
-                                .build());
-                    }
-                    if (basicAuthHeader != null && !request.containsHeader("Authorization")) {
-                        request.addHeader("Authorization", basicAuthHeader);
-                    }
-                })
-                .build();
+        CountBoundedClient(RDF4JHttpClient delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        public HttpResponse execute(HttpRequest request) throws IOException {
+            int remaining = remainingCountMillis();
+            if (remaining <= 0) {
+                return delegate.execute(request);
+            }
+            Duration budget = Duration.ofMillis(remaining);
+            Duration bounded = request.getResponseTimeout()
+                    .map(existing -> existing.compareTo(budget) < 0 ? existing : budget)
+                    .orElse(budget);
+            return delegate.execute(HttpRequest.copyOf(request, request.getUri()).responseTimeout(bounded).build());
+        }
+
+        @Override
+        public void close() {
+            delegate.close();
+        }
     }
 }

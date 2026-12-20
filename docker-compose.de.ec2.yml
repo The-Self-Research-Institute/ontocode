@@ -133,7 +133,7 @@ services:
       - "127.0.0.1:8086:8086"
     environment:
       ONTOCODE_SECURITY_STRICT: ${ONTOCODE_SECURITY_STRICT:-false}
-      ONTOCODE_INTERNAL_TOKEN: ${ONTOCODE_INTERNAL_TOKEN:-ontocode-internal}
+      ONTOCODE_INTERNAL_TOKEN: ${ONTOCODE_INTERNAL_TOKEN:?ONTOCODE_INTERNAL_TOKEN is required}
       ONTOCODE_DB_URL: jdbc:postgresql://postgres:5432/ontocode?socketTimeout=10&connectTimeout=3
       ONTOCODE_DB_USER: ontocode
       ONTOCODE_DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
@@ -251,6 +251,7 @@ services:
       FUSEKI_ADMIN_USER: ${FUSEKI_ADMIN_USER:-admin}
       FUSEKI_ADMIN_PASSWORD: ${FUSEKI_ADMIN_PASSWORD:-admin}
       SPRING_PROFILES_ACTIVE: docker
+      WEB_APP_URL: ${BASE_URL:-}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       ONTOCODE_EDITOR_REQUIRE_JWT: "true"
       LOGGING_LEVEL_ROOT: ${LOGGING_LEVEL_ROOT:-INFO}
@@ -284,7 +285,7 @@ services:
       ONTOCODE_DLQUERY_SLOT_BUDGET: ${ONTOCODE_DLQUERY_SLOT_BUDGET:-2}
       ONTOCODE_REASONER_WORKER_ENABLED: ${ONTOCODE_REASONER_WORKER_ENABLED:-true}
       ONTOCODE_REASONER_WORKER_URL: http://reasoner-worker:8088
-      ONTOCODE_INTERNAL_TOKEN: ${ONTOCODE_INTERNAL_TOKEN:-ontocode-internal}
+      ONTOCODE_INTERNAL_TOKEN: ${ONTOCODE_INTERNAL_TOKEN:?ONTOCODE_INTERNAL_TOKEN is required}
       ONTOCODE_SWRL_URL: http://swrl-service:8084
       # Raise limit to support large biomedical ontologies (MONDO ~3.1M, GO ~3.5M) with ELK.
       # NOTE: on this instance size, reasoner-worker's heap (below) is sized for ontologies
@@ -328,7 +329,7 @@ services:
     ports:
       - "127.0.0.1:8084:8084"
     environment:
-      ONTOCODE_INTERNAL_TOKEN: ${ONTOCODE_INTERNAL_TOKEN:-ontocode-internal}
+      ONTOCODE_INTERNAL_TOKEN: ${ONTOCODE_INTERNAL_TOKEN:?ONTOCODE_INTERNAL_TOKEN is required}
       ONTOCODE_DB_URL: jdbc:postgresql://postgres:5432/ontocode?socketTimeout=10&connectTimeout=3
       ONTOCODE_DB_USER: ontocode
       ONTOCODE_DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
@@ -372,7 +373,7 @@ services:
       ONTOCODE_DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       ONTOCODE_DB_POOL_MAX: 5
       ONTOLOGY_EDITOR_URL: http://owl-editor:8083
-      ONTOCODE_INTERNAL_TOKEN: ${ONTOCODE_INTERNAL_TOKEN:-ontocode-internal}
+      ONTOCODE_INTERNAL_TOKEN: ${ONTOCODE_INTERNAL_TOKEN:?ONTOCODE_INTERNAL_TOKEN is required}
       ONTOCODE_SWRL_URL: http://swrl-service:8084
       # Two independent lanes so a heavy job (e.g. 200MB ontology) can never block a cheap
       # one (e.g. 10MB) behind it — previously both shared one queue and one concurrency
@@ -437,7 +438,7 @@ services:
       ONTOLOGY_EDITOR_URL: http://owl-editor:8083
       ONTOCODE_REASONER_WORKER_URL: http://reasoner-worker:8088
       ONTOCODE_REASONER_WORKER_ENABLED: ${ONTOCODE_REASONER_WORKER_ENABLED:-true}
-      ONTOCODE_INTERNAL_TOKEN: ${ONTOCODE_INTERNAL_TOKEN:-ontocode-internal}
+      ONTOCODE_INTERNAL_TOKEN: ${ONTOCODE_INTERNAL_TOKEN:?ONTOCODE_INTERNAL_TOKEN is required}
       ONTOCODE_SWRL_URL: http://swrl-service:8084
       SPRING_PROFILES_ACTIVE: dev
       LOGGING_LEVEL_ROOT: ${LOGGING_LEVEL_ROOT:-INFO}

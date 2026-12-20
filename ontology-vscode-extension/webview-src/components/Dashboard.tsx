@@ -1,8 +1,10 @@
+import { profileFor } from '../utils/clientSession';
 import { localStorage, sessionStorage } from "../utils/appStorage";
 import { appPath, isScopedDemo } from "../config/demoPrefix";
 import { formatSkippedImports, formatUpdatedImports, type SkippedImport, type UpdatedImport } from "../utils/importWarnings";
 import React, { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
 import { scrollToEntityDetails } from "../utils/scrollToEntityDetails";
+import { clearGraphShareLink, GRAPH_SHARE_LINK_EVENT, peekGraphShareLink } from "../utils/graphShareLink";
 import {
   ChevronRight,
   ChevronDown,
@@ -91,7 +93,8 @@ import { cancelOntologyExport } from "../services/exportService";
 import { warnAboutRulesInExport } from "../services/exportRulesWarning";
 import { adviceAfterSlowFailure, adviceBeforeRun } from "../utils/slowReasonerAdvice";
 import { pickFileToOpen, starterOntology } from "../utils/editorEntryFile";
-import { recordCitationOnServer } from "../utils/citationServer";
+import { citationOnLine, recordCitationOnServer, removeCitationOnServer } from "../utils/citationServer";
+import { citationBlock, citationJsonLd, type CitationFormat, type CitationMeta } from "../utils/citationBlocks";
 import { metadataStillSettling, retryUntilSettled } from "../utils/metadataSettling";
 import {
   cancelReasonerSnapshots,
@@ -128,6 +131,7 @@ import { readerUserId, resolveMutationActor } from "../utils/mutationActor";
 import { affectedLists, announceMutationApplied, subscribeCommittedChange, type EntityList } from "../utils/committedChange";
 import { isDraftScopeActive, withDraftScope, withDraftAndUser, draftBodyFields, draftControlsVisible } from "../utils/draftScope";
 import { isBuiltInPrefix } from "../utils/builtInPrefixes";
+import { withCitationPrefixes } from "../utils/citationPrefixes";
 import { invertedPropertyEdit, namedDatatypeIri } from "../utils/propertyDescriptionEdits";
 import {
   searchEntities,
@@ -153,9 +157,7 @@ import { toFriendlyErrorMessage } from "./codeAssistantPanelHelpers";
 import { normalizeRole, parseWorkspaceRole, isWorkspaceViewerRole } from "../utils/roles";
 import {
   validateJsonLdSyntax,
-  buildZoteroCitationNode,
   insertCitationNodeIntoJsonLd,
-  removeCitationNodeFromJsonLd,
   findGraphInsertionIndex,
   DEFAULT_JSONLD_CONTEXT,
 } from "../utils/jsonLdCitation";
@@ -201,6 +203,7 @@ import {
   AddImportDialog,
   EditOntologyIRIDialog,
   EditEntityIRIDialog,
+  DeprecateEntityDialog,
 } from "./dialogs";
 import { useDebouncedVisible } from "../hooks/useDebouncedVisible";
 import { usePullPending } from "../hooks/usePullPending";
@@ -295,6 +298,8 @@ import PRsModal from "./PRsModal";
 import DraftPRPanel from "./DraftPRPanel";
 import HealthReport from "./healthReport/HealthReport";
 import { sendNativeNotification } from "../utils/nativeNotification";
+import { DEFAULT_REPLACED_BY, deprecationNote, deprecationSettingsUrl } from "../utils/deprecationRelease";
+import DeprecateResultDialog, { type DeprecatedKind } from "./dialogs/DeprecateResultDialog";
 import RevertPrDialog from "./RevertPrDialog";
 import PullPreviewDialog from "./PullPreviewDialog";
 
@@ -518,26 +523,26 @@ const TopMenuBar = ({
   return (
     <header
       ref={menuRef}
-      className="ontocode-top-menu text-xs flex items-center px-1 sm:px-2 relative border-b h-8 flex-shrink-0 min-w-0"
+      className="ontocode-top-menu text-xs flex items-center px-1 sm:px-2 relative border-b h-8 shrink-0 min-w-0"
       style={{
         backgroundColor: "var(--color-background)",
         color: "var(--color-text)",
         borderBottomColor: "var(--color-border)",
       }}
     >
-      <div className="flex items-center gap-1 p-1 sm:p-2 mr-1 sm:mr-2 flex-shrink-0">
+      <div className="flex items-center gap-1 p-1 sm:p-2 mr-1 sm:mr-2 shrink-0">
         <OntoCodeLogo size={20} />
       </div>
       <div className="flex items-center">
         {menuItems.map((item) => (
-          <div key={item} className="relative flex-shrink-0">
+          <div key={item} className="relative shrink-0">
             <button
               onClick={() => {
                 const next = openMenu === item ? null : item;
                 setOpenMenu(next);
                 if (!next || next !== "View") { setAnnotationSubmenuOpen(false); setCustomTemplateEditing(false); }
               }}
-              className={`ontocode-top-menu-button cursor-pointer disabled:cursor-not-allowed px-2 sm:px-3 py-1 rounded-sm transition-colors relative whitespace-nowrap ${openMenu === item ? "is-open" : ""}`}
+              className={`ontocode-top-menu-button cursor-pointer disabled:cursor-not-allowed px-2 sm:px-3 py-1 rounded-xs transition-colors relative whitespace-nowrap ${openMenu === item ? "is-open" : ""}`}
             >
               {item}
               {item === "Tools" && hasPluginUpdates && (
@@ -580,7 +585,7 @@ const TopMenuBar = ({
                       onClick={() => { onHierarchyDisplayModeChange?.("label"); setOpenMenu(null); }}
                       className="ontocode-top-menu-item cursor-pointer w-full text-left px-4 py-2 text-xs flex items-center gap-2"
                     >
-                      <span className={`w-3 h-3 rounded-full border flex-shrink-0 ${hierarchyDisplayMode === "label" ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
+                      <span className={`w-3 h-3 rounded-full border shrink-0 ${hierarchyDisplayMode === "label" ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
                       Render by label
                       <span className="ml-1 opacity-40 text-[10px]">(rdfs:label)</span>
                     </button>
@@ -588,7 +593,7 @@ const TopMenuBar = ({
                       onClick={() => { onHierarchyDisplayModeChange?.("id"); setOpenMenu(null); }}
                       className="ontocode-top-menu-item cursor-pointer w-full text-left px-4 py-2 text-xs flex items-center gap-2"
                     >
-                      <span className={`w-3 h-3 rounded-full border flex-shrink-0 ${hierarchyDisplayMode === "id" ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
+                      <span className={`w-3 h-3 rounded-full border shrink-0 ${hierarchyDisplayMode === "id" ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
                       Render by ID
                       <span className="ml-1 opacity-40 text-[10px]">(local name from IRI)</span>
                     </button>
@@ -596,12 +601,12 @@ const TopMenuBar = ({
                       onClick={() => setAnnotationSubmenuOpen(v => !v)}
                       className="ontocode-top-menu-item cursor-pointer w-full text-left px-4 py-2 text-xs flex items-center gap-2"
                     >
-                      <span className={`w-3 h-3 rounded-full border flex-shrink-0 ${hierarchyDisplayMode === "annotation" ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
+                      <span className={`w-3 h-3 rounded-full border shrink-0 ${hierarchyDisplayMode === "annotation" ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
                       Render by annotation property
                       <span className="ml-auto opacity-50 text-[10px]">{annotationSubmenuOpen ? "▾" : "▸"}</span>
                     </button>
                     {annotationSubmenuOpen && (
-                      <div className="mx-2 mb-1 border rounded overflow-hidden" style={{ borderColor: "var(--color-border)" }}>
+                      <div className="mx-2 mb-1 border rounded-sm overflow-hidden" style={{ borderColor: "var(--color-border)" }}>
                         {(hierarchyAnnotationProperties ?? []).length === 0 ? (
                           <div className="px-3 py-2 text-[10px] opacity-50 italic">No annotation properties found</div>
                         ) : (
@@ -616,7 +621,7 @@ const TopMenuBar = ({
                               }}
                               className={`ontocode-top-menu-item cursor-pointer w-full text-left px-3 py-1.5 text-xs flex items-center gap-2 ${hierarchyDisplayMode === "annotation" && hierarchyAnnotationPropIri === ap.id ? "font-semibold" : ""}`}
                             >
-                              <span className={`w-3 h-3 rounded-full border flex-shrink-0 ${hierarchyDisplayMode === "annotation" && hierarchyAnnotationPropIri === ap.id ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
+                              <span className={`w-3 h-3 rounded-full border shrink-0 ${hierarchyDisplayMode === "annotation" && hierarchyAnnotationPropIri === ap.id ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
                               <span className="truncate">{ap.label || ap.id.split(/[#/]/).pop()}</span>
                             </button>
                           ))
@@ -627,11 +632,11 @@ const TopMenuBar = ({
                       onClick={() => { onHierarchyDisplayModeChange?.("custom"); setCustomTemplateEditing(true); setCustomTemplateDraft(hierarchyCustomTemplate ?? "{label} ({id})"); }}
                       className="ontocode-top-menu-item cursor-pointer w-full text-left px-4 py-2 text-xs flex items-center gap-2"
                     >
-                      <span className={`w-3 h-3 rounded-full border flex-shrink-0 ${hierarchyDisplayMode === "custom" ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
+                      <span className={`w-3 h-3 rounded-full border shrink-0 ${hierarchyDisplayMode === "custom" ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
                       Custom rendering...
                     </button>
                     {customTemplateEditing && (
-                      <div className="mx-2 mb-2 p-2 border rounded" style={{ borderColor: "var(--color-border)" }}>
+                      <div className="mx-2 mb-2 p-2 border rounded-sm" style={{ borderColor: "var(--color-border)" }}>
                         <div className="text-[10px] opacity-60 mb-1">Template — use <code>{"{label}"}</code> <code>{"{id}"}</code> <code>{"{iri}"}</code></div>
                         <div className="flex gap-1">
                           <input
@@ -646,7 +651,7 @@ const TopMenuBar = ({
                               }
                               if (e.key === "Escape") setCustomTemplateEditing(false);
                             }}
-                            className="flex-1 text-[10px] border rounded px-1.5 py-1 bg-theme-surface"
+                            className="flex-1 text-[10px] border rounded-sm px-1.5 py-1 bg-theme-surface"
                             style={{ borderColor: "var(--color-border)" }}
                             placeholder="{label} ({id})"
                           />
@@ -658,7 +663,7 @@ const TopMenuBar = ({
                                 setOpenMenu(null);
                               }
                             }}
-                            className="px-2 py-1 text-[10px] bg-purple-600 text-white rounded"
+                            className="px-2 py-1 text-[10px] bg-purple-600 text-white rounded-sm"
                           >Apply</button>
                         </div>
                       </div>
@@ -669,14 +674,14 @@ const TopMenuBar = ({
                       onClick={() => { onHierarchyImportsScopeChange?.("closure"); setOpenMenu(null); }}
                       className="ontocode-top-menu-item cursor-pointer w-full text-left px-4 py-2 text-xs flex items-center gap-2"
                     >
-                      <span className={`w-3 h-3 rounded-full border flex-shrink-0 ${hierarchyImportsScope === "closure" ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
+                      <span className={`w-3 h-3 rounded-full border shrink-0 ${hierarchyImportsScope === "closure" ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
                       Show imports closure
                     </button>
                     <button
                       onClick={() => { onHierarchyImportsScopeChange?.("active"); setOpenMenu(null); }}
                       className="ontocode-top-menu-item cursor-pointer w-full text-left px-4 py-2 text-xs flex items-center gap-2"
                     >
-                      <span className={`w-3 h-3 rounded-full border flex-shrink-0 ${hierarchyImportsScope === "active" ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
+                      <span className={`w-3 h-3 rounded-full border shrink-0 ${hierarchyImportsScope === "active" ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
                       Show only active ontology
                     </button>
                   </div>
@@ -1076,7 +1081,7 @@ const TopMenuBar = ({
         ))}
       </div>
 
-      <div className="flex items-center ml-auto mr-1 sm:mr-4 gap-1 sm:gap-2 flex-shrink-0 pl-1">
+      <div className="flex items-center ml-auto mr-1 sm:mr-4 gap-1 sm:gap-2 shrink-0 pl-1">
         {onOpenSearch && <TopBarSearchField onOpen={onOpenSearch} />}
         <UndoRunControls menu={undoMenu} />
         {isDesktop() ? null : (
@@ -1376,12 +1381,45 @@ const Dashboard: React.FC<DashboardProps> = ({
   const [isQuickParentDialogOpen, setQuickParentDialogOpen] = useState(false);
   const [isQuickPropertyParentDialogOpen, setQuickPropertyParentDialogOpen] = useState(false);
   const [isQuickNoteDialogOpen, setQuickNoteDialogOpen] = useState(false);
+  const [deprecateItem, setDeprecateItem] = useState<SelectableItem | null>(null);
+  const [deprecateReplacedBy, setDeprecateReplacedBy] = useState<string | null | undefined>(undefined);
+  const [deprecateTab, setDeprecateTab] = useState<string>("Classes");
+  const openDeprecate = (item: SelectableItem, tab: string) => {
+    const mustUseDraft = !isDesktop()
+      && syncMode === "public"
+      && !isProjectOwner
+      && (isProjectDraftEditorRole || requireDraftForMembers);
+    if (mustUseDraft) {
+      setShowProPromptType('draftRequired');
+      return;
+    }
+    setDeprecateTab(tab);
+    setDeprecateItem(item);
+  };
+  const deprecateKind: DeprecatedKind = deprecateTab === "ObjectProperties" ? "objectProperty"
+    : deprecateTab === "DataProperties" ? "dataProperty"
+    : deprecateTab === "AnnotationProperties" ? "annotationProperty"
+    : deprecateTab === "Individuals" ? "individual" : "class";
+  const [deprecateResult, setDeprecateResult] = useState<{ id: string; label: string; kind: DeprecatedKind } | null>(null);
   const [ontologyAnnotationEditTarget, setOntologyAnnotationEditTarget] = useState<{
     propertyIri: string;
     value: string;
     datatype?: string;
   } | null>(null);
   const [mainTab, setMainTab] = useState("Entities");
+  const [pendingGraphCode, setPendingGraphCode] = useState<string | null>(null);
+  useEffect(() => {
+    const takeLink = () => {
+      const link = peekGraphShareLink();
+      if (!link || !projectId || link.ontologyProjectId !== projectId) return;
+      clearGraphShareLink();
+      setPendingGraphCode(link.shareCode);
+      setMainTab("Graph");
+    };
+    takeLink();
+    window.addEventListener(GRAPH_SHARE_LINK_EVENT, takeLink);
+    return () => window.removeEventListener(GRAPH_SHARE_LINK_EVENT, takeLink);
+  }, [projectId]);
   const [{ entitiesTab, searchQuery }, setEntitySearch] = useState({ entitiesTab: "Classes", searchQuery: "" });
   const setEntitiesTab = useCallback((tab: string) => {
     setEntitySearch(current => current.entitiesTab === tab ? current : { entitiesTab: tab, searchQuery: "" });
@@ -2224,7 +2262,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         Number((metadata as any)?.classCount) || 0,
         classHierarchy.length > 0 ? countNodes(classHierarchy) : 0,
       ),
-      theme: "bg-gradient-to-b from-[#F5F0E6] to-[#E1C688] text-black border-[#D6C9AD]",
+      theme: "bg-linear-to-b from-[#F5F0E6] to-[#E1C688] text-black border-[#D6C9AD]",
     },
     {
       id: "ObjectProperties",
@@ -2247,7 +2285,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                 : 0;
             return Math.max(metaCount, treeCount);
           })(),
-      theme: "bg-gradient-to-b from-blue-300 to-blue-500 text-white border-blue-600",
+      theme: "bg-linear-to-b from-blue-300 to-blue-500 text-white border-blue-600",
     },
     {
       id: "DataProperties",
@@ -2270,7 +2308,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                 : 0;
             return Math.max(metaCount, treeCount);
           })(),
-      theme: "bg-gradient-to-b from-green-300 to-green-500 text-white border-green-600",
+      theme: "bg-linear-to-b from-green-300 to-green-500 text-white border-green-600",
     },
     {
       id: "AnnotationProperties",
@@ -2282,7 +2320,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         (metadata as any)?.annotationPropertyCount ||
         0
         : (metadata as any)?.annotationPropertyCount ?? undefined,
-      theme: "bg-gradient-to-b from-orange-300 to-orange-500 text-white border-orange-600",
+      theme: "bg-linear-to-b from-orange-300 to-orange-500 text-white border-orange-600",
     },
     {
       id: "Datatypes",
@@ -2291,7 +2329,7 @@ const Dashboard: React.FC<DashboardProps> = ({
       count: !isDatatypesLoading
         ? datatypes.length || (metadata as any)?.datatypeCount || 0
         : (metadata as any)?.datatypeCount || 0,
-      theme: "bg-gradient-to-b from-red-300 to-red-500 text-white border-red-600",
+      theme: "bg-linear-to-b from-red-300 to-red-500 text-white border-red-600",
     },
     {
       id: "Individuals",
@@ -2300,7 +2338,7 @@ const Dashboard: React.FC<DashboardProps> = ({
       count: !isIndividualsLoading
         ? individuals.length || (metadata as any)?.individualCount || 0
         : (metadata as any)?.individualCount ?? undefined,
-      theme: "bg-gradient-to-b from-purple-300 to-purple-500 text-white border-purple-600",
+      theme: "bg-linear-to-b from-purple-300 to-purple-500 text-white border-purple-600",
     },
   ], [
     metadata, classHierarchy, hierarchyViewModes,
@@ -3859,7 +3897,7 @@ const Dashboard: React.FC<DashboardProps> = ({
 
           if (status === "ERROR") {
             console.error("[Dashboard] Project processing failed");
-            const errorMessage = statusRes?.data?.errorMessage || statusRes?.data?.error || "Import failed";
+            const errorMessage = statusRes?.data?.errorMessage || statusRes?.data?.error || sanitizeImportMessage(statusRes?.data?.statusMessage) || "Import failed";
             return { ready: false, error: errorMessage, status };
           }
 
@@ -4960,6 +4998,49 @@ const Dashboard: React.FC<DashboardProps> = ({
       .catch(() => undefined);
   });
 
+  const [deprecatedIds, setDeprecatedIds] = useState<Set<string>>(() => new Set());
+  const loadDeprecatedIds = useCallback(async () => {
+    if (!projectId) {
+      setDeprecatedIds(new Set());
+      return;
+    }
+    try {
+      const res: any = await apiClient.get(withDraftScope(`/api/ontology/deprecated/${encodeProjectId(projectId)}`));
+      const list = res?.data?.data || res?.data || [];
+      setDeprecatedIds(new Set(Array.isArray(list) ? list : []));
+    } catch (error) {
+      console.warn("[Dashboard] Could not load deprecated terms:", error);
+    }
+  }, [projectId, syncMode]);
+  useEffect(() => {
+    setDeprecatedIds(new Set());
+    void loadDeprecatedIds();
+  }, [loadDeprecatedIds]);
+  useCommittedChangeRefresh(projectId, () => void loadDeprecatedIds(), ["APPLY", "UNDO", "REDO"]);
+  useEffect(() => {
+    if (!deprecateItem || !projectId) return;
+    let cancelled = false;
+    setDeprecateReplacedBy(undefined);
+    apiClient.get<any>(deprecationSettingsUrl(projectId))
+      .then((response) => {
+        const data = response?.data || response;
+        if (!cancelled) setDeprecateReplacedBy(data?.replacedByProperty || DEFAULT_REPLACED_BY);
+      })
+      .catch(() => {
+        if (!cancelled) setDeprecateReplacedBy(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [deprecateItem, projectId]);
+  useEffect(() => {
+    const reloadAfterRollback = () => {
+      window.setTimeout(() => void loadDeprecatedIds(), ROLLBACK_REFRESH_DELAY_MS);
+    };
+    window.addEventListener("ontologyRollback", reloadAfterRollback);
+    return () => window.removeEventListener("ontologyRollback", reloadAfterRollback);
+  }, [loadDeprecatedIds]);
+
   const handleSaveOntologyId = async () => {
     if (!projectId || !ontologyIriDraft.trim()) return;
     try {
@@ -5811,7 +5892,7 @@ const Dashboard: React.FC<DashboardProps> = ({
     try {
       const parts = token.split(".");
       if (parts.length !== 3) return null;
-      const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
+      const payload = profileFor(token) ?? JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
       return payload.email || null;
     } catch (error) {
       console.warn("[Dashboard] Failed to decode token for email:", error);
@@ -6503,7 +6584,7 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
     const handleMessage = (event: MessageEvent) => {
       if (!isTrustedMessage(event)) return;
       const message = event.data;
-      console.log(message, "message");
+      console.log("[Dashboard] message type:", message.type);
       if (message.type === "uploadProgress") {
         const targetProject = message.projectId;
         const isRelevant =
@@ -6546,7 +6627,7 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
         return;
       }
 
-      console.log("[Dashboard] Received message:", message.type, message);
+      console.log("[Dashboard] Received message:", message.type);
       switch (message.type) {
         case "duplicateFilePrompt": {
           const defaultCopyName = message.defaultCopyName || buildDefaultCopyName(message.fileName, 1);
@@ -6689,7 +6770,7 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
             pendingImportProjectIdRef.current &&
             message.projectId === pendingImportProjectIdRef.current
           ) {
-            console.log("[Dashboard] FileReady for project file import:", message);
+            console.log("[Dashboard] FileReady for project file import:", message.projectId);
             setHasUserSelectedFile(true);
             hasUserSelectedFileRef.current = true;
             setProjectId(message.projectId);
@@ -6739,7 +6820,7 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
           const projId = message.projectId || "";
           setActiveFileId(null);
           setSelectedItem(null);
-          console.log(message, "message=====>", projId);
+          console.log("[Dashboard] message type:", message.type, "projId:", projId);
           setLoadingProjectName(message.uploadedFileName);
           userLoadingChoice.current = null;
 
@@ -6798,7 +6879,7 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
           break;
         case "importStatusUpdate":
           console.log(
-            `[Dashboard] 📨 Import status update for "${message.status.projectId}": ${message.status.type}`,
+            "[Dashboard] 📨 Import status update:", message.status.projectId, message.status.type,
             message.status,
           );
           console.log(
@@ -6872,7 +6953,7 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
                 } else {
                   console.log("[Dashboard] ProjectId is essentially the same (ignoring timestamp), skipping update");
                 }
-                console.log(message, "message--->");
+                console.log("[Dashboard] message type:", message.type);
                 setLoadingProjectName(message.status.filename || message.status.projectId);
                 if (!initialProjectId) {
                   setActiveFileId(message.status.projectId);
@@ -7796,7 +7877,7 @@ const updateItemInState = useCallback(
           <div className="flex gap-3">
             <button
               onClick={() => projectId && startDesktopFusekiPrep(projectId)}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-sm font-semibold hover:from-purple-700 hover:to-indigo-700 transition-all">
+              className="px-4 py-2 rounded-xl bg-linear-to-r from-purple-600 to-indigo-600 text-white text-sm font-semibold hover:from-purple-700 hover:to-indigo-700 transition-all">
               Try again
             </button>
             <button
@@ -7824,11 +7905,11 @@ const updateItemInState = useCallback(
     if (desktopFusekiPrep.status === "failed") {
       return (
         <div className="flex items-center gap-2 px-4 py-2 bg-amber-500/10 border-b border-amber-400/20 text-amber-300 text-sm">
-          <AlertTriangle size={14} className="flex-shrink-0" />
+          <AlertTriangle size={14} className="shrink-0" />
           <span>{desktopFusekiPrep.error || "The triple store could not be prepared."}</span>
           <button
             onClick={() => projectId && startDesktopFusekiPrep(projectId)}
-            className="ml-auto underline hover:text-amber-200 flex-shrink-0">
+            className="ml-auto underline hover:text-amber-200 shrink-0">
             Try again
           </button>
         </div>
@@ -7836,7 +7917,7 @@ const updateItemInState = useCallback(
     }
     return (
       <div className="flex items-center gap-2 px-4 py-2 bg-purple-500/10 border-b border-purple-400/20 text-purple-300 text-sm">
-        <Loader2 size={14} className="animate-spin flex-shrink-0" />
+        <Loader2 size={14} className="animate-spin shrink-0" />
         <span>Preparing triple store — queries will run once indexing finishes.</span>
       </div>
     );
@@ -7993,6 +8074,11 @@ const updateItemInState = useCallback(
         return;
       }
 
+      if (typeof edit?.type === "string"
+        && (edit.type.startsWith("ANNOTATION_") || edit.type === "ROLLBACK" || edit.type === "CHANGE_SET_APPLIED")) {
+        void loadDeprecatedIds();
+      }
+
       const METADATA_EVENTS = new Set([
         "ONTOLOGY_ANNOTATION_ADDED", "ONTOLOGY_ANNOTATION_MODIFIED", "ONTOLOGY_ANNOTATION_DELETED",
         "IMPORT_ADDED", "IMPORT_REMOVED",
@@ -8120,7 +8206,7 @@ const updateItemInState = useCallback(
                   }
 
                   console.log("[Dashboard] Received updated entity data:", newData);
-                  updateItemInState(newData);
+                  updateItemInState({ ...selectedItem, ...newData });
                   console.log("[Dashboard] ✅ Selected item refreshed with new annotations");
                 })
                 .catch((error) => console.error("[Dashboard] Failed to refresh selected item:", error));
@@ -8175,6 +8261,11 @@ const updateItemInState = useCallback(
         case "DISJOINT_REMOVED":
           console.log("[Dashboard] 🔗 Disjoint axiom changed, refreshing class hierarchy");
           refreshClassHierarchy();
+          break;
+
+        case "LOGICAL_AXIOMS_REMOVED":
+          refreshClassHierarchy();
+          void refreshProperties();
           break;
 
         case "EQUIVALENT_ADDED":
@@ -12681,30 +12772,7 @@ const updateItemInState = useCallback(
         console.log("[Dashboard] Referenced entity extracted:", referencedEntity || "(none detected)");
         console.log("[Dashboard] =============================================");
 
-        const escapeTurtle = (str: string): string => {
-          if (!str) return "";
-          return str
-            .replace(/\\/g, "\\\\")
-            .replace(/"/g, '\\"')
-            .replace(/\n/g, "\\n")
-            .replace(/\r/g, "\\r")
-            .replace(/\t/g, "\\t");
-        };
-
-        const escapeXml = (str: string): string => {
-          if (!str) return "";
-          return str
-            .replace(/&/g, "&amp;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;")
-            .replace(/"/g, "&quot;")
-            .replace(/'/g, "&apos;");
-        };
-
         const title = citationData.title || "Untitled";
-        const authors =
-          citationData.creators?.map((c: any) => `${c.firstName || ""} ${c.lastName || ""}`.trim()).join(", ") ||
-          "Unknown";
         const year = citationData.date ? citationData.date.match(/\d{4}/)?.[0] || "" : "";
         const doi = citationData.DOI || citationData.doi || "";
         const url = citationData.url || "";
@@ -12720,280 +12788,14 @@ const updateItemInState = useCallback(
         const issn = citationData.ISSN || "";
         const language = citationData.language || "";
         const rights = citationData.rights || "";
+        const citationMeta: CitationMeta = {
+          key: citationKey,
+          title,
+          authors: (citationData.creators ?? []).map((c: any) => `${c.firstName || ""} ${c.lastName || ""}`.trim()).filter(Boolean),
+          year, doi, url, abstractNote, publicationTitle, volume, issue, pages, publisher, itemType, tags, isbn, issn, language, rights,
+        };
 
-        const citationLines: string[] = [];
-
-        if (codeViewFormat === "turtle" || codeViewFormat === "ntriples") {
-          citationLines.push("");
-          citationLines.push("###  Citation: " + escapeTurtle(title));
-          citationLines.push(
-            `<urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}> rdf:type owl:NamedIndividual ,`,
-          );
-          citationLines.push("         prov:Entity ;");
-          citationLines.push(`    dc:title "${escapeTurtle(title)}" ;`);
-          citationLines.push(`    dc:creator "${escapeTurtle(authors)}" ;`);
-
-          if (year) {
-            citationLines.push(`    dc:date "${year}"^^xsd:gYear ;`);
-          }
-
-          if (publicationTitle) {
-            citationLines.push(`    dc:source "${escapeTurtle(publicationTitle)}" ;`);
-          }
-
-          if (publisher) {
-            citationLines.push(`    dc:publisher "${escapeTurtle(publisher)}" ;`);
-          }
-
-          if (doi) {
-            citationLines.push(`    dc:identifier "doi:${escapeTurtle(doi)}" ;`);
-            citationLines.push(`    bibo:doi "${escapeTurtle(doi)}" ;`);
-          }
-
-          if (isbn) {
-            citationLines.push(`    bibo:isbn "${escapeTurtle(isbn)}" ;`);
-          }
-
-          if (issn) {
-            citationLines.push(`    bibo:issn "${escapeTurtle(issn)}" ;`);
-          }
-
-          if (url) {
-            citationLines.push(`    foaf:homepage <${url}> ;`);
-          }
-
-          if (volume) {
-            citationLines.push(`    bibo:volume "${escapeTurtle(volume)}" ;`);
-          }
-
-          if (issue) {
-            citationLines.push(`    bibo:issue "${escapeTurtle(issue)}" ;`);
-          }
-
-          if (pages) {
-            citationLines.push(`    bibo:pages "${escapeTurtle(pages)}" ;`);
-          }
-
-          if (language) {
-            citationLines.push(`    dc:language "${escapeTurtle(language)}" ;`);
-          }
-
-          if (rights) {
-            citationLines.push(`    dc:rights "${escapeTurtle(rights)}" ;`);
-          }
-
-          if (itemType) {
-            citationLines.push(`    dc:type "${escapeTurtle(itemType)}" ;`);
-          }
-
-          if (tags.length > 0) {
-            tags.forEach((tag: string) => {
-              citationLines.push(`    dc:subject "${escapeTurtle(tag)}" ;`);
-            });
-          }
-
-          if (abstractNote) {
-            citationLines.push(`    dc:description "${escapeTurtle(abstractNote)}" ;`);
-          }
-
-          citationLines[citationLines.length - 1] = citationLines[citationLines.length - 1].replace(/ ;$/, " .");
-          citationLines.push("");
-        } else if (codeViewFormat === "manchester") {
-          const escManchester = (s: string) => s.replace(/"/g, '\\"').replace(/\n/g, " ");
-          citationLines.push("");
-          citationLines.push(`# Citation: ${title}`);
-          citationLines.push(`Individual: <urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}>`);
-          citationLines.push(`    Types: prov:Entity`);
-          citationLines.push(`    Annotations:`);
-          citationLines.push(`        dc:title "${escManchester(title)}",`);
-          citationLines.push(
-            `        dc:creator "${escManchester(authors)}"${year || publicationTitle || doi || abstractNote ? "," : ""}`,
-          );
-          if (year)
-            citationLines.push(
-              `        dc:date "${year}"^^xsd:gYear${publicationTitle || doi || abstractNote ? "," : ""}`,
-            );
-          if (publicationTitle)
-            citationLines.push(
-              `        dc:source "${escManchester(publicationTitle)}"${doi || abstractNote ? "," : ""}`,
-            );
-          if (publisher)
-            citationLines.push(`        dc:publisher "${escManchester(publisher)}"${doi || abstractNote ? "," : ""}`);
-          if (doi) citationLines.push(`        bibo:doi "${escManchester(doi)}"${abstractNote ? "," : ""}`);
-          if (url) citationLines.push(`        foaf:homepage <${url}>${abstractNote ? "," : ""}`);
-          if (abstractNote) citationLines.push(`        dc:description "${escManchester(abstractNote)}"`);
-          citationLines.push("");
-        } else if (codeViewFormat === "functional") {
-          const escFunc = (s: string) => s.replace(/"/g, '\\"').replace(/\n/g, " ");
-          const citUri = `<urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}>`;
-          citationLines.push("");
-          citationLines.push(`# Citation: ${title}`);
-          citationLines.push(`Declaration(NamedIndividual(${citUri}))`);
-          citationLines.push(`ClassAssertion(<http://www.w3.org/ns/prov#Entity> ${citUri})`);
-          citationLines.push(
-            `AnnotationAssertion(<http://purl.org/dc/elements/1.1/title> ${citUri} "${escFunc(title)}")`,
-          );
-          citationLines.push(
-            `AnnotationAssertion(<http://purl.org/dc/elements/1.1/creator> ${citUri} "${escFunc(authors)}")`,
-          );
-          if (year)
-            citationLines.push(
-              `AnnotationAssertion(<http://purl.org/dc/elements/1.1/date> ${citUri} "${year}"^^xsd:gYear)`,
-            );
-          if (publicationTitle)
-            citationLines.push(
-              `AnnotationAssertion(<http://purl.org/dc/elements/1.1/source> ${citUri} "${escFunc(publicationTitle)}")`,
-            );
-          if (publisher)
-            citationLines.push(
-              `AnnotationAssertion(<http://purl.org/dc/elements/1.1/publisher> ${citUri} "${escFunc(publisher)}")`,
-            );
-          if (doi)
-            citationLines.push(`AnnotationAssertion(<http://purl.org/ontology/bibo/doi> ${citUri} "${escFunc(doi)}")`);
-          if (url) citationLines.push(`AnnotationAssertion(<http://xmlns.com/foaf/0.1/homepage> ${citUri} <${url}>)`);
-          if (abstractNote)
-            citationLines.push(
-              `AnnotationAssertion(<http://purl.org/dc/elements/1.1/description> ${citUri} "${escFunc(abstractNote)}")`,
-            );
-          citationLines.push("");
-        } else if (codeViewFormat === "owlxml") {
-          citationLines.push("");
-          citationLines.push(`    <!-- Citation: ${escapeXml(title)} -->`);
-          citationLines.push(`    <Declaration>`);
-          citationLines.push(
-            `        <NamedIndividual IRI="urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}"/>`,
-          );
-          citationLines.push(`    </Declaration>`);
-          citationLines.push(`    <ClassAssertion>`);
-          citationLines.push(`        <Class IRI="http://www.w3.org/ns/prov#Entity"/>`);
-          citationLines.push(
-            `        <NamedIndividual IRI="urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}"/>`,
-          );
-          citationLines.push(`    </ClassAssertion>`);
-          citationLines.push(`    <AnnotationAssertion>`);
-          citationLines.push(`        <AnnotationProperty IRI="http://purl.org/dc/elements/1.1/title"/>`);
-          citationLines.push(`        <IRI>urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}</IRI>`);
-          citationLines.push(`        <Literal>${escapeXml(title)}</Literal>`);
-          citationLines.push(`    </AnnotationAssertion>`);
-          citationLines.push(`    <AnnotationAssertion>`);
-          citationLines.push(`        <AnnotationProperty IRI="http://purl.org/dc/elements/1.1/creator"/>`);
-          citationLines.push(`        <IRI>urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}</IRI>`);
-          citationLines.push(`        <Literal>${escapeXml(authors)}</Literal>`);
-          citationLines.push(`    </AnnotationAssertion>`);
-          if (year) {
-            citationLines.push(`    <AnnotationAssertion>`);
-            citationLines.push(`        <AnnotationProperty IRI="http://purl.org/dc/elements/1.1/date"/>`);
-            citationLines.push(`        <IRI>urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}</IRI>`);
-            citationLines.push(
-              `        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#gYear">${year}</Literal>`,
-            );
-            citationLines.push(`    </AnnotationAssertion>`);
-          }
-          if (doi) {
-            citationLines.push(`    <AnnotationAssertion>`);
-            citationLines.push(`        <AnnotationProperty IRI="http://purl.org/ontology/bibo/doi"/>`);
-            citationLines.push(`        <IRI>urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}</IRI>`);
-            citationLines.push(`        <Literal>${escapeXml(doi)}</Literal>`);
-            citationLines.push(`    </AnnotationAssertion>`);
-          }
-          if (abstractNote) {
-            citationLines.push(`    <AnnotationAssertion>`);
-            citationLines.push(`        <AnnotationProperty IRI="http://purl.org/dc/elements/1.1/description"/>`);
-            citationLines.push(`        <IRI>urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}</IRI>`);
-            citationLines.push(`        <Literal>${escapeXml(abstractNote)}</Literal>`);
-            citationLines.push(`    </AnnotationAssertion>`);
-          }
-          citationLines.push("");
-        } else if (codeViewFormat === "rdfxml") {
-          citationLines.push("");
-          citationLines.push(`    <!-- Citation: ${escapeXml(title)} -->`);
-          citationLines.push(
-            `    <owl:NamedIndividual rdf:about="urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}">`,
-          );
-          citationLines.push(`        <rdf:type rdf:resource="http://www.w3.org/ns/prov#Entity"/>`);
-          citationLines.push(`        <dc:title>${escapeXml(title)}</dc:title>`);
-          citationLines.push(`        <dc:creator>${escapeXml(authors)}</dc:creator>`);
-
-          if (year) {
-            citationLines.push(
-              `        <dc:date rdf:datatype="http://www.w3.org/2001/XMLSchema#gYear">${year}</dc:date>`,
-            );
-          }
-
-          if (publicationTitle) {
-            citationLines.push(`        <dc:source>${escapeXml(publicationTitle)}</dc:source>`);
-          }
-
-          if (publisher) {
-            citationLines.push(`        <dc:publisher>${escapeXml(publisher)}</dc:publisher>`);
-          }
-
-          if (doi) {
-            citationLines.push(`        <dc:identifier>doi:${escapeXml(doi)}</dc:identifier>`);
-            citationLines.push(
-              `        <bibo:doi xmlns:bibo="http://purl.org/ontology/bibo/">${escapeXml(doi)}</bibo:doi>`,
-            );
-          }
-
-          if (isbn) {
-            citationLines.push(
-              `        <bibo:isbn xmlns:bibo="http://purl.org/ontology/bibo/">${escapeXml(isbn)}</bibo:isbn>`,
-            );
-          }
-
-          if (issn) {
-            citationLines.push(
-              `        <bibo:issn xmlns:bibo="http://purl.org/ontology/bibo/">${escapeXml(issn)}</bibo:issn>`,
-            );
-          }
-
-          if (url) {
-            citationLines.push(`        <foaf:homepage rdf:resource="${escapeXml(url)}"/>`);
-          }
-
-          if (volume) {
-            citationLines.push(
-              `        <bibo:volume xmlns:bibo="http://purl.org/ontology/bibo/">${escapeXml(volume)}</bibo:volume>`,
-            );
-          }
-
-          if (issue) {
-            citationLines.push(
-              `        <bibo:issue xmlns:bibo="http://purl.org/ontology/bibo/">${escapeXml(issue)}</bibo:issue>`,
-            );
-          }
-
-          if (pages) {
-            citationLines.push(
-              `        <bibo:pages xmlns:bibo="http://purl.org/ontology/bibo/">${escapeXml(pages)}</bibo:pages>`,
-            );
-          }
-
-          if (language) {
-            citationLines.push(`        <dc:language>${escapeXml(language)}</dc:language>`);
-          }
-
-          if (rights) {
-            citationLines.push(`        <dc:rights>${escapeXml(rights)}</dc:rights>`);
-          }
-
-          if (itemType) {
-            citationLines.push(`        <dc:type>${escapeXml(itemType)}</dc:type>`);
-          }
-
-          if (tags.length > 0) {
-            tags.forEach((tag: string) => {
-              citationLines.push(`        <dc:subject>${escapeXml(tag)}</dc:subject>`);
-            });
-          }
-
-          if (abstractNote) {
-            citationLines.push(`        <dc:description>${escapeXml(abstractNote)}</dc:description>`);
-          }
-
-          citationLines.push(`    </owl:NamedIndividual>`);
-          citationLines.push("");
-        }
+        const citationLines: string[] = codeViewFormat === "jsonld" ? [] : citationBlock(codeViewFormat as CitationFormat, citationMeta);
 
         console.log("[Dashboard] Inserting full citation details at index:", insertAtIndex);
         console.log("[Dashboard] Citation lines count:", citationLines.length);
@@ -13002,26 +12804,7 @@ const updateItemInState = useCallback(
         let modifiedContent: string;
 
         if (codeViewFormat === "jsonld") {
-          const citationNode = buildZoteroCitationNode({
-            key: citationKey,
-            title,
-            authors,
-            year,
-            doi,
-            url,
-            abstractNote,
-            publicationTitle,
-            volume,
-            issue,
-            pages,
-            publisher,
-            itemType,
-            tags,
-            isbn,
-            issn,
-            language,
-            rights,
-          });
+          const citationNode = citationJsonLd(citationMeta);
           const afterIndex = findGraphInsertionIndex(codeViewContent, lineNumber);
           modifiedContent = insertCitationNodeIntoJsonLd(codeViewContent, citationNode, afterIndex);
           console.log("[Dashboard] JSON-LD citation node inserted into @graph after index", afterIndex ?? "(end)");
@@ -13086,6 +12869,7 @@ const updateItemInState = useCallback(
           console.log("[Dashboard] Total lines after insertion:", lines.length);
 
           modifiedContent = lines.join("\n");
+          modifiedContent = withCitationPrefixes(codeViewFormat, modifiedContent, citationLines);
         }
         console.log("[Dashboard] Modified content length:", modifiedContent.length, "bytes");
 
@@ -13098,213 +12882,6 @@ const updateItemInState = useCallback(
 
         const allFormats = ["turtle", "rdfxml", "ntriples", "owlxml", "manchester", "functional", "jsonld"] as const;
         const otherFormats = allFormats.filter((f) => f !== codeViewFormat);
-
-        function generateTurtleCitationBlock(): string[] {
-          const citLines: string[] = [];
-          citLines.push("");
-          citLines.push("###  Citation: " + escapeTurtle(title));
-          citLines.push(`<urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}> rdf:type owl:NamedIndividual ,`);
-          citLines.push("         prov:Entity ;");
-          citLines.push(`    dc:title "${escapeTurtle(title)}" ;`);
-          citLines.push(`    dc:creator "${escapeTurtle(authors)}" ;`);
-          if (year) citLines.push(`    dc:date "${year}"^^xsd:gYear ;`);
-          if (publicationTitle) citLines.push(`    dc:source "${escapeTurtle(publicationTitle)}" ;`);
-          if (publisher) citLines.push(`    dc:publisher "${escapeTurtle(publisher)}" ;`);
-          if (doi) {
-            citLines.push(`    dc:identifier "doi:${escapeTurtle(doi)}" ;`);
-            citLines.push(`    bibo:doi "${escapeTurtle(doi)}" ;`);
-          }
-          if (isbn) citLines.push(`    bibo:isbn "${escapeTurtle(isbn)}" ;`);
-          if (issn) citLines.push(`    bibo:issn "${escapeTurtle(issn)}" ;`);
-          if (url) citLines.push(`    foaf:homepage <${url}> ;`);
-          if (volume) citLines.push(`    bibo:volume "${escapeTurtle(volume)}" ;`);
-          if (issue) citLines.push(`    bibo:issue "${escapeTurtle(issue)}" ;`);
-          if (pages) citLines.push(`    bibo:pages "${escapeTurtle(pages)}" ;`);
-          if (language) citLines.push(`    dc:language "${escapeTurtle(language)}" ;`);
-          if (rights) citLines.push(`    dc:rights "${escapeTurtle(rights)}" ;`);
-          if (itemType) citLines.push(`    dc:type "${escapeTurtle(itemType)}" ;`);
-          tags.forEach((tag: string) => {
-            citLines.push(`    dc:subject "${escapeTurtle(tag)}" ;`);
-          });
-          if (abstractNote) citLines.push(`    dc:description "${escapeTurtle(abstractNote)}" ;`);
-          citLines[citLines.length - 1] = citLines[citLines.length - 1].replace(/ ;$/, " .");
-          citLines.push("");
-          return citLines;
-        }
-
-        function generateRdfXmlCitationBlock(): string[] {
-          const citLines: string[] = [];
-          citLines.push("");
-          citLines.push(`    <!-- Citation: ${escapeXml(title)} -->`);
-          citLines.push(
-            `    <owl:NamedIndividual rdf:about="urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}">`,
-          );
-          citLines.push(`        <rdf:type rdf:resource="http://www.w3.org/ns/prov#Entity"/>`);
-          citLines.push(`        <dc:title>${escapeXml(title)}</dc:title>`);
-          citLines.push(`        <dc:creator>${escapeXml(authors)}</dc:creator>`);
-          if (year)
-            citLines.push(`        <dc:date rdf:datatype="http://www.w3.org/2001/XMLSchema#gYear">${year}</dc:date>`);
-          if (publicationTitle) citLines.push(`        <dc:source>${escapeXml(publicationTitle)}</dc:source>`);
-          if (publisher) citLines.push(`        <dc:publisher>${escapeXml(publisher)}</dc:publisher>`);
-          if (doi) {
-            citLines.push(`        <dc:identifier>doi:${escapeXml(doi)}</dc:identifier>`);
-            citLines.push(`        <bibo:doi xmlns:bibo="http://purl.org/ontology/bibo/">${escapeXml(doi)}</bibo:doi>`);
-          }
-          if (isbn)
-            citLines.push(
-              `        <bibo:isbn xmlns:bibo="http://purl.org/ontology/bibo/">${escapeXml(isbn)}</bibo:isbn>`,
-            );
-          if (issn)
-            citLines.push(
-              `        <bibo:issn xmlns:bibo="http://purl.org/ontology/bibo/">${escapeXml(issn)}</bibo:issn>`,
-            );
-          if (url) citLines.push(`        <foaf:homepage rdf:resource="${escapeXml(url)}"/>`);
-          if (volume)
-            citLines.push(
-              `        <bibo:volume xmlns:bibo="http://purl.org/ontology/bibo/">${escapeXml(volume)}</bibo:volume>`,
-            );
-          if (issue)
-            citLines.push(
-              `        <bibo:issue xmlns:bibo="http://purl.org/ontology/bibo/">${escapeXml(issue)}</bibo:issue>`,
-            );
-          if (pages)
-            citLines.push(
-              `        <bibo:pages xmlns:bibo="http://purl.org/ontology/bibo/">${escapeXml(pages)}</bibo:pages>`,
-            );
-          if (language) citLines.push(`        <dc:language>${escapeXml(language)}</dc:language>`);
-          if (rights) citLines.push(`        <dc:rights>${escapeXml(rights)}</dc:rights>`);
-          if (itemType) citLines.push(`        <dc:type>${escapeXml(itemType)}</dc:type>`);
-          tags.forEach((tag: string) => {
-            citLines.push(`        <dc:subject>${escapeXml(tag)}</dc:subject>`);
-          });
-          if (abstractNote) citLines.push(`        <dc:description>${escapeXml(abstractNote)}</dc:description>`);
-          citLines.push(`    </owl:NamedIndividual>`);
-          citLines.push("");
-          return citLines;
-        }
-
-        function generateNTriplesCitationBlock(): string[] {
-          const citLines: string[] = [];
-          const uri = `<urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}>`;
-          const escNt = (s: string) =>
-            s.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n").replace(/\r/g, "\\r");
-          citLines.push("");
-          citLines.push(`# Citation: ${title}`);
-          citLines.push(
-            `${uri} <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#NamedIndividual> .`,
-          );
-          citLines.push(
-            `${uri} <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/ns/prov#Entity> .`,
-          );
-          citLines.push(`${uri} <http://purl.org/dc/elements/1.1/title> "${escNt(title)}" .`);
-          citLines.push(`${uri} <http://purl.org/dc/elements/1.1/creator> "${escNt(authors)}" .`);
-          if (year)
-            citLines.push(
-              `${uri} <http://purl.org/dc/elements/1.1/date> "${year}"^^<http://www.w3.org/2001/XMLSchema#gYear> .`,
-            );
-          if (publicationTitle)
-            citLines.push(`${uri} <http://purl.org/dc/elements/1.1/source> "${escNt(publicationTitle)}" .`);
-          if (publisher) citLines.push(`${uri} <http://purl.org/dc/elements/1.1/publisher> "${escNt(publisher)}" .`);
-          if (doi) {
-            citLines.push(`${uri} <http://purl.org/dc/elements/1.1/identifier> "doi:${escNt(doi)}" .`);
-            citLines.push(`${uri} <http://purl.org/ontology/bibo/doi> "${escNt(doi)}" .`);
-          }
-          if (isbn) citLines.push(`${uri} <http://purl.org/ontology/bibo/isbn> "${escNt(isbn)}" .`);
-          if (url) citLines.push(`${uri} <http://xmlns.com/foaf/0.1/homepage> <${url}> .`);
-          if (abstractNote)
-            citLines.push(`${uri} <http://purl.org/dc/elements/1.1/description> "${escNt(abstractNote)}" .`);
-          citLines.push("");
-          return citLines;
-        }
-
-        function generateManchesterCitationBlock(): string[] {
-          const citLines: string[] = [];
-          const escManchester = (s: string) => s.replace(/"/g, '\\"').replace(/\n/g, " ");
-          citLines.push("");
-          citLines.push(`# Citation: ${title}`);
-          citLines.push(`Individual: <urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}>`);
-          citLines.push(`    Types: prov:Entity`);
-          citLines.push(`    Annotations:`);
-          citLines.push(`        dc:title "${escManchester(title)}",`);
-          citLines.push(
-            `        dc:creator "${escManchester(authors)}"${year || publicationTitle || doi || abstractNote ? "," : ""}`,
-          );
-          if (year)
-            citLines.push(`        dc:date "${year}"^^xsd:gYear${publicationTitle || doi || abstractNote ? "," : ""}`);
-          if (publicationTitle)
-            citLines.push(`        dc:source "${escManchester(publicationTitle)}"${doi || abstractNote ? "," : ""}`);
-          if (doi) citLines.push(`        bibo:doi "${escManchester(doi)}"${abstractNote ? "," : ""}`);
-          if (abstractNote) citLines.push(`        dc:description "${escManchester(abstractNote)}"`);
-          citLines.push("");
-          return citLines;
-        }
-
-        function generateFunctionalCitationBlock(): string[] {
-          const citLines: string[] = [];
-          const escFunc = (s: string) => s.replace(/"/g, '\\"').replace(/\n/g, " ");
-          const citUri = `<urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}>`;
-          citLines.push("");
-          citLines.push(`# Citation: ${title}`);
-          citLines.push(`Declaration(NamedIndividual(${citUri}))`);
-          citLines.push(`ClassAssertion(<http://www.w3.org/ns/prov#Entity> ${citUri})`);
-          citLines.push(`AnnotationAssertion(<http://purl.org/dc/elements/1.1/title> ${citUri} "${escFunc(title)}")`);
-          citLines.push(
-            `AnnotationAssertion(<http://purl.org/dc/elements/1.1/creator> ${citUri} "${escFunc(authors)}")`,
-          );
-          if (year)
-            citLines.push(`AnnotationAssertion(<http://purl.org/dc/elements/1.1/date> ${citUri} "${year}"^^xsd:gYear)`);
-          if (publicationTitle)
-            citLines.push(
-              `AnnotationAssertion(<http://purl.org/dc/elements/1.1/source> ${citUri} "${escFunc(publicationTitle)}")`,
-            );
-          if (doi)
-            citLines.push(`AnnotationAssertion(<http://purl.org/ontology/bibo/doi> ${citUri} "${escFunc(doi)}")`);
-          if (abstractNote)
-            citLines.push(
-              `AnnotationAssertion(<http://purl.org/dc/elements/1.1/description> ${citUri} "${escFunc(abstractNote)}")`,
-            );
-          citLines.push("");
-          return citLines;
-        }
-
-        function generateOwlXmlCitationBlock(): string[] {
-          const citLines: string[] = [];
-          citLines.push("");
-          citLines.push(`    <!-- Citation: ${escapeXml(title)} -->`);
-          citLines.push(`    <Declaration>`);
-          citLines.push(`        <NamedIndividual IRI="urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}"/>`);
-          citLines.push(`    </Declaration>`);
-          citLines.push(`    <ClassAssertion>`);
-          citLines.push(`        <Class IRI="http://www.w3.org/ns/prov#Entity"/>`);
-          citLines.push(`        <NamedIndividual IRI="urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}"/>`);
-          citLines.push(`    </ClassAssertion>`);
-          citLines.push(`    <AnnotationAssertion>`);
-          citLines.push(`        <AnnotationProperty IRI="http://purl.org/dc/elements/1.1/title"/>`);
-          citLines.push(`        <IRI>urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}</IRI>`);
-          citLines.push(`        <Literal>${escapeXml(title)}</Literal>`);
-          citLines.push(`    </AnnotationAssertion>`);
-          citLines.push(`    <AnnotationAssertion>`);
-          citLines.push(`        <AnnotationProperty IRI="http://purl.org/dc/elements/1.1/creator"/>`);
-          citLines.push(`        <IRI>urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}</IRI>`);
-          citLines.push(`        <Literal>${escapeXml(authors)}</Literal>`);
-          citLines.push(`    </AnnotationAssertion>`);
-          if (year) {
-            citLines.push(`    <AnnotationAssertion>`);
-            citLines.push(`        <AnnotationProperty IRI="http://purl.org/dc/elements/1.1/date"/>`);
-            citLines.push(`        <IRI>urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}</IRI>`);
-            citLines.push(`        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#gYear">${year}</Literal>`);
-            citLines.push(`    </AnnotationAssertion>`);
-          }
-          if (doi) {
-            citLines.push(`    <AnnotationAssertion>`);
-            citLines.push(`        <AnnotationProperty IRI="http://purl.org/ontology/bibo/doi"/>`);
-            citLines.push(`        <IRI>urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}</IRI>`);
-            citLines.push(`        <Literal>${escapeXml(doi)}</Literal>`);
-            citLines.push(`    </AnnotationAssertion>`);
-          }
-          citLines.push("");
-          return citLines;
-        }
 
         const citationUrn = `urn:citation:${citationKey.replace(/[^a-zA-Z0-9]/g, "")}`;
         const formatContents = new Map<string, string>([[codeViewFormat, modifiedContent]]);
@@ -13572,26 +13149,7 @@ const updateItemInState = useCallback(
             }
 
             if (fmt === "jsonld") {
-              const jsonLdCitationNode = buildZoteroCitationNode({
-                key: citationKey,
-                title,
-                authors,
-                year,
-                doi,
-                url,
-                abstractNote,
-                publicationTitle,
-                volume,
-                issue,
-                pages,
-                publisher,
-                itemType,
-                tags,
-                isbn,
-                issn,
-                language,
-                rights,
-              });
+              const jsonLdCitationNode = citationJsonLd(citationMeta);
               const jsonLdBase = fmtContent || JSON.stringify({ "@context": DEFAULT_JSONLD_CONTEXT, "@graph": [] });
               const fmtModifiedContent = insertCitationNodeIntoJsonLd(jsonLdBase, jsonLdCitationNode);
               formatContents.set(fmt, fmtModifiedContent);
@@ -13622,20 +13180,7 @@ const updateItemInState = useCallback(
                 `[Dashboard] Processing format ${fmt}: ${fmtLines.length} lines, searching for entity: '${referencedEntity || "(none)"}'`,
               );
 
-              let fmtCitationLines: string[] = [];
-              if (fmt === "turtle") {
-                fmtCitationLines = generateTurtleCitationBlock();
-              } else if (fmt === "manchester") {
-                fmtCitationLines = generateManchesterCitationBlock();
-              } else if (fmt === "functional") {
-                fmtCitationLines = generateFunctionalCitationBlock();
-              } else if (fmt === "rdfxml") {
-                fmtCitationLines = generateRdfXmlCitationBlock();
-              } else if (fmt === "owlxml") {
-                fmtCitationLines = generateOwlXmlCitationBlock();
-              } else if (fmt === "ntriples") {
-                fmtCitationLines = generateNTriplesCitationBlock();
-              }
+              const fmtCitationLines = citationBlock(fmt as CitationFormat, citationMeta);
 
               let fmtInsertIndex = -1;
               if (referencedEntity) {
@@ -13708,7 +13253,7 @@ const updateItemInState = useCallback(
 
               fmtLines.splice(fmtInsertIndex, 0, ...fmtCitationLines);
 
-              const fmtModifiedContent = fmtLines.join("\n");
+              const fmtModifiedContent = withCitationPrefixes(fmt, fmtLines.join("\n"), fmtCitationLines);
               formatContents.set(fmt, fmtModifiedContent);
             }
           } catch (fmtError) {
@@ -13720,7 +13265,8 @@ const updateItemInState = useCallback(
         if (!isCurrentCitationView() || citationViewRef.current.codeViewContent !== codeViewContent) {
           throw new Error("The code view changed while the citation was being prepared. Please insert it again.");
         }
-        await recordCitationOnServer(projectId, generateTurtleCitationBlock(), { title }, resolveMutationActor(user?.userId, user?.username));
+        await recordCitationOnServer(projectId, citationBlock("turtle", citationMeta), { title }, resolveMutationActor(user?.userId, user?.username));
+        announceMutationApplied(projectId, [{ type: "insertCitation", iri: citationUrn }], undefined, citationCacheScope.draft === "true");
         const updateEditor = isCurrentCitationView() && citationViewRef.current.codeViewContent === codeViewContent;
         if (updateEditor) {
           setCodeViewContent(modifiedContent);
@@ -13789,529 +13335,56 @@ const updateItemInState = useCallback(
     [pendingCitation, projectId, codeViewFormat, codeViewContent, user],
   );
 
-  const syncCitationRemovalToOtherFormats = useCallback(
-    async (citationUri: string, excludeFormat: string) => {
-      const allFormats = ["turtle", "rdfxml", "ntriples", "owlxml", "manchester", "functional", "jsonld"] as const;
-      const otherFormats = allFormats.filter((f) => f !== excludeFormat);
-
-      for (const fmt of otherFormats) {
-        try {
-          const response = await apiClient.get<{ success: boolean; content: string }>(
-            `/api/ontology/${projectId}/content`,
-            { format: fmt, forceRefresh: "false" },
-          );
-          if (!response.success || !response.content) continue;
-
-          if (fmt === "jsonld") {
-            const result = removeCitationNodeFromJsonLd(response.content, citationUri);
-            if (result.removed) {
-              await codeViewCacheService.store(projectId, {
-                content: result.content,
-                format: fmt,
-              });
-              console.log(`[Dashboard] Format ${fmt} cache updated after removal (JSON-LD node removed)`);
-            }
-            continue;
-          }
-
-          const fmtLines = response.content.split("\n");
-          const fmtLinesToRemove = new Set<number>();
-
-          const fmtIsXml = fmt === "rdfxml" || fmt === "owlxml";
-          const fmtIsTurtle = fmt === "turtle" || fmt === "ntriples";
-          const fmtIsManchester = fmt === "manchester";
-          const fmtIsFunctional = fmt === "functional";
-
-          const fmtCitationLines: number[] = [];
-          for (let i = 0; i < fmtLines.length; i++) {
-            if (fmtLines[i].includes(`urn:citation:${citationUri}`)) {
-              fmtCitationLines.push(i);
-            }
-          }
-
-          for (const uriLineNum of fmtCitationLines) {
-            let blockStart = uriLineNum;
-            for (let i = uriLineNum - 1; i >= Math.max(0, uriLineNum - 10); i--) {
-              const line = fmtLines[i].trim();
-              if (line.includes("Zotero Citation") || line.startsWith("###") || line.startsWith("<!--")) {
-                blockStart = i;
-                break;
-              }
-              if (line === "") break;
-              if (
-                fmtIsXml &&
-                (line.startsWith("<Declaration>") ||
-                  line.startsWith("<owl:NamedIndividual") ||
-                  line.startsWith("<ClassAssertion>"))
-              ) {
-                blockStart = i;
-              }
-            }
-
-            for (let i = uriLineNum; i < Math.min(fmtLines.length, uriLineNum + 50); i++) {
-              const line = fmtLines[i];
-              const trimmedLine = line.trim();
-              fmtLinesToRemove.add(i);
-
-              if (fmtIsXml) {
-                if (
-                  trimmedLine === "</owl:NamedIndividual>" ||
-                  trimmedLine === "</Declaration>" ||
-                  trimmedLine === "</ClassAssertion>" ||
-                  trimmedLine === "</AnnotationAssertion>"
-                ) {
-                  if (i + 1 < fmtLines.length && fmtLines[i + 1].trim() === "") {
-                    fmtLinesToRemove.add(i + 1);
-                  }
-                  break;
-                }
-              } else if (fmtIsTurtle) {
-                if (trimmedLine.endsWith(".") && !trimmedLine.startsWith("@") && !trimmedLine.startsWith("#")) {
-                  if (i + 1 < fmtLines.length && fmtLines[i + 1].trim() === "") {
-                    fmtLinesToRemove.add(i + 1);
-                  }
-                  break;
-                }
-              } else if (fmtIsManchester || fmtIsFunctional) {
-                if (
-                  trimmedLine === "" ||
-                  (fmtIsManchester &&
-                    trimmedLine.match(/^(Class|Individual|ObjectProperty|DataProperty|AnnotationProperty|Datatype):/))
-                ) {
-                  if (trimmedLine === "") fmtLinesToRemove.add(i);
-                  break;
-                }
-              }
-            }
-
-            for (let i = blockStart; i < uriLineNum; i++) {
-              fmtLinesToRemove.add(i);
-            }
-          }
-
-          const sortedFmtLines = [...fmtLinesToRemove].sort((a, b) => a - b);
-          if (sortedFmtLines.length > 0) {
-            const firstLine = sortedFmtLines[0];
-            for (let i = firstLine - 1; i >= Math.max(0, firstLine - 3); i--) {
-              const line = fmtLines[i].trim();
-              if (line.includes("Zotero Citation") || (line.startsWith("#") && line.includes("Citation"))) {
-                fmtLinesToRemove.add(i);
-              } else if (line === "") {
-                if (i > 0 && fmtLines[i - 1].includes("Zotero Citation")) {
-                  fmtLinesToRemove.add(i);
-                }
-              } else {
-                break;
-              }
-            }
-          }
-
-          const uniqueFmtLinesToRemove = [...fmtLinesToRemove].sort((a, b) => b - a);
-          const newFmtLines = [...fmtLines];
-          for (const lineIdx of uniqueFmtLinesToRemove) {
-            newFmtLines.splice(lineIdx, 1);
-          }
-
-          const fmtModifiedContent = newFmtLines.join("\n");
-          await codeViewCacheService.store(projectId, {
-            content: fmtModifiedContent,
-            format: fmt,
-          });
-          console.log(
-            `[Dashboard] Format ${fmt} cache updated after removal (${uniqueFmtLinesToRemove.length} lines removed)`,
-          );
-        } catch (fmtError) {
-          console.warn(`[Dashboard] Failed to update format ${fmt} after removal:`, fmtError);
-        }
-      }
-    },
-    [projectId],
-  );
-
-  const handleRemoveCitationAtLocation = useCallback(
-    async (lineNumber: number) => {
-      if (!codeViewContent) {
-        console.warn("[Dashboard] No code view content available for citation removal");
-        return;
-      }
-
-      notificationService.info("Removing Citation", "Scanning for citation and removing from all formats...");
-
-      console.log("[Dashboard] ========================================");
-      console.log("[Dashboard] Attempting to remove citation at line:", lineNumber);
-
-      const lines = codeViewContent.split("\n");
-
-      const clickedLine = lines[lineNumber] || "";
-      console.log("[Dashboard] Clicked line content:", clickedLine.substring(0, 100));
-      console.log("[Dashboard] Current format:", codeViewFormat);
-      console.log("[Dashboard] Total lines in content:", lines.length);
-
-      const citationUriPattern = /urn:citation:([a-zA-Z0-9]+)/i;
-
-      let citationUri = "";
-      const searchRange = 20;
-      console.log(
-        "[Dashboard] Searching for citation URI from line",
-        Math.max(0, lineNumber - searchRange),
-        "to",
-        Math.min(lines.length, lineNumber + searchRange),
-      );
-
-      for (let i = Math.max(0, lineNumber - searchRange); i < Math.min(lines.length, lineNumber + searchRange); i++) {
-        const match = lines[i].match(citationUriPattern);
-        if (match) {
-          citationUri = match[1];
-          console.log("[Dashboard] Found citation URI at line", i, ":", citationUri);
-          console.log("[Dashboard] Full match:", match[0]);
-          console.log("[Dashboard] Line content:", lines[i].substring(0, 100));
-          break;
-        }
-      }
-
-      if (!citationUri) {
-        console.warn("[Dashboard] No citation URI found near clicked line");
-        console.warn(
-          "[Dashboard] Searched lines",
-          Math.max(0, lineNumber - searchRange),
-          "to",
-          Math.min(lines.length, lineNumber + searchRange),
-        );
-        notificationService.warning(
-          "Remove Citation",
-          `Could not identify a citation near line ${lineNumber + 1}. Please click on a line that is part of a citation block (highlighted in red when in removal mode).`,
-        );
-        return;
-      }
-
-      console.log("[Dashboard] Citation URI to remove:", citationUri);
-
-      if (codeViewFormat === "jsonld") {
-        const jsonLdRemoval = removeCitationNodeFromJsonLd(codeViewContent, citationUri);
-        if (!jsonLdRemoval.removed) {
-          notificationService.warning("Remove Citation", "Could not find the citation node in the JSON-LD document.");
+  const removingCitation = useRef(false);
+  const handleRemoveCitationAtLocation = useCallback((lineNumber: number) => {
+    if (!projectId || !codeViewContent || removingCitation.current) return;
+    if (hasLocalCodeViewChanges) {
+      notificationService.warning("Remove Citation", "Save your code changes before removing a citation.");
+      return;
+    }
+    const key = citationOnLine(codeViewContent.split("\n")[lineNumber] ?? "");
+    if (!key) {
+      notificationService.warning("Remove Citation", "Click the line containing one citation identifier (urn:citation:…).");
+      return;
+    }
+    const scope = draftBodyFields();
+    const draft = isDraftScopeActive();
+    const current = () => {
+      const view = citationViewRef.current;
+      return view.projectId === projectId && view.codeViewFormat === codeViewFormat
+        && view.codeViewContent === codeViewContent && isDraftScopeActive() === draft
+        && draftBodyFields().userId === scope.userId;
+    };
+    const close = () => setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
+    setConfirmDialog({
+      isOpen: true,
+      title: "Remove Citation",
+      message: `Remove urn:citation:${key} and its references from ${draft ? "your draft" : "this ontology"}?`,
+      onCancel: close,
+      onConfirm: async () => {
+        if (removingCitation.current) return;
+        close();
+        if (!current()) {
+          notificationService.warning("Remove Citation", "The view changed. Select the citation again.");
           return;
         }
-
-        setConfirmDialog({
-          isOpen: true,
-          title: "Remove Citation",
-          message: "Are you sure you want to remove this citation from the JSON-LD document?",
-          onConfirm: async () => {
-            try {
-              const modifiedContent = jsonLdRemoval.content;
-              setCodeViewContent(modifiedContent);
-              setHasLocalCodeViewChanges(true);
-
-              try {
-                await codeViewCacheService.store(projectId, {
-                  content: modifiedContent,
-                  format: "jsonld",
-                });
-              } catch (e) {
-                console.warn("[Dashboard] Failed to store jsonld cache after removal:", e);
-              }
-
-              await syncCitationRemovalToOtherFormats(citationUri, "jsonld");
-
-              console.log("[Dashboard] Removing citation from GraphDB:", citationUri);
-              window.vscode?.postMessage({
-                type: "removeCitationFromGraphDB",
-                citationUri: `urn:citation:${citationUri}`,
-                projectId: projectId,
-              });
-
-              notificationService.success("Citation Removed", "Successfully removed citation from all formats");
-              setCitationRemovalMode(false);
-              setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
-            } catch (error) {
-              console.error("[Dashboard] Error removing JSON-LD citation:", error);
-              notificationService.error("Citation Error", "Failed to remove citation");
-              setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
-            }
-          },
-          onCancel: () => {
-            console.log("[Dashboard] Citation removal cancelled by user");
-            setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
-          },
-        });
-        return;
-      }
-
-      const citationUriLines: number[] = [];
-      for (let i = 0; i < lines.length; i++) {
-        if (lines[i].includes(`urn:citation:${citationUri}`)) {
-          citationUriLines.push(i);
+        removingCitation.current = true;
+        try {
+          await removeCitationOnServer(projectId, key);
+          announceMutationApplied(projectId, [{ type: "deleteCitation", iri: "urn:citation:" + key }], undefined, draft);
+          if (!current()) return;
+          setCitationRemovalMode(false);
+          setCitationJustInserted(false);
+          await fetchCodeViewContent(codeViewFormat, true, true);
+          notificationService.success("Citation Removed", "The server confirmed the removal.");
+        } catch {
+          notificationService.error("Citation Error", "Could not confirm removal. Refresh before trying again.");
+        } finally {
+          removingCitation.current = false;
         }
-      }
-
-      if (citationUriLines.length === 0) {
-        notificationService.warning("Remove Citation", "Could not find the citation in the content.");
-        return;
-      }
-
-      console.log("[Dashboard] Lines containing citation URI:", citationUriLines);
-
-      const linesToRemove = new Set<number>();
-
-      const isXmlFormat = codeViewFormat === "rdfxml" || codeViewFormat === "owlxml";
-      const isTurtleFormat = codeViewFormat === "turtle" || codeViewFormat === "ntriples";
-      const isManchesterFormat = codeViewFormat === "manchester";
-      const isFunctionalFormat = codeViewFormat === "functional";
-
-      for (const uriLineNum of citationUriLines) {
-        let blockStart = uriLineNum;
-        let foundComment = false;
-
-        for (let i = uriLineNum - 1; i >= Math.max(0, uriLineNum - 15); i--) {
-          const line = lines[i].trim();
-
-          if (line.includes("Zotero Citation") || line.startsWith("###") || line.startsWith("<!--")) {
-            blockStart = i;
-            foundComment = true;
-            for (let j = i - 1; j >= Math.max(0, i - 2); j--) {
-              if (lines[j].trim() === "") {
-                blockStart = j;
-              } else {
-                break;
-              }
-            }
-            break;
-          }
-
-          if (
-            isXmlFormat &&
-            (line.startsWith("<Declaration>") ||
-              line.startsWith("<owl:NamedIndividual") ||
-              line.startsWith("<ClassAssertion>"))
-          ) {
-            blockStart = i;
-          }
-
-          if (line !== "" && !line.includes("urn:citation:") && !isXmlFormat) {
-            break;
-          }
-        }
-
-        let blockEnd = uriLineNum;
-        for (let i = uriLineNum; i < Math.min(lines.length, uriLineNum + 50); i++) {
-          const line = lines[i];
-          const trimmedLine = line.trim();
-
-          linesToRemove.add(i);
-
-          if (isXmlFormat) {
-            if (
-              trimmedLine === "</owl:NamedIndividual>" ||
-              trimmedLine === "</Declaration>" ||
-              trimmedLine === "</ClassAssertion>" ||
-              trimmedLine === "</AnnotationAssertion>"
-            ) {
-              blockEnd = i;
-              if (i + 1 < lines.length && lines[i + 1].trim() === "") {
-                linesToRemove.add(i + 1);
-                blockEnd = i + 1;
-              }
-              break;
-            }
-          } else if (isTurtleFormat) {
-            if (trimmedLine.endsWith(".") && !trimmedLine.startsWith("@") && !trimmedLine.startsWith("#")) {
-              blockEnd = i;
-              if (i + 1 < lines.length && lines[i + 1].trim() === "") {
-                linesToRemove.add(i + 1);
-                blockEnd = i + 1;
-              }
-              break;
-            }
-          } else if (isManchesterFormat) {
-            if (
-              trimmedLine === "" ||
-              trimmedLine.match(/^(Class|Individual|ObjectProperty|DataProperty|AnnotationProperty|Datatype):/)
-            ) {
-              if (trimmedLine === "") {
-                linesToRemove.add(i);
-              }
-              blockEnd = i;
-              break;
-            }
-          } else if (isFunctionalFormat) {
-            if (trimmedLine === "") {
-              linesToRemove.add(i);
-              blockEnd = i;
-              break;
-            }
-          }
-        }
-
-        for (let i = blockStart; i <= blockEnd; i++) {
-          linesToRemove.add(i);
-        }
-
-        console.log(`[Dashboard] Citation block: lines ${blockStart} to ${blockEnd}`);
-      }
-
-      const sortedLines = [...linesToRemove].sort((a, b) => a - b);
-      if (sortedLines.length > 0) {
-        const firstLine = sortedLines[0];
-        for (let i = firstLine - 1; i >= Math.max(0, firstLine - 3); i--) {
-          const line = lines[i].trim();
-          if (line.includes("Zotero Citation") || (line.startsWith("#") && line.includes("Citation"))) {
-            linesToRemove.add(i);
-          } else if (line === "") {
-            if (i > 0 && lines[i - 1].includes("Zotero Citation")) {
-              linesToRemove.add(i);
-            }
-          } else {
-            break;
-          }
-        }
-      }
-
-      const uniqueLinesToRemove = [...linesToRemove].sort((a, b) => b - a);
-
-      if (uniqueLinesToRemove.length === 0) {
-        console.error("[Dashboard] No lines to remove - this should not happen");
-        notificationService.warning("Remove Citation", "Could not find the citation block to remove.");
-        return;
-      }
-
-      console.log("[Dashboard] ========================================");
-      console.log("[Dashboard] Lines to remove (descending):", uniqueLinesToRemove);
-      console.log("[Dashboard] Total lines to remove:", uniqueLinesToRemove.length);
-      console.log("[Dashboard] Lines content preview (first 10):");
-      uniqueLinesToRemove.slice(0, 10).forEach((idx) => {
-        console.log(`  Line ${idx}: ${lines[idx]?.substring(0, 80)}...`);
-      });
-      console.log("[Dashboard] ========================================");
-
-      const lineCount = uniqueLinesToRemove.length;
-      setConfirmDialog({
-        isOpen: true,
-        title: "Remove Citation",
-        message: `Are you sure you want to remove this citation? ${lineCount} line${lineCount !== 1 ? "s" : ""} will be deleted.`,
-        onConfirm: async () => {
-          try {
-            console.log("[Dashboard] ========================================");
-            console.log("[Dashboard] User confirmed citation removal");
-            console.log("[Dashboard] Performing citation removal for URI:", citationUri);
-            console.log("[Dashboard] Removing", uniqueLinesToRemove.length, "lines");
-
-            const newLines = [...lines];
-            console.log("[Dashboard] Original line count:", newLines.length);
-
-            for (const lineIdx of uniqueLinesToRemove) {
-              console.log("[Dashboard] Removing line", lineIdx, ":", newLines[lineIdx]?.substring(0, 60));
-              newLines.splice(lineIdx, 1);
-            }
-
-            console.log("[Dashboard] New line count:", newLines.length);
-            console.log("[Dashboard] Lines removed:", lines.length - newLines.length);
-
-            const modifiedContent = newLines.join("\n");
-            console.log("[Dashboard] Modified content length:", modifiedContent.length, "characters");
-
-            setCodeViewContent(modifiedContent);
-            setHasLocalCodeViewChanges(true);
-            console.log("[Dashboard] Code view content updated with modified content");
-            console.log("[Dashboard] hasLocalCodeViewChanges set to true");
-
-            try {
-              await codeViewCacheService.store(projectId, {
-                content: modifiedContent,
-                format: codeViewFormat,
-              });
-              console.log("[Dashboard] Current format cache stored after removal");
-            } catch (e) {
-              console.warn("[Dashboard] Failed to store current format cache:", e);
-            }
-
-            await syncCitationRemovalToOtherFormats(citationUri, codeViewFormat);
-
-            console.log("[Dashboard] Removing citation from GraphDB:", citationUri);
-            window.vscode?.postMessage({
-              type: "removeCitationFromGraphDB",
-              citationUri: `urn:citation:${citationUri}`,
-              projectId: projectId,
-            });
-
-            notificationService.success("Citation Removed", `Successfully removed citation from all formats`);
-
-            setCitationRemovalMode(false);
-            console.log("[Dashboard] Citation removal mode reset");
-
-            setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
-          } catch (error) {
-            console.error("[Dashboard] Error in citation removal:", error);
-            notificationService.error("Citation Error", "Failed to remove citation");
-            setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
-          }
-        },
-        onCancel: () => {
-          console.log("[Dashboard] Citation removal cancelled by user");
-          setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
-        },
-      });
-    },
-    [projectId, codeViewFormat, codeViewContent, syncCitationRemovalToOtherFormats],
-  );
-
-  function isCitationRelatedLine(line: string, format: string): boolean {
-    const commonPatterns = [
-      /dc:title/i,
-      /dc:creator/i,
-      /dc:date/i,
-      /dc:source/i,
-      /dc:publisher/i,
-      /dc:description/i,
-      /dc:identifier/i,
-      /dc:language/i,
-      /dc:rights/i,
-      /dc:type/i,
-      /dc:subject/i,
-      /bibo:doi/i,
-      /bibo:isbn/i,
-      /bibo:issn/i,
-      /bibo:volume/i,
-      /bibo:issue/i,
-      /bibo:pages/i,
-      /foaf:homepage/i,
-      /prov:Entity/i,
-      /owl:NamedIndividual/i,
-      /rdf:type/i,
-    ];
-
-    if (format === "rdfxml" || format === "owlxml") {
-      if (line.trim().startsWith("</")) return true;
-      if (line.trim().startsWith("<")) return true;
-    }
-
-    if (format === "turtle" || format === "ntriples") {
-      if (line.trim().endsWith(";")) return true;
-      if (
-        line.trim().startsWith("dc:") ||
-        line.trim().startsWith("bibo:") ||
-        line.trim().startsWith("foaf:") ||
-        line.trim().startsWith("prov:")
-      )
-        return true;
-    }
-
-    if (format === "manchester") {
-      if (
-        line.trim().startsWith("dc:") ||
-        line.trim().startsWith("bibo:") ||
-        line.includes("Annotations:") ||
-        line.includes("Types:")
-      )
-        return true;
-    }
-
-    if (format === "functional") {
-      if (line.includes("AnnotationAssertion(") || line.includes("ClassAssertion(")) return true;
-    }
-
-    return commonPatterns.some((pattern) => pattern.test(line));
-  }
+      },
+    });
+  }, [projectId, codeViewFormat, codeViewContent, hasLocalCodeViewChanges, fetchCodeViewContent]);
 
   useEffect(() => {
     return () => {
@@ -14348,18 +13421,18 @@ const updateItemInState = useCallback(
     return (
       <div style={{ marginLeft: `${level * 12}px` }} className="relative">
         <div
-          className="flex items-center gap-1 py-1 px-2 hover:bg-blue-50 rounded cursor-pointer text-xs group"
+          className="flex items-center gap-1 py-1 px-2 hover:bg-blue-50 rounded-sm cursor-pointer text-xs group"
           onMouseEnter={handleMouseEnter}
           onMouseLeave={handleMouseLeave}
         >
           {node.children && node.children.length > 0 && <ChevronRight size={12} className="text-gray-400" />}
           <span className="font-mono text-blue-700">{node.name || node.label || node}</span>
-          {node.inferred && <span className="text-[10px] bg-green-100 text-green-700 px-1 rounded">inferred</span>}
+          {node.inferred && <span className="text-[10px] bg-green-100 text-green-700 px-1 rounded-sm">inferred</span>}
         </div>
 
         {showTooltip && node.explanation && (
           <div
-            className="fixed z-[9999] bg-yellow-50 border-2 border-yellow-400 rounded-lg shadow-xl p-3 max-w-sm"
+            className="fixed z-9999 bg-yellow-50 border-2 border-yellow-400 rounded-lg shadow-xl p-3 max-w-sm"
             style={{
               left: `${tooltipPos.x + 10}px`,
               top: `${tooltipPos.y + 10}px`,
@@ -14398,11 +13471,11 @@ const updateItemInState = useCallback(
             <div className="flex-1 min-w-0 flex flex-col bg-theme-surface">
               <div className="p-4 border-b border-gray-200">
                 <h2 className="text-lg font-semibold inline-block">OWL/RDF Code View</h2>
-                <div className="h-0.5 bg-gradient-to-r from-purple-600 to-indigo-500 rounded-full code-view-underline" />
+                <div className="h-0.5 bg-linear-to-r from-purple-600 to-indigo-500 rounded-full code-view-underline" />
                 <p className="text-sm text-gray-600 mt-1">View the ontology in different serialization formats</p>
               </div>
               <div className="flex-1 flex flex-col overflow-hidden p-4">
-                <div className="mb-4 flex gap-2 flex-wrap flex-shrink-0">
+                <div className="mb-4 flex gap-2 flex-wrap shrink-0">
                   <button
                     onClick={() => {
                       fetchCodeViewContent("turtle", false, citationJustInserted);
@@ -14569,7 +13642,7 @@ const updateItemInState = useCallback(
                             setCitationInsertionMode(false);
                             setPendingCitation(null);
                           }}
-                          className="px-2 py-1 text-xs bg-blue-700 hover:bg-blue-600 rounded flex-shrink-0"
+                          className="px-2 py-1 text-xs bg-blue-700 hover:bg-blue-600 rounded-sm shrink-0"
                         >
                           Cancel
                         </button>
@@ -14580,8 +13653,8 @@ const updateItemInState = useCallback(
                         <div className="flex-1">
                           <strong>🗑️ Citation Removal Mode Active</strong>
                           <div className="text-xs mt-1">
-                            Citation lines are highlighted in <span className="bg-red-800 px-1 rounded">red</span>. Click
-                            on any citation line to remove it. Search for "Citation" or "urn:citation" to find
+                            Citation lines are highlighted in <span className="bg-red-800 px-1 rounded-sm">red</span>. Click
+                            the line containing the citation identifier to remove it. Search for "Citation" or "urn:citation" to find
                             citations.
                           </div>
                         </div>
@@ -14589,7 +13662,7 @@ const updateItemInState = useCallback(
                           onClick={() => {
                             setCitationRemovalMode(false);
                           }}
-                          className="px-2 py-1 text-xs bg-red-700 hover:bg-red-600 rounded flex-shrink-0"
+                          className="px-2 py-1 text-xs bg-red-700 hover:bg-red-600 rounded-sm shrink-0"
                         >
                           Cancel
                         </button>
@@ -14597,7 +13670,7 @@ const updateItemInState = useCallback(
                     )}
                     {!codeViewLoading && codeViewTruncation && !codeViewPage && (
                       <div className="flex items-center gap-2 px-4 py-2 bg-amber-500/10 border-b border-amber-400/30 text-amber-700 dark:text-amber-300 text-sm">
-                        <AlertTriangle size={14} className="flex-shrink-0" />
+                        <AlertTriangle size={14} className="shrink-0" />
                         <span>
                           This ontology is {(codeViewTruncation.totalChars / (1024 * 1024)).toFixed(0)} MB in this
                           format — too large to edit here
@@ -14614,7 +13687,7 @@ const updateItemInState = useCallback(
                         <button
                           onClick={downloadFullCodeViewFile}
                           disabled={isDownloadingCodeView}
-                          className="ml-auto px-3 py-1 rounded-md bg-amber-600 text-white text-xs font-medium hover:bg-amber-700 disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0"
+                          className="ml-auto px-3 py-1 rounded-md bg-amber-600 text-white text-xs font-medium hover:bg-amber-700 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
                         >
                           Download full file
                         </button>
@@ -14622,7 +13695,7 @@ const updateItemInState = useCallback(
                     )}
                     {codeViewPage && (
                       <div className="flex items-center gap-3 px-4 py-2 bg-amber-500/10 border-b border-amber-400/30 text-amber-700 dark:text-amber-300 text-sm flex-wrap">
-                        <AlertTriangle size={14} className="flex-shrink-0" />
+                        <AlertTriangle size={14} className="shrink-0" />
                         <span>
                           {(codeViewPage.totalBytes / (1024 * 1024)).toFixed(0)} MB — read-only. Showing lines{" "}
                           {(codeViewPage.startLine + 1).toLocaleString()}–
@@ -14632,7 +13705,7 @@ const updateItemInState = useCallback(
                             ? "."
                             : ", or switch to Turtle/RDF-XML/N-Triples/JSON-LD for a higher editable size limit."}
                         </span>
-                        <div className="flex items-center gap-2 ml-auto flex-shrink-0">
+                        <div className="flex items-center gap-2 ml-auto shrink-0">
                           <button
                             onClick={() => loadCodeViewPage(codeViewPage.startLine - CODE_VIEW_PAGE_LINES)}
                             disabled={codeViewLoading || codeViewPage.startLine <= 0}
@@ -14818,14 +13891,17 @@ const updateItemInState = useCallback(
                 projectId,
                 apiBaseUrl: getBaseUrl(),
                 draftMode: pluginDraftMode,
+                initialGraphCode: pendingGraphCode,
                 userId: graphActor.userId,
                 username: graphActor.username,
                 assistantKey: assistantKeyBridge,
                 permissions: {
-                  canEdit: !readonlyMode,
-                  canDelete: !readonlyMode,
+                  canEdit: !readonlyMode && !isViewOnlyMember,
+                  canDelete: !readonlyMode && !isViewOnlyMember,
                   canShare: true,
                   canExport: true,
+                  viewOnly: isViewOnlyMember,
+                  draftRequired: !isDesktop() && syncMode !== 'private' && (isProjectDraftEditorRole || (requireDraftForMembers && !isProjectOwner)),
                 },
               }}
               onNodeClick={handleGraphNodeClick}
@@ -15077,7 +14153,7 @@ const updateItemInState = useCallback(
         return (
           <div className="flex flex-col lg:flex-row h-full min-h-0 overflow-hidden">
             <div
-              className="flex-1 flex flex-col border-r m-2 rounded shadow-sm overflow-y-auto overflow-x-hidden min-w-0 min-h-0"
+              className="flex-1 flex flex-col border-r m-2 rounded-sm shadow-xs overflow-y-auto overflow-x-hidden min-w-0 min-h-0"
               style={{ backgroundColor: "var(--bg)", borderColor: "var(--border)" }}
             >
               {isMetadataLoading && (
@@ -15085,7 +14161,7 @@ const updateItemInState = useCallback(
                   className="flex items-center gap-2 px-4 py-2 text-xs border-b shrink-0"
                   style={{ borderColor: "var(--border)", color: "var(--accent)" }}
                 >
-                  <Loader2 size={14} className="animate-spin flex-shrink-0" />
+                  <Loader2 size={14} className="animate-spin shrink-0" />
                   <span>Loading ontology metadata (IRI, annotations, imports)…</span>
                 </div>
               )}
@@ -15100,7 +14176,7 @@ const updateItemInState = useCallback(
                   {!isViewOnlyMember && (
                     <button
                       onClick={() => setEditOntologyIRIDialogOpen(true)}
-                      className="p-1 rounded transition-colors"
+                      className="p-1 rounded-sm transition-colors"
                       style={{ color: "var(--accent)" }}
                       onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "var(--hover-overlay)")}
                       onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
@@ -15113,14 +14189,14 @@ const updateItemInState = useCallback(
 
                 <div className="grid grid-cols-1 gap-4">
                   <div
-                    className="p-3 border rounded shadow-sm"
+                    className="p-3 border rounded-sm shadow-xs"
                     style={{ backgroundColor: "var(--bg)", borderColor: "var(--border)" }}
                   >
                     <div className="text-[10px] font-bold uppercase mb-1" style={{ color: "var(--text-tertiary)" }}>
                       Ontology IRI
                     </div>
                     <div className="flex items-center gap-2">
-                      <Globe size={14} className="flex-shrink-0" style={{ color: "var(--accent)" }} />
+                      <Globe size={14} className="shrink-0" style={{ color: "var(--accent)" }} />
                       <a
                         data-testid="ontology-iri-value"
                         href={safeHref((metadata as any)?.ontologyIRI)}
@@ -15135,14 +14211,14 @@ const updateItemInState = useCallback(
                   </div>
 
                   <div
-                    className="p-3 border rounded shadow-sm"
+                    className="p-3 border rounded-sm shadow-xs"
                     style={{ backgroundColor: "var(--bg)", borderColor: "var(--border)" }}
                   >
                     <div className="text-[10px] font-bold uppercase mb-1" style={{ color: "var(--text-tertiary)" }}>
                       Ontology Version IRI
                     </div>
                     <div className="flex items-center gap-2">
-                      <LinkIcon size={14} className="flex-shrink-0" style={{ color: "var(--success)" }} />
+                      <LinkIcon size={14} className="shrink-0" style={{ color: "var(--success)" }} />
                       <div data-testid="ontology-version-iri-value" className="text-xs break-all font-medium" style={{ color: "var(--text-primary)" }}>
                         {(metadata as any)?.versionIRI || "Not specified"}
                       </div>
@@ -15162,7 +14238,7 @@ const updateItemInState = useCallback(
                         setOntologyAnnotationEditTarget(null);
                         setIsOntologyAnnotationDialogOpen(true);
                       }}
-                      className="px-2 py-1 text-xs rounded transition-colors"
+                      className="px-2 py-1 text-xs rounded-sm transition-colors"
                       style={{ backgroundColor: "var(--accent)", color: "var(--on-accent)" }}
                       onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.9")}
                       onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
@@ -15217,7 +14293,7 @@ const updateItemInState = useCallback(
                                     });
                                     setIsOntologyAnnotationDialogOpen(true);
                                   }}
-                                  className="px-2 py-1 text-[10px] rounded transition-colors"
+                                  className="px-2 py-1 text-[10px] rounded-sm transition-colors"
                                   style={{ backgroundColor: "var(--surface-2)", color: "var(--text-primary)" }}
                                   onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "var(--hover-overlay)")}
                                   onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "var(--surface-2)")}
@@ -15232,7 +14308,7 @@ const updateItemInState = useCallback(
                                       annotation.datatype,
                                     )
                                   }
-                                  className="px-2 py-1 text-[10px] rounded transition-colors"
+                                  className="px-2 py-1 text-[10px] rounded-sm transition-colors"
                                   style={{ backgroundColor: "var(--error-tint)", color: "var(--error)" }}
                                   onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.8")}
                                   onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
@@ -15246,7 +14322,7 @@ const updateItemInState = useCallback(
                             className="px-3 py-2 text-xs"
                             style={{ backgroundColor: "var(--bg)", color: "var(--text-primary)" }}
                           >
-                            <div className="break-words">{annotation.value}</div>
+                            <div className="wrap-break-word">{annotation.value}</div>
                             {annotation.datatype && (
                               <div className="text-[10px] mt-1" style={{ color: "var(--text-tertiary)" }}>
                                 Datatype: {shortenDatatype(annotation.datatype)}
@@ -15259,7 +14335,7 @@ const updateItemInState = useCallback(
                   </div>
                 ) : (
                   <div
-                    className="text-xs italic p-8 text-center border border-dashed rounded"
+                    className="text-xs italic p-8 text-center border border-dashed rounded-sm"
                     style={{
                       color: "var(--text-tertiary)",
                       backgroundColor: "var(--surface-2)",
@@ -15352,11 +14428,11 @@ const updateItemInState = useCallback(
                 >
                   {activeOntologySubTab === "prefixes" && (
                     <div
-                      className="border rounded flex flex-col flex-1 overflow-hidden"
+                      className="border rounded-sm flex flex-col flex-1 overflow-hidden"
                       style={{ borderColor: "var(--border)" }}
                     >
                       <div
-                        className="flex items-center justify-between px-3 py-2 border-b flex-shrink-0"
+                        className="flex items-center justify-between px-3 py-2 border-b shrink-0"
                         style={{ borderColor: "var(--border)", backgroundColor: "var(--surface-2)" }}
                       >
                         <div className="text-[11px] font-semibold" style={{ color: "var(--text-primary)" }}>
@@ -15364,7 +14440,7 @@ const updateItemInState = useCallback(
                         </div>
                         <button
                           onClick={isViewOnlyMember ? handleViewOnlyAction : handleAddPrefixDialog}
-                          className="px-2 py-1 text-[10px] rounded flex items-center gap-1"
+                          className="px-2 py-1 text-[10px] rounded-sm flex items-center gap-1"
                           style={{ backgroundColor: "var(--accent)", color: "var(--on-accent)" }}
                         >
                           <Plus size={12} /> Add Prefix
@@ -15411,7 +14487,7 @@ const updateItemInState = useCallback(
                                     <div className="flex gap-1">
                                       <button
                                         onClick={isViewOnlyMember ? handleViewOnlyAction : () => handleEditPrefixDialog(p.prefix, p.namespace)}
-                                        className="p-1 rounded text-[10px]"
+                                        className="p-1 rounded-sm text-[10px]"
                                         style={{ backgroundColor: "var(--surface-3)", color: "var(--text-primary)" }}
                                         title={isViewOnlyMember ? "View-only: upgrade to edit" : "Edit"}
                                       >
@@ -15422,7 +14498,7 @@ const updateItemInState = useCallback(
                                       ) : (
                                       <button
                                         onClick={isViewOnlyMember ? handleViewOnlyAction : () => handleDeletePrefix(p.prefix)}
-                                        className="p-1 rounded text-[10px]"
+                                        className="p-1 rounded-sm text-[10px]"
                                         style={{ backgroundColor: "var(--error-tint)", color: "var(--error)" }}
                                         title={isViewOnlyMember ? "View-only: upgrade to edit" : "Delete"}
                                       >
@@ -15441,11 +14517,11 @@ const updateItemInState = useCallback(
                   )}
                   {activeOntologySubTab === "imports" && (
                     <div
-                      className="border rounded flex flex-col flex-1 overflow-hidden"
+                      className="border rounded-sm flex flex-col flex-1 overflow-hidden"
                       style={{ borderColor: "var(--border)" }}
                     >
                       <div
-                        className="flex items-center justify-between px-3 py-2 border-b flex-shrink-0"
+                        className="flex items-center justify-between px-3 py-2 border-b shrink-0"
                         style={{ borderColor: "var(--border)", backgroundColor: "var(--surface-2)" }}
                       >
                         <div className="flex items-center gap-3">
@@ -15476,7 +14552,7 @@ const updateItemInState = useCallback(
                           </label>
                           <button
                             onClick={isViewOnlyMember ? handleViewOnlyAction : handleAddImportDialog}
-                            className="px-2 py-1 text-[10px] rounded flex items-center gap-1"
+                            className="px-2 py-1 text-[10px] rounded-sm flex items-center gap-1"
                             style={{ backgroundColor: "var(--accent)", color: "var(--on-accent)" }}
                           >
                             <Plus size={12} /> Add Import
@@ -15533,13 +14609,13 @@ const updateItemInState = useCallback(
                                           }
                                           setExpandedImports(newExpanded);
                                         }}
-                                        className="p-0.5 rounded hover:bg-opacity-10"
+                                        className="p-0.5 rounded-sm hover:bg-opacity-10"
                                         style={{ color: "var(--text-tertiary)" }}
                                       >
                                         {isExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
                                       </button>
                                     )}
-                                    <div className="flex-shrink-0 mt-0.5">
+                                    <div className="shrink-0 mt-0.5">
                                       {isLocal ? (
                                         <FileCode size={14} style={{ color: "var(--accent)" }} />
                                       ) : (
@@ -15563,7 +14639,7 @@ const updateItemInState = useCallback(
                                       {isLocal && (
                                         <div className="flex items-center gap-1 mt-1">
                                           <span
-                                            className="px-1.5 py-0.5 text-[9px] rounded"
+                                            className="px-1.5 py-0.5 text-[9px] rounded-sm"
                                             style={{
                                               backgroundColor: "var(--surface-3)",
                                               color: "var(--text-secondary)",
@@ -15575,7 +14651,7 @@ const updateItemInState = useCallback(
                                       )}
                                       <div className="flex items-center gap-1 mt-1">
                                         <span
-                                          className="px-1.5 py-0.5 text-[9px] rounded"
+                                          className="px-1.5 py-0.5 text-[9px] rounded-sm"
                                           style={statusStyle}
                                           title={resolutionStatus.detail}
                                         >
@@ -15603,10 +14679,10 @@ const updateItemInState = useCallback(
                                         </div>
                                       )}
                                     </div>
-                                    <div className="flex-shrink-0 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <div className="shrink-0 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                                       <button
                                         onClick={isViewOnlyMember ? handleViewOnlyAction : () => handleEditImportDialog(iri)}
-                                        className="p-1.5 rounded"
+                                        className="p-1.5 rounded-sm"
                                         style={{ backgroundColor: "var(--surface-3)", color: "var(--text-primary)" }}
                                         title={isViewOnlyMember ? "View-only: upgrade to edit" : "Edit import"}
                                       >
@@ -15614,7 +14690,7 @@ const updateItemInState = useCallback(
                                       </button>
                                       <button
                                         onClick={isViewOnlyMember ? handleViewOnlyAction : () => handleRemoveImport(iri)}
-                                        className="p-1.5 rounded"
+                                        className="p-1.5 rounded-sm"
                                         style={{ backgroundColor: "var(--error-tint)", color: "var(--error)" }}
                                         title={isViewOnlyMember ? "View-only: upgrade to edit" : "Remove import"}
                                       >
@@ -15650,11 +14726,11 @@ const updateItemInState = useCallback(
                   )}
                   {activeOntologySubTab === "axioms" && (
                     <div
-                      className="border rounded flex flex-col flex-1 overflow-hidden"
+                      className="border rounded-sm flex flex-col flex-1 overflow-hidden"
                       style={{ borderColor: "var(--border)" }}
                     >
                       <div
-                        className="flex items-center justify-between px-3 py-2 border-b flex-shrink-0"
+                        className="flex items-center justify-between px-3 py-2 border-b shrink-0"
                         style={{ borderColor: "var(--border)", backgroundColor: "var(--surface-2)" }}
                       >
                         <div className="text-[11px] font-semibold" style={{ color: "var(--text-primary)" }}>
@@ -15666,7 +14742,7 @@ const updateItemInState = useCallback(
                             setAxiomDraft({ definition: "", superClassIri: "" });
                             setAxiomDialogOpen(true);
                           }}
-                          className="px-2 py-1 text-[10px] rounded flex items-center gap-1"
+                          className="px-2 py-1 text-[10px] rounded-sm flex items-center gap-1"
                           style={{ backgroundColor: "var(--accent)", color: "var(--on-accent)" }}
                         >
                           <Plus size={12} /> Add Axiom
@@ -15704,7 +14780,7 @@ const updateItemInState = useCallback(
                 </div>
               </div>
             </div>
-            <div className="w-full lg:w-80 flex-shrink-0 p-4 overflow-y-auto space-y-4 max-h-[40dvh] lg:max-h-none" style={{ backgroundColor: "var(--bg)" }}>
+            <div className="w-full lg:w-80 shrink-0 p-4 overflow-y-auto space-y-4 max-h-[40dvh] lg:max-h-none" style={{ backgroundColor: "var(--bg)" }}>
               {[
                 {
                   title: "Ontology metrics",
@@ -15813,7 +14889,7 @@ const updateItemInState = useCallback(
                                 </button>
                                 {isHovered && tooltip && metricTooltipPos && (
                                   <div
-                                    className="fixed z-[9999] w-48 px-2.5 py-1.5 rounded-md text-[10px] leading-snug shadow-lg pointer-events-none"
+                                    className="fixed z-9999 w-48 px-2.5 py-1.5 rounded-md text-[10px] leading-snug shadow-lg pointer-events-none"
                                     style={{
                                       left: Math.min(
                                         Math.max(metricTooltipPos.x - 96, 8),
@@ -15832,7 +14908,7 @@ const updateItemInState = useCallback(
                             )}
                           </span>
                           <span
-                            className="font-bold px-1.5 py-0.5 rounded"
+                            className="font-bold px-1.5 py-0.5 rounded-sm"
                             style={{ color: "var(--text-primary)", backgroundColor: "var(--surface-2)" }}
                           >
                             {Number(displayValue).toLocaleString()}
@@ -15892,6 +14968,8 @@ const updateItemInState = useCallback(
                   onOpenPreferences={() => setEntityPreferencesDialogOpen(true)}
                   onRenameItem={handleRenameItem}
                   onChangeEntityIri={handleChangeEntityIri}
+                  onDeprecateItem={(item) => openDeprecate(item, "Classes")}
+                  deprecatedIds={deprecatedIds}
                   onMoveClass={handleMoveClass}
                   viewMode={hierarchyViewModes.Classes || "asserted"}
                   onViewModeChange={(mode) =>
@@ -15920,7 +14998,7 @@ const updateItemInState = useCallback(
             </ResizableAside>
             <main className="flex-1 p-2 bg-gray-50">
               <div className="border bg-white h-full flex flex-col">
-                <div className="flex items-center justify-between text-xs border-b flex-shrink-0">
+                <div className="flex items-center justify-between text-xs border-b shrink-0">
                   <div className="flex">
                     <button
                       onClick={() => setClassInstancesView("direct")}
@@ -15946,12 +15024,12 @@ const updateItemInState = useCallback(
                       value={classInstancesQuery}
                       onChange={(e) => setClassInstancesQuery(e.target.value)}
                       placeholder="Filter individuals..."
-                      className="px-2 py-1 text-xs border rounded"
+                      className="px-2 py-1 text-xs border rounded-sm"
                     />
                     {selectedClassForIndividuals && (
                       <button
                         onClick={() => setCreateIndividualForClassOpen(true)}
-                        className="px-2 py-1 text-xs bg-purple-600 text-white rounded hover:bg-purple-700"
+                        className="px-2 py-1 text-xs bg-purple-600 text-white rounded-sm hover:bg-purple-700"
                       >
                         + Add Individual
                       </button>
@@ -15970,13 +15048,13 @@ const updateItemInState = useCallback(
                           <div
                             key={ind.id}
                             onClick={() => setSelectedClassIndividual(ind)}
-                            className={`group flex items-center justify-between p-1.5 text-xs hover:bg-gray-100 rounded cursor-pointer ${selectedClassIndividual?.id === ind.id ? "bg-purple-50" : ""}`}
+                            className={`group flex items-center justify-between p-1.5 text-xs hover:bg-gray-100 rounded-sm cursor-pointer ${selectedClassIndividual?.id === ind.id ? "bg-purple-50" : ""}`}
                           >
                             <div className="flex items-center">
                               <User size={12} className="mr-2 text-purple-600" />
                               {ind.label}
                               {ind.isInferred && (
-                                <span className="ml-2 px-1.5 py-0.5 text-[10px] rounded bg-purple-100 text-purple-700">
+                                <span className="ml-2 px-1.5 py-0.5 text-[10px] rounded-sm bg-purple-100 text-purple-700">
                                   Inferred
                                 </span>
                               )}
@@ -15999,7 +15077,7 @@ const updateItemInState = useCallback(
                                     notificationService.error("Remove Failed", "Could not remove class assertion.");
                                   }
                                 }}
-                                className="opacity-0 group-hover:opacity-100 px-2 py-0.5 text-[10px] bg-red-100 text-red-700 rounded hover:bg-red-200"
+                                className="opacity-0 group-hover:opacity-100 px-2 py-0.5 text-[10px] bg-red-100 text-red-700 rounded-sm hover:bg-red-200"
                               >
                                 Remove
                               </button>
@@ -16019,13 +15097,13 @@ const updateItemInState = useCallback(
                         </div>
                       ) : selectedClassIndividualDetails ? (
                         <div className="p-3 space-y-3 text-xs">
-                          <div className="bg-white border border-gray-200 rounded p-2">
+                          <div className="bg-white border border-gray-200 rounded-sm p-2">
                             <div className="font-semibold text-gray-800">{selectedClassIndividualDetails.label}</div>
                             <div className="text-[11px] text-gray-500 font-mono break-all">
                               {selectedClassIndividualDetails.id}
                             </div>
                           </div>
-                          <div className="bg-white border border-gray-200 rounded overflow-hidden">
+                          <div className="bg-white border border-gray-200 rounded-sm overflow-hidden">
                             <div className="flex bg-purple-50 border-b border-purple-200">
                               <button
                                 onClick={() => setClassIndividualInfoTab("annotations")}
@@ -16070,7 +15148,7 @@ const updateItemInState = useCallback(
                               ) : classIndividualUsages.length > 0 ? (
                                 <div className="space-y-1">
                                   {classIndividualUsages.map((usage, index) => (
-                                    <div key={index} className="text-[11px] text-gray-600 bg-gray-50 rounded px-2 py-1">
+                                    <div key={index} className="text-[11px] text-gray-600 bg-gray-50 rounded-sm px-2 py-1">
                                       <span className="font-semibold text-purple-700 uppercase mr-2">
                                         {usage.type || "usage"}
                                       </span>
@@ -16085,12 +15163,12 @@ const updateItemInState = useCallback(
                               )}
                             </div>
                           </div>
-                          <div className="bg-white border border-gray-200 rounded p-2">
+                          <div className="bg-white border border-gray-200 rounded-sm p-2">
                             <div className="flex items-center justify-between mb-1">
                               <div className="font-semibold text-gray-700">Types</div>
                               <button
                                 onClick={() => setClassIndividualTypeDialogOpen(true)}
-                                className="px-2 py-0.5 text-[10px] bg-purple-100 text-purple-700 rounded hover:bg-purple-200"
+                                className="px-2 py-0.5 text-[10px] bg-purple-100 text-purple-700 rounded-sm hover:bg-purple-200"
                               >
                                 Add
                               </button>
@@ -16125,7 +15203,7 @@ const updateItemInState = useCallback(
                                           );
                                         }
                                       }}
-                                      className="opacity-0 group-hover:opacity-100 px-2 py-0.5 text-[10px] bg-red-100 text-red-700 rounded hover:bg-red-200"
+                                      className="opacity-0 group-hover:opacity-100 px-2 py-0.5 text-[10px] bg-red-100 text-red-700 rounded-sm hover:bg-red-200"
                                     >
                                       Remove
                                     </button>
@@ -16136,7 +15214,7 @@ const updateItemInState = useCallback(
                               <div className="text-[11px] text-gray-400">No types</div>
                             )}
                           </div>
-                          <div className="bg-white border border-gray-200 rounded p-2">
+                          <div className="bg-white border border-gray-200 rounded-sm p-2">
                             <div className="font-semibold text-gray-700 mb-1">Same / Different individuals</div>
                             <div className="space-y-2">
                               <div>
@@ -16144,7 +15222,7 @@ const updateItemInState = useCallback(
                                   <div className="text-[10px] uppercase text-gray-500 font-semibold">Same Individual As</div>
                                   <button
                                     onClick={() => openClassIndividualSameDiffDialog("same")}
-                                    className="px-2 py-0.5 text-[10px] bg-purple-100 text-purple-700 rounded hover:bg-purple-200"
+                                    className="px-2 py-0.5 text-[10px] bg-purple-100 text-purple-700 rounded-sm hover:bg-purple-200"
                                   >
                                     Add
                                   </button>
@@ -16156,7 +15234,7 @@ const updateItemInState = useCallback(
                                         <span className="truncate">{getLocalName(iri) || iri}</span>
                                         <button
                                           onClick={() => deleteClassIndividualSameDifferent("same", iri)}
-                                          className="opacity-0 group-hover:opacity-100 px-2 py-0.5 text-[10px] bg-red-100 text-red-700 rounded hover:bg-red-200"
+                                          className="opacity-0 group-hover:opacity-100 px-2 py-0.5 text-[10px] bg-red-100 text-red-700 rounded-sm hover:bg-red-200"
                                         >
                                           Remove
                                         </button>
@@ -16172,7 +15250,7 @@ const updateItemInState = useCallback(
                                   <div className="text-[10px] uppercase text-gray-500 font-semibold">Different Individuals</div>
                                   <button
                                     onClick={() => openClassIndividualSameDiffDialog("different")}
-                                    className="px-2 py-0.5 text-[10px] bg-purple-100 text-purple-700 rounded hover:bg-purple-200"
+                                    className="px-2 py-0.5 text-[10px] bg-purple-100 text-purple-700 rounded-sm hover:bg-purple-200"
                                   >
                                     Add
                                   </button>
@@ -16184,7 +15262,7 @@ const updateItemInState = useCallback(
                                         <span className="truncate">{getLocalName(iri) || iri}</span>
                                         <button
                                           onClick={() => deleteClassIndividualSameDifferent("different", iri)}
-                                          className="opacity-0 group-hover:opacity-100 px-2 py-0.5 text-[10px] bg-red-100 text-red-700 rounded hover:bg-red-200"
+                                          className="opacity-0 group-hover:opacity-100 px-2 py-0.5 text-[10px] bg-red-100 text-red-700 rounded-sm hover:bg-red-200"
                                         >
                                           Remove
                                         </button>
@@ -16197,12 +15275,12 @@ const updateItemInState = useCallback(
                               </div>
                             </div>
                           </div>
-                          <div className="bg-white border border-gray-200 rounded p-2">
+                          <div className="bg-white border border-gray-200 rounded-sm p-2">
                             <div className="flex items-center justify-between mb-1">
                               <div className="font-semibold text-gray-700">Annotations</div>
                               <button
                                 onClick={() => setClassIndividualAnnotationDialogOpen(true)}
-                                className="px-2 py-0.5 text-[10px] bg-purple-100 text-purple-700 rounded hover:bg-purple-200"
+                                className="px-2 py-0.5 text-[10px] bg-purple-100 text-purple-700 rounded-sm hover:bg-purple-200"
                               >
                                 Add
                               </button>
@@ -16234,7 +15312,7 @@ const updateItemInState = useCallback(
                                           notificationService.error("Remove Failed", "Could not remove annotation.");
                                         }
                                       }}
-                                      className="opacity-0 group-hover:opacity-100 px-2 py-0.5 text-[10px] bg-red-100 text-red-700 rounded hover:bg-red-200"
+                                      className="opacity-0 group-hover:opacity-100 px-2 py-0.5 text-[10px] bg-red-100 text-red-700 rounded-sm hover:bg-red-200"
                                     >
                                       Remove
                                     </button>
@@ -16245,7 +15323,7 @@ const updateItemInState = useCallback(
                               <div className="text-[11px] text-gray-400">No annotations</div>
                             )}
                           </div>
-                          <div className="bg-white border border-gray-200 rounded p-2">
+                          <div className="bg-white border border-gray-200 rounded-sm p-2">
                             <div className="flex items-center justify-between mb-1">
                               <div className="font-semibold text-gray-700">Property assertions</div>
                               <div className="flex items-center gap-1">
@@ -16254,7 +15332,7 @@ const updateItemInState = useCallback(
                                     setClassIndividualPropertyIsObject(true);
                                     setClassIndividualPropertyDialogOpen(true);
                                   }}
-                                  className="px-2 py-0.5 text-[10px] bg-blue-100 text-blue-700 rounded hover:bg-blue-200"
+                                  className="px-2 py-0.5 text-[10px] bg-blue-100 text-blue-700 rounded-sm hover:bg-blue-200"
                                 >
                                   Add object
                                 </button>
@@ -16263,7 +15341,7 @@ const updateItemInState = useCallback(
                                     setClassIndividualPropertyIsObject(false);
                                     setClassIndividualPropertyDialogOpen(true);
                                   }}
-                                  className="px-2 py-0.5 text-[10px] bg-green-100 text-green-700 rounded hover:bg-green-200"
+                                  className="px-2 py-0.5 text-[10px] bg-green-100 text-green-700 rounded-sm hover:bg-green-200"
                                 >
                                   Add data
                                 </button>
@@ -16274,7 +15352,7 @@ const updateItemInState = useCallback(
                                 {selectedClassIndividualDetails.propertyAssertions.map((assertion) => (
                                   <div
                                     key={assertion.id}
-                                    className={`group flex items-center justify-between text-[11px] ${assertion.isInferred ? "text-amber-800 bg-amber-50 border border-amber-100 rounded px-1" : "text-gray-600"
+                                    className={`group flex items-center justify-between text-[11px] ${assertion.isInferred ? "text-amber-800 bg-amber-50 border border-amber-100 rounded-sm px-1" : "text-gray-600"
                                       }`}
                                   >
                                     <span className="truncate">
@@ -16336,7 +15414,7 @@ const updateItemInState = useCallback(
                                             );
                                           }
                                         }}
-                                        className="opacity-0 group-hover:opacity-100 px-2 py-0.5 text-[10px] bg-red-100 text-red-700 rounded hover:bg-red-200"
+                                        className="opacity-0 group-hover:opacity-100 px-2 py-0.5 text-[10px] bg-red-100 text-red-700 rounded-sm hover:bg-red-200"
                                       >
                                         Remove
                                       </button>
@@ -17151,6 +16229,96 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
         onRefreshProperties={handleRefreshAnnotationProperties}
         ontologyNamespace={effectiveOntologyIri ? `${effectiveOntologyIri}#` : undefined}
       />
+      <DeprecateEntityDialog
+        item={deprecateItem}
+        onClose={() => setDeprecateItem(null)}
+        projectId={projectId}
+        searchType={SEARCH_TYPE_BY_TAB[deprecateTab]}
+        axiomKind={deprecateKind === "annotationProperty" || deprecateKind === "individual" ? undefined : deprecateKind}
+        draft={isDraftScopeActive()}
+        userId={resolveMutationActor(user?.userId || user?.email, user?.username).userId}
+        initialNote={deprecationNote(metadata?.versionIRI)}
+        replacedByProperty={deprecateReplacedBy}
+        onConfirm={async (choices) => {
+          if (!projectId || !deprecateItem) return;
+          const target = deprecateItem;
+          const deprecatedIri = "http://www.w3.org/2002/07/owl#deprecated";
+          let replacedByIri = DEFAULT_REPLACED_BY;
+          if (choices.replacedById) {
+            if (!deprecateReplacedBy) {
+              notificationService.error("Deprecate failed", "Could not read the project's \"replaced by\" setting.");
+              return;
+            }
+            replacedByIri = deprecateReplacedBy;
+          }
+          const editorNoteIri = "http://purl.obolibrary.org/obo/IAO_0000116";
+          const removeAxioms = choices.removeLinks
+            && (deprecateTab === "Classes" || deprecateTab === "ObjectProperties" || deprecateTab === "DataProperties");
+          const knownProperties = await handleRefreshAnnotationProperties();
+          const knownIds = new Set(knownProperties.map((p) => p.id));
+          const declareOps = knownProperties.length === 0
+            ? []
+            : [...(choices.replacedById ? [replacedByIri] : []), editorNoteIri]
+              .filter((iri) => !knownIds.has(iri))
+              .map((iri) => ({ type: "createAnnotationProperty", iri }));
+          const ops = [
+            ...declareOps,
+            {
+              type: "addAnnotation",
+              iri: target.id,
+              property: deprecatedIri,
+              label: target.label,
+              value: "true",
+              datatype: "http://www.w3.org/2001/XMLSchema#boolean",
+            },
+            ...(choices.replacedById
+              ? [{ type: "addAnnotation", iri: target.id, property: replacedByIri, value: "", target: choices.replacedById, label: target.label }]
+              : []),
+            { type: "addAnnotation", iri: target.id, property: editorNoteIri, value: choices.note, label: target.label },
+            ...(removeAxioms ? [{ type: "removeLogicalAxioms", iri: target.id, label: target.label }] : []),
+          ];
+          try {
+            await ontologyMutationService.applyMutations(
+              projectId,
+              ops,
+              undefined,
+              user?.email || "anonymous",
+              user?.username || "Anonymous",
+            );
+            const annotations = (target as any).annotations || {};
+            if (deprecateTab === entitiesTab) {
+              updateItemInState({
+                ...target,
+                annotations: {
+                  ...annotations,
+                  [deprecatedIri]: "true",
+                  ...(choices.replacedById ? { [replacedByIri]: choices.replacedById } : {}),
+                  [editorNoteIri]: choices.note,
+                },
+              } as SelectableItem);
+            }
+            setDeprecateItem(null);
+            markAsUnsaved();
+            if (declareOps.length > 0) void handleRefreshAnnotationProperties();
+            if (removeAxioms) {
+              void (deprecateTab === "Classes" ? refreshClassHierarchy() : refreshProperties());
+              if (selectedItem?.id === target.id) void refreshSelectedEntity();
+            }
+            setDeprecateResult({ id: target.id, label: target.label || target.id, kind: deprecateKind });
+          } catch (error: any) {
+            if (error?.reason === "draftRequired" || error?.reason === "viewOnly") {
+              setDeprecateItem(null);
+              return;
+            }
+            notificationService.error("Deprecate failed", error?.message || "Could not deprecate the term.");
+          }
+        }}
+      />
+      <DeprecateResultDialog
+        result={deprecateResult}
+        projectId={projectId}
+        onClose={() => setDeprecateResult(null)}
+      />
       <AddAnnotationDialog
         isOpen={isQuickNoteDialogOpen}
         onClose={() => {
@@ -17467,10 +16635,10 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
         const resolvedCount = conflicts.filter((c) => conflictResolutions[c.entityIRI]).length;
         const allResolved = conflicts.length > 0 && resolvedCount === conflicts.length;
         return (
-          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-[9999] p-4">
+          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-9999 p-4">
             <div className="bg-white rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
               <div className="flex items-center gap-3 px-6 py-4 border-b border-gray-200">
-                <div className="flex-shrink-0 w-9 h-9 rounded-full bg-amber-100 flex items-center justify-center">
+                <div className="shrink-0 w-9 h-9 rounded-full bg-amber-100 flex items-center justify-center">
                   <svg className="w-5 h-5 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
@@ -17495,7 +16663,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                   return (
                     <div key={c.entityIRI} className={`border rounded-lg overflow-hidden transition-colors ${chosen ? "border-green-300 bg-green-50/30" : "border-gray-200"}`}>
                       <div className="flex items-center gap-2 px-4 py-2.5 bg-gray-50 border-b border-gray-200">
-                        <svg className="w-4 h-4 text-gray-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg className="w-4 h-4 text-gray-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
                         </svg>
                         <span className="text-sm font-medium text-gray-800 flex-1 truncate" title={c.entityIRI}>{label}</span>
@@ -17539,7 +16707,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                             <button
                               key={action}
                               onClick={() => setConflictResolutions((prev) => ({ ...prev, [c.entityIRI]: action }))}
-                              className={`px-3 py-1 text-xs font-medium rounded border transition-colors ${colors[action]}`}
+                              className={`px-3 py-1 text-xs font-medium rounded-sm border transition-colors ${colors[action]}`}
                             >
                               {labels[action]}
                             </button>
@@ -17587,10 +16755,10 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
         );
       })()}
       {unsavedChangesDialog.isOpen && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9999]">
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-9999">
           <div className="bg-white rounded-lg shadow-xl p-6 max-w-md w-full mx-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center gap-3 mb-4">
-              <div className="flex-shrink-0 w-10 h-10 rounded-full bg-yellow-100 flex items-center justify-center">
+              <div className="shrink-0 w-10 h-10 rounded-full bg-yellow-100 flex items-center justify-center">
                 <svg className="w-5 h-5 text-yellow-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path
                     strokeLinecap="round"
@@ -17664,7 +16832,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
       <div className="h-full bg-gray-50 flex flex-col text-sm overflow-y-auto min-h-0">
         {backgroundImportActive && (
           <div className="flex flex-wrap items-center gap-2 px-3 sm:px-4 py-1.5 bg-blue-50 border-b border-blue-200 text-blue-800 text-xs z-40 shrink-0 min-w-0">
-            <Loader2 size={14} className="animate-spin text-blue-600 flex-shrink-0" />
+            <Loader2 size={14} className="animate-spin text-blue-600 shrink-0" />
             <span className="font-medium min-w-0 flex-1 truncate sm:whitespace-normal sm:overflow-visible">
               Loading "{loadingProjectName}" in the background
               {loadingStatusMessage ? ` — ${loadingStatusMessage}` : "..."}
@@ -17811,7 +16979,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
           isViewOnly={isViewOnlyMember}
         />
 
-        <div className="bg-white border-b border-gray-200 flex-shrink-0 min-w-0 overflow-hidden">
+        <div className="bg-white border-b border-gray-200 shrink-0 min-w-0 overflow-hidden">
           <div className="flex flex-col px-2 sm:px-4 py-1.5 gap-2 min-w-0">
             <div className="custom-scrollbar flex items-center flex-nowrap gap-x-1 flex-1 min-w-0 overflow-x-auto">
               {visibleMainTabs.map((tabId) => {
@@ -17832,7 +17000,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                 );
               })}
             </div>
-            <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0 flex-wrap justify-start min-w-0">
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0 flex-wrap justify-start min-w-0">
               {isCloudDeployment && projectId && (
                 <button
                   onClick={() => {
@@ -17869,7 +17037,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                   <Users size={14} />
                   <span>Collaboration</span>
                   {isCloudDeployment && !subscription.canAccessFeature('hasAdvancedCollaboration') && (
-                    <span className="bg-amber-500 text-white text-[10px] px-1 rounded">PRO</span>
+                    <span className="bg-amber-500 text-white text-[10px] px-1 rounded-sm">PRO</span>
                   )}
                   {hasMultipleActiveUsers && (
                     <span className="bg-blue-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-semibold">
@@ -17881,17 +17049,17 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                   )}
                 </button>
               )}
-              < span className="text-xs text-gray-600 hidden md:inline truncate max-w-[12rem] lg:max-w-none">
+              < span className="text-xs text-gray-600 hidden md:inline truncate max-w-48 lg:max-w-none">
               Welcome, {(user?.username || "Guest").split("@")[0]}
               { activeFileName && (
-                <span className="ml-2 px-2 py-0.5 bg-purple-100 text-purple-700 rounded text-[10px] font-medium">
+                <span className="ml-2 px-2 py-0.5 bg-purple-100 text-purple-700 rounded-sm text-[10px] font-medium">
                   {` ${activeFileName}`}
                 </span>
               )}
               </span>
               {isProjectViewerRole && (
                 <span
-                  className="flex items-center gap-1 px-2 py-0.5 bg-blue-50 text-blue-600 border border-blue-200 rounded text-[10px] font-semibold select-none"
+                  className="flex items-center gap-1 px-2 py-0.5 bg-blue-50 text-blue-600 border border-blue-200 rounded-sm text-[10px] font-semibold select-none"
                   title="You are viewing the published version of this ontology. Contact the project owner for edit access."
                 >
                   <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -17903,7 +17071,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
               {draftControlsVisible(syncMode, isDesktop()) && projectId && (
                 <button
                   onClick={() => setShowPullPreview(true)}
-                  className="flex items-center gap-1 text-xs px-2 py-1 rounded border transition-colors"
+                  className="flex items-center gap-1 text-xs px-2 py-1 rounded-sm border transition-colors"
                   style={{ borderColor: "var(--color-border)" }}
                   title={pullPending.pending
                     ? "Public has new changes since your draft started. Pull them into your draft."
@@ -17922,7 +17090,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
               {draftControlsVisible(syncMode, isDesktop()) && projectId && (
                 <button
                   onClick={handleDiscardDraft}
-                  className="flex items-center gap-1 text-xs px-2 py-1 rounded border transition-colors"
+                  className="flex items-center gap-1 text-xs px-2 py-1 rounded-sm border transition-colors"
                   style={{ borderColor: "var(--color-border)" }}
                   title="Discard all your draft changes and start again from the current public version"
                 >
@@ -17948,7 +17116,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                     setShowDraftPRPanel(true);
                     refreshOpenPRCount();
                   }}
-                  className="relative flex items-center gap-1 text-xs px-2 py-1 rounded border transition-colors"
+                  className="relative flex items-center gap-1 text-xs px-2 py-1 rounded-sm border transition-colors"
                   style={{ borderColor: "var(--color-border)" }}
                   title={canReviewPR ? "Review pull requests from contributors" : "Raise a pull request for your draft changes"}
                 >
@@ -18012,13 +17180,13 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
         </div>
 
         {mainTab === "Entities" && (
-          <div className="dashboard-subtabs bg-gray-100 border-b border-gray-200 px-4 flex-shrink-0">
+          <div className="dashboard-subtabs bg-gray-100 border-b border-gray-200 px-4 shrink-0">
             <div className="flex items-center flex-wrap gap-1">
               {entitiesTabs.map((tab) => (
                 <button
                   key={tab.id}
                   title={tab.label}
-                  className={`flex items-center gap-2 px-3 py-1 text-xs font-medium border-t-2 mt-px whitespace-nowrap flex-shrink-0 ${entitiesTab === tab.id ? "bg-white text-purple-600 border-purple-600" : "text-gray-500 hover:text-gray-800 border-transparent hover:bg-gray-200 rounded-t"}`}
+                  className={`flex items-center gap-2 px-3 py-1 text-xs font-medium border-t-2 mt-px whitespace-nowrap shrink-0 ${entitiesTab === tab.id ? "bg-white text-purple-600 border-purple-600" : "text-gray-500 hover:text-gray-800 border-transparent hover:bg-gray-200 rounded-t"}`}
                   onClick={() => {
                     setEntitiesTab(tab.id);
                     setSelectedItem(null);
@@ -18054,10 +17222,11 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
         <main ref={dashboardMainRef} className="dashboard-main flex flex-1 flex-col overflow-y-auto md:flex-row min-h-0">
           {mainTab === "Entities" ? (
             <>
-              <div className="w-full md:w-auto flex-shrink-0 flex flex-col min-h-[75dvh] max-h-[80dvh] md:min-h-[600px] md:max-h-none md:h-full overflow-hidden">
+              <div className="w-full md:w-auto shrink-0 flex flex-col min-h-[75dvh] max-h-[80dvh] md:min-h-[600px] md:max-h-none md:h-full overflow-hidden">
                 <EntityHierarchy
                   entitiesTab={entitiesTab}
                   filteredData={filteredData}
+                  deprecatedIds={deprecatedIds}
                   selectedItem={selectedItem}
                   expandedNodes={expandedNodes}
                   searchQuery={searchQuery}
@@ -18084,6 +17253,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                     setQuickEditNoteItem(item);
                     setQuickNoteDialogOpen(true);
                   }}
+                  onDeprecateItem={(item) => openDeprecate(item, entitiesTab)}
                   viewMode={currentHierarchyViewMode}
                   onViewModeChange={setCurrentHierarchyViewMode}
                   displayMode={hierarchyDisplayMode}
@@ -18188,7 +17358,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
 
       {showProPromptType && (
         <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[9999]"
+          className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-9999"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget && e.button === 0) setShowProPromptType(null);
           }}
@@ -18197,13 +17367,13 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
             className="relative bg-white rounded-2xl shadow-2xl w-[420px] max-w-[92vw] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className={`h-1.5 w-full bg-gradient-to-r ${showProPromptType === 'draftRequired'
+            <div className={`h-1.5 w-full bg-linear-to-r ${showProPromptType === 'draftRequired'
                 ? 'from-purple-500 via-violet-500 to-indigo-500'
                 : 'from-violet-500 via-purple-500 to-indigo-500'
               }`} />
 
             <div className="px-6 pt-5 pb-4 flex items-start gap-4">
-              <div className={`flex-shrink-0 w-11 h-11 rounded-xl flex items-center justify-center ${showProPromptType === 'draftRequired'
+              <div className={`shrink-0 w-11 h-11 rounded-xl flex items-center justify-center ${showProPromptType === 'draftRequired'
                   ? 'bg-purple-50 border border-purple-200'
                   : 'bg-amber-50 border border-amber-200'
                 }`}>
@@ -18235,7 +17405,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
               </div>
               <button
                 onClick={() => setShowProPromptType(null)}
-                className="flex-shrink-0 text-gray-400 hover:text-gray-600 transition-colors p-1 rounded-lg hover:bg-gray-100 -mt-1 -mr-1"
+                className="shrink-0 text-gray-400 hover:text-gray-600 transition-colors p-1 rounded-lg hover:bg-gray-100 -mt-1 -mr-1"
                 aria-label="Close"
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
@@ -18258,7 +17428,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
               </div>
 
               <div className="flex items-start gap-2.5 text-sm text-gray-600">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="flex-shrink-0 mt-0.5 text-violet-500">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 mt-0.5 text-violet-500">
                   <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />
                 </svg>
                 {showProPromptType === 'draftRequired' ? (
@@ -18339,7 +17509,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                     type="url"
                     name="importIRI"
                     placeholder="https://example.com/ontology.owl"
-                    className="w-full px-3 py-2 border rounded text-sm"
+                    className="w-full px-3 py-2 border rounded-sm text-sm"
                     required
                   />
                   <div className="text-xs text-gray-500 mt-1">Enter the full IRI of the ontology to import</div>
@@ -18349,11 +17519,11 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                 <button
                   type="button"
                   onClick={() => setShowImportDialog(false)}
-                  className="px-4 py-2 border rounded hover:bg-gray-50 text-sm"
+                  className="px-4 py-2 border rounded-sm hover:bg-gray-50 text-sm"
                 >
                   Cancel
                 </button>
-                <button type="submit" className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 text-sm">
+                <button type="submit" className="px-4 py-2 bg-blue-500 text-white rounded-sm hover:bg-blue-600 text-sm">
                   Add Import
                 </button>
               </div>
@@ -18766,7 +17936,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
           prId={reapplyPr.prId}
           title={reapplyPr.title}
           onClose={() => setReapplyPr(null)}
-          onDone={() => setReapplyPr(null)}
+          onDone={() => { setReapplyPr(null); void loadDeprecatedIds(); }}
         />
       )}
 
@@ -18776,7 +17946,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
           prId={revertPr.prId}
           title={revertPr.title}
           onClose={() => setRevertPr(null)}
-          onDone={() => setRevertPr(null)}
+          onDone={() => { setRevertPr(null); void loadDeprecatedIds(); }}
         />
       )}
 
@@ -18844,7 +18014,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
       )}
 
       {isPrefixDialogOpen && (
-        <div className="fixed inset-0 z-[70] bg-black/50 flex items-center justify-center">
+        <div className="fixed inset-0 z-70 bg-black/50 flex items-center justify-center">
           <div
             className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4"
             style={{ backgroundColor: "var(--surface-1)", border: "1px solid var(--border)" }}
@@ -18874,7 +18044,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                   value={prefixDialogData.prefix}
                   onChange={(e) => setPrefixDialogData({ ...prefixDialogData, prefix: e.target.value })}
                   placeholder="owl"
-                  className="w-full px-3 py-2 text-sm border rounded"
+                  className="w-full px-3 py-2 text-sm border rounded-sm"
                   style={{ backgroundColor: "var(--bg)", color: "var(--text-primary)", borderColor: "var(--border)" }}
                 />
               </div>
@@ -18887,14 +18057,14 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                   value={prefixDialogData.namespace}
                   onChange={(e) => setPrefixDialogData({ ...prefixDialogData, namespace: e.target.value })}
                   placeholder="http://www.w3.org/2002/07/owl#"
-                  className="w-full px-3 py-2 text-sm border rounded"
+                  className="w-full px-3 py-2 text-sm border rounded-sm"
                   style={{ backgroundColor: "var(--bg)", color: "var(--text-primary)", borderColor: "var(--border)" }}
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   onClick={() => setIsPrefixDialogOpen(false)}
-                  className="px-3 py-1.5 text-xs rounded"
+                  className="px-3 py-1.5 text-xs rounded-sm"
                   style={{ backgroundColor: "var(--surface-3)", color: "var(--text-primary)" }}
                 >
                   Cancel
@@ -18912,7 +18082,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                       prefixDialogData.originalPrefix,
                     );
                   }}
-                  className="px-3 py-1.5 text-xs rounded"
+                  className="px-3 py-1.5 text-xs rounded-sm"
                   style={{ backgroundColor: "var(--accent)", color: "var(--on-accent)" }}
                 >
                   {prefixDialogData.isEdit ? "Update Prefix" : "Add Prefix"}
@@ -18967,8 +18137,8 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
       />
 
       {activeExportPill && (
-        <div className="fixed bottom-4 right-4 z-[9999] flex items-center gap-3 px-4 py-2 rounded-xl bg-slate-800 border border-white/10 shadow-lg text-sm text-slate-200">
-          <Loader2 size={14} className="animate-spin text-purple-400 flex-shrink-0" />
+        <div className="fixed bottom-4 right-4 z-9999 flex items-center gap-3 px-4 py-2 rounded-xl bg-slate-800 border border-white/10 shadow-lg text-sm text-slate-200">
+          <Loader2 size={14} className="animate-spin text-purple-400 shrink-0" />
           <span>Exporting {activeExportPill.filename}…</span>
           <button
             onClick={() => cancelOntologyExport(activeExportPill.projectId)}

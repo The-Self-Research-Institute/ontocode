@@ -61,8 +61,13 @@ export function buildTurtle(input: TurtleExportInput): Promise<string> {
   const shownClasses = new Set(shownNodes.filter(n => n.type === 'class' && isIri(n.id) && !isThing(n.id)).map(n => n.id));
   const shownIndividuals = new Set(shownNodes.filter(n => n.type === 'individual' && isIri(n.id)).map(n => n.id));
 
-  const prefixes: Record<string, string> = { owl: OWL, rdf: RDF, rdfs: RDFS, xsd: XSD, dcterms: DCTERMS };
-  if (header.iri) prefixes[''] = /[#/]$/.test(header.iri) ? header.iri : `${header.iri}#`;
+  const prefixes: Record<string, string> = {};
+  for (const [prefix, namespace] of Object.entries(header.prefixes || {})) {
+    if (/^[A-Za-z_][\w.-]*$|^$/.test(prefix) && isIri(namespace)) prefixes[prefix] = namespace;
+  }
+  Object.assign(prefixes, { owl: OWL, rdf: RDF, rdfs: RDFS, xsd: XSD });
+  if (!prefixes.dcterms) prefixes.dcterms = DCTERMS;
+  if (header.iri && prefixes[''] === undefined) prefixes[''] = /[#/]$/.test(header.iri) ? header.iri : `${header.iri}#`;
   const writer = new Writer({ prefixes });
 
   const seen = new Set<string>();
@@ -84,8 +89,15 @@ export function buildTurtle(input: TurtleExportInput): Promise<string> {
   if (header.iri) {
     const ontology = namedNode(header.iri);
     add(ontology, rdf('type'), owl('Ontology'));
-    if (header.title) add(ontology, namedNode(DCTERMS + 'title'), literal(header.title, header.titleLanguage || undefined));
-    if (header.version) add(ontology, owl('versionInfo'), literal(header.version));
+    const rows = (header.annotationRows || []).filter(row => isIri(row.property));
+    for (const row of rows) {
+      const language = row.language && row.language !== 'undefined' ? row.language : undefined;
+      add(ontology, namedNode(row.property), row.iri && isIri(row.value) ? namedNode(row.value) : literal(row.value, language));
+    }
+    if (rows.length === 0) {
+      if (header.title) add(ontology, namedNode(DCTERMS + 'title'), literal(header.title, header.titleLanguage || undefined));
+      if (header.version) add(ontology, owl('versionInfo'), literal(header.version));
+    }
   }
 
   for (const id of shownClasses) {
@@ -116,6 +128,36 @@ export function buildTurtle(input: TurtleExportInput): Promise<string> {
     return fallback;
   };
 
+  const unionMembersOf = new Map<string, string[]>();
+  for (const edge of allEdges) {
+    if (edge.type !== 'operand') continue;
+    const group = nodeById.get(edge.from);
+    if (group?.type !== 'setOperator' || !String(group.metadata?.setOperator || '').toLowerCase().includes('union')) continue;
+    unionMembersOf.set(edge.from, [...(unionMembersOf.get(edge.from) || []), edge.to]);
+  }
+  const groupDomainsOf = new Map<string, Map<string, string[]>>();
+  const groupRangesOf = new Map<string, Map<string, string[]>>();
+  const addClassEnd = (named: Map<string, Set<string>>, groups: Map<string, Map<string, string[]>>, iri: string, id: string) => {
+    if (shownClasses.has(id)) {
+      addEnd(named, iri, id);
+      return;
+    }
+    const members = (unionMembersOf.get(id) || []).filter(member => shownClasses.has(member));
+    if (members.length === 0) return;
+    const byGroup = groups.get(iri) || new Map<string, string[]>();
+    byGroup.set(id, members);
+    groups.set(iri, byGroup);
+  };
+
+  const unionTerm = (members: string[]): Term => {
+    const list = Array.from(new Set(members));
+    if (list.length === 1) return namedNode(list[0]);
+    return writer.blank([
+      { predicate: rdf('type'), object: owl('Class') },
+      { predicate: owl('unionOf'), object: writer.list(list.map(iri => namedNode(iri))) }
+    ]);
+  };
+
   const writeRelation = (edge: OntologyEdge) => {
     const iri = edge.metadata?.propertyIri as string | undefined;
     if (!iri) {
@@ -125,16 +167,19 @@ export function buildTurtle(input: TurtleExportInput): Promise<string> {
       }
       return;
     }
-    if (edge.metadata?.vowlOnly) {
-      useProperty(iri, propertyKindOf(iri, 'object'));
-      return;
-    }
-    const isData = edge.metadata?.propertyType === 'dataProperty' || isDataRange(edge.to);
+    const fallback = !!edge.metadata?.vowlOnly;
+    const isData = fallback
+      ? propertyKindOf(iri, edge.metadata?.propertyType === 'dataProperty' ? 'data' : 'object') === 'data'
+      : edge.metadata?.propertyType === 'dataProperty' || isDataRange(edge.to);
     useProperty(iri, isData ? 'data' : 'object');
-    if (shownClasses.has(edge.from)) addEnd(domainsOf, iri, edge.from);
-    if (isData ? isDataRange(edge.to) : shownClasses.has(edge.to)) {
-      addEnd(rangesOf, iri, edge.to);
-      if (isData) useDataRange(edge.to);
+    if (!(fallback && isThing(edge.from))) addClassEnd(domainsOf, groupDomainsOf, iri, edge.from);
+    if (isData) {
+      if (isDataRange(edge.to) && !(fallback && edge.to === RDFS + 'Literal')) {
+        addEnd(rangesOf, iri, edge.to);
+        useDataRange(edge.to);
+      }
+    } else if (!(fallback && isThing(edge.to))) {
+      addClassEnd(rangesOf, groupRangesOf, iri, edge.to);
     }
   };
 
@@ -252,7 +297,9 @@ export function buildTurtle(input: TurtleExportInput): Promise<string> {
       if (meta[flag] && (kind === 'object' || forData)) add(subject, rdf('type'), owl(type));
     }
     for (const domain of domainsOf.get(iri) || []) add(subject, rdfs('domain'), namedNode(domain));
+    for (const members of (groupDomainsOf.get(iri) || new Map<string, string[]>()).values()) add(subject, rdfs('domain'), unionTerm(members));
     for (const range of rangesOf.get(iri) || []) add(subject, rdfs('range'), namedNode(range));
+    for (const members of (groupRangesOf.get(iri) || new Map<string, string[]>()).values()) add(subject, rdfs('range'), unionTerm(members));
     const inverse = meta.inverseOf as string | undefined;
     if (kind === 'object' && inverse && usedProperties.has(inverse)) add(subject, owl('inverseOf'), namedNode(inverse));
     for (const parent of (meta.subPropertyOf as string[] | undefined) || []) {

@@ -109,15 +109,15 @@ export default function PrHealthStrip({ projectId, prId, version = "" }: { proje
   }
   const { button } = state;
   return (
-    <div className="mt-2 flex items-center gap-2 rounded border px-2 py-1.5 text-xs" style={{ borderColor: "var(--color-border)" }}>
-      <Activity size={12} aria-hidden="true" className="flex-shrink-0" />
-      <span aria-hidden="true" className="inline-block w-2 h-2 flex-shrink-0 rounded-full" style={{ background: TONE_COLORS[state.tone] }} />
+    <div className="mt-2 flex items-center gap-2 rounded-sm border px-2 py-1.5 text-xs" style={{ borderColor: "var(--color-border)" }}>
+      <Activity size={12} aria-hidden="true" className="shrink-0" />
+      <span aria-hidden="true" className="inline-block w-2 h-2 shrink-0 rounded-full" style={{ background: TONE_COLORS[state.tone] }} />
       <span role="status" className="flex-1 min-w-0">Health · {state.text}</span>
       {button && (
         <button
           type="button"
           onClick={() => (button.action === "check" ? machine.start(true) : openPrHealth({ projectId, prId, version, open: true }))}
-          className="flex-shrink-0 font-medium hover:underline"
+          className="shrink-0 font-medium hover:underline"
           style={{ color: "var(--hr-link, var(--accent))" }}
         >
           {button.label}

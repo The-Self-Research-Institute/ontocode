@@ -243,12 +243,12 @@ const PRsModal: React.FC<Props> = ({
           <div className="flex items-center gap-2">
             <button
               onClick={load}
-              className="p-1 rounded hover:bg-gray-100 text-gray-400 hover:text-gray-600"
+              className="p-1 rounded-sm hover:bg-gray-100 text-gray-400 hover:text-gray-600"
               title="Refresh"
             >
               <RefreshCw size={14} />
             </button>
-            <button onClick={onClose} className="p-1 rounded hover:bg-gray-100 text-gray-500">
+            <button onClick={onClose} className="p-1 rounded-sm hover:bg-gray-100 text-gray-500">
               <X size={16} />
             </button>
           </div>
@@ -331,13 +331,13 @@ const PRsModal: React.FC<Props> = ({
                       >
                         <button
                           onClick={() => actAll(group.userId, "approve")}
-                          className="flex items-center gap-1 px-2 py-1 text-[10px] bg-green-50 text-green-700 hover:bg-green-100 border border-green-200 rounded"
+                          className="flex items-center gap-1 px-2 py-1 text-[10px] bg-green-50 text-green-700 hover:bg-green-100 border border-green-200 rounded-sm"
                         >
                           <Check size={10} /> Approve all
                         </button>
                         <button
                           onClick={() => actAll(group.userId, "reject")}
-                          className="flex items-center gap-1 px-2 py-1 text-[10px] bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 rounded"
+                          className="flex items-center gap-1 px-2 py-1 text-[10px] bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 rounded-sm"
                         >
                           <XCircle size={10} /> Reject all
                         </button>
@@ -353,14 +353,14 @@ const PRsModal: React.FC<Props> = ({
                           key={change.id}
                           className="flex items-start gap-3 px-4 py-2.5 hover:bg-gray-50"
                         >
-                          <div className="mt-0.5 flex-shrink-0">{opIcon(change.operationType)}</div>
+                          <div className="mt-0.5 shrink-0">{opIcon(change.operationType)}</div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="text-xs font-medium text-gray-800 truncate">
                                 {change.entityLabel || change.entityIRI || change.description || "Change"}
                               </span>
                               {change.entityType && (
-                                <span className="px-1 py-0.5 text-[10px] bg-gray-100 text-gray-500 rounded">
+                                <span className="px-1 py-0.5 text-[10px] bg-gray-100 text-gray-500 rounded-sm">
                                   {change.entityType}
                                 </span>
                               )}
@@ -386,21 +386,21 @@ const PRsModal: React.FC<Props> = ({
 
                           {/* Action buttons — only for reviewers on pending changes */}
                           {canReview && change.status === "PENDING" && (
-                            <div className="flex gap-1 flex-shrink-0">
+                            <div className="flex gap-1 shrink-0">
                               {actionLoading[change.id] ? (
                                 <Loader2 size={14} className="animate-spin text-gray-400" />
                               ) : (
                                 <>
                                   <button
                                     onClick={() => act(change.id, "approve")}
-                                    className="p-1 rounded hover:bg-green-50 text-green-600 hover:text-green-700"
+                                    className="p-1 rounded-sm hover:bg-green-50 text-green-600 hover:text-green-700"
                                     title="Approve"
                                   >
                                     <Check size={14} />
                                   </button>
                                   <button
                                     onClick={() => act(change.id, "reject")}
-                                    className="p-1 rounded hover:bg-red-50 text-red-500 hover:text-red-600"
+                                    className="p-1 rounded-sm hover:bg-red-50 text-red-500 hover:text-red-600"
                                     title="Reject"
                                   >
                                     <XCircle size={14} />

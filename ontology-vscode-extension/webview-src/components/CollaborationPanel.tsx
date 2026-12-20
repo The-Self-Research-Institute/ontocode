@@ -312,7 +312,7 @@ const CollaborationPanel = forwardRef<CollaborationPanelRef, CollaborationPanelP
         }}
       >
         <div
-          className="bg-gradient-to-r from-purple-600 to-purple-700 text-white shadow-md relative cursor-pointer"
+          className="bg-linear-to-r from-purple-600 to-purple-700 text-white shadow-md relative cursor-pointer"
           onClick={(e) => {
             const target = e.target as HTMLElement;
             if (!target.closest('button') && !target.closest('[data-drag-handle]')) {
@@ -377,7 +377,7 @@ const CollaborationPanel = forwardRef<CollaborationPanelRef, CollaborationPanelP
               ) : (
                 <div className="p-2 space-y-1 max-h-24 overflow-y-auto minimal-scrollbar">
                   {activeUsers.map((user) => (
-                    <div key={user.userId} className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-gray-50">
+                    <div key={user.userId} className="flex items-center gap-2 px-2 py-1.5 rounded-sm hover:bg-gray-50">
                       <div
                         className="w-7 h-7 rounded-full flex items-center justify-center text-white text-xs font-semibold"
                         style={{ backgroundColor: user.color }}
@@ -463,7 +463,7 @@ const CollaborationPanel = forwardRef<CollaborationPanelRef, CollaborationPanelP
                             </div>
                           </div>
                           {change.entityIRI && (
-                            <ExternalLink size={12} className="text-gray-400 flex-shrink-0 mt-0.5" />
+                            <ExternalLink size={12} className="text-gray-400 shrink-0 mt-0.5" />
                           )}
                         </div>
                       </button>

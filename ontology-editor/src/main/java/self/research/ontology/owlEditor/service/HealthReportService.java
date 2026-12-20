@@ -187,7 +187,7 @@ public class HealthReportService {
         Run run = requireScoped(projectId, caller, scope, prId, reportId);
         Result result = run.result;
         return new IssueIds(reportId, scope, run.key.revision(),
-                result.issues().stream().map(issue -> new IssueId(issue.id(), issue.severity(), HealthRunResults.checkOf(issue))).toList(),
+                result.issues().stream().map(issue -> new IssueId(issue.id(), issue.severity(), HealthRunResults.checkOf(issue), issue.occurrences())).toList(),
                 result.status() == Status.COMPLETE);
     }
 
@@ -341,7 +341,7 @@ public class HealthReportService {
     public enum Scope { SAVED, DRAFT, PR, EDITS, SAVED_EDIT_RULES }
 
     public record IssueIds(String reportId, Scope scope, String revision, List<IssueId> ids, boolean complete) {}
-    public record IssueId(String id, Severity severity, String code) {}
+    public record IssueId(String id, Severity severity, String code, Long occurrences) {}
 
     public enum Status { PENDING, RUNNING, COMPLETE, INCOMPLETE, FAILED }
 
@@ -362,10 +362,10 @@ public class HealthReportService {
     }
 
     public record Issue(String id, String code, Severity severity, String message, Target navigationTarget,
-                        String propertyIri, boolean fixAvailable, ShaclDetails shacl, String fixUnavailableReason) {
+                        String propertyIri, boolean fixAvailable, ShaclDetails shacl, String fixUnavailableReason, Long occurrences) {
         public Issue(String id, String code, Severity severity, String message, Target navigationTarget,
                      String propertyIri, boolean fixAvailable) {
-            this(id, code, severity, message, navigationTarget, propertyIri, fixAvailable, null, null);
+            this(id, code, severity, message, navigationTarget, propertyIri, fixAvailable, null, null, null);
         }
     }
 

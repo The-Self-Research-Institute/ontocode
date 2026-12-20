@@ -37,7 +37,7 @@ export function RuleGroups({ rules, idPrefix, openAll = true, visible }: {
     <div className="flex flex-col gap-2">
       {groups.map((group) => (
         <details key={`${group.subject}-${openAll}`} id={`${idPrefix}-${group.index}`} open={openAll}>
-          <summary className="cursor-pointer break-words py-1 text-[13px] font-semibold" style={{ color: "var(--text-primary)" }}>
+          <summary className="cursor-pointer wrap-break-word py-1 text-[13px] font-semibold" style={{ color: "var(--text-primary)" }}>
             {group.subject} &middot; {group.items.length} {group.items.length === 1 ? "rule" : "rules"}
           </summary>
           <ul className="m-0 mt-1 flex list-none flex-col gap-2 p-0">

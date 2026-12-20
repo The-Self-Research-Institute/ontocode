@@ -25,47 +25,27 @@ export const DEFAULT_JSONLD_CONTEXT: Record<string, string> = {
   rdfs: "http://www.w3.org/2000/01/rdf-schema#",
   owl: "http://www.w3.org/2002/07/owl#",
   dc: "http://purl.org/dc/elements/1.1/",
+  dcterms: "http://purl.org/dc/terms/",
   bibo: "http://purl.org/ontology/bibo/",
   foaf: "http://xmlns.com/foaf/0.1/",
   prov: "http://www.w3.org/ns/prov#",
   xsd: "http://www.w3.org/2001/XMLSchema#",
 };
 
-export interface ZoteroCitationFields {
-  key: string;
-  title: string;
-  authors: string;
-  year?: string;
-  doi?: string;
-  url?: string;
-}
-
-/** Builds the JSON-LD node for a Zotero (or manual) citation, mirroring the fields used by the Turtle/RDF-XML templates. */
-export function buildZoteroCitationNode(fields: ZoteroCitationFields): Record<string, any> {
-  const citationKey = fields.key.replace(/[^a-zA-Z0-9]/g, "");
-  const node: Record<string, any> = {
-    "@id": `urn:citation:${citationKey}`,
-    "@type": ["owl:NamedIndividual", "prov:Entity"],
-    "dc:title": fields.title,
-    "dc:creator": fields.authors,
-  };
-  if (fields.year) node["dc:date"] = { "@value": fields.year, "@type": "xsd:gYear" };
-  if (fields.doi) {
-    node["dc:identifier"] = `doi:${fields.doi}`;
-    node["bibo:doi"] = fields.doi;
+function withCitationPrefixes(context: unknown): unknown {
+  if (!context) return { ...DEFAULT_JSONLD_CONTEXT };
+  if (typeof context === "string") return [context, { ...DEFAULT_JSONLD_CONTEXT }];
+  if (Array.isArray(context)) {
+    const index = context.findIndex((entry) => entry && typeof entry === "object" && !Array.isArray(entry));
+    if (index < 0) return [...context, { ...DEFAULT_JSONLD_CONTEXT }];
+    const copy = [...context];
+    copy[index] = { ...DEFAULT_JSONLD_CONTEXT, ...(context[index] as object) };
+    return copy;
   }
-  if (fields.url) node["foaf:homepage"] = { "@id": fields.url };
-  node["rdfs:comment"] = "Zotero citation";
-  return node;
+  if (typeof context === "object") return { ...DEFAULT_JSONLD_CONTEXT, ...(context as object) };
+  return context;
 }
 
-/**
- * Inserts a citation node into a JSON-LD document's `@graph` array (creating
- * one if needed), returning the re-serialized document. Always produces
- * syntactically valid JSON. Appends at the end — the extension host has no
- * click-position concept to target a specific insertion point the way the
- * webview's findGraphInsertionIndex does.
- */
 export function insertCitationNodeIntoJsonLd(content: string, node: Record<string, any>): string {
   const trimmed = content.trim();
   let parsed: any;
@@ -84,7 +64,8 @@ export function insertCitationNodeIntoJsonLd(content: string, node: Record<strin
 
   let graphArray: any[];
   if (Array.isArray(parsed)) {
-    graphArray = parsed;
+    parsed = { "@context": { ...DEFAULT_JSONLD_CONTEXT }, "@graph": parsed };
+    graphArray = parsed["@graph"];
   } else if (parsed && typeof parsed === "object") {
     if (Array.isArray(parsed["@graph"])) {
       graphArray = parsed["@graph"];
@@ -95,14 +76,7 @@ export function insertCitationNodeIntoJsonLd(content: string, node: Record<strin
       parsed = { ...(context ? { "@context": context } : {}), "@graph": graphArray };
     }
 
-    // Fill in any prefixes the document's own @context is missing — the node
-    // we're about to add uses dc:/foaf:/prov:/xsd: compact IRIs unconditionally.
-    const existingContext = parsed["@context"];
-    if (existingContext && typeof existingContext === "object" && !Array.isArray(existingContext)) {
-      parsed["@context"] = { ...DEFAULT_JSONLD_CONTEXT, ...existingContext };
-    } else if (!existingContext) {
-      parsed["@context"] = { ...DEFAULT_JSONLD_CONTEXT };
-    }
+    parsed["@context"] = withCitationPrefixes(parsed["@context"]);
   } else {
     graphArray = [];
     parsed = { "@context": { ...DEFAULT_JSONLD_CONTEXT }, "@graph": graphArray };

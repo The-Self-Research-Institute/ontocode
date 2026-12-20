@@ -12,6 +12,7 @@ const AXIOM_OPERATION = /subclassof|subpropertyof|disjoint|equivalent|statement|
 
 export function entityBadge(entry: ChangeEntry): string {
   if (entry.operationType === 'SPREADSHEET_IMPORT') return 'Imported';
+  if (entry.operationType?.toLowerCase() === 'removelogicalaxioms') return 'Logical axioms removed';
   const noun = AXIOM_OPERATION.test(entry.operationType || '') ? undefined : ENTITY_NOUNS[entry.type];
   if (entry.action === 'added') return noun ? `Created ${noun}` : 'Added';
   if (entry.action === 'deleted') return noun ? `Deleted ${noun}` : 'Removed';
@@ -137,7 +138,17 @@ const PREFIX_VERBS: Record<string, string> = {
   prefixDeleted: 'Removed'
 };
 
+export function isDeprecation(entry: ChangeEntry): boolean {
+  return (entry.subChanges || []).some(sc =>
+    sc.addition
+    && /deprecated>?$/i.test(sc.predicate || sc.annotationProperty || '')
+    && /^"?true/i.test((sc.newValue || '').trim()));
+}
+
 export function manualHeading(entry: ChangeEntry): SetHeading {
+  if (isDeprecation(entry)) {
+    return { verb: 'Deprecated', name: entry.entityLabel || 'Unnamed entity' };
+  }
   if (entry.operationType === 'projectImported') {
     return { verb: 'Imported', name: entry.entityLabel || (entry.description || '').replace(/^Imported\s+/, '') || 'file' };
   }

@@ -36,6 +36,7 @@ import AdminSettingsModal from "./components/AdminSettingsModal";
 import MaintenancePage from "./components/MaintenancePage";
 import { isDownloadLocation, leaveStandalonePage } from "./utils/feedback";
 import { isTrustedMessage } from './utils/trustedMessage';
+import { captureGraphShareLink, clearGraphShareLink, GRAPH_SHARE_LINK_EVENT, type GraphShareLink } from "./utils/graphShareLink";
 const BillingManagement = lazy(() => import("./components/BillingManagement"));
 const DesktopDownloadPage = lazy(() => import("./components/DesktopDownloadPage"));
 const DesktopUpdateBanner = lazy(() => import("./components/DesktopUpdateBanner"));
@@ -395,6 +396,8 @@ const AppContent = () => {
   // Capture the URL the user originally navigated to, before any routing changes it.
   // Used to detect file-editor links that should skip auto-restore.
   const initialUrlRef = useRef(stripAppPrefix(window.location.pathname) || "/");
+  const graphShareLinkRef = useRef<GraphShareLink | null>(isDesktop() ? null : captureGraphShareLink());
+  const [graphLinkError, setGraphLinkError] = useState<string | null>(null);
 
   // Auto-restore last project + file when workspace becomes available (e.g. after login with auto-select)
   const autoRestoredRef = useRef(false);
@@ -445,6 +448,7 @@ const AppContent = () => {
       console.log("[App] Initial URL is file editor, skipping auto-restore:", initialUrlRef.current);
       return;
     }
+    if (graphShareLinkRef.current) return;
 
     const restoreWithIds = async (projectId: string, projectName: string, fileId: string | null, fileName: string | null) => {
       // Validate project still exists
@@ -550,6 +554,56 @@ const AppContent = () => {
 
     return () => { cancelled = true; };
   }, [user?.workspaceId, selectedProjectId, selectedFileId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const graphLinkResolvedRef = useRef(false);
+  const [graphLinkRequest, setGraphLinkRequest] = useState(0);
+  const graphLinkWorkspaceTriedRef = useRef(false);
+  const [graphLinkWorkspacePending, setGraphLinkWorkspacePending] = useState(false);
+  useEffect(() => {
+    const link = graphShareLinkRef.current;
+    if (!link || !user?.workspaceId || isDesktop() || graphLinkResolvedRef.current) return;
+    graphLinkResolvedRef.current = true;
+
+    const fail = () => {
+      clearGraphShareLink();
+      graphShareLinkRef.current = null;
+      setGraphLinkError("This graph view link could not be opened. The project or file may not exist, or you may not have access to it.");
+      navigateTo({ view: "projectDashboard", projectId: null, projectName: "", fileId: null, fileName: "" });
+    };
+
+    apiClient.get<any>(`/api/projects/${encodeURIComponent(link.projectId)}`)
+      .then(async (projectResp: any) => {
+        const project = (projectResp?.data || projectResp)?.project;
+        if (project?.workspaceId && project.workspaceId !== user.workspaceId && !graphLinkWorkspaceTriedRef.current) {
+          graphLinkWorkspaceTriedRef.current = true;
+          const selectResp: any = await apiClient.post(`/api/workspaces/${encodeURIComponent(project.workspaceId)}/select`);
+          const data = selectResp?.data || selectResp;
+          if (!data?.jwt) {
+            fail();
+            return;
+          }
+          graphLinkResolvedRef.current = false;
+          handleWorkspaceSelected(data);
+          return;
+        }
+        return apiClient.get<any>(`/api/projects/${encodeURIComponent(link.projectId)}/files`).then((filesResp: any) => {
+          const files: any[] = (filesResp?.data || filesResp)?.files || [];
+          const file = files.find((f: any) => f.id === link.fileId);
+          if (!file) {
+            fail();
+            return;
+          }
+          navigateTo({
+            view: "dashboard",
+            projectId: link.projectId,
+            projectName: project?.name || "",
+            fileId: link.fileId,
+            fileName: file.name || file.fileName || "",
+          });
+        });
+      })
+      .catch(fail);
+  }, [user?.workspaceId, graphLinkRequest]);
 
 
   const currentRoute: RouteState = useMemo(() => {
@@ -1052,6 +1106,16 @@ const AppContent = () => {
         setShowAuthForInvitation(false);
         setInviteToken(message.token);
         console.log("[App] 📧 Invitation token state updated, page should show now");
+      } else if (message.type === "graphShareLink") {
+        const params = new URLSearchParams({ graphProject: String(message.graphProject || ""), graphCode: String(message.graphCode || "") });
+        const link = captureGraphShareLink(`?${params.toString()}`);
+        if (link && link.shareCode === message.graphCode) {
+          graphShareLinkRef.current = link;
+          graphLinkResolvedRef.current = false;
+          graphLinkWorkspaceTriedRef.current = false;
+          setGraphLinkRequest(count => count + 1);
+          window.dispatchEvent(new Event(GRAPH_SHARE_LINK_EVENT));
+        }
       } else if (message.type === "showSubscriptionPlans") {
         console.log("[App] 📋 Showing subscription plans page");
         openAccountSubscription();
@@ -1264,6 +1328,27 @@ const AppContent = () => {
     // Subscription plan is now selected during workspace creation
     // No need to show separate subscription plan screen
   };
+
+  useEffect(() => {
+    const link = graphShareLinkRef.current;
+    if (!link || !user || user.workspaceId || isDesktop() || forceShowWorkspace || graphLinkWorkspaceTriedRef.current) return;
+    graphLinkWorkspaceTriedRef.current = true;
+    setGraphLinkWorkspacePending(true);
+    (async () => {
+      try {
+        const projectResp: any = await apiClient.get<any>(`/api/projects/${encodeURIComponent(link.projectId)}`);
+        const workspaceId = (projectResp?.data || projectResp)?.project?.workspaceId;
+        if (!workspaceId) return;
+        const selectResp: any = await apiClient.post(`/api/workspaces/${encodeURIComponent(workspaceId)}/select`);
+        const data = selectResp?.data || selectResp;
+        if (data?.jwt) handleWorkspaceSelected(data);
+      } catch (err) {
+        console.warn("[App] Could not choose the workspace for the shared graph link", err);
+      } finally {
+        setGraphLinkWorkspacePending(false);
+      }
+    })();
+  }, [user, user?.workspaceId, forceShowWorkspace, graphLinkRequest]);
 
   const handleProjectSelected = (projectId: string, projectName: string) => {
     console.log("[App] Project selected:", projectId, projectName);
@@ -1800,7 +1885,7 @@ const AppContent = () => {
     };
 
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-linear-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center p-4">
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           <div className="absolute -top-40 -right-40 w-80 h-80 bg-purple-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse" />
           <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-indigo-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse delay-1000" />
@@ -1827,7 +1912,7 @@ const AppContent = () => {
               )}
               <button
                 onClick={handleGoToLogin}
-                className="w-full py-3 px-4 bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white rounded-lg text-sm font-medium transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full py-3 px-4 bg-linear-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white rounded-lg text-sm font-medium transition-all duration-300 focus:outline-hidden focus:ring-2 focus:ring-purple-500"
               >
                 Login to OntoCode Studio
               </button>
@@ -1852,7 +1937,7 @@ const AppContent = () => {
                   value={verifyResendEmail}
                   onChange={(e) => setVerifyResendEmail(e.target.value)}
                   placeholder="Enter your email address"
-                  className="w-full bg-white/10 border border-white/20 rounded-lg px-3 py-2 text-sm text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  className="w-full bg-white/10 border border-white/20 rounded-lg px-3 py-2 text-sm text-white placeholder:text-gray-500 focus:outline-hidden focus:ring-2 focus:ring-purple-500"
                 />
                 {verifyResendMessage && (
                   <p className="mt-2 text-xs text-green-300">{verifyResendMessage}</p>
@@ -1871,7 +1956,7 @@ const AppContent = () => {
               </div>
               <button
                 onClick={handleGoToLogin}
-                className="px-6 py-2 bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white rounded-lg text-sm font-medium"
+                className="px-6 py-2 bg-linear-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white rounded-lg text-sm font-medium"
               >
                 Back to Sign In
               </button>
@@ -1951,7 +2036,7 @@ const AppContent = () => {
               const api = (window as any).electronAPI;
               if (api?.openPurchase) api.openPurchase((expiredPlan || "pro").toLowerCase());
             }}
-            className="w-full py-3 px-4 rounded-lg text-sm font-medium text-white bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 transition-all"
+            className="w-full py-3 px-4 rounded-lg text-sm font-medium text-white bg-linear-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 transition-all"
           >
             Renew on the web
           </button>
@@ -2124,6 +2209,14 @@ const AppContent = () => {
     !isDesktop() && user && (shouldShowWorkspaceSelection() || isWorkspacePaymentPending) && !selectedFileId;
   console.log("[App] Render decision - showWorkspaceSelectionScreen:", showWorkspaceSelectionScreen);
 
+  if (showWorkspaceSelectionScreen && graphLinkWorkspacePending) {
+    return (
+      <div className="h-screen flex items-center justify-center text-sm text-gray-500" data-testid="graph-link-workspace-pending">
+        Opening shared graph view…
+      </div>
+    );
+  }
+
   if (showWorkspaceSelectionScreen) {
     console.log("[App] 🎨 Rendering WorkspaceSelection component");
     return (
@@ -2187,7 +2280,14 @@ const AppContent = () => {
     const isEnterpriseDomainBypass = user.enterpriseDomainBypass || false;
     const hasPaidPlan = !isEnterpriseDomainBypass && (workspacePlan === "PRO" || workspacePlan === "ENTERPRISE");
     return (
-      <>
+      <div className="h-screen flex flex-col overflow-hidden">
+        {graphLinkError && (
+          <div role="alert" className="shrink-0 px-4 py-3 bg-amber-500 text-black text-sm text-center">
+            {graphLinkError}
+            <button className="ml-3 underline" onClick={() => setGraphLinkError(null)}>Dismiss</button>
+          </div>
+        )}
+        <div className="flex-1 min-h-0 [&>div]:h-full! [&>div]:min-h-0!">
         <ProjectDashboard
           onSelectProject={handleProjectSelected}
           pendingFile={pendingFile}
@@ -2199,7 +2299,8 @@ const AppContent = () => {
           onManageSubscription={(isDesktop() || !hasPaidPlan) ? undefined : () => navigateTo({ view: 'billing' })}
           onOpenSubscriptionPlans={(isDesktop() || isEnterpriseDomainBypass) ? undefined : openAccountSubscription}
         />
-      </>
+        </div>
+      </div>
     );
   }
   

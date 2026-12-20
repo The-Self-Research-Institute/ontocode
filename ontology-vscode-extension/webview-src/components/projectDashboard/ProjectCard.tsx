@@ -43,8 +43,8 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
     <div className="flex-1 min-w-0">
       <h3 className="font-semibold text-gray-900 flex items-center gap-2 mb-2">
         {project.isPrivateRestricted
-          ? <Lock size={20} className="text-gray-400 flex-shrink-0" />
-          : <FolderOpen size={20} className="text-purple-600 flex-shrink-0" />}
+          ? <Lock size={20} className="text-gray-400 shrink-0" />
+          : <FolderOpen size={20} className="text-purple-600 shrink-0" />}
         <span className="truncate">{project.name}</span>
         {project.isPrivateRestricted && (
           <span className="ml-1 text-xs text-gray-400 font-normal">(private)</span>
@@ -68,14 +68,14 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
         </span>
       </div>
     </div>
-    <div className="flex items-center gap-2 flex-shrink-0 ml-2">
+    <div className="flex items-center gap-2 shrink-0 ml-2">
       <div className="relative">
         <button
           onClick={(e) => {
             e.stopPropagation();
             onToggleMenu();
           }}
-          className="p-1 hover:bg-gray-100 rounded"
+          className="p-1 hover:bg-gray-100 rounded-sm"
         >
           <MoreVertical size={16} className="text-gray-400" />
         </button>

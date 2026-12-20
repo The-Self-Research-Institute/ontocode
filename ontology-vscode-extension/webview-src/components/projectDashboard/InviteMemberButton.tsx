@@ -28,7 +28,7 @@ const InviteMemberButton: React.FC<InviteMemberButtonProps> = ({
       >
         <UserPlus size={16} />
         Invite Member
-        <span className="bg-purple-500 text-white text-[10px] px-1.5 py-0.5 rounded">PRO</span>
+        <span className="bg-purple-500 text-white text-[10px] px-1.5 py-0.5 rounded-sm">PRO</span>
       </button>
     ) : (
       <div
@@ -37,7 +37,7 @@ const InviteMemberButton: React.FC<InviteMemberButtonProps> = ({
       >
         <UserPlus size={16} />
         Invite Member
-        <span className="bg-purple-500 text-white text-[10px] px-1.5 py-0.5 rounded">PRO</span>
+        <span className="bg-purple-500 text-white text-[10px] px-1.5 py-0.5 rounded-sm">PRO</span>
       </div>
     );
   }
@@ -56,7 +56,7 @@ const InviteMemberButton: React.FC<InviteMemberButtonProps> = ({
       >
         <UserPlus size={16} />
         Invite Member
-        {!withinLimit && <span className="bg-amber-500 text-white text-[10px] px-1 py-0.5 rounded">LIMIT</span>}
+        {!withinLimit && <span className="bg-amber-500 text-white text-[10px] px-1 py-0.5 rounded-sm">LIMIT</span>}
       </button>
     );
   }

@@ -29,7 +29,6 @@ public final class RestRuleStage implements RuleStage {
     private static final System.Logger LOG = System.getLogger(RestRuleStage.class.getName());
     private static final int CACHE_ENTRIES = 8;
     private static final long RETRY_AFTER_MS = 60_000L;
-    private static final String DEFAULT_INTERNAL_TOKEN = "ontocode-internal";
     private static final String TOKEN_HEADER = "X-Ontocode-Internal-Token";
     private static final long STARTUP_WAIT_MS = 45_000L;
 
@@ -66,13 +65,13 @@ public final class RestRuleStage implements RuleStage {
     private final String internalToken;
 
     public RestRuleStage(String baseUrl, Duration timeout) {
-        this(baseUrl, timeout, DEFAULT_INTERNAL_TOKEN);
+        this(baseUrl, timeout, "");
     }
 
     public RestRuleStage(String baseUrl, Duration timeout, String internalToken) {
         this.baseUrl = baseUrl == null ? "" : baseUrl.replaceAll("/+$", "");
         this.timeout = timeout;
-        this.internalToken = internalToken == null || internalToken.isBlank() ? DEFAULT_INTERNAL_TOKEN : internalToken;
+        this.internalToken = internalToken == null ? "" : internalToken;
         this.client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(3)).build();
     }
 

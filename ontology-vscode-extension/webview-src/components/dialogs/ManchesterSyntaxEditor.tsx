@@ -109,7 +109,7 @@ const ManchesterSyntaxEditor: React.FC<ManchesterSyntaxEditorProps> = ({
               <textarea
                 value={expression}
                 onChange={handleInputChange}
-                className={`w-full h-32 p-3 border rounded-md font-mono text-sm focus:ring-2 focus:outline-none bg-white text-black ${
+                className={`w-full h-32 p-3 border rounded-md font-mono text-sm focus:ring-2 focus:outline-hidden bg-white text-black ${
                   isValid ? 'focus:ring-purple-500' : 'border-red-300 focus:ring-red-500'
                 }`}
                 style={{ 
@@ -119,7 +119,7 @@ const ManchesterSyntaxEditor: React.FC<ManchesterSyntaxEditorProps> = ({
                 autoFocus
               />
               {!isValid && (
-                <div className="absolute bottom-2 right-2 text-red-500 flex items-center text-xs bg-white px-1 rounded">
+                <div className="absolute bottom-2 right-2 text-red-500 flex items-center text-xs bg-white px-1 rounded-sm">
                   <AlertCircle size={12} className="mr-1" />
                   {errorMsg}
                 </div>
@@ -136,7 +136,7 @@ const ManchesterSyntaxEditor: React.FC<ManchesterSyntaxEditorProps> = ({
                 <button
                   key={kw}
                   onClick={() => insertKeyword(kw)}
-                  className="px-2 py-1 text-xs rounded font-mono border"
+                  className="px-2 py-1 text-xs rounded-sm font-mono border"
                   style={{ 
                     backgroundColor: 'var(--surface-2)', 
                     color: 'var(--text-primary)', 
@@ -153,7 +153,7 @@ const ManchesterSyntaxEditor: React.FC<ManchesterSyntaxEditorProps> = ({
 
           <div className="bg-blue-50 p-3 rounded-md border border-blue-100 text-xs text-blue-800">
             <div className="flex items-start gap-2">
-              <HelpCircle size={14} className="mt-0.5 flex-shrink-0" />
+              <HelpCircle size={14} className="mt-0.5 shrink-0" />
               <div>
                 <p className="font-semibold mb-1">Examples:</p>
                 <ul className="list-disc pl-4 space-y-1">

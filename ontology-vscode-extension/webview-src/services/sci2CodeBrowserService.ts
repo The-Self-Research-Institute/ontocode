@@ -1,6 +1,7 @@
 
-
 import { localStorage } from "../utils/appStorage";
+import { citationMetaFrom, renderCitation } from '../utils/citationMeta';
+import { isDesktop, isRealVSCode } from '../utils/desktop';
 export interface CitationItem {
   key: string;
   title: string;
@@ -51,6 +52,14 @@ const STORAGE_KEY_API = 'zoteroApiKey'; const STORAGE_KEY_USER = 'zoteroUserId';
 const STORAGE_KEY_LIB_TYPE = 'zoteroLibraryType';
 const STORAGE_KEY_GROUP = 'zoteroGroupId';
 
+function desktopKeyApi(): {
+  getZoteroKey(): Promise<{ value: string }>;
+  setZoteroKey(key: string): Promise<{ stored: boolean }>;
+  clearZoteroKey(): Promise<unknown>;
+} | undefined {
+  return (window as any).electronAPI;
+}
+
 class Sci2CodeBrowserService {
   private baseUrl = 'https://api.zotero.org';
   private cachedItems: ZoteroItem[] | null = null;
@@ -71,8 +80,38 @@ class Sci2CodeBrowserService {
     return this.getConfig() !== null;
   }
 
-  saveConfig(cfg: { apiKey: string; userId?: string; libraryType?: string; groupId?: string }) {
-    localStorage.setItem(STORAGE_KEY_API, cfg.apiKey);
+  async loadConfig(): Promise<ZoteroConfig | null> {
+    if (!isDesktop()) return this.getConfig();
+    await this.migrateLegacyKey();
+    const apiKey = (await desktopKeyApi()?.getZoteroKey())?.value;
+    const userId = localStorage.getItem(STORAGE_KEY_USER);
+    if (!apiKey || !userId) return null;
+    return {
+      apiKey,
+      userId,
+      libraryType: (localStorage.getItem(STORAGE_KEY_LIB_TYPE) as 'user' | 'group') || 'user',
+      groupId: localStorage.getItem(STORAGE_KEY_GROUP) || undefined,
+    };
+  }
+
+  async migrateLegacyKey(): Promise<void> {
+    const legacy = localStorage.getItem(STORAGE_KEY_API);
+    if (!legacy) return;
+    if (isDesktop()) {
+      const saved = await desktopKeyApi()?.setZoteroKey(legacy);
+      if (saved?.stored) localStorage.removeItem(STORAGE_KEY_API);
+    } else if (isRealVSCode()) {
+      localStorage.removeItem(STORAGE_KEY_API);
+    }
+  }
+
+  async saveConfig(cfg: { apiKey: string; userId?: string; libraryType?: string; groupId?: string }) {
+    if (isDesktop()) {
+      await desktopKeyApi()?.setZoteroKey(cfg.apiKey);
+      localStorage.removeItem(STORAGE_KEY_API);
+    } else if (!isRealVSCode()) {
+      localStorage.setItem(STORAGE_KEY_API, cfg.apiKey);
+    }
     if (cfg.userId) localStorage.setItem(STORAGE_KEY_USER, cfg.userId);
     if (cfg.libraryType) localStorage.setItem(STORAGE_KEY_LIB_TYPE, cfg.libraryType);
     if (cfg.groupId) localStorage.setItem(STORAGE_KEY_GROUP, cfg.groupId);
@@ -82,11 +121,12 @@ class Sci2CodeBrowserService {
   async saveConfigAutoResolve(cfg: { apiKey: string; libraryType?: string; groupId?: string }): Promise<string | null> {
     const userId = await this.fetchUserIdFromApiKey(cfg.apiKey);
     if (!userId) return null;
-    this.saveConfig({ ...cfg, userId });
+    await this.saveConfig({ ...cfg, userId });
     return userId;
   }
 
   clearConfig() {
+    void desktopKeyApi()?.clearZoteroKey();
     localStorage.removeItem(STORAGE_KEY_API);
     localStorage.removeItem(STORAGE_KEY_USER);
     localStorage.removeItem(STORAGE_KEY_LIB_TYPE);
@@ -195,8 +235,8 @@ class Sci2CodeBrowserService {
     return resp.json();
   }
 
-  async testConnection(): Promise<boolean> {
-    const cfg = this.getConfig();
+  async testConnection(explicit?: ZoteroConfig): Promise<boolean> {
+    const cfg = explicit ?? this.getConfig();
     if (!cfg) return false;
 
     const libraryPath = cfg.libraryType === 'group' && cfg.groupId
@@ -249,50 +289,18 @@ class Sci2CodeBrowserService {
   }
 
   formatCitationForOntology(item: CitationItem, format: 'turtle' | 'rdfxml' = 'turtle'): string {
-    const key = item.key.replace(/[^a-zA-Z0-9]/g, '');
-    const authors = item.creators?.map(c => `${c.firstName} ${c.lastName}`).join(', ') || 'Unknown';
-    const year = item.date ? (item.date.match(/\d{4}/)?.[0] || '') : '';
-
+    const rendered = renderCitation(format, citationMetaFrom(item.key.replace(/[^a-zA-Z0-9]/g, ''), item));
     if (format === 'turtle') {
-      let ttl = `@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n`;
-      ttl += `@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n`;
-      ttl += `@prefix owl: <http://www.w3.org/2002/07/owl#> .\n`;
-      ttl += `@prefix dc: <http://purl.org/dc/elements/1.1/> .\n`;
-      ttl += `@prefix foaf: <http://xmlns.com/foaf/0.1/> .\n`;
-      ttl += `@prefix prov: <http://www.w3.org/ns/prov#> .\n`;
-      ttl += `@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\n`;
-      ttl += `###  Citation: ${item.title}\n`;
-      ttl += `<urn:citation:${key}> rdf:type owl:NamedIndividual ,\n`;
-      ttl += `         prov:Entity ;\n`;
-      ttl += `    dc:title "${this.escapeTurtle(item.title)}" ;\n`;
-      ttl += `    dc:creator "${this.escapeTurtle(authors)}" ;\n`;
-      if (year) ttl += `    dc:date "${year}"^^xsd:gYear ;\n`;
-      if (item.doi) ttl += `    dc:identifier "doi:${this.escapeTurtle(item.doi)}" ;\n`;
-      if (item.url) ttl += `    foaf:homepage <${item.url}> ;\n`;
-      ttl += `    rdfs:comment "Zotero citation" .\n`;
-      return ttl;
-    } else {
-      let xml = `<?xml version="1.0"?>\n`;
-      xml += `<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"\n`;
-      xml += `         xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"\n`;
-      xml += `         xmlns:owl="http://www.w3.org/2002/07/owl#"\n`;
-      xml += `         xmlns:dc="http://purl.org/dc/elements/1.1/"\n`;
-      xml += `         xmlns:foaf="http://xmlns.com/foaf/0.1/"\n`;
-      xml += `         xmlns:prov="http://www.w3.org/ns/prov#"\n`;
-      xml += `         xmlns:xsd="http://www.w3.org/2001/XMLSchema#">\n\n`;
-      xml += `    <!-- Citation: ${this.escapeXml(item.title)} -->\n`;
-      xml += `    <owl:NamedIndividual rdf:about="urn:citation:${key}">\n`;
-      xml += `        <rdf:type rdf:resource="http://www.w3.org/ns/prov#Entity"/>\n`;
-      xml += `        <dc:title>${this.escapeXml(item.title)}</dc:title>\n`;
-      xml += `        <dc:creator>${this.escapeXml(authors)}</dc:creator>\n`;
-      if (year) xml += `        <dc:date rdf:datatype="http://www.w3.org/2001/XMLSchema#gYear">${year}</dc:date>\n`;
-      if (item.doi) xml += `        <dc:identifier>doi:${this.escapeXml(item.doi)}</dc:identifier>\n`;
-      if (item.url) xml += `        <foaf:homepage rdf:resource="${this.escapeXml(item.url)}"/>\n`;
-      xml += `        <rdfs:comment>Zotero citation</rdfs:comment>\n`;
-      xml += `    </owl:NamedIndividual>\n`;
-      xml += `</rdf:RDF>`;
-      return xml;
+      return rendered;
     }
+    const root = [
+      '<?xml version="1.0"?>',
+      '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"',
+      '         xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"',
+      '         xmlns:owl="http://www.w3.org/2002/07/owl#"',
+      '         xmlns:xsd="http://www.w3.org/2001/XMLSchema#">',
+    ];
+    return `${root.join('\n')}\n\n${rendered}\n</rdf:RDF>`;
   }
 
   convertToBibTeX(item: CitationItem): string {
@@ -325,24 +333,8 @@ class Sci2CodeBrowserService {
       url: item.url,
     };
   }
-
-  private escapeTurtle(str: string): string {
-    return str
-      .replace(/\\/g, '\\\\')
-      .replace(/"/g, '\\"')
-      .replace(/\n/g, '\\n')
-      .replace(/\r/g, '\\r')
-      .replace(/\t/g, '\\t');
-  }
-
-  private escapeXml(str: string): string {
-    return str
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&apos;');
-  }
 }
 
 export const sci2CodeBrowserService = new Sci2CodeBrowserService();
+
+void sci2CodeBrowserService.migrateLegacyKey().catch(() => undefined);

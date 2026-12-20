@@ -45,7 +45,7 @@ export const CodeAssistantContextUsed: React.FC<CodeAssistantContextUsedProps> =
       {open && (
         <div className="mt-1 space-y-2">
           {usage.length > 0 && (
-            <div className="text-xs rounded p-2 bg-gray-50 text-gray-700" data-usage-turns>
+            <div className="text-xs rounded-sm p-2 bg-gray-50 text-gray-700" data-usage-turns>
               <div className="font-semibold">Usage per turn</div>
               <ol className="mt-1 space-y-0.5">
                 {usage.map((turn, i) => (
@@ -60,11 +60,11 @@ export const CodeAssistantContextUsed: React.FC<CodeAssistantContextUsedProps> =
           {events.map((event, i) => (
             <div
               key={i}
-              className={`text-xs font-mono rounded p-2 ${event.isError ? "bg-red-50 text-red-800" : "bg-gray-50 text-gray-700"}`}
+              className={`text-xs font-mono rounded-sm p-2 ${event.isError ? "bg-red-50 text-red-800" : "bg-gray-50 text-gray-700"}`}
             >
               <div className="font-semibold">{event.tool}</div>
               <div className="text-gray-500 truncate">{summarizeArgs(event.tool, event.args)}</div>
-              <pre className="whitespace-pre-wrap break-words mt-1">{summarizeResult(event.result)}</pre>
+              <pre className="whitespace-pre-wrap wrap-break-word mt-1">{summarizeResult(event.result)}</pre>
             </div>
           ))}
         </div>

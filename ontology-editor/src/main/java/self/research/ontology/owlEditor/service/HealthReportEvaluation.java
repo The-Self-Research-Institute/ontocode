@@ -89,9 +89,13 @@ record HealthReportEvaluation(OntologyValidationService validator, DesktopSavedH
         var target = importIssue
                 ? new Target("ONTOLOGY_IMPORTS", null, null, null, finding.entityIri())
                 : new Target("ENTITY", finding.entityIri(), finding.entityType(), finding.entityLabel(), null);
+        if (HealthStructure.CODE.equals(finding.code()) && !"OBJECT_PROPERTY".equals(finding.entityType())) {
+            target = new Target("NONE", finding.entityIri(), null, finding.entityLabel(), null);
+        }
         String key = String.join("\n", finding.code(), finding.entityIri(),
                 finding.entityType() == null ? "" : finding.entityType());
         return new Issue(UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)).toString(),
-                finding.code(), severity, finding.message(), target, finding.propertyIri(), editable && finding.code().equals("MISSING_LABEL"));
+                finding.code(), severity, finding.message(), target, finding.propertyIri(), editable && finding.code().equals("MISSING_LABEL"),
+                null, null, finding.occurrences());
     }
 }

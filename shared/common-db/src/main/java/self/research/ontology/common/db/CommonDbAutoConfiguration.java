@@ -30,6 +30,13 @@ import java.time.Duration;
 public class CommonDbAutoConfiguration {
 
     @Bean
+    @ConditionalOnBean(JdbcTemplate.class)
+    @ConditionalOnMissingBean
+    LoginSessions loginSessions(JdbcTemplate jdbc) {
+        return new LoginSessions(jdbc);
+    }
+
+    @Bean
     @ConditionalOnMissingBean
     ObjectMapper commonDbObjectMapper() {
         return new ObjectMapper();

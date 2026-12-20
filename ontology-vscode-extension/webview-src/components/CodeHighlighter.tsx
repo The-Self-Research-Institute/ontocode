@@ -1314,7 +1314,7 @@ export const CodeHighlighter = React.forwardRef<CodeHighlighterHandle, CodeHighl
               }
             }}
             placeholder="Search in code..."
-            className="w-full pl-8 pr-8 py-1.5 text-sm bg-gray-700 text-white border border-gray-600 rounded focus:outline-none focus:border-purple-500 code-search-input"
+            className="w-full pl-8 pr-8 py-1.5 text-sm bg-gray-700 text-white border border-gray-600 rounded-sm focus:outline-hidden focus:border-purple-500 code-search-input"
           />
           {searchQuery && (
             <button
@@ -1359,14 +1359,14 @@ export const CodeHighlighter = React.forwardRef<CodeHighlighterHandle, CodeHighl
               <div className="flex gap-1">
                 <button
                   onClick={previousMatch}
-                  className="p-1 bg-gray-700 hover:bg-gray-600 rounded text-white"
+                  className="p-1 bg-gray-700 hover:bg-gray-600 rounded-sm text-white"
                   title="Previous match"
                 >
                   <ChevronUp className="w-4 h-4" />
                 </button>
                 <button
                   onClick={nextMatch}
-                  className="p-1 bg-gray-700 hover:bg-gray-600 rounded text-white"
+                  className="p-1 bg-gray-700 hover:bg-gray-600 rounded-sm text-white"
                   title="Next match"
                 >
                   <ChevronDown className="w-4 h-4" />
@@ -1406,11 +1406,11 @@ export const CodeHighlighter = React.forwardRef<CodeHighlighterHandle, CodeHighl
             placeholder="Line #"
             min="1"
             max={totalLines}
-            className="w-20 px-2 py-1 text-xs bg-gray-700 text-white border border-gray-600 rounded focus:outline-none focus:border-purple-500"
+            className="w-20 px-2 py-1 text-xs bg-gray-700 text-white border border-gray-600 rounded-sm focus:outline-hidden focus:border-purple-500"
           />
           <button
             onClick={handleJumpToLine}
-            className="px-2 py-1 text-xs bg-gray-700 hover:bg-gray-600 text-white rounded"
+            className="px-2 py-1 text-xs bg-gray-700 hover:bg-gray-600 text-white rounded-sm"
             title="Jump to line"
           >
             Go
@@ -1464,7 +1464,7 @@ export const CodeHighlighter = React.forwardRef<CodeHighlighterHandle, CodeHighl
           {hasUnsavedChanges && onSaveContent && (
             <button
               onClick={handleSaveChanges}
-              className="px-2 py-1 text-xs bg-green-600 hover:bg-green-700 text-white rounded flex items-center gap-1 animate-pulse"
+              className="px-2 py-1 text-xs bg-green-600 hover:bg-green-700 text-white rounded-sm flex items-center gap-1 animate-pulse"
               title="Save changes (Ctrl+S)"
             >
               <Save className="w-3 h-3" />
@@ -1477,7 +1477,7 @@ export const CodeHighlighter = React.forwardRef<CodeHighlighterHandle, CodeHighl
       {/* Syntax Error Indicator Bar */}
       {syntaxError && (
         <div className="flex items-center gap-2 bg-red-950 border-b border-red-700 px-3 py-1.5">
-          <AlertTriangle className="w-3.5 h-3.5 text-red-400 flex-shrink-0" />
+          <AlertTriangle className="w-3.5 h-3.5 text-red-400 shrink-0" />
           <span className="text-red-300 text-xs font-semibold flex-1 truncate">
             {errorLineNumbers.size > 0
               ? `${errorLineNumbers.size} syntax error${errorLineNumbers.size > 1 ? "s" : ""} — lines: ${(Array.from(errorLineNumbers) as number[]).sort((a, b) => a - b).join(", ")}`
@@ -1485,7 +1485,7 @@ export const CodeHighlighter = React.forwardRef<CodeHighlighterHandle, CodeHighl
           </span>
           <button
             onClick={() => setShowErrorDialog(true)}
-            className="flex items-center gap-1 text-xs text-red-300 hover:text-white bg-red-800 hover:bg-red-700 px-2 py-0.5 rounded transition-colors flex-shrink-0"
+            className="flex items-center gap-1 text-xs text-red-300 hover:text-white bg-red-800 hover:bg-red-700 px-2 py-0.5 rounded-sm transition-colors shrink-0"
           >
             <span>Show Errors</span>
             <ArrowRight className="w-3 h-3" />
@@ -1559,7 +1559,7 @@ export const CodeHighlighter = React.forwardRef<CodeHighlighterHandle, CodeHighl
                   ever holds the visible rows regardless of document size. */}
               <div
                 ref={lineNumberGutterRef}
-                className="bg-[#1e1e1e] select-none overflow-hidden flex-shrink-0"
+                className="bg-[#1e1e1e] select-none overflow-hidden shrink-0"
                 style={{
                   width: "55px",
                   minWidth: "55px",
@@ -1577,7 +1577,7 @@ export const CodeHighlighter = React.forwardRef<CodeHighlighterHandle, CodeHighl
               {/* Fold indicator gutter — same windowed-absolute-positioning scheme. */}
               <div
                 ref={foldGutterRef}
-                className="bg-[#1e1e1e] select-none overflow-hidden flex-shrink-0"
+                className="bg-[#1e1e1e] select-none overflow-hidden shrink-0"
                 style={{
                   width: "20px",
                   minWidth: "20px",
@@ -1607,7 +1607,7 @@ export const CodeHighlighter = React.forwardRef<CodeHighlighterHandle, CodeHighl
                   handleTextareaFocus();
                   updateCursorPosition(e.currentTarget);
                 }}
-                className="code-editor-textarea flex-1 bg-[#1e1e1e] text-white font-mono text-sm resize-none focus:outline-none"
+                className="code-editor-textarea flex-1 bg-[#1e1e1e] text-white font-mono text-sm resize-none focus:outline-hidden"
                 // Gutter virtualization assumes one logical line == one fixed-height
                 // (GUTTER_LINE_HEIGHT) row; soft-wrapping a long line into multiple
                 // visual rows would break that and misalign the gutters. wrap="off"
@@ -1633,7 +1633,7 @@ export const CodeHighlighter = React.forwardRef<CodeHighlighterHandle, CodeHighl
             </div>
             {/* Cursor Position Display — sits outside overflow-hidden wrapper */}
             <div
-              className="absolute bottom-2 right-2 bg-gray-900 border border-gray-600 rounded px-3 py-1 text-xs font-mono text-gray-300 shadow-lg pointer-events-none"
+              className="absolute bottom-2 right-2 bg-gray-900 border border-gray-600 rounded-sm px-3 py-1 text-xs font-mono text-gray-300 shadow-lg pointer-events-none"
               style={{ zIndex: 10 }}
             >
               Ln {cursorPosition.line}, Col {cursorPosition.column}
@@ -1668,7 +1668,7 @@ export const CodeHighlighter = React.forwardRef<CodeHighlighterHandle, CodeHighl
           <button
             onClick={loadMore}
             disabled={isProcessing}
-            className="px-4 py-2 bg-purple-600 text-white text-sm rounded hover:bg-purple-700 disabled:opacity-50"
+            className="px-4 py-2 bg-purple-600 text-white text-sm rounded-sm hover:bg-purple-700 disabled:opacity-50"
           >
             {isProcessing ? "Loading..." : `Load More (${displayedLines} / ${totalLines} lines)`}
           </button>
@@ -1684,7 +1684,7 @@ export const CodeHighlighter = React.forwardRef<CodeHighlighterHandle, CodeHighl
         >
           <div className="bg-gray-900 border border-red-700 rounded-lg shadow-2xl w-full max-w-lg mx-4 flex flex-col max-h-[70vh]">
             {/* Dialog header */}
-            <div className="flex items-center gap-2 px-4 py-3 border-b border-red-800 flex-shrink-0">
+            <div className="flex items-center gap-2 px-4 py-3 border-b border-red-800 shrink-0">
               <AlertTriangle className="w-4 h-4 text-red-400" />
               <span className="text-red-300 font-semibold text-sm flex-1">Syntax Errors</span>
               <button
@@ -1696,7 +1696,7 @@ export const CodeHighlighter = React.forwardRef<CodeHighlighterHandle, CodeHighl
             </div>
 
             {/* Raw error message */}
-            <div className="px-4 py-3 bg-red-950 border-b border-red-900 flex-shrink-0">
+            <div className="px-4 py-3 bg-red-950 border-b border-red-900 shrink-0">
               <pre className="text-red-200 text-xs whitespace-pre-wrap break-all font-mono leading-relaxed max-h-28 overflow-y-auto">
                 {syntaxError}
               </pre>
@@ -1719,15 +1719,15 @@ export const CodeHighlighter = React.forwardRef<CodeHighlighterHandle, CodeHighl
                         <button
                           key={lineNo}
                           onClick={() => navigateToLine(lineNo)}
-                          className="w-full flex items-center gap-3 px-3 py-2 rounded bg-gray-800 hover:bg-red-900 hover:border-red-700 border border-gray-700 transition-colors text-left group"
+                          className="w-full flex items-center gap-3 px-3 py-2 rounded-sm bg-gray-800 hover:bg-red-900 hover:border-red-700 border border-gray-700 transition-colors text-left group"
                         >
-                          <span className="text-red-400 font-mono text-xs font-bold w-14 flex-shrink-0">
+                          <span className="text-red-400 font-mono text-xs font-bold w-14 shrink-0">
                             Line {lineNo}
                           </span>
                           <span className="text-gray-300 font-mono text-xs truncate flex-1">
                             {preview || <span className="text-gray-500 italic">empty line</span>}
                           </span>
-                          <ArrowRight className="w-3.5 h-3.5 text-gray-500 group-hover:text-red-300 flex-shrink-0" />
+                          <ArrowRight className="w-3.5 h-3.5 text-gray-500 group-hover:text-red-300 shrink-0" />
                         </button>
                       );
                     })}
@@ -1735,7 +1735,7 @@ export const CodeHighlighter = React.forwardRef<CodeHighlighterHandle, CodeHighl
               </div>
             )}
 
-            <div className="px-4 py-3 border-t border-gray-800 flex-shrink-0">
+            <div className="px-4 py-3 border-t border-gray-800 shrink-0">
               <button
                 onClick={() => setShowErrorDialog(false)}
                 className="w-full py-1.5 text-sm text-gray-400 hover:text-white transition-colors"

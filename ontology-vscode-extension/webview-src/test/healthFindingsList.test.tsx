@@ -174,4 +174,23 @@ describe("shape-rule findings of one item", () => {
     expect(dialog().querySelectorAll("[aria-label='Findings'] > li.health-finding")).toHaveLength(2);
     expect(dialog().querySelector("[aria-label='Findings']")!.textContent).not.toContain("2 problems");
   });
+
+  it("shows a structure finding with its fix text and no open button", async () => {
+    const message = "Reserved name used as a class. Type statements: 24. Class declarations: 1. To fix: delete these type statements and class declarations in Code view.";
+    await openWith(page({
+      totalIssues: 1,
+      groups: [{ code: "STRUCTURAL_INTEGRITY", severity: "WARNING" as const, count: 1 }],
+      issues: [issue("s1", {
+        code: "STRUCTURAL_INTEGRITY",
+        message,
+        navigationTarget: { type: "NONE", entityIri: "http://www.w3.org/1999/02/22-rdf-syntax-ns#rest", entityType: null, entityLabel: "rdf:rest" },
+      })],
+    }));
+    const row = dialog().querySelector("[aria-label='Findings'] > li.health-finding")!;
+    expect(row.textContent).toContain("rdf:rest");
+    expect(row.textContent).toContain("To fix: delete these type statements");
+    expect(row.querySelectorAll("button")).toHaveLength(0);
+    expect(row.textContent).toContain("Structural warning");
+    expect(row.textContent).not.toContain("Item");
+  });
 });

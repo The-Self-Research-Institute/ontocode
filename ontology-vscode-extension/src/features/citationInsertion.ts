@@ -495,8 +495,8 @@ export async function ensurePrefixes(document: vscode.TextDocument, format: Cita
 
   if (format === 'turtle') {
     const requiredPrefixes = [
-      { prefix: '@prefix dc:', declaration: '@prefix dc: <http://purl.org/dc/terms/> .' },
-      { prefix: '@prefix prov:', declaration: '@prefix prov: <http://www.w3.org/ns/prov#> .' },
+      { prefix: '@prefix dcterms:', declaration: '@prefix dcterms: <http://purl.org/dc/terms/> .' },
+      { prefix: '@prefix bibo:', declaration: '@prefix bibo: <http://purl.org/ontology/bibo/> .' },
       { prefix: '@prefix foaf:', declaration: '@prefix foaf: <http://xmlns.com/foaf/0.1/> .' },
       { prefix: '@prefix xsd:', declaration: '@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .' }
     ];
@@ -523,44 +523,6 @@ export async function ensurePrefixes(document: vscode.TextDocument, format: Cita
         });
       }
     }
-  } else if (format === 'rdfxml') {
-    // URIs matched to what formatCitationForOntology's rdfxml fragment actually
-    // emits (dc:title/creator/date/identifier, foaf:homepage, prov#Entity type) —
-    // see extension.ts's formatCitationForOntology.
-    const requiredNamespaces: Record<string, string> = {
-      'xmlns:dc': 'http://purl.org/dc/elements/1.1/',
-      'xmlns:foaf': 'http://xmlns.com/foaf/0.1/',
-      'xmlns:prov': 'http://www.w3.org/ns/prov#',
-      'xmlns:xsd': 'http://www.w3.org/2001/XMLSchema#',
-    };
-
-    const rootMatch = text.match(/<rdf:RDF([^>]*)>/i);
-    if (!rootMatch || rootMatch.index === undefined) {
-      // No <rdf:RDF> root to attach namespaces to — nothing safe to do here;
-      // the citation insert below will fail visibly instead of silently.
-      return;
-    }
-
-    const existingAttrs = rootMatch[1];
-    const missing = Object.entries(requiredNamespaces).filter(
-      ([prefix]) => !new RegExp(prefix.replace(':', '\\:'), 'i').test(existingAttrs)
-    );
-    if (missing.length === 0) return;
-
-    const editors = vscode.window.visibleTextEditors.filter(e =>
-      e.document.uri.toString() === document.uri.toString()
-    );
-    if (editors.length === 0) return;
-
-    const editor = editors[0];
-    const startPos = document.positionAt(rootMatch.index);
-    const endPos = document.positionAt(rootMatch.index + rootMatch[0].length);
-    const newAttrs = missing.map(([prefix, uri]) => `\n         ${prefix}="${uri}"`).join('');
-    const enhancedRoot = `<rdf:RDF${existingAttrs}${newAttrs}>`;
-
-    await editor.edit(editBuilder => {
-      editBuilder.replace(new vscode.Range(startPos, endPos), enhancedRoot);
-    });
   }
 }
 

@@ -13,7 +13,7 @@ const SectionLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => 
 const ToolTags: React.FC<{ tools: string[] }> = ({ tools }) => (
   <div className="flex flex-wrap gap-1.5 mb-2">
     {tools.map((tool) => (
-      <span key={tool} className="font-mono text-[10px] text-gray-500 border border-gray-200 rounded px-1.5 py-0.5">
+      <span key={tool} className="font-mono text-[10px] text-gray-500 border border-gray-200 rounded-sm px-1.5 py-0.5">
         {tool}
       </span>
     ))}
@@ -61,12 +61,12 @@ const CodeAssistantHelpGuide: React.FC<CodeAssistantHelpGuideProps> = ({ isOpen,
       }}
     >
       <div className="bg-white rounded-lg shadow-xl max-w-xl w-full mx-4 flex flex-col max-h-[85vh]" onClick={(e) => e.stopPropagation()}>
-        <div className="p-4 border-b border-gray-200 flex items-center justify-between flex-shrink-0">
+        <div className="p-4 border-b border-gray-200 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
             <BookOpen size={20} className="text-purple-600" />
             <h3 className="text-lg font-semibold text-black">Ask AI Guide</h3>
           </div>
-          <button onClick={onClose} className="p-1 rounded hover:bg-gray-100 text-gray-500" title="Close">
+          <button onClick={onClose} className="p-1 rounded-sm hover:bg-gray-100 text-gray-500" title="Close">
             <X size={20} />
           </button>
         </div>
@@ -155,7 +155,7 @@ const CodeAssistantHelpGuide: React.FC<CodeAssistantHelpGuideProps> = ({ isOpen,
             <div className="flex flex-col gap-2">
               {TROUBLESHOOTING.map((row) => (
                 <div key={row.code} className="text-xs border border-gray-200 rounded-md p-2.5">
-                  <span className="font-mono bg-gray-100 rounded px-1.5 py-0.5">{row.code}</span>
+                  <span className="font-mono bg-gray-100 rounded-sm px-1.5 py-0.5">{row.code}</span>
                   <p className="text-gray-600 mt-1 mb-0.5">{row.meaning}</p>
                   <p className="text-gray-800 font-medium">{row.action}</p>
                 </div>
@@ -164,7 +164,7 @@ const CodeAssistantHelpGuide: React.FC<CodeAssistantHelpGuideProps> = ({ isOpen,
           </div>
         </div>
 
-        <div className="p-4 border-t border-gray-200 flex justify-end flex-shrink-0">
+        <div className="p-4 border-t border-gray-200 flex justify-end shrink-0">
           <button onClick={onClose} className="px-4 py-2 text-sm bg-purple-600 text-white rounded-md hover:bg-purple-700">
             Close
           </button>

@@ -24,7 +24,7 @@ const DeploymentSelector: React.FC<DeploymentSelectorProps> = ({ onSelect }) => 
     };
 
     return (
-      <div className="min-h-screen min-h-[100dvh] bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center p-4 pb-24 sm:pb-4 overflow-y-auto">
+      <div className="min-h-screen min-h-dvh bg-linear-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center p-4 pb-24 sm:pb-4 overflow-y-auto">
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           <div className="absolute -top-40 -right-40 w-80 h-80 bg-purple-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse"></div>
           <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-indigo-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse delay-1000"></div>
@@ -137,7 +137,7 @@ const DeploymentSelector: React.FC<DeploymentSelectorProps> = ({ onSelect }) => 
             disabled={!selected || isConfirming}
             className={`w-full py-3 px-6 rounded-lg font-semibold text-white transition-all duration-300 ${
               selected && !isConfirming
-                ? "bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 shadow-lg"
+                ? "bg-linear-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 shadow-lg"
                 : "bg-gray-600/50 cursor-not-allowed"
             }`}
           >
@@ -154,7 +154,7 @@ const DeploymentSelector: React.FC<DeploymentSelectorProps> = ({ onSelect }) => 
         {/* Report Issue floating button */}
         <button
           onClick={() => openFeedbackPage("bug")}
-          className="fixed bottom-4 right-4 left-4 sm:left-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-medium text-white transition-colors backdrop-blur-sm z-50 max-w-[10rem] sm:max-w-none ml-auto"
+          className="fixed bottom-4 right-4 left-4 sm:left-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-medium text-white transition-colors backdrop-blur-xs z-50 max-w-40 sm:max-w-none ml-auto"
           title="Report an issue"
         >
           <Bug size={14} />

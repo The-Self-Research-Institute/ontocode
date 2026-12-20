@@ -22,15 +22,18 @@ import {
   XCircle,
   FolderOpen,
   Users,
+  Settings,
 } from "lucide-react";
+import DeprecationSettingsDialog from "./projectDashboard/DeprecationSettingsDialog";
 import apiClient from "../services/apiClient";
-import { formatQueueWait, sanitizeImportMessage } from "../utils/importStatusText";
+import { describeRequestError, formatQueueWait, importLookupFailure, sanitizeImportMessage } from "../utils/importStatusText";
 import { formatFileSize } from "../utils/fileSizeHints";
 import { useAuth } from "../custom-hook/useAuth";
 import { isDesktop } from "../utils/desktop";
 import { isAppOnline } from "../utils/connectivity";
 import { openFeedbackPage } from "../utils/feedback";
 import { PromptDialog } from "./dashboard-parts/DashboardDialogs";
+import { FreePlanUploadDialog, RoleRestrictedDialog, type AccessAction } from "./LibraryAccessDialogs";
 import InlineRenameInput from "./InlineRenameInput";
 import { isTrustedMessage } from '../utils/trustedMessage';
 import { markHealthImportCompleted } from "../utils/healthImportMarker";
@@ -180,6 +183,12 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
   const [showOwnerMustImportDialog, setShowOwnerMustImportDialog] = useState(false);
   const [openMenuFileId, setOpenMenuFileId] = useState<string | null>(null);
   const [userProjectRole, setUserProjectRole] = useState<string>("VIEWER");
+  const [accessBlock, setAccessBlock] = useState<AccessAction | null>(null);
+  const readOnlyRole = userProjectRole === "VIEWER" || userProjectRole === "DRAFT_EDITOR";
+  const uploadBlockedTitle = userProjectRole === "DRAFT_EDITOR" ? "Draft editors cannot upload files" : "Viewers cannot upload files";
+  const blockedUploadClick = readOnlyRole ? (e: React.MouseEvent) => { e.preventDefault(); setAccessBlock("upload"); } : undefined;
+  const [showDeprecationSettings, setShowDeprecationSettings] = useState(false);
+  const canManageSettings = userProjectRole === "OWNER" || userProjectRole === "ADMIN";
   const [workspaceOwnerId, setWorkspaceOwnerId] = useState<string | null>(null);
   const [workspacePlan, setWorkspacePlan] = useState<string>("FREE");
   // Refs mirror the above state so async handlers always read the latest values.
@@ -221,6 +230,7 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
       [file.id]: { status: 'IMPORTING', progress: 0, message: skipPost ? 'Import in progress…' : 'Starting import…' },
     }));
 
+    let triggerError = '';
     if (!skipPost) {
       try {
         await apiClient.post(
@@ -236,10 +246,16 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
           },
         );
       } catch (err: any) {
+        if (err?.status === 403 && err?.data?.viewOnly) {
+          setAccessBlock("import");
+          setFileImportStates((prev) => { const next = { ...prev }; delete next[file.id]; return next; });
+          return;
+        }
         if (err?.status !== 202 && err?.status !== 200) {
           // POST failed — the file may already be importing (e.g. auto-triggered after upload).
           // Don't give up: poll the status API to discover actual import state.
           console.warn('[ProjectLibrary] Import trigger returned', err?.status, '— polling to check existing import status');
+          triggerError = describeRequestError(err);
         }
       }
     }
@@ -296,7 +312,7 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
           delete importPollingRefs.current[file.id];
           setFileImportStates((prev) => ({
             ...prev,
-            [file.id]: { status: "FAILED", progress: 0, message: "Import failed", graphSize },
+            [file.id]: { status: "FAILED", progress: 0, message: sanitizeImportMessage(message) || "Import failed", graphSize },
           }));
         } else if (status === "PROCESSING" || status === "INDEXING" || status === "UPLOADED" || status) {
           const importingMsg = buildImportDisplayMessage(progress, message, graphSize, queueFields);
@@ -321,7 +337,7 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
           if (isMountedRef.current) {
             setFileImportStates((prev) => ({
               ...prev,
-              [file.id]: { status: "FAILED", progress: 0, message: "Import record not found" },
+              [file.id]: { status: "FAILED", progress: 0, message: importLookupFailure(triggerError, err) },
             }));
           }
         }
@@ -712,6 +728,10 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
         setShowFreePlanDialog(true);
         return;
       }
+      if (error.status === 403 && error.data?.viewOnly) {
+        setAccessBlock("upload");
+        return;
+      }
 
       // Provide specific error messages
       // Note: apiClient transforms errors into ApiError with status and data properties (not response.status/response.data)
@@ -969,7 +989,7 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-4">
             <div className="flex items-center gap-4 min-w-0 flex-1">
-              <button onClick={onBack} className="p-2 hover:bg-gray-100 rounded-lg transition-colors flex-shrink-0">
+              <button onClick={onBack} className="p-2 hover:bg-gray-100 rounded-lg transition-colors shrink-0">
                 <ArrowLeft size={20} className="text-gray-600" />
               </button>
               <div className="min-w-0">
@@ -981,7 +1001,7 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
             </div>
 
             {storageUsage && (
-              <div className="flex flex-col gap-1 min-w-0 sm:min-w-[180px] flex-shrink-0">
+              <div className="flex flex-col gap-1 min-w-0 sm:min-w-[180px] shrink-0">
                 <div className="flex items-center justify-between text-xs text-gray-500">
                   <span>{storageUsage.usedMB} MB used</span>
                   <span>{storageUsage.limitGB === -1 ? "Unlimited" : `${storageUsage.limitGB} GB`}</span>
@@ -1004,12 +1024,12 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
               <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
                 <button
                   onClick={handleCreateNewFile}
-                  className={`px-2 sm:px-2.5 py-1.5 text-xs border rounded-md transition-colors flex items-center gap-1 sm:gap-1.5 font-medium whitespace-nowrap ${userProjectRole === "VIEWER"
+                  className={`px-2 sm:px-2.5 py-1.5 text-xs border rounded-md transition-colors flex items-center gap-1 sm:gap-1.5 font-medium whitespace-nowrap ${readOnlyRole
                       ? "text-gray-400 border-gray-200 bg-gray-50 cursor-not-allowed opacity-60"
                       : "text-green-600 border-green-300 bg-green-50 hover:bg-green-100"
                     }`}
-                  title={userProjectRole === "VIEWER" ? "Viewers cannot create files" : "Create a new ontology file"}
-                  disabled={userProjectRole === "VIEWER"}
+                  title={readOnlyRole ? (userProjectRole === "DRAFT_EDITOR" ? "Draft editors cannot create files" : "Viewers cannot create files") : "Create a new ontology file"}
+                  disabled={readOnlyRole}
                 >
                   <Plus size={14} />
                   <span className="hidden sm:inline">New File</span>
@@ -1052,25 +1072,38 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
                   <ListOrdered size={14} />
                   Feature Request
                 </button>
-                <label
-                  className={`flex items-center gap-1 sm:gap-2 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all whitespace-nowrap ${userProjectRole === "VIEWER"
-                      ? "bg-gray-300 text-gray-500 cursor-not-allowed opacity-60"
-                      : "hover:shadow-lg cursor-pointer bg-gradient-to-r from-purple-500 to-blue-500 text-white hover:from-purple-600 hover:to-blue-600"
+                <button
+                  onClick={() => setShowDeprecationSettings(true)}
+                  disabled={!canManageSettings}
+                  className={`px-2.5 py-1.5 text-xs border rounded-md transition-colors flex items-center gap-1.5 font-medium ${canManageSettings
+                      ? "text-gray-600 border-gray-300 bg-gray-50 hover:bg-gray-100"
+                      : "text-gray-400 border-gray-200 bg-gray-50 cursor-not-allowed opacity-60"
                     }`}
-                  title={userProjectRole === "VIEWER" ? "Viewers cannot upload files" : ""}
+                  title={canManageSettings ? "Deprecation settings" : "Only the project owner or an admin can change deprecation settings"}
+                >
+                  <Settings size={14} />
+                  Deprecation settings
+                </button>
+                <label
+                  className={`flex items-center gap-1 sm:gap-2 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all whitespace-nowrap ${readOnlyRole
+                      ? "bg-gray-300 text-gray-500 cursor-not-allowed opacity-60"
+                      : "hover:shadow-lg cursor-pointer bg-linear-to-r from-purple-500 to-blue-500 text-white hover:from-purple-600 hover:to-blue-600"
+                    }`}
+                  title={readOnlyRole ? uploadBlockedTitle : ""}
+                  onClick={blockedUploadClick}
                 >
                   <Upload
                     size={16}
                     className={uploading ? "animate-bounce" : ""}
-                    style={{ color: userProjectRole === "VIEWER" ? "currentColor" : "white" }}
+                    style={{ color: readOnlyRole ? "currentColor" : "white" }}
                   />
-                  <span className="hidden sm:inline" style={{ color: userProjectRole === "VIEWER" ? "currentColor" : "white" }}>
+                  <span className="hidden sm:inline" style={{ color: readOnlyRole ? "currentColor" : "white" }}>
                     {uploading ? "Uploading..." : "Upload File"}
                   </span>
-                  <span className="sm:hidden" style={{ color: userProjectRole === "VIEWER" ? "currentColor" : "white" }}>
+                  <span className="sm:hidden" style={{ color: readOnlyRole ? "currentColor" : "white" }}>
                     {uploading ? "..." : "📤"}
                   </span>
-                  {userProjectRole !== "VIEWER" && (
+                  {!readOnlyRole && (
                     <input
                       type="file"
                       onChange={handleFileUpload}
@@ -1100,16 +1133,16 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
             </div>
 
             <LibraryHealthCheckAll projectId={projectId} userId={user?.userId ?? ""} fileIds={files.map((file) => file.id)} />
-            <div className="flex items-center gap-2 border border-gray-300 rounded-lg p-1 flex-shrink-0">
+            <div className="flex items-center gap-2 border border-gray-300 rounded-lg p-1 shrink-0">
               <button
                 onClick={() => setViewMode("grid")}
-                className={`p-2 rounded ${viewMode === "grid" ? "bg-purple-100 text-purple-600" : "text-gray-600 hover:bg-gray-100"}`}
+                className={`p-2 rounded-sm ${viewMode === "grid" ? "bg-purple-100 text-purple-600" : "text-gray-600 hover:bg-gray-100"}`}
               >
                 <Grid size={18} />
               </button>
               <button
                 onClick={() => setViewMode("list")}
-                className={`p-2 rounded ${viewMode === "list" ? "bg-purple-100 text-purple-600" : "text-gray-600 hover:bg-gray-100"}`}
+                className={`p-2 rounded-sm ${viewMode === "list" ? "bg-purple-100 text-purple-600" : "text-gray-600 hover:bg-gray-100"}`}
               >
                 <List size={18} />
               </button>
@@ -1200,21 +1233,22 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
             {!searchQuery && (
               <div className="flex flex-col items-center gap-4">
                 <label
-                  className={`group flex items-center gap-3 px-8 py-4 text-lg font-semibold rounded-xl transition-all ${userProjectRole === "VIEWER"
+                  className={`group flex items-center gap-3 px-8 py-4 text-lg font-semibold rounded-xl transition-all ${readOnlyRole
                       ? "bg-gray-300 text-gray-500 cursor-not-allowed opacity-60"
-                      : "hover:shadow-lg cursor-pointer bg-gradient-to-r from-purple-500 to-blue-500 text-white hover:from-purple-600 hover:to-blue-600"
+                      : "hover:shadow-lg cursor-pointer bg-linear-to-r from-purple-500 to-blue-500 text-white hover:from-purple-600 hover:to-blue-600"
                     }`}
-                  title={userProjectRole === "VIEWER" ? "Viewers cannot upload files" : ""}
+                  title={readOnlyRole ? uploadBlockedTitle : ""}
+                  onClick={blockedUploadClick}
                 >
                   <Upload
                     size={24}
-                    className={userProjectRole !== "VIEWER" ? "group-hover:animate-bounce" : ""}
-                    style={{ color: userProjectRole === "VIEWER" ? "currentColor" : "white" }}
+                    className={!readOnlyRole ? "group-hover:animate-bounce" : ""}
+                    style={{ color: readOnlyRole ? "currentColor" : "white" }}
                   />
-                  <span style={{ color: userProjectRole === "VIEWER" ? "currentColor" : "white" }}>
+                  <span style={{ color: readOnlyRole ? "currentColor" : "white" }}>
                     Upload Your First File
                   </span>
-                  {userProjectRole !== "VIEWER" && (
+                  {!readOnlyRole && (
                     <input
                       type="file"
                       onChange={handleFileUpload}
@@ -1297,7 +1331,7 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
                               e.stopPropagation();
                               setOpenMenuFileId(openMenuFileId === file.id ? null : file.id);
                             }}
-                            className="p-1 hover:bg-gray-100 rounded"
+                            className="p-1 hover:bg-gray-100 rounded-sm"
                           >
                             <MoreVertical size={16} className="text-gray-400" />
                           </button>
@@ -1514,7 +1548,7 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
                         {isImportDone ? (
                           <button
                             data-testid="import-open-btn"
-                            className="flex items-center gap-1 px-3 py-1 rounded text-sm font-medium bg-green-600 text-white hover:bg-green-700 transition-colors"
+                            className="flex items-center gap-1 px-3 py-1 rounded-sm text-sm font-medium bg-green-600 text-white hover:bg-green-700 transition-colors"
                             onClick={(e) => { e.stopPropagation(); onFileSelect(file.id, file.name); }}
                           >
                             <FolderOpen size={13} />
@@ -1632,16 +1666,16 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
       {/* Free Plan Member Open Restriction Dialog */}
       {showOwnerMustImportDialog && (
         <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[9999]"
+          className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-9999"
           onClick={() => setShowOwnerMustImportDialog(false)}
         >
           <div
             className="relative bg-white rounded-2xl shadow-2xl w-[420px] max-w-[92vw] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="h-1.5 w-full bg-gradient-to-r from-violet-500 via-purple-500 to-indigo-500" />
+            <div className="h-1.5 w-full bg-linear-to-r from-violet-500 via-purple-500 to-indigo-500" />
             <div className="px-6 pt-5 pb-4 flex items-start gap-4">
-              <div className="flex-shrink-0 w-11 h-11 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center">
+              <div className="shrink-0 w-11 h-11 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-amber-500">
                   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
                   <circle cx="12" cy="12" r="3" />
@@ -1656,7 +1690,7 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
               </div>
               <button
                 onClick={() => setShowOwnerMustImportDialog(false)}
-                className="flex-shrink-0 text-gray-400 hover:text-gray-600 transition-colors p-1 rounded-lg hover:bg-gray-100 -mt-1 -mr-1"
+                className="shrink-0 text-gray-400 hover:text-gray-600 transition-colors p-1 rounded-lg hover:bg-gray-100 -mt-1 -mr-1"
                 aria-label="Close"
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
@@ -1669,7 +1703,7 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
                 The workspace owner must import this file first by opening it in the OntoCode Studio editor.
               </div>
               <div className="flex items-start gap-2.5 text-sm text-gray-600">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="flex-shrink-0 mt-0.5 text-violet-500">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 mt-0.5 text-violet-500">
                   <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />
                 </svg>
                 <span>Ask the <span className="font-medium text-gray-800">workspace owner</span> to open this file once from the project library. After that, members can open it for viewing.</span>
@@ -1687,69 +1721,15 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
         </div>
       )}
 
-      {/* Free Plan Upload Restriction Dialog */}
-      {showFreePlanDialog && (
-        <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[9999]"
-          onClick={() => setShowFreePlanDialog(false)}
-        >
-          <div
-            className="relative bg-white rounded-2xl shadow-2xl w-[420px] max-w-[92vw] overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Top accent bar */}
-            <div className="h-1.5 w-full bg-gradient-to-r from-violet-500 via-purple-500 to-indigo-500" />
-
-            {/* Header */}
-            <div className="px-6 pt-5 pb-4 flex items-start gap-4">
-              <div className="flex-shrink-0 w-11 h-11 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-amber-500">
-                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                  <circle cx="12" cy="12" r="3" />
-                  <line x1="2" y1="2" x2="22" y2="22" />
-                </svg>
-              </div>
-              <div className="flex-1 min-w-0">
-                <h3 className="text-[15px] font-semibold text-gray-900 leading-tight">Upload Not Available</h3>
-                <p className="text-xs text-gray-400 mt-0.5">
-                  Your workspace is on the <span className="font-medium text-gray-500">Free plan</span>
-                </p>
-              </div>
-              <button
-                onClick={() => setShowFreePlanDialog(false)}
-                className="flex-shrink-0 text-gray-400 hover:text-gray-600 transition-colors p-1 rounded-lg hover:bg-gray-100 -mt-1 -mr-1"
-                aria-label="Close"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                  <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
-            </div>
-
-            {/* Body */}
-            <div className="px-6 pb-5">
-              <div className="bg-gray-50 rounded-xl border border-gray-100 px-4 py-3.5 mb-4 text-sm text-gray-600 leading-relaxed">
-                You can <span className="font-medium text-gray-800">browse and explore</span> this project, but file uploads require a <span className="font-medium text-gray-800">Pro plan</span>.
-              </div>
-              <div className="flex items-start gap-2.5 text-sm text-gray-600">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="flex-shrink-0 mt-0.5 text-violet-500">
-                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />
-                </svg>
-                <span>Ask your <span className="font-medium text-gray-800">workspace owner</span> to upgrade to Pro to unlock file uploads for all members.</span>
-              </div>
-            </div>
-
-            {/* Footer */}
-            <div className="px-6 pb-5 flex justify-end">
-              <button
-                onClick={() => setShowFreePlanDialog(false)}
-                className="px-5 py-2 text-sm font-medium rounded-lg bg-gray-900 text-white hover:bg-gray-700 transition-colors"
-              >
-                Got it
-              </button>
-            </div>
-          </div>
-        </div>
+      {showFreePlanDialog && <FreePlanUploadDialog onClose={() => setShowFreePlanDialog(false)} />}
+      {accessBlock && <RoleRestrictedDialog action={accessBlock} role={userProjectRole} onClose={() => setAccessBlock(null)} />}
+      {showDeprecationSettings && (
+        <DeprecationSettingsDialog
+          projectId={projectId}
+          onClose={() => setShowDeprecationSettings(false)}
+          onSaved={(message) => showToast(message, "success")}
+          onError={(message) => showToast(message, "error")}
+        />
       )}
     </div>
   );

@@ -117,7 +117,7 @@ const DatatypeDefinitionDialog: React.FC<DatatypeDefinitionDialogProps> = ({
     >
       <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full mx-4 flex flex-col max-h-[80vh]" onClick={e => e.stopPropagation()}>
         {/* Header */}
-        <div className="p-4 border-b border-gray-200 flex-shrink-0">
+        <div className="p-4 border-b border-gray-200 shrink-0">
           <h3 className="text-lg font-semibold text-black">Add Datatype Definition</h3>
           <p className="text-xs text-gray-500 mt-1">
             Select a built-in XSD datatype or define a custom data range expression
@@ -125,7 +125,7 @@ const DatatypeDefinitionDialog: React.FC<DatatypeDefinitionDialogProps> = ({
         </div>
 
         {/* Tabs */}
-        <div className="flex border-b border-gray-200 bg-gray-50 flex-shrink-0">
+        <div className="flex border-b border-gray-200 bg-gray-50 shrink-0">
           <button
             onClick={() => setActiveTab('builtin')}
             className={`flex-1 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
@@ -153,7 +153,7 @@ const DatatypeDefinitionDialog: React.FC<DatatypeDefinitionDialogProps> = ({
           {activeTab === 'builtin' && (
             <div className="flex flex-col h-full">
               {/* Search */}
-              <div className="p-3 border-b border-gray-200 flex-shrink-0">
+              <div className="p-3 border-b border-gray-200 shrink-0">
                 <input
                   type="text"
                   placeholder="Search datatypes..."
@@ -175,7 +175,7 @@ const DatatypeDefinitionDialog: React.FC<DatatypeDefinitionDialogProps> = ({
                         : 'bg-white border border-gray-200 hover:bg-gray-50 hover:border-gray-300'
                     }`}
                   >
-                    <div className="flex-shrink-0 mt-0.5">
+                    <div className="shrink-0 mt-0.5">
                       <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
                         selectedBuiltin === dt.name
                           ? 'bg-red-600 border-red-600'
@@ -195,9 +195,9 @@ const DatatypeDefinitionDialog: React.FC<DatatypeDefinitionDialogProps> = ({
               </div>
 
               {/* Info Box */}
-              <div className="p-3 bg-blue-50 border-t border-blue-200 text-xs text-gray-700 flex-shrink-0">
+              <div className="p-3 bg-blue-50 border-t border-blue-200 text-xs text-gray-700 shrink-0">
                 <p className="font-semibold mb-1">💡 Tip:</p>
-                <p>Select a built-in datatype to use as-is, or switch to "Data range expression" tab to create restrictions like <code className="bg-white px-1 rounded">xsd:integer[&gt;= 0, &lt;= 100]</code></p>
+                <p>Select a built-in datatype to use as-is, or switch to "Data range expression" tab to create restrictions like <code className="bg-white px-1 rounded-sm">xsd:integer[&gt;= 0, &lt;= 100]</code></p>
               </div>
             </div>
           )}
@@ -223,28 +223,28 @@ const DatatypeDefinitionDialog: React.FC<DatatypeDefinitionDialogProps> = ({
                 <div className="space-y-1.5">
                   <div>
                     <div className="font-medium text-gray-700">Restriction:</div>
-                    <code className="block bg-white px-2 py-1 rounded mt-0.5 text-[11px]">
+                    <code className="block bg-white px-2 py-1 rounded-sm mt-0.5 text-[11px]">
                       xsd:integer[&gt;= 0, &lt;= 100]
                     </code>
                     <div className="text-gray-600 mt-0.5">Integers between 0 and 100</div>
                   </div>
                   <div>
                     <div className="font-medium text-gray-700">Enumeration:</div>
-                    <code className="block bg-white px-2 py-1 rounded mt-0.5 text-[11px]">
+                    <code className="block bg-white px-2 py-1 rounded-sm mt-0.5 text-[11px]">
                       &#123; "low" , "medium" , "high" &#125;
                     </code>
                     <div className="text-gray-600 mt-0.5">One of three specific values</div>
                   </div>
                   <div>
                     <div className="font-medium text-gray-700">Union:</div>
-                    <code className="block bg-white px-2 py-1 rounded mt-0.5 text-[11px]">
+                    <code className="block bg-white px-2 py-1 rounded-sm mt-0.5 text-[11px]">
                       xsd:string or xsd:integer
                     </code>
                     <div className="text-gray-600 mt-0.5">Either a string or integer</div>
                   </div>
                   <div>
                     <div className="font-medium text-gray-700">Intersection:</div>
-                    <code className="block bg-white px-2 py-1 rounded mt-0.5 text-[11px]">
+                    <code className="block bg-white px-2 py-1 rounded-sm mt-0.5 text-[11px]">
                       xsd:integer[&gt;= 0] and xsd:integer[&lt;= 100]
                     </code>
                     <div className="text-gray-600 mt-0.5">Non-negative integers up to 100</div>
@@ -256,7 +256,7 @@ const DatatypeDefinitionDialog: React.FC<DatatypeDefinitionDialogProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-gray-200 flex justify-between items-center flex-shrink-0">
+        <div className="p-4 border-t border-gray-200 flex justify-between items-center shrink-0">
           <div className="text-xs text-gray-500">
             {activeTab === 'builtin' && selectedBuiltin && (
               <span>Selected: <strong className="text-red-700">{selectedBuiltin}</strong></span>

@@ -19,6 +19,14 @@ public final class StrictSecurity {
         require(strict, isCustomInternalToken(token), PUBLIC_TOKEN_MESSAGE);
     }
 
+    public static final String MISSING_TOKEN_MESSAGE = "Startup stopped because the internal token is missing or is the old public default. Set ONTOCODE_INTERNAL_TOKEN to a long random value shared by the services and restart (the desktop app creates its own for each launch).";
+
+    public static void requireInternalToken(String token) {
+        if (!isCustomInternalToken(token)) {
+            throw new IllegalStateException("[SECURITY] " + MISSING_TOKEN_MESSAGE);
+        }
+    }
+
     public static boolean isCustomInternalToken(String token) {
         return token != null && !token.isBlank() && !PUBLIC_INTERNAL_TOKEN.equals(token);
     }

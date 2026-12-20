@@ -87,7 +87,7 @@ public class OntologyMutationService {
     @Value("${ontology.plugin-service.url:http://localhost:8087}")
     private String pluginServiceUrl;
 
-    @Value("${ontocode.internal.token:ontocode-internal}")
+    @Value("${ontocode.internal.token:}")
     private String internalToken;
 
     private final RestTemplate reasonerCacheInvalidationRestTemplate = buildShortTimeoutRestTemplate();
@@ -369,11 +369,11 @@ public class OntologyMutationService {
 
     public void applyRawUpdateWithHistory(String projectId, String sparql, boolean draft,
                                            String userId, String username, ChangeOrigin origin) {
-        org.eclipse.rdf4j.model.Model before = rawUpdateHistory == null ? null : rawUpdateHistory.snapshot(projectId, draft, userId, origin != null && origin.ruleNote() != null);
+        RawUpdateHistory.Ticket ticket = rawUpdateHistory == null ? null : rawUpdateHistory.begin(projectId, sparql, draft, userId, username, origin);
         applyRawUpdate(projectId, sparql, draft, userId);
-        if (before != null) {
+        if (ticket != null) {
             String actor = RequestActor.recordedId(null, userId, draft);
-            rawUpdateHistory.record(projectId, draft, actor, username == null || username.isBlank() ? actor : username, before, origin);
+            rawUpdateHistory.finish(ticket, projectId, draft, actor, username == null || username.isBlank() ? actor : username, origin);
         }
     }
 
@@ -528,12 +528,14 @@ public class OntologyMutationService {
                 + buildDeleteDanglingExpressionsSparql(op.iri(), CLASS_EXPR_FILLER_PREDICATES, CLASS_EXPR_ANCHOR_PREDICATES) + ";\n"
                 + "DELETE { <" + op.iri() + "> ?p ?o } WHERE { <" + op.iri() + "> ?p ?o };\n"
                 + "DELETE { ?s ?p <" + op.iri() + "> } WHERE { ?s ?p <" + op.iri() + "> }";
+        } else if (type.equals("removeLogicalAxioms")) {
+            return buildRemoveLogicalAxiomsSparql(projectId, op.iri());
         } else if (type.equals("addAnnotation")) {
             String object = (op.value() == null || op.value().isBlank()) && op.target() != null && !op.target().isBlank()
                 ? "<" + op.target() + ">" : annotationLiteral(op.value(), op.language(), op.datatype());
             return "INSERT DATA {\n"
                 + "<" + op.iri() + "> <" + op.property() + "> " + object + " .\n"
-                + "}";
+                + "}" + EntityDeclarations.followingAnnotationDeclaration(op.property());
         } else if (type.equals("updateAnnotation")) {
             return AnnotationUpdateSparql.build(op, literal(op.oldValue()), literal(op.value()),
                 annotationLiteral(op.value(), op.language(), op.datatype()));
@@ -1281,6 +1283,83 @@ public class OntologyMutationService {
         return sparql.toString();
     }
 
+    private static final List<String> OWN_LOGICAL_PREDICATES = List.of(
+            "rdfs:subClassOf", "owl:equivalentClass", "owl:disjointWith", "owl:disjointUnionOf", "owl:hasKey",
+            "rdfs:domain", "rdfs:range", "rdfs:subPropertyOf", "owl:inverseOf", "owl:equivalentProperty",
+            "owl:propertyDisjointWith", "owl:propertyChainAxiom");
+
+    private static final List<String> SHARED_LOGICAL_PREDICATES = List.of(
+            "owl:equivalentClass", "owl:disjointWith", "owl:inverseOf", "owl:equivalentProperty",
+            "owl:propertyDisjointWith");
+
+    private static final List<String> CHARACTERISTIC_TYPES = List.of(
+            "owl:FunctionalProperty", "owl:InverseFunctionalProperty", "owl:TransitiveProperty",
+            "owl:SymmetricProperty", "owl:AsymmetricProperty", "owl:ReflexiveProperty", "owl:IrreflexiveProperty");
+
+    private String buildRemoveLogicalAxiomsSparql(String projectId, String iri) {
+        if (iri == null || iri.isBlank()) {
+            throw new IllegalArgumentException("removeLogicalAxioms needs the term's IRI");
+        }
+        String own = String.join(", ", OWN_LOGICAL_PREDICATES);
+        String shared = String.join(", ", SHARED_LOGICAL_PREDICATES);
+        String characteristics = String.join(", ", CHARACTERISTIC_TYPES);
+        List<String> parts = new ArrayList<>();
+        parts.add(AnonymousAxiomDelete.logicalExpressionsDelete(iri, OWN_LOGICAL_PREDICATES, SHARED_LOGICAL_PREDICATES));
+        parts.addAll(buildTakeOutOfDisjointGroupsSparql(projectId, iri));
+        parts.add("DELETE { <" + iri + "> ?p ?o } WHERE { <" + iri + "> ?p ?o . FILTER(?p IN (" + own + ")) }");
+        parts.add("DELETE { ?s ?p <" + iri + "> } WHERE { ?s ?p <" + iri + "> . FILTER(?p IN (" + shared + ")) }");
+        parts.add("DELETE { <" + iri + "> rdf:type ?t } WHERE { <" + iri + "> rdf:type ?t . FILTER(?t IN (" + characteristics + ")) }");
+        return String.join(";\n", parts);
+    }
+
+    private List<String> buildTakeOutOfDisjointGroupsSparql(String projectId, String iri) {
+        String groupPattern = """
+              ?axiom owl:members ?list ;
+                     a ?type .
+              FILTER(isBlank(?axiom) && ?type IN (owl:AllDisjointClasses, owl:AllDisjointProperties))
+              FILTER EXISTS { ?list rdf:rest*/rdf:first <%s> }
+              FILTER NOT EXISTS { ?list rdf:rest*/rdf:first ?blankMember . FILTER(isBlank(?blankMember)) }
+            """.formatted(iri);
+        Map<String, String> typeByGroup = new java.util.LinkedHashMap<>();
+        Map<String, List<String>> othersByGroup = new java.util.LinkedHashMap<>();
+        try (var rows = datasetService.execSelect(projectId, PREFIXES
+                + "SELECT DISTINCT ?axiom ?type ?member WHERE {\n" + groupPattern
+                + "  ?list rdf:rest*/rdf:first ?member .\n}")) {
+            while (rows.hasNext()) {
+                var row = rows.next();
+                String group = row.getValue("axiom").stringValue();
+                String member = row.getValue("member").stringValue();
+                typeByGroup.put(group, row.getValue("type").stringValue());
+                List<String> others = othersByGroup.computeIfAbsent(group, key -> new ArrayList<>());
+                if (!member.equals(iri) && !others.contains(member)) {
+                    others.add(member);
+                }
+            }
+        }
+        if (typeByGroup.isEmpty()) {
+            return List.of();
+        }
+        List<String> parts = new ArrayList<>();
+        parts.add("DELETE {\n  ?axiom ?ap ?ao .\n  ?node rdf:first ?first .\n  ?node rdf:rest ?rest .\n}\nWHERE {\n"
+                + groupPattern
+                + "  { ?axiom ?ap ?ao } UNION { ?list rdf:rest* ?node . ?node rdf:first ?first ; rdf:rest ?rest }\n}");
+        StringBuilder inserts = new StringBuilder();
+        for (Map.Entry<String, List<String>> group : othersByGroup.entrySet()) {
+            if (group.getValue().size() < 2) {
+                continue;
+            }
+            inserts.append("  [] a <").append(typeByGroup.get(group.getKey())).append("> ;\n     owl:members (");
+            for (String member : group.getValue()) {
+                inserts.append(" <").append(member).append('>');
+            }
+            inserts.append(" ) .\n");
+        }
+        if (!inserts.isEmpty()) {
+            parts.add("INSERT DATA {\n" + inserts + "}");
+        }
+        return parts;
+    }
+
     private String buildRestrictionSparql(MutationOp op, boolean isDataRestriction) {
         String classIri = op.iri();
         String propertyIri = op.property();
@@ -1698,8 +1777,7 @@ public class OntologyMutationService {
         return sparql;
     }
 
-    private static final Pattern DATATYPE_RESTRICTION_EXPR = Pattern.compile("^(.+?)\\[(.+)]$");
-    private static final Pattern FACET_PATTERN = Pattern.compile("(>=|<=|>|<|=)\\s*(.+)");
+    private static final Pattern FACET_PATTERN = Pattern.compile("(>=|<=|>|<|=)\\s*+(.+)");
 
     private String resolvePrefixedIri(String prefixed) {
         if (prefixed == null) return null;
@@ -1760,12 +1838,14 @@ public class OntologyMutationService {
     }
 
     private String buildDatatypeRestrictionSparql(String subjectIri, String expression, String predicate) {
-        Matcher matcher = DATATYPE_RESTRICTION_EXPR.matcher(expression.trim());
-        if (!matcher.matches()) {
+        String text = expression.trim();
+        int open = text.indexOf('[', 1);
+        if (open < 0 || !text.endsWith("]") || open >= text.length() - 2
+                || text.chars().anyMatch(c -> c == '\n' || c == '\r' || c == '\u0085' || c == '\u2028' || c == '\u2029')) {
             return "";
         }
-        String datatypeIri = resolvePrefixedIri(matcher.group(1).trim());
-        String facetsRaw = matcher.group(2).trim();
+        String datatypeIri = resolvePrefixedIri(text.substring(0, open).trim());
+        String facetsRaw = text.substring(open + 1, text.length() - 1).trim();
         List<DatatypeFacet> facets = parseDatatypeFacets(facetsRaw, datatypeIri);
 
         StringBuilder insert = new StringBuilder();

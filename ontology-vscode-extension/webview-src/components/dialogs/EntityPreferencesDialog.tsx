@@ -63,14 +63,14 @@ const EntityPreferencesDialog: React.FC<EntityPreferencesDialogProps> = ({
     >
       <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full mx-4 flex flex-col max-h-[85vh]" onClick={e => e.stopPropagation()}>
         {/* Header */}
-        <div className="p-4 border-b border-gray-200 flex items-center justify-between flex-shrink-0">
+        <div className="p-4 border-b border-gray-200 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
             <Settings size={20} className="text-purple-600" />
             <h3 className="text-lg font-semibold text-black">Entity Creation Preferences</h3>
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded hover:bg-gray-100 text-gray-500"
+            className="p-1 rounded-sm hover:bg-gray-100 text-gray-500"
             title="Close"
           >
             <X size={20} />
@@ -103,7 +103,7 @@ const EntityPreferencesDialog: React.FC<EntityPreferencesDialogProps> = ({
                     onChange={() => setPreferences({ ...preferences, iriGenerationPattern: 'namespace_hash_entity' })}
                     className="w-4 h-4 text-purple-600"
                   />
-                  <code className="text-xs bg-gray-100 px-2 py-1 rounded">http://example.com/ontology#EntityName</code>
+                  <code className="text-xs bg-gray-100 px-2 py-1 rounded-sm">http://example.com/ontology#EntityName</code>
                 </label>
                 <label className="flex items-center gap-2 text-sm">
                   <input
@@ -112,7 +112,7 @@ const EntityPreferencesDialog: React.FC<EntityPreferencesDialogProps> = ({
                     onChange={() => setPreferences({ ...preferences, iriGenerationPattern: 'namespace_slash_entity' })}
                     className="w-4 h-4 text-purple-600"
                   />
-                  <code className="text-xs bg-gray-100 px-2 py-1 rounded">http://example.com/ontology/EntityName</code>
+                  <code className="text-xs bg-gray-100 px-2 py-1 rounded-sm">http://example.com/ontology/EntityName</code>
                 </label>
                 <label className="flex items-center gap-2 text-sm">
                   <input
@@ -121,7 +121,7 @@ const EntityPreferencesDialog: React.FC<EntityPreferencesDialogProps> = ({
                     onChange={() => setPreferences({ ...preferences, iriGenerationPattern: 'namespace_entity' })}
                     className="w-4 h-4 text-purple-600"
                   />
-                  <code className="text-xs bg-gray-100 px-2 py-1 rounded">http://example.com/ontologyEntityName</code>
+                  <code className="text-xs bg-gray-100 px-2 py-1 rounded-sm">http://example.com/ontologyEntityName</code>
                 </label>
                 <label className="flex items-start gap-2 text-sm">
                   <input
@@ -138,7 +138,7 @@ const EntityPreferencesDialog: React.FC<EntityPreferencesDialogProps> = ({
                       onChange={(e) => setPreferences({ ...preferences, customPattern: e.target.value })}
                       disabled={preferences.iriGenerationPattern !== 'custom'}
                       placeholder="{namespace}#{entity}"
-                      className="w-full mt-1 px-2 py-1 text-xs font-mono border border-gray-300 rounded disabled:bg-gray-100"
+                      className="w-full mt-1 px-2 py-1 text-xs font-mono border border-gray-300 rounded-sm disabled:bg-gray-100"
                     />
                     <p className="text-[10px] text-gray-500 mt-1">
                       Use &#123;namespace&#125; and &#123;entity&#125; as placeholders
@@ -208,7 +208,7 @@ const EntityPreferencesDialog: React.FC<EntityPreferencesDialogProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-gray-200 flex justify-between items-center flex-shrink-0">
+        <div className="p-4 border-t border-gray-200 flex justify-between items-center shrink-0">
           <button
             onClick={handleReset}
             className="px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md"

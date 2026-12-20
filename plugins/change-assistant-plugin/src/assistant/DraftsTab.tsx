@@ -15,7 +15,7 @@ const DraftCard: React.FC<{ draft: OntologyChange }> = ({ draft }) => (
           <span className={`text-sm ${getActionColor(draft.action)}`}>
             {draft.action}
           </span>
-          <span className="px-1.5 py-0.5 text-xs bg-yellow-200 text-yellow-700 rounded">
+          <span className="px-1.5 py-0.5 text-xs bg-yellow-200 text-yellow-700 rounded-sm">
             draft
           </span>
         </div>

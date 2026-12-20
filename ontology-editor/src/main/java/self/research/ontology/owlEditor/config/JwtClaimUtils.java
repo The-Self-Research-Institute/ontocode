@@ -75,6 +75,14 @@ public final class JwtClaimUtils {
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             return null;
         }
+        try {
+            var profile = self.research.ontology.owlEditor.util.JwtIdentityExtractor.sessionProfile(authHeader.substring(7).trim());
+            if (profile != null) {
+                return MAPPER.valueToTree(profile);
+            }
+        } catch (RuntimeException unavailable) {
+            return null;
+        }
         String[] parts = authHeader.substring(7).trim().split("\\.");
         if (parts.length != 3) {
             return null;

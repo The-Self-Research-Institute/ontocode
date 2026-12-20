@@ -42,6 +42,10 @@ public interface ProjectRepository {
 
     boolean isRequireDraftForMembers(String parentProjectId);
 
+    void setReplacedByProperty(String parentProjectId, String propertyIri, Instant now);
+
+    String getReplacedByProperty(String parentProjectId);
+
     void upsertImportProgress(String id, Map<String, Object> progress, String statusMessage, Instant now);
 
     void upsertOwnerEmail(String id, String ownerEmail, Instant now);

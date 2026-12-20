@@ -135,11 +135,11 @@ const PaymentForm: React.FC<PaymentFormProps> = ({ planName, interval, workspace
 
             {/* Trust line */}
             <div className="flex items-start gap-2 text-[11px] text-gray-400">
-                <Shield size={13} className="text-green-400 mt-0.5 flex-shrink-0" />
+                <Shield size={13} className="text-green-400 mt-0.5 shrink-0" />
                 <span>Secured by Stripe. Paid plans renew automatically with reminders at 15, 7, and 1 day. Canceling blocks workspace access until renewed.</span>
             </div>
             <div className="hidden">
-                <Shield size={13} className="text-green-400 mt-0.5 flex-shrink-0" />
+                <Shield size={13} className="text-green-400 mt-0.5 shrink-0" />
                 <span>
                     {effectiveTrialEligible
                         ? `Secured by Stripe — card not charged for ${trialPeriodDays} days — cancel any time before trial ends`
@@ -162,7 +162,7 @@ const PaymentForm: React.FC<PaymentFormProps> = ({ planName, interval, workspace
                 <button
                     type="submit"
                     disabled={submitting || !stripe || !elements}
-                    className="flex-[2] py-3 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-semibold hover:from-purple-700 hover:to-indigo-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-lg shadow-purple-600/30"
+                    className="flex-2 py-3 rounded-xl bg-linear-to-r from-purple-600 to-indigo-600 text-white font-semibold hover:from-purple-700 hover:to-indigo-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-lg shadow-purple-600/30"
                 >
                     {submitting ? (
                         <>
@@ -244,11 +244,11 @@ const PaymentSetupModal: React.FC<PaymentSetupModalProps> = ({
     };
 
     return (
-        <div className="fixed inset-0 z-[100] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="dark-surface relative w-full max-w-md h-[85vh] max-h-[720px] bg-gradient-to-b from-slate-900 to-indigo-950 border border-white/15 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+        <div className="fixed inset-0 z-100 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="dark-surface relative w-full max-w-md h-[85vh] max-h-[720px] bg-linear-to-b from-slate-900 to-indigo-950 border border-white/15 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
 
                 {/* Header */}
-                <div className="flex items-center justify-between px-6 py-5 border-b border-white/10 flex-shrink-0">
+                <div className="flex items-center justify-between px-6 py-5 border-b border-white/10 shrink-0">
                     <div>
                         <h2 className="text-lg font-bold text-white">
                             {effectiveTrialEligible ? 'Start your free trial' : 'Activate your plan'}

@@ -456,7 +456,7 @@ public class InvitationController {
                 Workspace workspace = workspaceOpt.get();
                 workspace.cancelPendingMember(token);
                 workspaceRepository.save(workspace);
-                log.info("Removed pending member for token {} from workspace {}", token.substring(0, Math.min(10, token.length())), workspace.getWorkspaceId());
+                log.info("Removed pending workspace member");
             }
 
             invitationService.cancelInvitation(token);
@@ -475,7 +475,7 @@ public class InvitationController {
     @PostMapping("/request-resend/{token}")
     public ResponseEntity<?> requestInvitationResend(@PathVariable String token) {
         try {
-            log.info("Requesting invitation resend for token: {}", token.substring(0, Math.min(10, token.length())) + "...");
+            log.info("Invitation resend requested");
             
             // Find the invitation by token
             Optional<Invitation> invitationOpt = invitationService.getInvitationByToken(token);

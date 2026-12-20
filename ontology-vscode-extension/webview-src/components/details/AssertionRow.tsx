@@ -3,7 +3,7 @@ import { AtSign, Edit2, HelpCircle, Loader2, Trash2 } from "lucide-react";
 import { CopyIriButtons, ExplanationModal, useExplainEntailment, type EntailmentPayload } from "./common";
 import AxiomAnnotationPanel, { type AxiomRef } from "./AxiomAnnotationPanel";
 
-const button = "p-1 rounded text-gray-400 transition-all";
+const button = "p-1 rounded-sm text-gray-400 transition-all";
 
 interface AssertionRowProps {
   className: string;
@@ -32,8 +32,8 @@ export default function AssertionRow(props: AssertionRowProps) {
   return (
     <div title={title}>
       <div className={`group flex items-center justify-between gap-2 text-xs ${className} ${deleting ? "opacity-40" : ""}`}>
-        <div className="min-w-0 flex-1 break-words">{children}</div>
-        <div className="flex flex-shrink-0 items-center gap-0.5">
+        <div className="min-w-0 flex-1 wrap-break-word">{children}</div>
+        <div className="flex shrink-0 items-center gap-0.5">
           {explain && (
             <button type="button" className={`${button} hover:bg-blue-100 hover:text-blue-600`} title={`Explanation for ${label}`} aria-label="Explanation" onClick={() => why.setShowExplain(true)}>
               <HelpCircle size={14} />

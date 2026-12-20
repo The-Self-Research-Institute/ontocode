@@ -70,8 +70,8 @@ export default function HealthProblemFilter({ rows, pressed, onCode }: HealthPro
                 <span className="min-w-0 truncate">{row.name}</span>
                 <span className="tabular-nums" style={{ color: "var(--text-secondary)", fontWeight: 400 }}>{row.count}</span>
                 {row.share !== null && (
-                  <span aria-hidden="true" className="col-span-2 h-1 rounded-sm" style={{ background: "var(--surface-2, var(--border))" }}>
-                    <span className="block h-full rounded-sm" style={{ width: `${row.share}%`, background: on ? "var(--accent)" : "var(--text-tertiary)", opacity: on ? 1 : 0.5 }} />
+                  <span aria-hidden="true" className="col-span-2 h-1 rounded-xs" style={{ background: "var(--surface-2, var(--border))" }}>
+                    <span className="block h-full rounded-xs" style={{ width: `${row.share}%`, background: on ? "var(--accent)" : "var(--text-tertiary)", opacity: on ? 1 : 0.5 }} />
                   </span>
                 )}
               </button>

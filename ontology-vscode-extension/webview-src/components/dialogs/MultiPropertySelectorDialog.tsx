@@ -300,7 +300,7 @@ const MultiPropertySelectorDialog: React.FC<MultiPropertySelectorDialogProps> = 
           </div>
 
           {/* Property hierarchy using EntityHierarchy component */}
-          <div className="flex-1 overflow-hidden border rounded min-h-0 bg-white flex flex-col">
+          <div className="flex-1 overflow-hidden border rounded-sm min-h-0 bg-white flex flex-col">
             {/* Inline Object Property Creation Form */}
             {activeTab === 'object' && showInlinePropertyCreate && (
               <div className="p-3 bg-blue-50 border-b border-blue-200">
@@ -317,19 +317,19 @@ const MultiPropertySelectorDialog: React.FC<MultiPropertySelectorDialogProps> = 
                       }
                     }}
                     placeholder="Enter object property name..."
-                    className="flex-1 px-2 py-1 text-sm border border-blue-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="flex-1 px-2 py-1 text-sm border border-blue-300 rounded-sm focus:outline-hidden focus:ring-2 focus:ring-blue-500"
                     autoFocus
                   />
                   <button
                     onClick={handleInlinePropertyCreateSubmit}
                     disabled={!inlinePropertyName.trim() || isCreatingProperty}
-                    className="px-3 py-1 text-xs font-semibold text-white bg-blue-600 rounded hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
+                    className="px-3 py-1 text-xs font-semibold text-white bg-blue-600 rounded-sm hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
                   >
                     {isCreatingProperty ? 'Creating...' : 'Create'}
                   </button>
                   <button
                     onClick={handleInlinePropertyCreateCancel}
-                    className="px-3 py-1 text-xs font-semibold text-blue-800 bg-white border border-blue-300 rounded hover:bg-blue-100"
+                    className="px-3 py-1 text-xs font-semibold text-blue-800 bg-white border border-blue-300 rounded-sm hover:bg-blue-100"
                   >
                     Cancel
                   </button>
@@ -354,19 +354,19 @@ const MultiPropertySelectorDialog: React.FC<MultiPropertySelectorDialogProps> = 
                       }
                     }}
                     placeholder="Enter data property name..."
-                    className="flex-1 px-2 py-1 text-sm border border-green-300 rounded focus:outline-none focus:ring-2 focus:ring-green-500"
+                    className="flex-1 px-2 py-1 text-sm border border-green-300 rounded-sm focus:outline-hidden focus:ring-2 focus:ring-green-500"
                     autoFocus
                   />
                   <button
                     onClick={handleInlinePropertyCreateSubmit}
                     disabled={!inlinePropertyName.trim() || isCreatingProperty}
-                    className="px-3 py-1 text-xs font-semibold text-white bg-green-600 rounded hover:bg-green-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
+                    className="px-3 py-1 text-xs font-semibold text-white bg-green-600 rounded-sm hover:bg-green-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
                   >
                     {isCreatingProperty ? 'Creating...' : 'Create'}
                   </button>
                   <button
                     onClick={handleInlinePropertyCreateCancel}
-                    className="px-3 py-1 text-xs font-semibold text-green-800 bg-white border border-green-300 rounded hover:bg-green-100"
+                    className="px-3 py-1 text-xs font-semibold text-green-800 bg-white border border-green-300 rounded-sm hover:bg-green-100"
                   >
                     Cancel
                   </button>
@@ -423,14 +423,14 @@ const MultiPropertySelectorDialog: React.FC<MultiPropertySelectorDialogProps> = 
           <div className="flex gap-2">
             <button 
               onClick={onClose} 
-              className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50"
+              className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-sm hover:bg-gray-50"
             >
               Cancel
             </button>
             <button 
               onClick={handleConfirm} 
               disabled={selectedProperties.length < minSelection || (isDisjointDialog && hasSelfSelection)}
-              className="px-4 py-2 text-sm font-medium text-white bg-purple-600 rounded hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-4 py-2 text-sm font-medium text-white bg-purple-600 rounded-sm hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
               title={isDisjointDialog && hasSelfSelection ? "Cannot make a property disjoint with itself" : ""}
             >
               Confirm ({selectedProperties.length})

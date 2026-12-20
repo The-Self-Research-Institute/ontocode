@@ -61,7 +61,7 @@ const ConflictResolver: React.FC<ConflictResolverProps> = ({ conflict, onResolve
           {conflict.baseValue && (
             <div className="bg-gray-50 rounded-lg p-4">
               <div className="text-sm font-semibold text-gray-700 mb-2">Original Value</div>
-              <div className="font-mono text-sm text-gray-800 bg-white p-3 rounded border">
+              <div className="font-mono text-sm text-gray-800 bg-white p-3 rounded-sm border">
                 {conflict.baseValue}
               </div>
             </div>
@@ -89,7 +89,7 @@ const ConflictResolver: React.FC<ConflictResolverProps> = ({ conflict, onResolve
                   <CheckCircle className="w-5 h-5 text-blue-600" />
                 )}
               </div>
-              <div className="font-mono text-sm text-gray-800 bg-white p-3 rounded border break-all">
+              <div className="font-mono text-sm text-gray-800 bg-white p-3 rounded-sm border break-all">
                 {conflict.localChange}
               </div>
             </div>
@@ -116,7 +116,7 @@ const ConflictResolver: React.FC<ConflictResolverProps> = ({ conflict, onResolve
                   <CheckCircle className="w-5 h-5 text-green-600" />
                 )}
               </div>
-              <div className="font-mono text-sm text-gray-800 bg-white p-3 rounded border break-all">
+              <div className="font-mono text-sm text-gray-800 bg-white p-3 rounded-sm border break-all">
                 {conflict.remoteChange}
               </div>
               {conflict.remoteTimestamp && (
@@ -151,7 +151,7 @@ const ConflictResolver: React.FC<ConflictResolverProps> = ({ conflict, onResolve
               value={mergedValue}
               onChange={(e) => setMergedValue(e.target.value)}
               placeholder="Enter your merged value here..."
-              className="w-full font-mono text-sm p-3 border rounded resize-none bg-white text-black"
+              className="w-full font-mono text-sm p-3 border rounded-sm resize-none bg-white text-black"
               rows={4}
               disabled={selectedResolution !== 'merge'}
             />
@@ -173,7 +173,7 @@ const ConflictResolver: React.FC<ConflictResolverProps> = ({ conflict, onResolve
         <div className="border-t p-4 bg-gray-50 flex justify-end gap-3">
           <button
             onClick={onCancel}
-            className="px-4 py-2 border border-gray-300 rounded hover:bg-gray-100 flex items-center gap-2"
+            className="px-4 py-2 border border-gray-300 rounded-sm hover:bg-gray-100 flex items-center gap-2"
           >
             <XCircle className="w-4 h-4" />
             Cancel

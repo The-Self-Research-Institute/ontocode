@@ -307,13 +307,13 @@ const MultiClassSelectorDialog: React.FC<MultiClassSelectorDialogProps> = ({
             placeholder="Search classes..."
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 mb-3"
+            className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-hidden focus:ring-2 focus:ring-purple-500 mb-3"
           />
 
           {/* Inline Class Creation Form */}
           {showInlineClassCreate && (
-            <div className="p-3 bg-amber-50 border border-amber-200 rounded mb-3">{!onAddClass && (
-                <div className="mb-2 p-2 bg-red-50 border border-red-200 rounded">
+            <div className="p-3 bg-amber-50 border border-amber-200 rounded-sm mb-3">{!onAddClass && (
+                <div className="mb-2 p-2 bg-red-50 border border-red-200 rounded-sm">
                   <p className="text-xs text-red-600">Cannot create class: handler not available</p>
                 </div>
               )}
@@ -333,19 +333,19 @@ const MultiClassSelectorDialog: React.FC<MultiClassSelectorDialogProps> = ({
                     }
                   }}
                   placeholder="Enter class name..."
-                  className="flex-1 px-2 py-1 text-sm border border-amber-300 rounded focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  className="flex-1 px-2 py-1 text-sm border border-amber-300 rounded-sm focus:outline-hidden focus:ring-2 focus:ring-amber-500"
                   autoFocus
                 />
                 <button
                   onClick={handleInlineClassCreateSubmit}
                   disabled={!inlineClassName.trim() || isCreatingClass}
-                  className="px-3 py-1 text-xs font-semibold text-white bg-amber-600 rounded hover:bg-amber-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
+                  className="px-3 py-1 text-xs font-semibold text-white bg-amber-600 rounded-sm hover:bg-amber-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
                 >
                   {isCreatingClass ? 'Creating...' : 'Create'}
                 </button>
                 <button
                   onClick={handleInlineClassCreateCancel}
-                  className="px-3 py-1 text-xs font-semibold text-amber-800 bg-white border border-amber-300 rounded hover:bg-amber-100"
+                  className="px-3 py-1 text-xs font-semibold text-amber-800 bg-white border border-amber-300 rounded-sm hover:bg-amber-100"
                 >
                   Cancel
                 </button>
@@ -382,13 +382,13 @@ const MultiClassSelectorDialog: React.FC<MultiClassSelectorDialogProps> = ({
               : 'Select one or more classes'}
           </div>
           <div className="flex gap-2">
-            <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50">
+            <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-sm hover:bg-gray-50">
               Cancel
             </button>
             <button 
               onClick={handleConfirm} 
               disabled={selectedClasses.length < minSelection}
-              className="px-4 py-2 text-sm font-medium text-white bg-purple-600 rounded hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-4 py-2 text-sm font-medium text-white bg-purple-600 rounded-sm hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Add ({selectedClasses.length})
             </button>

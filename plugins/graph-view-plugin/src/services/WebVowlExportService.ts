@@ -21,6 +21,15 @@ export interface WebVowlHeader {
   labels?: Label;
   comments?: Label;
   other?: Record<string, WebVowlOtherAnnotation[]>;
+  prefixes?: Record<string, string>;
+  annotationRows?: WebVowlAnnotationRow[];
+}
+
+export interface WebVowlAnnotationRow {
+  property: string;
+  value: string;
+  language?: string;
+  iri: boolean;
 }
 
 interface ClassAttribute {
@@ -152,10 +161,8 @@ const pickByLanguage = (rows: OntologyAnnotationRow[], propertyIri: string): Lab
 };
 
 const HEADER_PROPERTIES = new Set([
-  `${DC}title`, `${DCTERMS}title`,
   `${DC}description`, `${DCTERMS}description`,
-  `${DC}creator`, `${DCTERMS}creator`,
-  `${OWL}versionInfo`, `${RDFS}label`, `${RDFS}comment`
+  `${RDFS}label`, `${RDFS}comment`
 ]);
 
 const pickOther = (rows: OntologyAnnotationRow[]): Record<string, WebVowlOtherAnnotation[]> | undefined => {
@@ -198,10 +205,15 @@ export async function fetchWebVowlHeader(
 ): Promise<WebVowlHeader> {
   const base = `${apiBaseUrl}/api/ontology/metadata/${encodeURIComponent(projectId)}`;
   const scope = draftMode ? '?draft=true' : '';
-  const [metadata, annotations] = await Promise.all([
+  const [metadata, annotations, prefixRows] = await Promise.all([
     getData<{ ontologyIRI?: string; versionIRI?: string }>(`${base}${scope}`, authToken),
-    getData<OntologyAnnotationRow[]>(`${base}/annotations${scope}`, authToken)
+    getData<OntologyAnnotationRow[]>(`${base}/annotations${scope}`, authToken),
+    getData<Array<{ prefix?: string; namespace?: string }>>(`${base}/prefixes${scope}`, authToken)
   ]);
+  const prefixes: Record<string, string> = {};
+  for (const row of Array.isArray(prefixRows) ? prefixRows : []) {
+    if (typeof row?.prefix === 'string' && row.namespace) prefixes[row.prefix] = row.namespace;
+  }
   const rows = Array.isArray(annotations) ? annotations : [];
   const authors = pickAll(rows, [`${DC}creator`, `${DCTERMS}creator`]);
   const titleRow = pickRow(rows, [`${DC}title`, `${DCTERMS}title`]);
@@ -209,6 +221,18 @@ export async function fetchWebVowlHeader(
   const labels = pickByLanguage(rows, `${RDFS}label`);
   const comments = pickByLanguage(rows, `${RDFS}comment`);
   const other = pickOther(rows);
+  const annotationRows: WebVowlAnnotationRow[] = rows
+    .filter(row => propertyOf(row) && row.value)
+    .map(row => {
+      const raw = (row.value as string).trim();
+      const value = cleanValue(raw);
+      return {
+        property: propertyOf(row),
+        value,
+        ...(row.language ? { language: row.language } : {}),
+        iri: /^<.*>$/.test(raw) || /^(https?|urn|mailto):/i.test(value)
+      };
+    });
   return {
     iri: metadata?.ontologyIRI || undefined,
     title: titleRow?.value ? cleanValue(titleRow.value) : undefined,
@@ -219,7 +243,9 @@ export async function fetchWebVowlHeader(
     descriptionLanguage: descriptionRow?.language || undefined,
     labels,
     comments,
-    other
+    other,
+    prefixes: Object.keys(prefixes).length ? prefixes : undefined,
+    annotationRows: annotationRows.length ? annotationRows : undefined
   };
 }
 
@@ -246,7 +272,8 @@ export function buildWebVowlJson(
       ...(header.description ? { description: { [header.descriptionLanguage || LANG]: header.description } } : {}),
       ...(header.labels ? { labels: header.labels } : {}),
       ...(header.comments ? { comments: header.comments } : {}),
-      ...(header.other ? { other: header.other } : {})
+      ...(header.other ? { other: header.other } : {}),
+      ...(header.prefixes ? { prefixList: header.prefixes } : {})
     },
     namespace: [],
     class: [],
@@ -399,9 +426,30 @@ export function buildWebVowlJson(
     return id;
   };
 
+  const usedGroups = new Set<string>();
+  const perUse = (id: string): string => {
+    const attr = classAttrById.get(id);
+    const type = doc.class.find(c => c.id === id)?.type;
+    if (!attr || attr.iri || !type || !['owl:unionOf', 'owl:intersectionOf', 'owl:complementOf'].includes(type)) return id;
+    if (!usedGroups.has(id)) {
+      usedGroups.add(id);
+      return id;
+    }
+    return addClass(type, {
+      label: attr.label,
+      instances: 0,
+      ...(attr.union ? { union: [...attr.union] } : {}),
+      ...(attr.intersection ? { intersection: [...attr.intersection] } : {}),
+      ...(attr.complement ? { complement: [...attr.complement] } : {})
+    });
+  };
+
   const dataEnd = (iris: string[]): string => {
     const unique = Array.from(new Set(iris));
-    return addDatatype(unique.length === 1 ? unique[0] : RDFS_LITERAL);
+    if (unique.length <= 1) return addDatatype(unique[0] || RDFS_LITERAL);
+    const id = addClass('owl:Class', { attributes: ['union', 'anonymous'] });
+    for (const iri of unique) addProperty('setOperatorProperty', { domain: id, range: addDatatype(iri) });
+    return id;
   };
 
   const relationsByProperty = new Map<string, OntologyEdge[]>();
@@ -501,11 +549,19 @@ export function buildWebVowlJson(
     const isData = first.metadata?.propertyType === 'dataProperty';
     let domainIris = realEnds(relations, 'from');
     let rangeIris = isData ? relations.map(r => r.to) : realEnds(relations, 'to');
+    let borrowedDomain = false;
+    let borrowedRange = false;
     if (!isData) {
       const partner = inverseOf.get(iri);
       const partnerRelations = partner ? relationsByProperty.get(partner) : undefined;
-      if (domainIris.length === 0) domainIris = realEnds(partnerRelations, 'to');
-      if (rangeIris.length === 0) rangeIris = realEnds(partnerRelations, 'from');
+      if (domainIris.length === 0) {
+        domainIris = realEnds(partnerRelations, 'to');
+        borrowedDomain = domainIris.length > 0;
+      }
+      if (rangeIris.length === 0) {
+        rangeIris = realEnds(partnerRelations, 'from');
+        borrowedRange = rangeIris.length > 0;
+      }
     }
     let domain: string | null;
     let range: string | null;
@@ -513,11 +569,16 @@ export function buildWebVowlJson(
     if (!isData && domainIris.length === 0 && rangeIris.length === 0) {
       domain = partnerEnds ? partnerEnds.range : addThing();
       range = partnerEnds ? partnerEnds.domain : domain;
+      borrowedDomain = borrowedRange = !!partnerEnds;
     } else {
       domain = classEnd(domainIris);
       range = isData ? dataEnd(rangeIris) : classEnd(rangeIris);
     }
     if (!domain || !range) continue;
+    if (borrowedDomain && partnerEnds) domain = partnerEnds.range;
+    else if (!borrowedDomain) domain = perUse(domain);
+    if (borrowedRange && partnerEnds) range = partnerEnds.domain;
+    else if (!borrowedRange && !isData) range = perUse(range);
     endsByProperty.set(iri, { domain, range });
     const propertyNode = nodeById.get(iri);
     const attributes = characteristicsOf(first);
@@ -547,8 +608,8 @@ export function buildWebVowlJson(
       continue;
     }
     if (kind !== 'some' && kind !== 'only') continue;
-    const domain = classIdByIri.get(edge.from);
-    if (!domain || isThing(edge.to)) continue;
+    const restrictionDomain = classIdByIri.get(edge.from);
+    if (!restrictionDomain || isThing(edge.to)) continue;
     const key = `${kind}|${iri}|${edge.from}|${edge.to}`;
     if (seenRestrictions.has(key)) continue;
     const relations = relationsByProperty.get(iri);
@@ -556,7 +617,8 @@ export function buildWebVowlJson(
     const isData = !targetIsClass && (nodeById.get(edge.to)?.type === 'datatype' || relations?.[0]?.metadata?.propertyType === 'dataProperty' || edge.to.includes('XMLSchema#') || isLiteral(edge.to));
     if (!targetIsClass && !isData) continue;
     seenRestrictions.add(key);
-    const range = isData ? addDatatype(edge.to) : classIdByIri.get(edge.to) as string;
+    const domain = perUse(restrictionDomain);
+    const range = isData ? addDatatype(edge.to) : perUse(classIdByIri.get(edge.to) as string);
     const attributes = [
       ...(isExternal(iri) ? ['external'] : []),
       ...(relations?.[0] ? characteristicsOf(relations[0]).filter(c => c === 'functional') : []),
@@ -600,6 +662,18 @@ export function buildWebVowlJson(
       childAttr.superproperty = [...(childAttr.superproperty || []), parent];
     }
     if (parentAttr && !parentAttr.subproperty?.includes(child)) parentAttr.subproperty = [...(parentAttr.subproperty || []), child];
+  }
+
+  for (const attr of [...doc.classAttribute]) {
+    for (const kind of ['union', 'intersection', 'complement'] as const) {
+      const members = attr[kind];
+      if (!members) continue;
+      delete attr[kind];
+      for (const member of members) addProperty('setOperatorProperty', { domain: attr.id, range: member });
+      if (!attr.iri) {
+        attr.attributes = Array.from(new Set([...(attr.attributes || []), kind, 'anonymous']));
+      }
+    }
   }
 
   const baseIris = new Set<string>();

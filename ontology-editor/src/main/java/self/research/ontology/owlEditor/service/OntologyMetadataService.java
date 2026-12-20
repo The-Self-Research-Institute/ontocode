@@ -28,8 +28,8 @@ public class OntologyMetadataService {
         PREFIX dcterms: <http://purl.org/dc/terms/>
         """;
      
-    private static final Pattern AND_SPLIT = Pattern.compile("(?i)\\s+and\\s+");
-    private static final Pattern OR_SPLIT = Pattern.compile("(?i)\\s+or\\s+");
+    private static final Pattern AND_SPLIT = Pattern.compile("(?i)(?<!\\s)\\s++and\\s++");
+    private static final Pattern OR_SPLIT = Pattern.compile("(?i)(?<!\\s)\\s++or\\s++");
 
     private final SparqlDatasetService datasetService;
     private final ProjectMetadataService projectMetadataService;
@@ -835,14 +835,16 @@ public class OntologyMetadataService {
 
         String sub = subClassExpr.trim();
         OntologyMutationService.MutationOp op;
-        if (AND_SPLIT.split(sub).length >= 2) {
-            String[] parts = AND_SPLIT.split(sub);
+        String[] andParts = AND_SPLIT.split(sub);
+        String[] orParts = OR_SPLIT.split(sub);
+        if (andParts.length >= 2) {
+            String[] parts = andParts;
             String members = String.join(",", resolveClassIris(projectId, parts));
             op = new OntologyMutationService.MutationOp(
                     "addGCAIntersection", superIri, null, null, null, members,
                     null, null, null, null, null, null, null, null, null);
-        } else if (OR_SPLIT.split(sub).length >= 2) {
-            String[] parts = OR_SPLIT.split(sub);
+        } else if (orParts.length >= 2) {
+            String[] parts = orParts;
             String members = String.join(",", resolveClassIris(projectId, parts));
             op = new OntologyMutationService.MutationOp(
                     "addGCAUnion", superIri, null, null, null, members,

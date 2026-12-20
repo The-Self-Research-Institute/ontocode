@@ -34,7 +34,7 @@ class OntologyIriControllerTest {
         metadata = mock(OntologyMetadataService.class);
         imports = mock(ImportReferenceUpdater.class);
         controller = new OntologyIriController(metadata, imports);
-        when(metadata.currentOntologyIri("p1", false, "me@x.org")).thenReturn("http://x.org/old");
+        when(metadata.currentOntologyIri(eq("p1"), eq(false), anyString())).thenReturn("http://x.org/old");
     }
 
     private static Map<String, String> body(String draft) {

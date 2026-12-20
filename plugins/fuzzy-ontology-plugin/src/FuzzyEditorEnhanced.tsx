@@ -17,6 +17,8 @@ function apiUrl(path: string) {
 
 function authHeaders(): Record<string, string> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const getHeaders = (window as any).getAuthHeaders;
+  if (typeof getHeaders === 'function') return Object.fromEntries(getHeaders(headers).entries());
   const token = localStorage.getItem('authToken');
   if (token) headers['Authorization'] = `Bearer ${token}`;
   return headers;

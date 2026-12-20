@@ -20,7 +20,7 @@ export const ReasonerSettingsDialog = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[65] bg-black/40 flex items-center justify-center">
+    <div className="fixed inset-0 z-65 bg-black/40 flex items-center justify-center">
       <div
         className="bg-white rounded-xl shadow-2xl w-full max-w-md mx-4 border"
         style={{ borderColor: "var(--color-border)" }}
@@ -40,7 +40,7 @@ export const ReasonerSettingsDialog = ({
             <select
               value={selectedReasoner}
               onChange={(event) => onSelectReasoner(event.target.value)}
-              className="w-full border rounded px-3 py-2 text-sm"
+              className="w-full border rounded-sm px-3 py-2 text-sm"
             >
               {REASONER_OPTIONS.map((option) => (
                 <option key={option} value={option}>
@@ -50,7 +50,7 @@ export const ReasonerSettingsDialog = ({
             </select>
           </div>
           <label className="flex items-center gap-2 text-sm text-gray-700">
-            <input type="checkbox" checked={isSynced} onChange={onToggleSync} className="rounded border-gray-300" />
+            <input type="checkbox" checked={isSynced} onChange={onToggleSync} className="rounded-sm border-gray-300" />
             Synchronize reasoner after edits
           </label>
           <p className="text-xs text-gray-500">Keep the reasoner in sync with edits, or run manually when needed.</p>

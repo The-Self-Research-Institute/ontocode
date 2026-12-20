@@ -18,6 +18,7 @@ export const getEditActionDescription = (operationType: string, edit?: any): str
 
     DISJOINT_ADDED: "made classes disjoint",
     DISJOINT_REMOVED: "removed disjoint axiom",
+    LOGICAL_AXIOMS_REMOVED: "removed logical axioms",
     EQUIVALENT_ADDED: "added equivalent class",
     EQUIVALENT_REMOVED: "removed equivalent class",
 

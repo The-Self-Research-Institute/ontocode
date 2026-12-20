@@ -24,7 +24,8 @@ public class ReasoningJob {
         REASONER_EXPLAIN_INCONSISTENCY,
         REASONER_EXPLAIN_ENTAILMENT,
         REASONER_SNAPSHOT,
-        EXPLAIN_INFERENCE
+        EXPLAIN_INFERENCE,
+        PROFILE_CHECK
     }
 
     public enum Status {

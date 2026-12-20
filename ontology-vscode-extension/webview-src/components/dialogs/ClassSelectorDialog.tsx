@@ -211,14 +211,14 @@ const ClassSelectorDialog: React.FC<ClassSelectorDialogProps> = ({
                       }
                     }}
                     placeholder="Enter class name..."
-                    className="flex-1 px-2 py-1 text-sm border border-amber-300 rounded focus:outline-none focus:ring-1 focus:ring-amber-500 bg-white"
+                    className="flex-1 px-2 py-1 text-sm border border-amber-300 rounded-sm focus:outline-hidden focus:ring-1 focus:ring-amber-500 bg-white"
                     autoFocus
                     disabled={isCreatingClass}
                   />
                   <button
                     onClick={handleInlineCreateSubmit}
                     disabled={!inlineClassName.trim() || isCreatingClass}
-                    className="px-3 py-1 text-xs bg-amber-600 text-white rounded hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="px-3 py-1 text-xs bg-amber-600 text-white rounded-sm hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isCreatingClass ? 'Creating...' : 'Create'}
                   </button>
@@ -254,14 +254,14 @@ const ClassSelectorDialog: React.FC<ClassSelectorDialogProps> = ({
         <div className="px-4 py-3 border-t bg-gray-50 flex justify-end gap-2">
           <button 
             onClick={handleClose} 
-            className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50"
+            className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-sm hover:bg-gray-50"
           >
             Cancel
           </button>
           <button 
             onClick={handleSelect} 
             disabled={!selectedClass}
-            className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-sm hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             OK
           </button>
