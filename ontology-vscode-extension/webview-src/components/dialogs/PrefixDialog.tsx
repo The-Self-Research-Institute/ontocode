@@ -29,7 +29,7 @@ const PrefixDialog: React.FC<PrefixDialogProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs">
       <div className="bg-white rounded-lg shadow-2xl w-full max-w-md overflow-hidden border border-gray-200">
         <div className="flex items-center justify-between px-4 py-3 border-b bg-gray-50">
           <h3 className="text-sm font-bold text-gray-800">
@@ -48,7 +48,7 @@ const PrefixDialog: React.FC<PrefixDialogProps> = ({
               value={prefix}
               onChange={(e) => setPrefix(e.target.value)}
               placeholder="e.g. owl, rdfs, myont"
-              className="w-full px-3 py-2 text-xs border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all font-mono"
+              className="w-full px-3 py-2 text-xs border border-gray-300 rounded-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-hidden transition-all font-mono"
             />
           </div>
 
@@ -59,7 +59,7 @@ const PrefixDialog: React.FC<PrefixDialogProps> = ({
               value={iri}
               onChange={(e) => setIri(e.target.value)}
               placeholder="e.g. http://www.w3.org/2002/07/owl#"
-              className="w-full px-3 py-2 text-xs border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all font-mono"
+              className="w-full px-3 py-2 text-xs border border-gray-300 rounded-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-hidden transition-all font-mono"
             />
           </div>
         </div>
@@ -67,7 +67,7 @@ const PrefixDialog: React.FC<PrefixDialogProps> = ({
         <div className="flex justify-end gap-2 px-4 py-3 bg-gray-50 border-t">
           <button
             onClick={onClose}
-            className="px-3 py-1.5 text-xs font-medium text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded transition-all"
+            className="px-3 py-1.5 text-xs font-medium text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-sm transition-all"
           >
             Cancel
           </button>
@@ -79,7 +79,7 @@ const PrefixDialog: React.FC<PrefixDialogProps> = ({
               }
             }}
             disabled={!prefix || !iri}
-            className="flex items-center gap-1.5 px-4 py-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed rounded shadow-sm transition-all"
+            className="flex items-center gap-1.5 px-4 py-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed rounded-sm shadow-xs transition-all"
           >
             <Save size={14} />
             SAVE PREFIX

@@ -187,7 +187,7 @@ const ConfirmDialog: React.FC<{
   if (!isOpen) return null;
   
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm" style={{ backgroundColor: 'var(--overlay)' }}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-xs" style={{ backgroundColor: 'var(--overlay)' }}>
       <div className="rounded-xl shadow-2xl max-w-md w-full mx-4 overflow-hidden animate-in fade-in zoom-in-95 duration-200" style={{ backgroundColor: 'var(--surface-1)' }}>
         <div className="p-5" style={{ borderBottom: '1px solid var(--border)' }}>
           <h3 className="text-lg font-semibold" style={{ color: 'var(--text-primary)' }}>{title}</h3>
@@ -257,7 +257,7 @@ const RuleListItem: React.FC<RuleListItemProps> = ({
         onChange={onToggle}
         disabled={!rule.enabled && !isChecked}
         title={rule.enabled ? undefined : 'Turn this rule on to run it'}
-        className="w-4 h-4 rounded border-gray-300 text-green-600 focus:ring-green-500 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+        className="w-4 h-4 rounded-sm border-gray-300 text-green-600 focus:ring-green-500 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
       />
     </div>
 
@@ -267,7 +267,7 @@ const RuleListItem: React.FC<RuleListItemProps> = ({
           {title}
         </span>
         {rule.category && (
-          <span className="px-1.5 py-0.5 text-[10px] font-medium bg-gray-200 text-gray-600 rounded">
+          <span className="px-1.5 py-0.5 text-[10px] font-medium bg-gray-200 text-gray-600 rounded-sm">
             {rule.category}
           </span>
         )}
@@ -345,7 +345,7 @@ const QuickInsertPanel: React.FC<QuickInsertProps> = ({
             key={sym}
             onClick={() => onInsert(sym)}
             disabled={disabled}
-            className="px-2 py-1 text-xs font-mono bg-white border border-gray-300 rounded hover:bg-purple-50 hover:border-purple-300 disabled:opacity-50 transition-colors"
+            className="px-2 py-1 text-xs font-mono bg-white border border-gray-300 rounded-sm hover:bg-purple-50 hover:border-purple-300 disabled:opacity-50 transition-colors"
           >
             {sym === ' ^ ' ? '∧ AND' : sym === ' -> ' ? '→ THEN' : sym}
           </button>
@@ -354,13 +354,13 @@ const QuickInsertPanel: React.FC<QuickInsertProps> = ({
         <div className="ml-auto flex items-center gap-1">
           <button
             onClick={() => { setShowTemplates(!showTemplates); setExpanded(false); }}
-            className={`px-2 py-1 text-xs rounded flex items-center gap-1 transition-colors ${showTemplates ? 'bg-purple-100 text-purple-700' : 'text-purple-600 hover:bg-purple-50'}`}
+            className={`px-2 py-1 text-xs rounded-sm flex items-center gap-1 transition-colors ${showTemplates ? 'bg-purple-100 text-purple-700' : 'text-purple-600 hover:bg-purple-50'}`}
           >
-            <LayoutTemplate size={12} /> Templates {dynamicTemplates.length > 0 && <span className="text-[10px] bg-green-500 text-white px-1 rounded">{dynamicTemplates.length}</span>}
+            <LayoutTemplate size={12} /> Templates {dynamicTemplates.length > 0 && <span className="text-[10px] bg-green-500 text-white px-1 rounded-sm">{dynamicTemplates.length}</span>}
           </button>
           <button
             onClick={() => { setExpanded(!expanded); setShowTemplates(false); }}
-            className={`px-2 py-1 text-xs rounded flex items-center gap-1 transition-colors ${expanded ? 'bg-purple-100 text-purple-700' : 'text-purple-600 hover:bg-purple-50'}`}
+            className={`px-2 py-1 text-xs rounded-sm flex items-center gap-1 transition-colors ${expanded ? 'bg-purple-100 text-purple-700' : 'text-purple-600 hover:bg-purple-50'}`}
           >
             <Code size={12} /> Built-ins
           </button>
@@ -371,7 +371,7 @@ const QuickInsertPanel: React.FC<QuickInsertProps> = ({
         <div className="p-2 pt-0 space-y-2 max-h-80 overflow-y-auto">
           {dynamicTemplates.length > 0 ? (
             <div>
-              <div className="text-[10px] font-semibold text-green-700 uppercase tracking-wide px-2 py-1 bg-green-50 rounded flex items-center justify-between">
+              <div className="text-[10px] font-semibold text-green-700 uppercase tracking-wide px-2 py-1 bg-green-50 rounded-sm flex items-center justify-between">
                 <div className="flex items-center gap-1">
                   <Sparkles size={10} /> Ontology-Based Templates ({dynamicTemplates.length})
                 </div>
@@ -383,7 +383,7 @@ const QuickInsertPanel: React.FC<QuickInsertProps> = ({
                     key={`dyn-${i}`}
                     onClick={() => { onInsert(t.template); setShowTemplates(false); }}
                     disabled={disabled}
-                    className="text-left px-3 py-2 text-xs bg-green-50 border border-green-200 rounded hover:bg-green-100 hover:border-green-300 disabled:opacity-50 group transition-colors"
+                    className="text-left px-3 py-2 text-xs bg-green-50 border border-green-200 rounded-sm hover:bg-green-100 hover:border-green-300 disabled:opacity-50 group transition-colors"
                   >
                     <div className="font-medium text-green-800 group-hover:text-green-900">{t.name}</div>
                     <div className="text-[10px] text-green-600 truncate">{t.description}</div>
@@ -394,7 +394,7 @@ const QuickInsertPanel: React.FC<QuickInsertProps> = ({
               <div className="mt-3">
                 <button
                   onClick={() => setShowGeneralTemplates(!showGeneralTemplates)}
-                  className="w-full text-[10px] font-semibold text-purple-700 uppercase tracking-wide px-2 py-1 bg-purple-50 rounded flex items-center justify-between hover:bg-purple-100 transition-colors"
+                  className="w-full text-[10px] font-semibold text-purple-700 uppercase tracking-wide px-2 py-1 bg-purple-50 rounded-sm flex items-center justify-between hover:bg-purple-100 transition-colors"
                 >
                   <span>Syntax Patterns ({generalTemplates.length})</span>
                   {showGeneralTemplates ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
@@ -406,13 +406,13 @@ const QuickInsertPanel: React.FC<QuickInsertProps> = ({
                         key={i}
                         onClick={() => { onInsert(t.template); setShowTemplates(false); }}
                         disabled={disabled}
-                        className="text-left px-3 py-2 text-xs bg-white border border-gray-200 rounded hover:bg-purple-50 hover:border-purple-300 disabled:opacity-50 group transition-colors"
+                        className="text-left px-3 py-2 text-xs bg-white border border-gray-200 rounded-sm hover:bg-purple-50 hover:border-purple-300 disabled:opacity-50 group transition-colors"
                       >
                         <div className="font-medium text-gray-700 group-hover:text-purple-700">{t.name}</div>
                         <div className="text-[10px] text-gray-500 truncate">{t.description}</div>
                       </button>
                     )) : (
-                      <div className="px-3 py-2 text-xs text-gray-500 bg-white border border-gray-200 rounded">
+                      <div className="px-3 py-2 text-xs text-gray-500 bg-white border border-gray-200 rounded-sm">
                         No general templates match this ontology schema yet.
                       </div>
                     )}
@@ -422,11 +422,11 @@ const QuickInsertPanel: React.FC<QuickInsertProps> = ({
             </div>
           ) : (
             <div>
-              <div className="text-[10px] font-semibold text-purple-700 uppercase tracking-wide px-2 py-1 bg-purple-50 rounded">
+              <div className="text-[10px] font-semibold text-purple-700 uppercase tracking-wide px-2 py-1 bg-purple-50 rounded-sm">
                 Syntax Patterns ({generalTemplates.length})
               </div>
-              <div className="px-2 py-1.5 text-[10px] text-amber-800 bg-amber-50 border border-amber-200 rounded mt-1">
-                ⚠ These are syntax blueprints. Replace <code className="bg-amber-100 px-0.5 rounded">ClassName</code>, <code className="bg-amber-100 px-0.5 rounded">dataProperty</code> etc. with names from your ontology before running.
+              <div className="px-2 py-1.5 text-[10px] text-amber-800 bg-amber-50 border border-amber-200 rounded-sm mt-1">
+                ⚠ These are syntax blueprints. Replace <code className="bg-amber-100 px-0.5 rounded-sm">ClassName</code>, <code className="bg-amber-100 px-0.5 rounded-sm">dataProperty</code> etc. with names from your ontology before running.
               </div>
               <div className="grid grid-cols-1 gap-1 mt-1">
                 {generalTemplates.map((t, i) => (
@@ -434,7 +434,7 @@ const QuickInsertPanel: React.FC<QuickInsertProps> = ({
                     key={i}
                     onClick={() => { onInsert(t.template); setShowTemplates(false); }}
                     disabled={disabled}
-                    className="text-left px-3 py-2 text-xs bg-white border border-gray-200 rounded hover:bg-purple-50 hover:border-purple-300 disabled:opacity-50 group transition-colors"
+                    className="text-left px-3 py-2 text-xs bg-white border border-gray-200 rounded-sm hover:bg-purple-50 hover:border-purple-300 disabled:opacity-50 group transition-colors"
                   >
                     <div className="font-medium text-gray-700 group-hover:text-purple-700">{t.name}</div>
                     <div className="text-[10px] text-gray-500 truncate">{t.description}</div>
@@ -457,7 +457,7 @@ const QuickInsertPanel: React.FC<QuickInsertProps> = ({
                     key={item}
                     onClick={() => onInsert(item + '(')}
                     disabled={disabled}
-                    className="px-2 py-0.5 text-[11px] font-mono bg-white border border-gray-200 rounded hover:bg-purple-50 hover:border-purple-300 disabled:opacity-50"
+                    className="px-2 py-0.5 text-[11px] font-mono bg-white border border-gray-200 rounded-sm hover:bg-purple-50 hover:border-purple-300 disabled:opacity-50"
                   >
                     {item.split(':')[1]}
                   </button>
@@ -627,7 +627,7 @@ const SQWRLQueryPanel: React.FC<{ projectId: string; context: PluginContext; dra
         <h3 className="text-lg font-semibold text-gray-800">SQWRL Query</h3>
         <select 
           onChange={(e) => e.target.value && setQuery(e.target.value)}
-          className="text-sm border border-gray-300 rounded px-2 py-1 bg-white"
+          className="text-sm border border-gray-300 rounded-sm px-2 py-1 bg-white"
           defaultValue=""
         >
           <option value="">📚 Examples...</option>
@@ -667,7 +667,7 @@ const SQWRLQueryPanel: React.FC<{ projectId: string; context: PluginContext; dra
                     </div>
                     <div className="text-sm mb-1">{err.detail}</div>
                     {err.hint && (
-                      <div className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded p-2 mt-2">
+                      <div className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-sm p-2 mt-2">
                         💡 {err.hint}
                       </div>
                     )}
@@ -699,11 +699,11 @@ const SQWRLQueryPanel: React.FC<{ projectId: string; context: PluginContext; dra
                   onChange={(e) => setFilterInput(e.target.value)}
                   placeholder="Filter all columns"
                   aria-label="Filter results"
-                  className="px-2 py-1 rounded text-sm"
+                  className="px-2 py-1 rounded-sm text-sm"
                   style={rt.input}
                 />
-                <button onClick={copyTsv} className="px-2 py-1 rounded text-xs" style={rt.button}>Copy (TSV)</button>
-                <button onClick={downloadCsv} className="px-2 py-1 rounded text-xs" style={rt.button}>Download CSV</button>
+                <button onClick={copyTsv} className="px-2 py-1 rounded-sm text-xs" style={rt.button}>Copy (TSV)</button>
+                <button onClick={downloadCsv} className="px-2 py-1 rounded-sm text-xs" style={rt.button}>Download CSV</button>
                 {copyNote && <span className="text-xs" style={rt.muted}>{copyNote}</span>}
                 {pageNote && <span className="text-xs" style={rt.bannerError}>{pageNote}</span>}
                 <label className="ml-auto flex items-center gap-1 text-xs" style={rt.label}>
@@ -711,7 +711,7 @@ const SQWRLQueryPanel: React.FC<{ projectId: string; context: PluginContext; dra
                   <select
                     value={pageSize}
                     onChange={(e) => { setPageSize(Number(e.target.value)); setPage(0); }}
-                    className="px-1 py-0.5 rounded text-xs"
+                    className="px-1 py-0.5 rounded-sm text-xs"
                     style={rt.input}
                     aria-label="Rows per page"
                   >
@@ -749,7 +749,7 @@ const SQWRLQueryPanel: React.FC<{ projectId: string; context: PluginContext; dra
               {expired && (
                 <div className="p-3 text-sm flex items-center gap-2" style={rt.bannerWarning} data-testid="sqwrl-expired">
                   {SQWRL_EXPIRED_MESSAGE}
-                  <button onClick={execute} className="px-2 py-1 rounded text-xs" style={rt.button}>Run again</button>
+                  <button onClick={execute} className="px-2 py-1 rounded-sm text-xs" style={rt.button}>Run again</button>
                 </div>
               )}
               {!expired && filteredCount === 0 && (runId ? serverPage !== null : true) && (
@@ -758,10 +758,10 @@ const SQWRLQueryPanel: React.FC<{ projectId: string; context: PluginContext; dra
               <div className="p-2 flex flex-wrap items-center gap-2 text-xs sticky bottom-0" style={rt.panelHeader}>
                 <span data-testid="sqwrl-showing">{showingText(filteredCount, storedRows, safePage, pageSize)}</span>
                 <span className="ml-auto flex items-center gap-1">
-                  <button onClick={() => setPage(0)} disabled={safePage === 0} className="px-2 py-1 rounded" style={btn(safePage === 0)} aria-label="First page">First</button>
-                  <button onClick={() => setPage(safePage - 1)} disabled={safePage === 0} className="px-2 py-1 rounded" style={btn(safePage === 0)}>Previous</button>
-                  <button onClick={() => setPage(safePage + 1)} disabled={safePage >= lastPage} className="px-2 py-1 rounded" style={btn(safePage >= lastPage)}>Next</button>
-                  <button onClick={() => setPage(lastPage)} disabled={safePage >= lastPage} className="px-2 py-1 rounded" style={btn(safePage >= lastPage)} aria-label="Last page">Last</button>
+                  <button onClick={() => setPage(0)} disabled={safePage === 0} className="px-2 py-1 rounded-sm" style={btn(safePage === 0)} aria-label="First page">First</button>
+                  <button onClick={() => setPage(safePage - 1)} disabled={safePage === 0} className="px-2 py-1 rounded-sm" style={btn(safePage === 0)}>Previous</button>
+                  <button onClick={() => setPage(safePage + 1)} disabled={safePage >= lastPage} className="px-2 py-1 rounded-sm" style={btn(safePage >= lastPage)}>Next</button>
+                  <button onClick={() => setPage(lastPage)} disabled={safePage >= lastPage} className="px-2 py-1 rounded-sm" style={btn(safePage >= lastPage)} aria-label="Last page">Last</button>
                 </span>
               </div>
             </div>
@@ -1155,7 +1155,7 @@ const AxiomCard: React.FC<{ item: GroupedAxiomItem; index: number; selected?: bo
       onMouseEnter={() => setShowTooltip(true)}
       onMouseLeave={() => setShowTooltip(false)}
     >
-      <div className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm hover:shadow-sm transition-all cursor-default min-w-[80px]" style={rt.card}>
+      <div className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm hover:shadow-xs transition-all cursor-default min-w-[80px]" style={rt.card}>
         {onToggle && item.selectable && (
           <input
             type="checkbox"
@@ -1407,7 +1407,7 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
           onFindFacts={name => { setSummaryOpen(false); setRuleFilter(null); setSearchFilter(headSearchTerm(name, ruleHeads)); setOffset(0); if (paged) setTabChoice('conclusions'); else setShowStandardFacts(true); }} />
       )}
       <p className="text-sm" style={rt.label} data-testid="inferred-note">{INFERRED_NOTE}</p>
-      <div className="rounded-xl p-5 shadow-sm" style={rt.panel}>
+      <div className="rounded-xl p-5 shadow-xs" style={rt.panel}>
         <h3 className="font-bold mb-4 text-lg flex items-center gap-2" style={rt.heading}>
           <BarChart2 size={20} />
           Execution Summary
@@ -1418,22 +1418,22 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
           )}
         </h3>
         <div className="grid grid-cols-4 gap-4">
-          <div className="rounded-lg p-3 shadow-sm" style={rt.card}>
+          <div className="rounded-lg p-3 shadow-xs" style={rt.card}>
             <div className="text-xs uppercase tracking-wide mb-1" style={rt.label}>Status</div>
             <div className="text-lg font-bold flex items-center gap-2" style={rt.value}>
               {results.status && results.status !== 'COMPLETED' ? <AlertCircle size={20} /> : results.success ? <Check size={20} /> : <X size={20} />}
               {results.statusLabel || (results.completion === 'completed_with_warnings' ? 'Completed with warnings' : results.success ? 'Success' : 'Failed')}
             </div>
           </div>
-          <div className="rounded-lg p-3 shadow-sm" style={rt.card}>
+          <div className="rounded-lg p-3 shadow-xs" style={rt.card}>
             <div className="text-xs uppercase tracking-wide mb-1" style={rt.label}>Time</div>
             <div className="text-lg font-bold" style={rt.value}>{results.executionTimeMs}ms</div>
           </div>
-          <div className="rounded-lg p-3 shadow-sm" style={rt.card}>
+          <div className="rounded-lg p-3 shadow-xs" style={rt.card}>
             <div className="text-xs uppercase tracking-wide mb-1" style={rt.label}>Rules Run</div>
             <div className="text-lg font-bold" style={rt.value}>{results.totalRulesExecuted ?? results.executedRuleNames?.length ?? 0}</div>
           </div>
-          <div className="rounded-lg p-3 shadow-sm" style={rt.card}>
+          <div className="rounded-lg p-3 shadow-xs" style={rt.card}>
             <div className="text-xs uppercase tracking-wide mb-1" style={rt.label}>{results.executionMode === 'test' ? 'New conclusions' : 'Inferred'}</div>
             <div className="text-lg font-bold" style={rt.value}>{results.inferredAxiomsCount}</div>
           </div>
@@ -1472,12 +1472,12 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
         return (
           <div className="rounded-xl p-4" style={rt.bannerError}>
             <div className="flex items-start gap-3">
-              <AlertCircle size={24} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--error)' }} />
+              <AlertCircle size={24} className="mt-0.5 shrink-0" style={{ color: 'var(--error)' }} />
               <div className="flex-1 min-w-0">
                 <div className="font-bold text-lg" style={rt.heading}>{err.title}</div>
                 <div className="text-sm mt-1" style={rt.value}>{err.detail}</div>
                 {err.hint && (
-                  <div className="text-sm mt-2 rounded p-2" style={rt.bannerWarning}>
+                  <div className="text-sm mt-2 rounded-sm p-2" style={rt.bannerWarning}>
                     💡 {err.hint}
                   </div>
                 )}
@@ -1488,7 +1488,7 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
       })()}
 
       {results.success && results.inferredAxioms.length > 0 && (
-        <div className="rounded-xl overflow-hidden shadow-sm" style={rt.panel}>
+        <div className="rounded-xl overflow-hidden shadow-xs" style={rt.panel}>
           <div className="p-4 flex flex-col gap-3" style={rt.panelHeader}>
             <div className="flex justify-between items-center">
               <h3 className="font-bold text-lg flex items-center gap-2" style={rt.heading}>
@@ -1499,7 +1499,7 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
                 <div className="flex items-center gap-1 rounded-lg p-1" style={{ backgroundColor: 'var(--surface-3)' }}>
                   <button
                     onClick={() => setViewMode('grouped')}
-                    className="px-3 py-1.5 text-xs font-medium rounded transition-all"
+                    className="px-3 py-1.5 text-xs font-medium rounded-sm transition-all"
                     style={viewMode === 'grouped' ? { ...rt.button, fontWeight: 700 } : { color: 'var(--text-secondary)' }}
                     title="Grouped by axiom type"
                   >
@@ -1507,7 +1507,7 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
                   </button>
                   <button
                     onClick={() => setViewMode('table')}
-                    className="px-3 py-1.5 text-xs font-medium rounded transition-all"
+                    className="px-3 py-1.5 text-xs font-medium rounded-sm transition-all"
                     style={viewMode === 'table' ? { ...rt.button, fontWeight: 700 } : { color: 'var(--text-secondary)' }}
                     title="Table view"
                   >
@@ -1515,7 +1515,7 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
                   </button>
                   <button
                     onClick={() => setViewMode('raw')}
-                    className="px-3 py-1.5 text-xs font-medium rounded transition-all"
+                    className="px-3 py-1.5 text-xs font-medium rounded-sm transition-all"
                     style={viewMode === 'raw' ? { ...rt.button, fontWeight: 700 } : { color: 'var(--text-secondary)' }}
                     title="Raw axiom format"
                   >
@@ -1524,10 +1524,10 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
                 </div>
                 {viewMode === 'grouped' && (
                   <div className="flex gap-1">
-                    <button onClick={expandAll} disabled={groupCount === 0} className="px-2 py-1 text-xs rounded disabled:opacity-50" style={rt.button} title="Expand all" aria-label="Expand all">
+                    <button onClick={expandAll} disabled={groupCount === 0} className="px-2 py-1 text-xs rounded-sm disabled:opacity-50" style={rt.button} title="Expand all" aria-label="Expand all">
                       <Maximize2 size={14} />
                     </button>
-                    <button onClick={collapseAll} disabled={groupCount === 0} className="px-2 py-1 text-xs rounded disabled:opacity-50" style={rt.button} title="Collapse all" aria-label="Collapse all">
+                    <button onClick={collapseAll} disabled={groupCount === 0} className="px-2 py-1 text-xs rounded-sm disabled:opacity-50" style={rt.button} title="Collapse all" aria-label="Collapse all">
                       <Minimize2 size={14} />
                     </button>
                   </div>
@@ -1550,7 +1550,7 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
                   placeholder="Search axioms... (e.g., Adult, Person, hasAge)"
                   value={searchFilter}
                   onChange={(e) => setSearchFilter(e.target.value)}
-                  className="w-full pl-10 pr-8 py-2 text-sm rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-300" style={rt.input}
+                  className="w-full pl-10 pr-8 py-2 text-sm rounded-lg focus:outline-hidden focus:ring-2 focus:ring-purple-300" style={rt.input}
                 />
                 {searchFilter && (
                   <button
@@ -1777,7 +1777,7 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
                         )}
                         <td className="px-4 py-2 font-mono text-xs" style={rt.label}>{i + 1}</td>
                         <td className="px-4 py-2">
-                          <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded" style={rt.chip}>
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-sm" style={rt.chip}>
                             {style.icon} {parsed.type}
                           </span>
                         </td>
@@ -1855,7 +1855,7 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
                         />
                       )}
                       <span className="font-mono text-xs" style={rt.label}>#{i + 1}</span>
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded" style={rt.chip}>
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-sm" style={rt.chip}>
                         {style.icon} {ax.axiomType}
                       </span>
                       {canExplainIn(ax, sec.key) && (
@@ -2767,20 +2767,20 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
                 placeholder="Search rules..."
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-1.5 text-sm text-black border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-200"
+                className="w-full pl-9 pr-3 py-1.5 text-sm text-black border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-purple-200"
               />
             </div>
             {rules.length > 0 && (
               <div className="flex items-center gap-1 text-xs">
                 <button
                   onClick={() => setSelectedRuleIds(new Set(rules.filter(r => r.enabled).map(r => r.id)))}
-                  className="px-2 py-1 text-purple-600 hover:bg-purple-50 rounded"
+                  className="px-2 py-1 text-purple-600 hover:bg-purple-50 rounded-sm"
                 >
                   Enabled
                 </button>
                 <button 
                   onClick={() => setSelectedRuleIds(new Set())}
-                  className="px-2 py-1 text-gray-500 hover:bg-gray-100 rounded"
+                  className="px-2 py-1 text-gray-500 hover:bg-gray-100 rounded-sm"
                 >
                   None
                 </button>
@@ -2960,7 +2960,7 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
                       value={editForm.ruleName}
                       onChange={e => setEditForm(prev => ({ ...prev, ruleName: e.target.value }))}
                       disabled={!isEditing}
-                      className="w-full px-4 py-2.5 text-base text-black font-medium border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-200 disabled:bg-gray-50 disabled:text-gray-600"
+                      className="w-full px-4 py-2.5 text-base text-black font-medium border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-purple-200 disabled:bg-gray-50 disabled:text-gray-600"
                       placeholder="Enter rule name"
                     />
                     
@@ -2972,7 +2972,7 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
                           value={editForm.category}
                           onChange={e => setEditForm(prev => ({ ...prev, category: e.target.value }))}
                           disabled={!isEditing}
-                          className="w-full px-3 py-2 text-sm text-black border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-200 disabled:bg-gray-50"
+                          className="w-full px-3 py-2 text-sm text-black border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-purple-200 disabled:bg-gray-50"
                           placeholder="e.g., Classification"
                         />
                       </div>
@@ -2985,7 +2985,7 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
                             editForm.enabled
                               ? 'bg-green-50 border-green-200 text-green-700'
                               : 'bg-gray-50 border-gray-200 text-gray-500'
-                          } ${!isEditing ? 'cursor-not-allowed' : 'cursor-pointer hover:shadow-sm'}`}
+                          } ${!isEditing ? 'cursor-not-allowed' : 'cursor-pointer hover:shadow-xs'}`}
                         >
                           {editForm.enabled ? <ToggleRight size={16} /> : <ToggleLeft size={16} />}
                           {editForm.enabled ? 'Enabled' : 'Disabled'}
@@ -3066,11 +3066,11 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
                       value={editForm.ruleText}
                       onChange={e => setEditForm(prev => ({ ...prev, ruleText: e.target.value }))}
                       disabled={!isEditing}
-                      className="w-full h-32 px-4 py-3 font-mono text-sm resize-none focus:outline-none disabled:bg-gray-50 bg-white text-black disabled:text-gray-700"
+                      className="w-full h-32 px-4 py-3 font-mono text-sm resize-none focus:outline-hidden disabled:bg-gray-50 bg-white text-black disabled:text-gray-700"
                       placeholder="Person(?p) ^ hasAge(?p, ?age) ^ swrlb:greaterThan(?age, 18) -> Adult(?p)"
                     />
 
-                    <div className="min-h-[2.5rem]">
+                    <div className="min-h-10">
                       {isEditing && validationResult && (
                         <div className={`px-4 py-2 flex items-center gap-2 text-sm ${
                           validationResult.valid ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'
@@ -3103,7 +3103,7 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
                       value={editForm.comment}
                       onChange={e => setEditForm(prev => ({ ...prev, comment: e.target.value }))}
                       disabled={!isEditing}
-                      className="w-full h-20 px-3 py-2 text-sm border border-gray-200 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-purple-200 disabled:bg-gray-50 bg-white text-black"
+                      className="w-full h-20 px-3 py-2 text-sm border border-gray-200 rounded-lg resize-none focus:outline-hidden focus:ring-2 focus:ring-purple-200 disabled:bg-gray-50 bg-white text-black"
                       placeholder="Add notes or documentation..."
                     />
                   </div>
@@ -3279,15 +3279,15 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
                           data-testid={`builtin-${builtin.fullName}`}
                         >
                           <div className="flex items-center justify-between mb-1">
-                            <code className="text-sm font-mono bg-purple-100 text-purple-800 px-2 py-0.5 rounded border border-purple-200">{builtin.fullName}</code>
+                            <code className="text-sm font-mono bg-purple-100 text-purple-800 px-2 py-0.5 rounded-sm border border-purple-200">{builtin.fullName}</code>
                             {builtin.status === 'unavailable' ? <span className="text-xs text-red-600">Not available</span> : builtin.status === 'caution' ? <span className="text-xs text-amber-600">Works with limits</span> : isEditing && <span className="text-xs text-gray-400">Click to insert</span>}
                           </div>
                           <p className="text-xs text-gray-600 mb-1">{builtin.description}</p>
                           {builtin.note && <p className="text-xs text-amber-700 mb-1">{builtin.note}</p>}
                           <div className="flex items-center gap-2">
-                            <span className="text-xs font-mono text-gray-500 bg-gray-100 px-2 py-0.5 rounded">{builtin.signature}</span>
+                            <span className="text-xs font-mono text-gray-500 bg-gray-100 px-2 py-0.5 rounded-sm">{builtin.signature}</span>
                             {builtin.example && (
-                              <span className="text-xs text-gray-400">Ex: <code className="bg-gray-50 px-1 rounded">{builtin.example}</code></span>
+                              <span className="text-xs text-gray-400">Ex: <code className="bg-gray-50 px-1 rounded-sm">{builtin.example}</code></span>
                             )}
                           </div>
                         </div>

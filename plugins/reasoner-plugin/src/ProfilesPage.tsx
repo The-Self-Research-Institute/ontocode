@@ -22,11 +22,11 @@ export const ProfilesPage: React.FC<ProfilesPageProps> = ({ check, isDark }) => 
           <p className={`text-xs mt-1 ${muted}`}>SWRL rules extend OWL 2. A DL result does not check rule safety, such as whether each result variable appears in the conditions.</p>
         </div>
         <div className="flex gap-2 shrink-0">
-          <button type="button" onClick={check.start} disabled={running} className="text-xs px-3 py-1.5 rounded bg-purple-600 text-white disabled:opacity-60">
+          <button type="button" onClick={check.start} disabled={running} className="text-xs px-3 py-1.5 rounded-sm bg-purple-600 text-white disabled:opacity-60">
             {state.phase === 'failed' ? 'Try again' : report ? 'Check again' : 'Check profiles'}
           </button>
           {running && (
-            <button type="button" onClick={check.stop} className={`text-xs px-3 py-1.5 rounded border ${isDark ? 'border-gray-600 text-gray-200' : 'border-gray-300 text-gray-700'}`}>
+            <button type="button" onClick={check.stop} className={`text-xs px-3 py-1.5 rounded-sm border ${isDark ? 'border-gray-600 text-gray-200' : 'border-gray-300 text-gray-700'}`}>
               Stop
             </button>
           )}

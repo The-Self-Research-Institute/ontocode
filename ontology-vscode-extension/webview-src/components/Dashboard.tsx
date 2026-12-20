@@ -523,26 +523,26 @@ const TopMenuBar = ({
   return (
     <header
       ref={menuRef}
-      className="ontocode-top-menu text-xs flex items-center px-1 sm:px-2 relative border-b h-8 flex-shrink-0 min-w-0"
+      className="ontocode-top-menu text-xs flex items-center px-1 sm:px-2 relative border-b h-8 shrink-0 min-w-0"
       style={{
         backgroundColor: "var(--color-background)",
         color: "var(--color-text)",
         borderBottomColor: "var(--color-border)",
       }}
     >
-      <div className="flex items-center gap-1 p-1 sm:p-2 mr-1 sm:mr-2 flex-shrink-0">
+      <div className="flex items-center gap-1 p-1 sm:p-2 mr-1 sm:mr-2 shrink-0">
         <OntoCodeLogo size={20} />
       </div>
       <div className="flex items-center">
         {menuItems.map((item) => (
-          <div key={item} className="relative flex-shrink-0">
+          <div key={item} className="relative shrink-0">
             <button
               onClick={() => {
                 const next = openMenu === item ? null : item;
                 setOpenMenu(next);
                 if (!next || next !== "View") { setAnnotationSubmenuOpen(false); setCustomTemplateEditing(false); }
               }}
-              className={`ontocode-top-menu-button cursor-pointer disabled:cursor-not-allowed px-2 sm:px-3 py-1 rounded-sm transition-colors relative whitespace-nowrap ${openMenu === item ? "is-open" : ""}`}
+              className={`ontocode-top-menu-button cursor-pointer disabled:cursor-not-allowed px-2 sm:px-3 py-1 rounded-xs transition-colors relative whitespace-nowrap ${openMenu === item ? "is-open" : ""}`}
             >
               {item}
               {item === "Tools" && hasPluginUpdates && (
@@ -585,7 +585,7 @@ const TopMenuBar = ({
                       onClick={() => { onHierarchyDisplayModeChange?.("label"); setOpenMenu(null); }}
                       className="ontocode-top-menu-item cursor-pointer w-full text-left px-4 py-2 text-xs flex items-center gap-2"
                     >
-                      <span className={`w-3 h-3 rounded-full border flex-shrink-0 ${hierarchyDisplayMode === "label" ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
+                      <span className={`w-3 h-3 rounded-full border shrink-0 ${hierarchyDisplayMode === "label" ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
                       Render by label
                       <span className="ml-1 opacity-40 text-[10px]">(rdfs:label)</span>
                     </button>
@@ -593,7 +593,7 @@ const TopMenuBar = ({
                       onClick={() => { onHierarchyDisplayModeChange?.("id"); setOpenMenu(null); }}
                       className="ontocode-top-menu-item cursor-pointer w-full text-left px-4 py-2 text-xs flex items-center gap-2"
                     >
-                      <span className={`w-3 h-3 rounded-full border flex-shrink-0 ${hierarchyDisplayMode === "id" ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
+                      <span className={`w-3 h-3 rounded-full border shrink-0 ${hierarchyDisplayMode === "id" ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
                       Render by ID
                       <span className="ml-1 opacity-40 text-[10px]">(local name from IRI)</span>
                     </button>
@@ -601,12 +601,12 @@ const TopMenuBar = ({
                       onClick={() => setAnnotationSubmenuOpen(v => !v)}
                       className="ontocode-top-menu-item cursor-pointer w-full text-left px-4 py-2 text-xs flex items-center gap-2"
                     >
-                      <span className={`w-3 h-3 rounded-full border flex-shrink-0 ${hierarchyDisplayMode === "annotation" ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
+                      <span className={`w-3 h-3 rounded-full border shrink-0 ${hierarchyDisplayMode === "annotation" ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
                       Render by annotation property
                       <span className="ml-auto opacity-50 text-[10px]">{annotationSubmenuOpen ? "▾" : "▸"}</span>
                     </button>
                     {annotationSubmenuOpen && (
-                      <div className="mx-2 mb-1 border rounded overflow-hidden" style={{ borderColor: "var(--color-border)" }}>
+                      <div className="mx-2 mb-1 border rounded-sm overflow-hidden" style={{ borderColor: "var(--color-border)" }}>
                         {(hierarchyAnnotationProperties ?? []).length === 0 ? (
                           <div className="px-3 py-2 text-[10px] opacity-50 italic">No annotation properties found</div>
                         ) : (
@@ -621,7 +621,7 @@ const TopMenuBar = ({
                               }}
                               className={`ontocode-top-menu-item cursor-pointer w-full text-left px-3 py-1.5 text-xs flex items-center gap-2 ${hierarchyDisplayMode === "annotation" && hierarchyAnnotationPropIri === ap.id ? "font-semibold" : ""}`}
                             >
-                              <span className={`w-3 h-3 rounded-full border flex-shrink-0 ${hierarchyDisplayMode === "annotation" && hierarchyAnnotationPropIri === ap.id ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
+                              <span className={`w-3 h-3 rounded-full border shrink-0 ${hierarchyDisplayMode === "annotation" && hierarchyAnnotationPropIri === ap.id ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
                               <span className="truncate">{ap.label || ap.id.split(/[#/]/).pop()}</span>
                             </button>
                           ))
@@ -632,11 +632,11 @@ const TopMenuBar = ({
                       onClick={() => { onHierarchyDisplayModeChange?.("custom"); setCustomTemplateEditing(true); setCustomTemplateDraft(hierarchyCustomTemplate ?? "{label} ({id})"); }}
                       className="ontocode-top-menu-item cursor-pointer w-full text-left px-4 py-2 text-xs flex items-center gap-2"
                     >
-                      <span className={`w-3 h-3 rounded-full border flex-shrink-0 ${hierarchyDisplayMode === "custom" ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
+                      <span className={`w-3 h-3 rounded-full border shrink-0 ${hierarchyDisplayMode === "custom" ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
                       Custom rendering...
                     </button>
                     {customTemplateEditing && (
-                      <div className="mx-2 mb-2 p-2 border rounded" style={{ borderColor: "var(--color-border)" }}>
+                      <div className="mx-2 mb-2 p-2 border rounded-sm" style={{ borderColor: "var(--color-border)" }}>
                         <div className="text-[10px] opacity-60 mb-1">Template — use <code>{"{label}"}</code> <code>{"{id}"}</code> <code>{"{iri}"}</code></div>
                         <div className="flex gap-1">
                           <input
@@ -651,7 +651,7 @@ const TopMenuBar = ({
                               }
                               if (e.key === "Escape") setCustomTemplateEditing(false);
                             }}
-                            className="flex-1 text-[10px] border rounded px-1.5 py-1 bg-theme-surface"
+                            className="flex-1 text-[10px] border rounded-sm px-1.5 py-1 bg-theme-surface"
                             style={{ borderColor: "var(--color-border)" }}
                             placeholder="{label} ({id})"
                           />
@@ -663,7 +663,7 @@ const TopMenuBar = ({
                                 setOpenMenu(null);
                               }
                             }}
-                            className="px-2 py-1 text-[10px] bg-purple-600 text-white rounded"
+                            className="px-2 py-1 text-[10px] bg-purple-600 text-white rounded-sm"
                           >Apply</button>
                         </div>
                       </div>
@@ -674,14 +674,14 @@ const TopMenuBar = ({
                       onClick={() => { onHierarchyImportsScopeChange?.("closure"); setOpenMenu(null); }}
                       className="ontocode-top-menu-item cursor-pointer w-full text-left px-4 py-2 text-xs flex items-center gap-2"
                     >
-                      <span className={`w-3 h-3 rounded-full border flex-shrink-0 ${hierarchyImportsScope === "closure" ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
+                      <span className={`w-3 h-3 rounded-full border shrink-0 ${hierarchyImportsScope === "closure" ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
                       Show imports closure
                     </button>
                     <button
                       onClick={() => { onHierarchyImportsScopeChange?.("active"); setOpenMenu(null); }}
                       className="ontocode-top-menu-item cursor-pointer w-full text-left px-4 py-2 text-xs flex items-center gap-2"
                     >
-                      <span className={`w-3 h-3 rounded-full border flex-shrink-0 ${hierarchyImportsScope === "active" ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
+                      <span className={`w-3 h-3 rounded-full border shrink-0 ${hierarchyImportsScope === "active" ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
                       Show only active ontology
                     </button>
                   </div>
@@ -1081,7 +1081,7 @@ const TopMenuBar = ({
         ))}
       </div>
 
-      <div className="flex items-center ml-auto mr-1 sm:mr-4 gap-1 sm:gap-2 flex-shrink-0 pl-1">
+      <div className="flex items-center ml-auto mr-1 sm:mr-4 gap-1 sm:gap-2 shrink-0 pl-1">
         {onOpenSearch && <TopBarSearchField onOpen={onOpenSearch} />}
         <UndoRunControls menu={undoMenu} />
         {isDesktop() ? null : (
@@ -2262,7 +2262,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         Number((metadata as any)?.classCount) || 0,
         classHierarchy.length > 0 ? countNodes(classHierarchy) : 0,
       ),
-      theme: "bg-gradient-to-b from-[#F5F0E6] to-[#E1C688] text-black border-[#D6C9AD]",
+      theme: "bg-linear-to-b from-[#F5F0E6] to-[#E1C688] text-black border-[#D6C9AD]",
     },
     {
       id: "ObjectProperties",
@@ -2285,7 +2285,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                 : 0;
             return Math.max(metaCount, treeCount);
           })(),
-      theme: "bg-gradient-to-b from-blue-300 to-blue-500 text-white border-blue-600",
+      theme: "bg-linear-to-b from-blue-300 to-blue-500 text-white border-blue-600",
     },
     {
       id: "DataProperties",
@@ -2308,7 +2308,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                 : 0;
             return Math.max(metaCount, treeCount);
           })(),
-      theme: "bg-gradient-to-b from-green-300 to-green-500 text-white border-green-600",
+      theme: "bg-linear-to-b from-green-300 to-green-500 text-white border-green-600",
     },
     {
       id: "AnnotationProperties",
@@ -2320,7 +2320,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         (metadata as any)?.annotationPropertyCount ||
         0
         : (metadata as any)?.annotationPropertyCount ?? undefined,
-      theme: "bg-gradient-to-b from-orange-300 to-orange-500 text-white border-orange-600",
+      theme: "bg-linear-to-b from-orange-300 to-orange-500 text-white border-orange-600",
     },
     {
       id: "Datatypes",
@@ -2329,7 +2329,7 @@ const Dashboard: React.FC<DashboardProps> = ({
       count: !isDatatypesLoading
         ? datatypes.length || (metadata as any)?.datatypeCount || 0
         : (metadata as any)?.datatypeCount || 0,
-      theme: "bg-gradient-to-b from-red-300 to-red-500 text-white border-red-600",
+      theme: "bg-linear-to-b from-red-300 to-red-500 text-white border-red-600",
     },
     {
       id: "Individuals",
@@ -2338,7 +2338,7 @@ const Dashboard: React.FC<DashboardProps> = ({
       count: !isIndividualsLoading
         ? individuals.length || (metadata as any)?.individualCount || 0
         : (metadata as any)?.individualCount ?? undefined,
-      theme: "bg-gradient-to-b from-purple-300 to-purple-500 text-white border-purple-600",
+      theme: "bg-linear-to-b from-purple-300 to-purple-500 text-white border-purple-600",
     },
   ], [
     metadata, classHierarchy, hierarchyViewModes,
@@ -7877,7 +7877,7 @@ const updateItemInState = useCallback(
           <div className="flex gap-3">
             <button
               onClick={() => projectId && startDesktopFusekiPrep(projectId)}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-sm font-semibold hover:from-purple-700 hover:to-indigo-700 transition-all">
+              className="px-4 py-2 rounded-xl bg-linear-to-r from-purple-600 to-indigo-600 text-white text-sm font-semibold hover:from-purple-700 hover:to-indigo-700 transition-all">
               Try again
             </button>
             <button
@@ -7905,11 +7905,11 @@ const updateItemInState = useCallback(
     if (desktopFusekiPrep.status === "failed") {
       return (
         <div className="flex items-center gap-2 px-4 py-2 bg-amber-500/10 border-b border-amber-400/20 text-amber-300 text-sm">
-          <AlertTriangle size={14} className="flex-shrink-0" />
+          <AlertTriangle size={14} className="shrink-0" />
           <span>{desktopFusekiPrep.error || "The triple store could not be prepared."}</span>
           <button
             onClick={() => projectId && startDesktopFusekiPrep(projectId)}
-            className="ml-auto underline hover:text-amber-200 flex-shrink-0">
+            className="ml-auto underline hover:text-amber-200 shrink-0">
             Try again
           </button>
         </div>
@@ -7917,7 +7917,7 @@ const updateItemInState = useCallback(
     }
     return (
       <div className="flex items-center gap-2 px-4 py-2 bg-purple-500/10 border-b border-purple-400/20 text-purple-300 text-sm">
-        <Loader2 size={14} className="animate-spin flex-shrink-0" />
+        <Loader2 size={14} className="animate-spin shrink-0" />
         <span>Preparing triple store — queries will run once indexing finishes.</span>
       </div>
     );
@@ -13421,18 +13421,18 @@ const updateItemInState = useCallback(
     return (
       <div style={{ marginLeft: `${level * 12}px` }} className="relative">
         <div
-          className="flex items-center gap-1 py-1 px-2 hover:bg-blue-50 rounded cursor-pointer text-xs group"
+          className="flex items-center gap-1 py-1 px-2 hover:bg-blue-50 rounded-sm cursor-pointer text-xs group"
           onMouseEnter={handleMouseEnter}
           onMouseLeave={handleMouseLeave}
         >
           {node.children && node.children.length > 0 && <ChevronRight size={12} className="text-gray-400" />}
           <span className="font-mono text-blue-700">{node.name || node.label || node}</span>
-          {node.inferred && <span className="text-[10px] bg-green-100 text-green-700 px-1 rounded">inferred</span>}
+          {node.inferred && <span className="text-[10px] bg-green-100 text-green-700 px-1 rounded-sm">inferred</span>}
         </div>
 
         {showTooltip && node.explanation && (
           <div
-            className="fixed z-[9999] bg-yellow-50 border-2 border-yellow-400 rounded-lg shadow-xl p-3 max-w-sm"
+            className="fixed z-9999 bg-yellow-50 border-2 border-yellow-400 rounded-lg shadow-xl p-3 max-w-sm"
             style={{
               left: `${tooltipPos.x + 10}px`,
               top: `${tooltipPos.y + 10}px`,
@@ -13471,11 +13471,11 @@ const updateItemInState = useCallback(
             <div className="flex-1 min-w-0 flex flex-col bg-theme-surface">
               <div className="p-4 border-b border-gray-200">
                 <h2 className="text-lg font-semibold inline-block">OWL/RDF Code View</h2>
-                <div className="h-0.5 bg-gradient-to-r from-purple-600 to-indigo-500 rounded-full code-view-underline" />
+                <div className="h-0.5 bg-linear-to-r from-purple-600 to-indigo-500 rounded-full code-view-underline" />
                 <p className="text-sm text-gray-600 mt-1">View the ontology in different serialization formats</p>
               </div>
               <div className="flex-1 flex flex-col overflow-hidden p-4">
-                <div className="mb-4 flex gap-2 flex-wrap flex-shrink-0">
+                <div className="mb-4 flex gap-2 flex-wrap shrink-0">
                   <button
                     onClick={() => {
                       fetchCodeViewContent("turtle", false, citationJustInserted);
@@ -13642,7 +13642,7 @@ const updateItemInState = useCallback(
                             setCitationInsertionMode(false);
                             setPendingCitation(null);
                           }}
-                          className="px-2 py-1 text-xs bg-blue-700 hover:bg-blue-600 rounded flex-shrink-0"
+                          className="px-2 py-1 text-xs bg-blue-700 hover:bg-blue-600 rounded-sm shrink-0"
                         >
                           Cancel
                         </button>
@@ -13653,7 +13653,7 @@ const updateItemInState = useCallback(
                         <div className="flex-1">
                           <strong>🗑️ Citation Removal Mode Active</strong>
                           <div className="text-xs mt-1">
-                            Citation lines are highlighted in <span className="bg-red-800 px-1 rounded">red</span>. Click
+                            Citation lines are highlighted in <span className="bg-red-800 px-1 rounded-sm">red</span>. Click
                             the line containing the citation identifier to remove it. Search for "Citation" or "urn:citation" to find
                             citations.
                           </div>
@@ -13662,7 +13662,7 @@ const updateItemInState = useCallback(
                           onClick={() => {
                             setCitationRemovalMode(false);
                           }}
-                          className="px-2 py-1 text-xs bg-red-700 hover:bg-red-600 rounded flex-shrink-0"
+                          className="px-2 py-1 text-xs bg-red-700 hover:bg-red-600 rounded-sm shrink-0"
                         >
                           Cancel
                         </button>
@@ -13670,7 +13670,7 @@ const updateItemInState = useCallback(
                     )}
                     {!codeViewLoading && codeViewTruncation && !codeViewPage && (
                       <div className="flex items-center gap-2 px-4 py-2 bg-amber-500/10 border-b border-amber-400/30 text-amber-700 dark:text-amber-300 text-sm">
-                        <AlertTriangle size={14} className="flex-shrink-0" />
+                        <AlertTriangle size={14} className="shrink-0" />
                         <span>
                           This ontology is {(codeViewTruncation.totalChars / (1024 * 1024)).toFixed(0)} MB in this
                           format — too large to edit here
@@ -13687,7 +13687,7 @@ const updateItemInState = useCallback(
                         <button
                           onClick={downloadFullCodeViewFile}
                           disabled={isDownloadingCodeView}
-                          className="ml-auto px-3 py-1 rounded-md bg-amber-600 text-white text-xs font-medium hover:bg-amber-700 disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0"
+                          className="ml-auto px-3 py-1 rounded-md bg-amber-600 text-white text-xs font-medium hover:bg-amber-700 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
                         >
                           Download full file
                         </button>
@@ -13695,7 +13695,7 @@ const updateItemInState = useCallback(
                     )}
                     {codeViewPage && (
                       <div className="flex items-center gap-3 px-4 py-2 bg-amber-500/10 border-b border-amber-400/30 text-amber-700 dark:text-amber-300 text-sm flex-wrap">
-                        <AlertTriangle size={14} className="flex-shrink-0" />
+                        <AlertTriangle size={14} className="shrink-0" />
                         <span>
                           {(codeViewPage.totalBytes / (1024 * 1024)).toFixed(0)} MB — read-only. Showing lines{" "}
                           {(codeViewPage.startLine + 1).toLocaleString()}–
@@ -13705,7 +13705,7 @@ const updateItemInState = useCallback(
                             ? "."
                             : ", or switch to Turtle/RDF-XML/N-Triples/JSON-LD for a higher editable size limit."}
                         </span>
-                        <div className="flex items-center gap-2 ml-auto flex-shrink-0">
+                        <div className="flex items-center gap-2 ml-auto shrink-0">
                           <button
                             onClick={() => loadCodeViewPage(codeViewPage.startLine - CODE_VIEW_PAGE_LINES)}
                             disabled={codeViewLoading || codeViewPage.startLine <= 0}
@@ -14153,7 +14153,7 @@ const updateItemInState = useCallback(
         return (
           <div className="flex flex-col lg:flex-row h-full min-h-0 overflow-hidden">
             <div
-              className="flex-1 flex flex-col border-r m-2 rounded shadow-sm overflow-y-auto overflow-x-hidden min-w-0 min-h-0"
+              className="flex-1 flex flex-col border-r m-2 rounded-sm shadow-xs overflow-y-auto overflow-x-hidden min-w-0 min-h-0"
               style={{ backgroundColor: "var(--bg)", borderColor: "var(--border)" }}
             >
               {isMetadataLoading && (
@@ -14161,7 +14161,7 @@ const updateItemInState = useCallback(
                   className="flex items-center gap-2 px-4 py-2 text-xs border-b shrink-0"
                   style={{ borderColor: "var(--border)", color: "var(--accent)" }}
                 >
-                  <Loader2 size={14} className="animate-spin flex-shrink-0" />
+                  <Loader2 size={14} className="animate-spin shrink-0" />
                   <span>Loading ontology metadata (IRI, annotations, imports)…</span>
                 </div>
               )}
@@ -14176,7 +14176,7 @@ const updateItemInState = useCallback(
                   {!isViewOnlyMember && (
                     <button
                       onClick={() => setEditOntologyIRIDialogOpen(true)}
-                      className="p-1 rounded transition-colors"
+                      className="p-1 rounded-sm transition-colors"
                       style={{ color: "var(--accent)" }}
                       onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "var(--hover-overlay)")}
                       onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
@@ -14189,14 +14189,14 @@ const updateItemInState = useCallback(
 
                 <div className="grid grid-cols-1 gap-4">
                   <div
-                    className="p-3 border rounded shadow-sm"
+                    className="p-3 border rounded-sm shadow-xs"
                     style={{ backgroundColor: "var(--bg)", borderColor: "var(--border)" }}
                   >
                     <div className="text-[10px] font-bold uppercase mb-1" style={{ color: "var(--text-tertiary)" }}>
                       Ontology IRI
                     </div>
                     <div className="flex items-center gap-2">
-                      <Globe size={14} className="flex-shrink-0" style={{ color: "var(--accent)" }} />
+                      <Globe size={14} className="shrink-0" style={{ color: "var(--accent)" }} />
                       <a
                         data-testid="ontology-iri-value"
                         href={safeHref((metadata as any)?.ontologyIRI)}
@@ -14211,14 +14211,14 @@ const updateItemInState = useCallback(
                   </div>
 
                   <div
-                    className="p-3 border rounded shadow-sm"
+                    className="p-3 border rounded-sm shadow-xs"
                     style={{ backgroundColor: "var(--bg)", borderColor: "var(--border)" }}
                   >
                     <div className="text-[10px] font-bold uppercase mb-1" style={{ color: "var(--text-tertiary)" }}>
                       Ontology Version IRI
                     </div>
                     <div className="flex items-center gap-2">
-                      <LinkIcon size={14} className="flex-shrink-0" style={{ color: "var(--success)" }} />
+                      <LinkIcon size={14} className="shrink-0" style={{ color: "var(--success)" }} />
                       <div data-testid="ontology-version-iri-value" className="text-xs break-all font-medium" style={{ color: "var(--text-primary)" }}>
                         {(metadata as any)?.versionIRI || "Not specified"}
                       </div>
@@ -14238,7 +14238,7 @@ const updateItemInState = useCallback(
                         setOntologyAnnotationEditTarget(null);
                         setIsOntologyAnnotationDialogOpen(true);
                       }}
-                      className="px-2 py-1 text-xs rounded transition-colors"
+                      className="px-2 py-1 text-xs rounded-sm transition-colors"
                       style={{ backgroundColor: "var(--accent)", color: "var(--on-accent)" }}
                       onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.9")}
                       onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
@@ -14293,7 +14293,7 @@ const updateItemInState = useCallback(
                                     });
                                     setIsOntologyAnnotationDialogOpen(true);
                                   }}
-                                  className="px-2 py-1 text-[10px] rounded transition-colors"
+                                  className="px-2 py-1 text-[10px] rounded-sm transition-colors"
                                   style={{ backgroundColor: "var(--surface-2)", color: "var(--text-primary)" }}
                                   onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "var(--hover-overlay)")}
                                   onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "var(--surface-2)")}
@@ -14308,7 +14308,7 @@ const updateItemInState = useCallback(
                                       annotation.datatype,
                                     )
                                   }
-                                  className="px-2 py-1 text-[10px] rounded transition-colors"
+                                  className="px-2 py-1 text-[10px] rounded-sm transition-colors"
                                   style={{ backgroundColor: "var(--error-tint)", color: "var(--error)" }}
                                   onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.8")}
                                   onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
@@ -14322,7 +14322,7 @@ const updateItemInState = useCallback(
                             className="px-3 py-2 text-xs"
                             style={{ backgroundColor: "var(--bg)", color: "var(--text-primary)" }}
                           >
-                            <div className="break-words">{annotation.value}</div>
+                            <div className="wrap-break-word">{annotation.value}</div>
                             {annotation.datatype && (
                               <div className="text-[10px] mt-1" style={{ color: "var(--text-tertiary)" }}>
                                 Datatype: {shortenDatatype(annotation.datatype)}
@@ -14335,7 +14335,7 @@ const updateItemInState = useCallback(
                   </div>
                 ) : (
                   <div
-                    className="text-xs italic p-8 text-center border border-dashed rounded"
+                    className="text-xs italic p-8 text-center border border-dashed rounded-sm"
                     style={{
                       color: "var(--text-tertiary)",
                       backgroundColor: "var(--surface-2)",
@@ -14428,11 +14428,11 @@ const updateItemInState = useCallback(
                 >
                   {activeOntologySubTab === "prefixes" && (
                     <div
-                      className="border rounded flex flex-col flex-1 overflow-hidden"
+                      className="border rounded-sm flex flex-col flex-1 overflow-hidden"
                       style={{ borderColor: "var(--border)" }}
                     >
                       <div
-                        className="flex items-center justify-between px-3 py-2 border-b flex-shrink-0"
+                        className="flex items-center justify-between px-3 py-2 border-b shrink-0"
                         style={{ borderColor: "var(--border)", backgroundColor: "var(--surface-2)" }}
                       >
                         <div className="text-[11px] font-semibold" style={{ color: "var(--text-primary)" }}>
@@ -14440,7 +14440,7 @@ const updateItemInState = useCallback(
                         </div>
                         <button
                           onClick={isViewOnlyMember ? handleViewOnlyAction : handleAddPrefixDialog}
-                          className="px-2 py-1 text-[10px] rounded flex items-center gap-1"
+                          className="px-2 py-1 text-[10px] rounded-sm flex items-center gap-1"
                           style={{ backgroundColor: "var(--accent)", color: "var(--on-accent)" }}
                         >
                           <Plus size={12} /> Add Prefix
@@ -14487,7 +14487,7 @@ const updateItemInState = useCallback(
                                     <div className="flex gap-1">
                                       <button
                                         onClick={isViewOnlyMember ? handleViewOnlyAction : () => handleEditPrefixDialog(p.prefix, p.namespace)}
-                                        className="p-1 rounded text-[10px]"
+                                        className="p-1 rounded-sm text-[10px]"
                                         style={{ backgroundColor: "var(--surface-3)", color: "var(--text-primary)" }}
                                         title={isViewOnlyMember ? "View-only: upgrade to edit" : "Edit"}
                                       >
@@ -14498,7 +14498,7 @@ const updateItemInState = useCallback(
                                       ) : (
                                       <button
                                         onClick={isViewOnlyMember ? handleViewOnlyAction : () => handleDeletePrefix(p.prefix)}
-                                        className="p-1 rounded text-[10px]"
+                                        className="p-1 rounded-sm text-[10px]"
                                         style={{ backgroundColor: "var(--error-tint)", color: "var(--error)" }}
                                         title={isViewOnlyMember ? "View-only: upgrade to edit" : "Delete"}
                                       >
@@ -14517,11 +14517,11 @@ const updateItemInState = useCallback(
                   )}
                   {activeOntologySubTab === "imports" && (
                     <div
-                      className="border rounded flex flex-col flex-1 overflow-hidden"
+                      className="border rounded-sm flex flex-col flex-1 overflow-hidden"
                       style={{ borderColor: "var(--border)" }}
                     >
                       <div
-                        className="flex items-center justify-between px-3 py-2 border-b flex-shrink-0"
+                        className="flex items-center justify-between px-3 py-2 border-b shrink-0"
                         style={{ borderColor: "var(--border)", backgroundColor: "var(--surface-2)" }}
                       >
                         <div className="flex items-center gap-3">
@@ -14552,7 +14552,7 @@ const updateItemInState = useCallback(
                           </label>
                           <button
                             onClick={isViewOnlyMember ? handleViewOnlyAction : handleAddImportDialog}
-                            className="px-2 py-1 text-[10px] rounded flex items-center gap-1"
+                            className="px-2 py-1 text-[10px] rounded-sm flex items-center gap-1"
                             style={{ backgroundColor: "var(--accent)", color: "var(--on-accent)" }}
                           >
                             <Plus size={12} /> Add Import
@@ -14609,13 +14609,13 @@ const updateItemInState = useCallback(
                                           }
                                           setExpandedImports(newExpanded);
                                         }}
-                                        className="p-0.5 rounded hover:bg-opacity-10"
+                                        className="p-0.5 rounded-sm hover:bg-opacity-10"
                                         style={{ color: "var(--text-tertiary)" }}
                                       >
                                         {isExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
                                       </button>
                                     )}
-                                    <div className="flex-shrink-0 mt-0.5">
+                                    <div className="shrink-0 mt-0.5">
                                       {isLocal ? (
                                         <FileCode size={14} style={{ color: "var(--accent)" }} />
                                       ) : (
@@ -14639,7 +14639,7 @@ const updateItemInState = useCallback(
                                       {isLocal && (
                                         <div className="flex items-center gap-1 mt-1">
                                           <span
-                                            className="px-1.5 py-0.5 text-[9px] rounded"
+                                            className="px-1.5 py-0.5 text-[9px] rounded-sm"
                                             style={{
                                               backgroundColor: "var(--surface-3)",
                                               color: "var(--text-secondary)",
@@ -14651,7 +14651,7 @@ const updateItemInState = useCallback(
                                       )}
                                       <div className="flex items-center gap-1 mt-1">
                                         <span
-                                          className="px-1.5 py-0.5 text-[9px] rounded"
+                                          className="px-1.5 py-0.5 text-[9px] rounded-sm"
                                           style={statusStyle}
                                           title={resolutionStatus.detail}
                                         >
@@ -14679,10 +14679,10 @@ const updateItemInState = useCallback(
                                         </div>
                                       )}
                                     </div>
-                                    <div className="flex-shrink-0 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <div className="shrink-0 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                                       <button
                                         onClick={isViewOnlyMember ? handleViewOnlyAction : () => handleEditImportDialog(iri)}
-                                        className="p-1.5 rounded"
+                                        className="p-1.5 rounded-sm"
                                         style={{ backgroundColor: "var(--surface-3)", color: "var(--text-primary)" }}
                                         title={isViewOnlyMember ? "View-only: upgrade to edit" : "Edit import"}
                                       >
@@ -14690,7 +14690,7 @@ const updateItemInState = useCallback(
                                       </button>
                                       <button
                                         onClick={isViewOnlyMember ? handleViewOnlyAction : () => handleRemoveImport(iri)}
-                                        className="p-1.5 rounded"
+                                        className="p-1.5 rounded-sm"
                                         style={{ backgroundColor: "var(--error-tint)", color: "var(--error)" }}
                                         title={isViewOnlyMember ? "View-only: upgrade to edit" : "Remove import"}
                                       >
@@ -14726,11 +14726,11 @@ const updateItemInState = useCallback(
                   )}
                   {activeOntologySubTab === "axioms" && (
                     <div
-                      className="border rounded flex flex-col flex-1 overflow-hidden"
+                      className="border rounded-sm flex flex-col flex-1 overflow-hidden"
                       style={{ borderColor: "var(--border)" }}
                     >
                       <div
-                        className="flex items-center justify-between px-3 py-2 border-b flex-shrink-0"
+                        className="flex items-center justify-between px-3 py-2 border-b shrink-0"
                         style={{ borderColor: "var(--border)", backgroundColor: "var(--surface-2)" }}
                       >
                         <div className="text-[11px] font-semibold" style={{ color: "var(--text-primary)" }}>
@@ -14742,7 +14742,7 @@ const updateItemInState = useCallback(
                             setAxiomDraft({ definition: "", superClassIri: "" });
                             setAxiomDialogOpen(true);
                           }}
-                          className="px-2 py-1 text-[10px] rounded flex items-center gap-1"
+                          className="px-2 py-1 text-[10px] rounded-sm flex items-center gap-1"
                           style={{ backgroundColor: "var(--accent)", color: "var(--on-accent)" }}
                         >
                           <Plus size={12} /> Add Axiom
@@ -14780,7 +14780,7 @@ const updateItemInState = useCallback(
                 </div>
               </div>
             </div>
-            <div className="w-full lg:w-80 flex-shrink-0 p-4 overflow-y-auto space-y-4 max-h-[40dvh] lg:max-h-none" style={{ backgroundColor: "var(--bg)" }}>
+            <div className="w-full lg:w-80 shrink-0 p-4 overflow-y-auto space-y-4 max-h-[40dvh] lg:max-h-none" style={{ backgroundColor: "var(--bg)" }}>
               {[
                 {
                   title: "Ontology metrics",
@@ -14889,7 +14889,7 @@ const updateItemInState = useCallback(
                                 </button>
                                 {isHovered && tooltip && metricTooltipPos && (
                                   <div
-                                    className="fixed z-[9999] w-48 px-2.5 py-1.5 rounded-md text-[10px] leading-snug shadow-lg pointer-events-none"
+                                    className="fixed z-9999 w-48 px-2.5 py-1.5 rounded-md text-[10px] leading-snug shadow-lg pointer-events-none"
                                     style={{
                                       left: Math.min(
                                         Math.max(metricTooltipPos.x - 96, 8),
@@ -14908,7 +14908,7 @@ const updateItemInState = useCallback(
                             )}
                           </span>
                           <span
-                            className="font-bold px-1.5 py-0.5 rounded"
+                            className="font-bold px-1.5 py-0.5 rounded-sm"
                             style={{ color: "var(--text-primary)", backgroundColor: "var(--surface-2)" }}
                           >
                             {Number(displayValue).toLocaleString()}
@@ -14998,7 +14998,7 @@ const updateItemInState = useCallback(
             </ResizableAside>
             <main className="flex-1 p-2 bg-gray-50">
               <div className="border bg-white h-full flex flex-col">
-                <div className="flex items-center justify-between text-xs border-b flex-shrink-0">
+                <div className="flex items-center justify-between text-xs border-b shrink-0">
                   <div className="flex">
                     <button
                       onClick={() => setClassInstancesView("direct")}
@@ -15024,12 +15024,12 @@ const updateItemInState = useCallback(
                       value={classInstancesQuery}
                       onChange={(e) => setClassInstancesQuery(e.target.value)}
                       placeholder="Filter individuals..."
-                      className="px-2 py-1 text-xs border rounded"
+                      className="px-2 py-1 text-xs border rounded-sm"
                     />
                     {selectedClassForIndividuals && (
                       <button
                         onClick={() => setCreateIndividualForClassOpen(true)}
-                        className="px-2 py-1 text-xs bg-purple-600 text-white rounded hover:bg-purple-700"
+                        className="px-2 py-1 text-xs bg-purple-600 text-white rounded-sm hover:bg-purple-700"
                       >
                         + Add Individual
                       </button>
@@ -15048,13 +15048,13 @@ const updateItemInState = useCallback(
                           <div
                             key={ind.id}
                             onClick={() => setSelectedClassIndividual(ind)}
-                            className={`group flex items-center justify-between p-1.5 text-xs hover:bg-gray-100 rounded cursor-pointer ${selectedClassIndividual?.id === ind.id ? "bg-purple-50" : ""}`}
+                            className={`group flex items-center justify-between p-1.5 text-xs hover:bg-gray-100 rounded-sm cursor-pointer ${selectedClassIndividual?.id === ind.id ? "bg-purple-50" : ""}`}
                           >
                             <div className="flex items-center">
                               <User size={12} className="mr-2 text-purple-600" />
                               {ind.label}
                               {ind.isInferred && (
-                                <span className="ml-2 px-1.5 py-0.5 text-[10px] rounded bg-purple-100 text-purple-700">
+                                <span className="ml-2 px-1.5 py-0.5 text-[10px] rounded-sm bg-purple-100 text-purple-700">
                                   Inferred
                                 </span>
                               )}
@@ -15077,7 +15077,7 @@ const updateItemInState = useCallback(
                                     notificationService.error("Remove Failed", "Could not remove class assertion.");
                                   }
                                 }}
-                                className="opacity-0 group-hover:opacity-100 px-2 py-0.5 text-[10px] bg-red-100 text-red-700 rounded hover:bg-red-200"
+                                className="opacity-0 group-hover:opacity-100 px-2 py-0.5 text-[10px] bg-red-100 text-red-700 rounded-sm hover:bg-red-200"
                               >
                                 Remove
                               </button>
@@ -15097,13 +15097,13 @@ const updateItemInState = useCallback(
                         </div>
                       ) : selectedClassIndividualDetails ? (
                         <div className="p-3 space-y-3 text-xs">
-                          <div className="bg-white border border-gray-200 rounded p-2">
+                          <div className="bg-white border border-gray-200 rounded-sm p-2">
                             <div className="font-semibold text-gray-800">{selectedClassIndividualDetails.label}</div>
                             <div className="text-[11px] text-gray-500 font-mono break-all">
                               {selectedClassIndividualDetails.id}
                             </div>
                           </div>
-                          <div className="bg-white border border-gray-200 rounded overflow-hidden">
+                          <div className="bg-white border border-gray-200 rounded-sm overflow-hidden">
                             <div className="flex bg-purple-50 border-b border-purple-200">
                               <button
                                 onClick={() => setClassIndividualInfoTab("annotations")}
@@ -15148,7 +15148,7 @@ const updateItemInState = useCallback(
                               ) : classIndividualUsages.length > 0 ? (
                                 <div className="space-y-1">
                                   {classIndividualUsages.map((usage, index) => (
-                                    <div key={index} className="text-[11px] text-gray-600 bg-gray-50 rounded px-2 py-1">
+                                    <div key={index} className="text-[11px] text-gray-600 bg-gray-50 rounded-sm px-2 py-1">
                                       <span className="font-semibold text-purple-700 uppercase mr-2">
                                         {usage.type || "usage"}
                                       </span>
@@ -15163,12 +15163,12 @@ const updateItemInState = useCallback(
                               )}
                             </div>
                           </div>
-                          <div className="bg-white border border-gray-200 rounded p-2">
+                          <div className="bg-white border border-gray-200 rounded-sm p-2">
                             <div className="flex items-center justify-between mb-1">
                               <div className="font-semibold text-gray-700">Types</div>
                               <button
                                 onClick={() => setClassIndividualTypeDialogOpen(true)}
-                                className="px-2 py-0.5 text-[10px] bg-purple-100 text-purple-700 rounded hover:bg-purple-200"
+                                className="px-2 py-0.5 text-[10px] bg-purple-100 text-purple-700 rounded-sm hover:bg-purple-200"
                               >
                                 Add
                               </button>
@@ -15203,7 +15203,7 @@ const updateItemInState = useCallback(
                                           );
                                         }
                                       }}
-                                      className="opacity-0 group-hover:opacity-100 px-2 py-0.5 text-[10px] bg-red-100 text-red-700 rounded hover:bg-red-200"
+                                      className="opacity-0 group-hover:opacity-100 px-2 py-0.5 text-[10px] bg-red-100 text-red-700 rounded-sm hover:bg-red-200"
                                     >
                                       Remove
                                     </button>
@@ -15214,7 +15214,7 @@ const updateItemInState = useCallback(
                               <div className="text-[11px] text-gray-400">No types</div>
                             )}
                           </div>
-                          <div className="bg-white border border-gray-200 rounded p-2">
+                          <div className="bg-white border border-gray-200 rounded-sm p-2">
                             <div className="font-semibold text-gray-700 mb-1">Same / Different individuals</div>
                             <div className="space-y-2">
                               <div>
@@ -15222,7 +15222,7 @@ const updateItemInState = useCallback(
                                   <div className="text-[10px] uppercase text-gray-500 font-semibold">Same Individual As</div>
                                   <button
                                     onClick={() => openClassIndividualSameDiffDialog("same")}
-                                    className="px-2 py-0.5 text-[10px] bg-purple-100 text-purple-700 rounded hover:bg-purple-200"
+                                    className="px-2 py-0.5 text-[10px] bg-purple-100 text-purple-700 rounded-sm hover:bg-purple-200"
                                   >
                                     Add
                                   </button>
@@ -15234,7 +15234,7 @@ const updateItemInState = useCallback(
                                         <span className="truncate">{getLocalName(iri) || iri}</span>
                                         <button
                                           onClick={() => deleteClassIndividualSameDifferent("same", iri)}
-                                          className="opacity-0 group-hover:opacity-100 px-2 py-0.5 text-[10px] bg-red-100 text-red-700 rounded hover:bg-red-200"
+                                          className="opacity-0 group-hover:opacity-100 px-2 py-0.5 text-[10px] bg-red-100 text-red-700 rounded-sm hover:bg-red-200"
                                         >
                                           Remove
                                         </button>
@@ -15250,7 +15250,7 @@ const updateItemInState = useCallback(
                                   <div className="text-[10px] uppercase text-gray-500 font-semibold">Different Individuals</div>
                                   <button
                                     onClick={() => openClassIndividualSameDiffDialog("different")}
-                                    className="px-2 py-0.5 text-[10px] bg-purple-100 text-purple-700 rounded hover:bg-purple-200"
+                                    className="px-2 py-0.5 text-[10px] bg-purple-100 text-purple-700 rounded-sm hover:bg-purple-200"
                                   >
                                     Add
                                   </button>
@@ -15262,7 +15262,7 @@ const updateItemInState = useCallback(
                                         <span className="truncate">{getLocalName(iri) || iri}</span>
                                         <button
                                           onClick={() => deleteClassIndividualSameDifferent("different", iri)}
-                                          className="opacity-0 group-hover:opacity-100 px-2 py-0.5 text-[10px] bg-red-100 text-red-700 rounded hover:bg-red-200"
+                                          className="opacity-0 group-hover:opacity-100 px-2 py-0.5 text-[10px] bg-red-100 text-red-700 rounded-sm hover:bg-red-200"
                                         >
                                           Remove
                                         </button>
@@ -15275,12 +15275,12 @@ const updateItemInState = useCallback(
                               </div>
                             </div>
                           </div>
-                          <div className="bg-white border border-gray-200 rounded p-2">
+                          <div className="bg-white border border-gray-200 rounded-sm p-2">
                             <div className="flex items-center justify-between mb-1">
                               <div className="font-semibold text-gray-700">Annotations</div>
                               <button
                                 onClick={() => setClassIndividualAnnotationDialogOpen(true)}
-                                className="px-2 py-0.5 text-[10px] bg-purple-100 text-purple-700 rounded hover:bg-purple-200"
+                                className="px-2 py-0.5 text-[10px] bg-purple-100 text-purple-700 rounded-sm hover:bg-purple-200"
                               >
                                 Add
                               </button>
@@ -15312,7 +15312,7 @@ const updateItemInState = useCallback(
                                           notificationService.error("Remove Failed", "Could not remove annotation.");
                                         }
                                       }}
-                                      className="opacity-0 group-hover:opacity-100 px-2 py-0.5 text-[10px] bg-red-100 text-red-700 rounded hover:bg-red-200"
+                                      className="opacity-0 group-hover:opacity-100 px-2 py-0.5 text-[10px] bg-red-100 text-red-700 rounded-sm hover:bg-red-200"
                                     >
                                       Remove
                                     </button>
@@ -15323,7 +15323,7 @@ const updateItemInState = useCallback(
                               <div className="text-[11px] text-gray-400">No annotations</div>
                             )}
                           </div>
-                          <div className="bg-white border border-gray-200 rounded p-2">
+                          <div className="bg-white border border-gray-200 rounded-sm p-2">
                             <div className="flex items-center justify-between mb-1">
                               <div className="font-semibold text-gray-700">Property assertions</div>
                               <div className="flex items-center gap-1">
@@ -15332,7 +15332,7 @@ const updateItemInState = useCallback(
                                     setClassIndividualPropertyIsObject(true);
                                     setClassIndividualPropertyDialogOpen(true);
                                   }}
-                                  className="px-2 py-0.5 text-[10px] bg-blue-100 text-blue-700 rounded hover:bg-blue-200"
+                                  className="px-2 py-0.5 text-[10px] bg-blue-100 text-blue-700 rounded-sm hover:bg-blue-200"
                                 >
                                   Add object
                                 </button>
@@ -15341,7 +15341,7 @@ const updateItemInState = useCallback(
                                     setClassIndividualPropertyIsObject(false);
                                     setClassIndividualPropertyDialogOpen(true);
                                   }}
-                                  className="px-2 py-0.5 text-[10px] bg-green-100 text-green-700 rounded hover:bg-green-200"
+                                  className="px-2 py-0.5 text-[10px] bg-green-100 text-green-700 rounded-sm hover:bg-green-200"
                                 >
                                   Add data
                                 </button>
@@ -15352,7 +15352,7 @@ const updateItemInState = useCallback(
                                 {selectedClassIndividualDetails.propertyAssertions.map((assertion) => (
                                   <div
                                     key={assertion.id}
-                                    className={`group flex items-center justify-between text-[11px] ${assertion.isInferred ? "text-amber-800 bg-amber-50 border border-amber-100 rounded px-1" : "text-gray-600"
+                                    className={`group flex items-center justify-between text-[11px] ${assertion.isInferred ? "text-amber-800 bg-amber-50 border border-amber-100 rounded-sm px-1" : "text-gray-600"
                                       }`}
                                   >
                                     <span className="truncate">
@@ -15414,7 +15414,7 @@ const updateItemInState = useCallback(
                                             );
                                           }
                                         }}
-                                        className="opacity-0 group-hover:opacity-100 px-2 py-0.5 text-[10px] bg-red-100 text-red-700 rounded hover:bg-red-200"
+                                        className="opacity-0 group-hover:opacity-100 px-2 py-0.5 text-[10px] bg-red-100 text-red-700 rounded-sm hover:bg-red-200"
                                       >
                                         Remove
                                       </button>
@@ -16635,10 +16635,10 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
         const resolvedCount = conflicts.filter((c) => conflictResolutions[c.entityIRI]).length;
         const allResolved = conflicts.length > 0 && resolvedCount === conflicts.length;
         return (
-          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-[9999] p-4">
+          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-9999 p-4">
             <div className="bg-white rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
               <div className="flex items-center gap-3 px-6 py-4 border-b border-gray-200">
-                <div className="flex-shrink-0 w-9 h-9 rounded-full bg-amber-100 flex items-center justify-center">
+                <div className="shrink-0 w-9 h-9 rounded-full bg-amber-100 flex items-center justify-center">
                   <svg className="w-5 h-5 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
@@ -16663,7 +16663,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                   return (
                     <div key={c.entityIRI} className={`border rounded-lg overflow-hidden transition-colors ${chosen ? "border-green-300 bg-green-50/30" : "border-gray-200"}`}>
                       <div className="flex items-center gap-2 px-4 py-2.5 bg-gray-50 border-b border-gray-200">
-                        <svg className="w-4 h-4 text-gray-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg className="w-4 h-4 text-gray-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
                         </svg>
                         <span className="text-sm font-medium text-gray-800 flex-1 truncate" title={c.entityIRI}>{label}</span>
@@ -16707,7 +16707,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                             <button
                               key={action}
                               onClick={() => setConflictResolutions((prev) => ({ ...prev, [c.entityIRI]: action }))}
-                              className={`px-3 py-1 text-xs font-medium rounded border transition-colors ${colors[action]}`}
+                              className={`px-3 py-1 text-xs font-medium rounded-sm border transition-colors ${colors[action]}`}
                             >
                               {labels[action]}
                             </button>
@@ -16755,10 +16755,10 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
         );
       })()}
       {unsavedChangesDialog.isOpen && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9999]">
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-9999">
           <div className="bg-white rounded-lg shadow-xl p-6 max-w-md w-full mx-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center gap-3 mb-4">
-              <div className="flex-shrink-0 w-10 h-10 rounded-full bg-yellow-100 flex items-center justify-center">
+              <div className="shrink-0 w-10 h-10 rounded-full bg-yellow-100 flex items-center justify-center">
                 <svg className="w-5 h-5 text-yellow-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path
                     strokeLinecap="round"
@@ -16832,7 +16832,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
       <div className="h-full bg-gray-50 flex flex-col text-sm overflow-y-auto min-h-0">
         {backgroundImportActive && (
           <div className="flex flex-wrap items-center gap-2 px-3 sm:px-4 py-1.5 bg-blue-50 border-b border-blue-200 text-blue-800 text-xs z-40 shrink-0 min-w-0">
-            <Loader2 size={14} className="animate-spin text-blue-600 flex-shrink-0" />
+            <Loader2 size={14} className="animate-spin text-blue-600 shrink-0" />
             <span className="font-medium min-w-0 flex-1 truncate sm:whitespace-normal sm:overflow-visible">
               Loading "{loadingProjectName}" in the background
               {loadingStatusMessage ? ` — ${loadingStatusMessage}` : "..."}
@@ -16979,7 +16979,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
           isViewOnly={isViewOnlyMember}
         />
 
-        <div className="bg-white border-b border-gray-200 flex-shrink-0 min-w-0 overflow-hidden">
+        <div className="bg-white border-b border-gray-200 shrink-0 min-w-0 overflow-hidden">
           <div className="flex flex-col px-2 sm:px-4 py-1.5 gap-2 min-w-0">
             <div className="custom-scrollbar flex items-center flex-nowrap gap-x-1 flex-1 min-w-0 overflow-x-auto">
               {visibleMainTabs.map((tabId) => {
@@ -17000,7 +17000,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                 );
               })}
             </div>
-            <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0 flex-wrap justify-start min-w-0">
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0 flex-wrap justify-start min-w-0">
               {isCloudDeployment && projectId && (
                 <button
                   onClick={() => {
@@ -17037,7 +17037,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                   <Users size={14} />
                   <span>Collaboration</span>
                   {isCloudDeployment && !subscription.canAccessFeature('hasAdvancedCollaboration') && (
-                    <span className="bg-amber-500 text-white text-[10px] px-1 rounded">PRO</span>
+                    <span className="bg-amber-500 text-white text-[10px] px-1 rounded-sm">PRO</span>
                   )}
                   {hasMultipleActiveUsers && (
                     <span className="bg-blue-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-semibold">
@@ -17049,17 +17049,17 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                   )}
                 </button>
               )}
-              < span className="text-xs text-gray-600 hidden md:inline truncate max-w-[12rem] lg:max-w-none">
+              < span className="text-xs text-gray-600 hidden md:inline truncate max-w-48 lg:max-w-none">
               Welcome, {(user?.username || "Guest").split("@")[0]}
               { activeFileName && (
-                <span className="ml-2 px-2 py-0.5 bg-purple-100 text-purple-700 rounded text-[10px] font-medium">
+                <span className="ml-2 px-2 py-0.5 bg-purple-100 text-purple-700 rounded-sm text-[10px] font-medium">
                   {` ${activeFileName}`}
                 </span>
               )}
               </span>
               {isProjectViewerRole && (
                 <span
-                  className="flex items-center gap-1 px-2 py-0.5 bg-blue-50 text-blue-600 border border-blue-200 rounded text-[10px] font-semibold select-none"
+                  className="flex items-center gap-1 px-2 py-0.5 bg-blue-50 text-blue-600 border border-blue-200 rounded-sm text-[10px] font-semibold select-none"
                   title="You are viewing the published version of this ontology. Contact the project owner for edit access."
                 >
                   <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -17071,7 +17071,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
               {draftControlsVisible(syncMode, isDesktop()) && projectId && (
                 <button
                   onClick={() => setShowPullPreview(true)}
-                  className="flex items-center gap-1 text-xs px-2 py-1 rounded border transition-colors"
+                  className="flex items-center gap-1 text-xs px-2 py-1 rounded-sm border transition-colors"
                   style={{ borderColor: "var(--color-border)" }}
                   title={pullPending.pending
                     ? "Public has new changes since your draft started. Pull them into your draft."
@@ -17090,7 +17090,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
               {draftControlsVisible(syncMode, isDesktop()) && projectId && (
                 <button
                   onClick={handleDiscardDraft}
-                  className="flex items-center gap-1 text-xs px-2 py-1 rounded border transition-colors"
+                  className="flex items-center gap-1 text-xs px-2 py-1 rounded-sm border transition-colors"
                   style={{ borderColor: "var(--color-border)" }}
                   title="Discard all your draft changes and start again from the current public version"
                 >
@@ -17116,7 +17116,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                     setShowDraftPRPanel(true);
                     refreshOpenPRCount();
                   }}
-                  className="relative flex items-center gap-1 text-xs px-2 py-1 rounded border transition-colors"
+                  className="relative flex items-center gap-1 text-xs px-2 py-1 rounded-sm border transition-colors"
                   style={{ borderColor: "var(--color-border)" }}
                   title={canReviewPR ? "Review pull requests from contributors" : "Raise a pull request for your draft changes"}
                 >
@@ -17180,13 +17180,13 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
         </div>
 
         {mainTab === "Entities" && (
-          <div className="dashboard-subtabs bg-gray-100 border-b border-gray-200 px-4 flex-shrink-0">
+          <div className="dashboard-subtabs bg-gray-100 border-b border-gray-200 px-4 shrink-0">
             <div className="flex items-center flex-wrap gap-1">
               {entitiesTabs.map((tab) => (
                 <button
                   key={tab.id}
                   title={tab.label}
-                  className={`flex items-center gap-2 px-3 py-1 text-xs font-medium border-t-2 mt-px whitespace-nowrap flex-shrink-0 ${entitiesTab === tab.id ? "bg-white text-purple-600 border-purple-600" : "text-gray-500 hover:text-gray-800 border-transparent hover:bg-gray-200 rounded-t"}`}
+                  className={`flex items-center gap-2 px-3 py-1 text-xs font-medium border-t-2 mt-px whitespace-nowrap shrink-0 ${entitiesTab === tab.id ? "bg-white text-purple-600 border-purple-600" : "text-gray-500 hover:text-gray-800 border-transparent hover:bg-gray-200 rounded-t"}`}
                   onClick={() => {
                     setEntitiesTab(tab.id);
                     setSelectedItem(null);
@@ -17222,7 +17222,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
         <main ref={dashboardMainRef} className="dashboard-main flex flex-1 flex-col overflow-y-auto md:flex-row min-h-0">
           {mainTab === "Entities" ? (
             <>
-              <div className="w-full md:w-auto flex-shrink-0 flex flex-col min-h-[75dvh] max-h-[80dvh] md:min-h-[600px] md:max-h-none md:h-full overflow-hidden">
+              <div className="w-full md:w-auto shrink-0 flex flex-col min-h-[75dvh] max-h-[80dvh] md:min-h-[600px] md:max-h-none md:h-full overflow-hidden">
                 <EntityHierarchy
                   entitiesTab={entitiesTab}
                   filteredData={filteredData}
@@ -17358,7 +17358,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
 
       {showProPromptType && (
         <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[9999]"
+          className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-9999"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget && e.button === 0) setShowProPromptType(null);
           }}
@@ -17367,13 +17367,13 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
             className="relative bg-white rounded-2xl shadow-2xl w-[420px] max-w-[92vw] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className={`h-1.5 w-full bg-gradient-to-r ${showProPromptType === 'draftRequired'
+            <div className={`h-1.5 w-full bg-linear-to-r ${showProPromptType === 'draftRequired'
                 ? 'from-purple-500 via-violet-500 to-indigo-500'
                 : 'from-violet-500 via-purple-500 to-indigo-500'
               }`} />
 
             <div className="px-6 pt-5 pb-4 flex items-start gap-4">
-              <div className={`flex-shrink-0 w-11 h-11 rounded-xl flex items-center justify-center ${showProPromptType === 'draftRequired'
+              <div className={`shrink-0 w-11 h-11 rounded-xl flex items-center justify-center ${showProPromptType === 'draftRequired'
                   ? 'bg-purple-50 border border-purple-200'
                   : 'bg-amber-50 border border-amber-200'
                 }`}>
@@ -17405,7 +17405,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
               </div>
               <button
                 onClick={() => setShowProPromptType(null)}
-                className="flex-shrink-0 text-gray-400 hover:text-gray-600 transition-colors p-1 rounded-lg hover:bg-gray-100 -mt-1 -mr-1"
+                className="shrink-0 text-gray-400 hover:text-gray-600 transition-colors p-1 rounded-lg hover:bg-gray-100 -mt-1 -mr-1"
                 aria-label="Close"
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
@@ -17428,7 +17428,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
               </div>
 
               <div className="flex items-start gap-2.5 text-sm text-gray-600">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="flex-shrink-0 mt-0.5 text-violet-500">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 mt-0.5 text-violet-500">
                   <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />
                 </svg>
                 {showProPromptType === 'draftRequired' ? (
@@ -17509,7 +17509,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                     type="url"
                     name="importIRI"
                     placeholder="https://example.com/ontology.owl"
-                    className="w-full px-3 py-2 border rounded text-sm"
+                    className="w-full px-3 py-2 border rounded-sm text-sm"
                     required
                   />
                   <div className="text-xs text-gray-500 mt-1">Enter the full IRI of the ontology to import</div>
@@ -17519,11 +17519,11 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                 <button
                   type="button"
                   onClick={() => setShowImportDialog(false)}
-                  className="px-4 py-2 border rounded hover:bg-gray-50 text-sm"
+                  className="px-4 py-2 border rounded-sm hover:bg-gray-50 text-sm"
                 >
                   Cancel
                 </button>
-                <button type="submit" className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 text-sm">
+                <button type="submit" className="px-4 py-2 bg-blue-500 text-white rounded-sm hover:bg-blue-600 text-sm">
                   Add Import
                 </button>
               </div>
@@ -18014,7 +18014,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
       )}
 
       {isPrefixDialogOpen && (
-        <div className="fixed inset-0 z-[70] bg-black/50 flex items-center justify-center">
+        <div className="fixed inset-0 z-70 bg-black/50 flex items-center justify-center">
           <div
             className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4"
             style={{ backgroundColor: "var(--surface-1)", border: "1px solid var(--border)" }}
@@ -18044,7 +18044,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                   value={prefixDialogData.prefix}
                   onChange={(e) => setPrefixDialogData({ ...prefixDialogData, prefix: e.target.value })}
                   placeholder="owl"
-                  className="w-full px-3 py-2 text-sm border rounded"
+                  className="w-full px-3 py-2 text-sm border rounded-sm"
                   style={{ backgroundColor: "var(--bg)", color: "var(--text-primary)", borderColor: "var(--border)" }}
                 />
               </div>
@@ -18057,14 +18057,14 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                   value={prefixDialogData.namespace}
                   onChange={(e) => setPrefixDialogData({ ...prefixDialogData, namespace: e.target.value })}
                   placeholder="http://www.w3.org/2002/07/owl#"
-                  className="w-full px-3 py-2 text-sm border rounded"
+                  className="w-full px-3 py-2 text-sm border rounded-sm"
                   style={{ backgroundColor: "var(--bg)", color: "var(--text-primary)", borderColor: "var(--border)" }}
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   onClick={() => setIsPrefixDialogOpen(false)}
-                  className="px-3 py-1.5 text-xs rounded"
+                  className="px-3 py-1.5 text-xs rounded-sm"
                   style={{ backgroundColor: "var(--surface-3)", color: "var(--text-primary)" }}
                 >
                   Cancel
@@ -18082,7 +18082,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                       prefixDialogData.originalPrefix,
                     );
                   }}
-                  className="px-3 py-1.5 text-xs rounded"
+                  className="px-3 py-1.5 text-xs rounded-sm"
                   style={{ backgroundColor: "var(--accent)", color: "var(--on-accent)" }}
                 >
                   {prefixDialogData.isEdit ? "Update Prefix" : "Add Prefix"}
@@ -18137,8 +18137,8 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
       />
 
       {activeExportPill && (
-        <div className="fixed bottom-4 right-4 z-[9999] flex items-center gap-3 px-4 py-2 rounded-xl bg-slate-800 border border-white/10 shadow-lg text-sm text-slate-200">
-          <Loader2 size={14} className="animate-spin text-purple-400 flex-shrink-0" />
+        <div className="fixed bottom-4 right-4 z-9999 flex items-center gap-3 px-4 py-2 rounded-xl bg-slate-800 border border-white/10 shadow-lg text-sm text-slate-200">
+          <Loader2 size={14} className="animate-spin text-purple-400 shrink-0" />
           <span>Exporting {activeExportPill.filename}…</span>
           <button
             onClick={() => cancelOntologyExport(activeExportPill.projectId)}

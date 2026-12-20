@@ -194,8 +194,8 @@ export const DesktopDownloadPage: React.FC<Props> = ({ onBack }) => {
           light body background show through past wherever this div's box ended —
           exactly what made the feature checklist unreadable in light mode. A fixed
           layer covers the full viewport unconditionally, at any scroll position. */}
-      <div className="fixed inset-0 -z-10 bg-gradient-to-br from-slate-900 via-purple-950 to-slate-900" />
-      <div className="border-b border-white/10 bg-white/5 backdrop-blur-sm">
+      <div className="fixed inset-0 -z-10 bg-linear-to-br from-slate-900 via-purple-950 to-slate-900" />
+      <div className="border-b border-white/10 bg-white/5 backdrop-blur-xs">
         <div className="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             {onBack && (
@@ -227,7 +227,7 @@ export const DesktopDownloadPage: React.FC<Props> = ({ onBack }) => {
           <div className="inline-flex items-center gap-2 bg-purple-500/20 border border-purple-500/30 rounded-full px-4 py-1.5 text-sm text-purple-300 mb-6">
             <Cpu size={14} /> Desktop Edition — Free Download ({PLATFORM_META[platform].label})
           </div>
-          <h1 className="text-4xl font-bold mb-4 bg-gradient-to-r from-white to-white/70 bg-clip-text text-transparent">
+          <h1 className="text-4xl font-bold mb-4 bg-linear-to-r from-white to-white/70 bg-clip-text text-transparent">
             OntoCode Studio
           </h1>
           <p className="text-lg text-white/60 max-w-2xl mx-auto">
@@ -263,7 +263,7 @@ export const DesktopDownloadPage: React.FC<Props> = ({ onBack }) => {
           )}
         </div>
 
-        <div className="bg-white/5 border border-white/10 rounded-2xl p-8 mb-8 backdrop-blur-sm">
+        <div className="bg-white/5 border border-white/10 rounded-2xl p-8 mb-8 backdrop-blur-xs">
           <div className="flex items-start justify-between mb-6">
             <div>
               <h2 className="text-xl font-semibold mb-1 flex items-center gap-2">
@@ -351,28 +351,28 @@ export const DesktopDownloadPage: React.FC<Props> = ({ onBack }) => {
             <h3 className="text-lg font-semibold mb-4">System requirements</h3>
             <div className="grid sm:grid-cols-2 gap-4 text-sm">
               <div className="flex gap-3 p-3 rounded-lg bg-white/5">
-                <Monitor size={18} className="text-purple-400 mt-0.5 flex-shrink-0" />
+                <Monitor size={18} className="text-purple-400 mt-0.5 shrink-0" />
                 <div>
                   <div className="font-medium text-white/90">Operating system</div>
                   <div className="text-white/60">{requirements.os}</div>
                 </div>
               </div>
               <div className="flex gap-3 p-3 rounded-lg bg-white/5">
-                <MemoryStick size={18} className="text-purple-400 mt-0.5 flex-shrink-0" />
+                <MemoryStick size={18} className="text-purple-400 mt-0.5 shrink-0" />
                 <div>
                   <div className="font-medium text-white/90">Memory</div>
                   <div className="text-white/60">{requirements.ram}</div>
                 </div>
               </div>
               <div className="flex gap-3 p-3 rounded-lg bg-white/5">
-                <HardDrive size={18} className="text-purple-400 mt-0.5 flex-shrink-0" />
+                <HardDrive size={18} className="text-purple-400 mt-0.5 shrink-0" />
                 <div>
                   <div className="font-medium text-white/90">Disk space</div>
                   <div className="text-white/60">{requirements.disk}</div>
                 </div>
               </div>
               <div className="flex gap-3 p-3 rounded-lg bg-white/5">
-                <Cpu size={18} className="text-purple-400 mt-0.5 flex-shrink-0" />
+                <Cpu size={18} className="text-purple-400 mt-0.5 shrink-0" />
                 <div>
                   <div className="font-medium text-white/90">Java &amp; network</div>
                   <div className="text-white/60">{requirements.java}</div>
@@ -387,7 +387,7 @@ export const DesktopDownloadPage: React.FC<Props> = ({ onBack }) => {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-12">
           {FEATURES.map((f) => (
             <div key={f} className="flex items-start gap-2 p-3 bg-white/5 rounded-lg border border-white/5">
-              <CheckCircle size={14} className="text-purple-400 mt-0.5 flex-shrink-0" />
+              <CheckCircle size={14} className="text-purple-400 mt-0.5 shrink-0" />
               <span className="text-xs text-white/70 leading-relaxed">{f}</span>
             </div>
           ))}

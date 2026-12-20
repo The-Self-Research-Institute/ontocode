@@ -75,7 +75,7 @@ const ChangeTimeline: React.FC<ChangeTimelineProps> = ({ changes, onSelectChange
                       <span>{change.timestamp.toLocaleTimeString()}</span>
                     </div>
                   </div>
-                  <GitCommit className="w-4 h-4 text-gray-400 flex-shrink-0" />
+                  <GitCommit className="w-4 h-4 text-gray-400 shrink-0" />
                 </div>
               </div>
             ))}

@@ -15,7 +15,7 @@ const ConflictCard: React.FC<ConflictActions & { change: OntologyChange }> = ({ 
     </div>
     <p className="text-sm text-orange-700 mb-2">{change.description}</p>
     {change.conflicts?.map((conflict, idx) => (
-      <div key={idx} className="bg-white p-2 rounded border border-orange-200 mb-2">
+      <div key={idx} className="bg-white p-2 rounded-sm border border-orange-200 mb-2">
         <div className="text-sm font-medium text-orange-800 mb-1">
           {conflict.conflictType.replace(/_/g, ' ').toUpperCase()}
         </div>
@@ -23,7 +23,7 @@ const ConflictCard: React.FC<ConflictActions & { change: OntologyChange }> = ({ 
         <div className="flex gap-2">
           <button
             onClick={() => onResolveClick(change, idx)}
-            className="px-3 py-1 text-sm bg-orange-600 text-white rounded hover:bg-orange-700 flex items-center gap-1"
+            className="px-3 py-1 text-sm bg-orange-600 text-white rounded-sm hover:bg-orange-700 flex items-center gap-1"
           >
             <GitMerge className="w-3 h-3" />
             Resolve Conflict
@@ -31,7 +31,7 @@ const ConflictCard: React.FC<ConflictActions & { change: OntologyChange }> = ({ 
           {conflict.suggestedResolution && (
             <button
               onClick={() => onAutoResolve(change.id, conflict.suggestedResolution!)}
-              className="px-3 py-1 text-sm border border-orange-600 text-orange-600 rounded hover:bg-orange-50"
+              className="px-3 py-1 text-sm border border-orange-600 text-orange-600 rounded-sm hover:bg-orange-50"
             >
               Auto-Resolve
             </button>

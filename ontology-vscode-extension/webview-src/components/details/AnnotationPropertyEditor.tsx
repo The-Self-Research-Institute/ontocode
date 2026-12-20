@@ -117,7 +117,7 @@ const PropertyUsageTab: React.FC<{
               placeholder="Filter usages..."
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              className="w-full pl-7 pr-2 py-1 text-xs rounded focus:outline-none theme-input"
+              className="w-full pl-7 pr-2 py-1 text-xs rounded-sm focus:outline-hidden theme-input"
             />
           </div>
         </div>
@@ -166,7 +166,7 @@ const PropertyUsageTab: React.FC<{
         ) : (
           <div className="space-y-1">
             {filteredUsages.map((u, idx) => (
-              <div key={idx} className="p-2 bg-gray-50 rounded border border-gray-200 hover:bg-gray-100">
+              <div key={idx} className="p-2 bg-gray-50 rounded-sm border border-gray-200 hover:bg-gray-100">
                 <div className="flex items-start gap-2">
                   <span className="text-[10px] font-semibold text-orange-600 uppercase min-w-[80px] mt-0.5">{u.type || 'annotation'}</span>
                   <div className="flex-1 text-xs">
@@ -319,7 +319,7 @@ const AnnotationPropertyEditor: React.FC<AnnotationPropertyEditorProps> = ({
       {/* Header with IRI */}
       <div className="bg-gray-100 border-b border-gray-200 p-3 flex items-center justify-between">
         <div className="flex items-center gap-2 overflow-hidden">
-          <div className="p-1.5 rounded bg-orange-500 text-white">
+          <div className="p-1.5 rounded-sm bg-orange-500 text-white">
             <Tag size={14} />
           </div>
           <div className="flex flex-col min-w-0">
@@ -329,7 +329,7 @@ const AnnotationPropertyEditor: React.FC<AnnotationPropertyEditorProps> = ({
         </div>
         <button
           onClick={isViewOnly ? () => onViewOnlyAction?.() : openIRIEditor}
-          className="p-1.5 hover:bg-gray-200 rounded text-gray-600 hover:text-purple-600 flex-shrink-0"
+          className="p-1.5 hover:bg-gray-200 rounded-sm text-gray-600 hover:text-purple-600 shrink-0"
           title={isViewOnly ? "View-only: upgrade to edit" : "Edit IRI and Label"}
         >
           <Edit3 size={16} />
@@ -378,7 +378,7 @@ const AnnotationPropertyEditor: React.FC<AnnotationPropertyEditorProps> = ({
             {/* Annotations Panel Header - Clean minimal style */}
             <div className="bg-stone-100 border-b border-stone-300 px-3 py-1.5 flex items-center justify-between">
               <span className="text-xs font-medium text-stone-700">Annotations: {item.label}</span>
-              <button onClick={isViewOnly ? () => onViewOnlyAction?.() : onAddAnnotation} className="p-1 hover:bg-stone-200 rounded text-stone-500 hover:text-stone-700" title={isViewOnly ? "View-only: upgrade to edit" : "Add annotation"}>
+              <button onClick={isViewOnly ? () => onViewOnlyAction?.() : onAddAnnotation} className="p-1 hover:bg-stone-200 rounded-sm text-stone-500 hover:text-stone-700" title={isViewOnly ? "View-only: upgrade to edit" : "Add annotation"}>
                 <Plus size={14} />
               </button>
             </div>

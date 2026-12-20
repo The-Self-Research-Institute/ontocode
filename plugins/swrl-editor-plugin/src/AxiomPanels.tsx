@@ -86,7 +86,7 @@ function AxiomRow({ item, id, extraBadge }: { item: AssertedItem; id: string; ex
       <div className="flex items-start gap-2">
         {extraBadge && badge(extraBadge)}
         {badge(item.axiomType)}
-        <span className="flex-1 break-words" style={rt.value} title={technical}>{axiomSentence(item)}</span>
+        <span className="flex-1 wrap-break-word" style={rt.value} title={technical}>{axiomSentence(item)}</span>
         <button
           type="button"
           onClick={() => setOpen(o => !o)}
@@ -156,7 +156,7 @@ export function AssertedAxiomsPanel({ projectId, draftMode, draftUserId }: { pro
           onChange={e => setSearchInput(e.target.value)}
           placeholder="Search axioms"
           aria-label="Search asserted axioms"
-          className="flex-1 min-w-[12rem] px-3 py-1.5 text-sm rounded-lg"
+          className="flex-1 min-w-48 px-3 py-1.5 text-sm rounded-lg"
           style={rt.input}
         />
         <select
@@ -354,7 +354,7 @@ export function Owl2RlPanel({ projectId, draftMode, draftUserId }: { projectId: 
                 onChange={e => setFilterInput(e.target.value)}
                 placeholder="Filter results"
                 aria-label="Filter closure results"
-                className="flex-1 min-w-[12rem] px-3 py-1.5 text-sm rounded-lg"
+                className="flex-1 min-w-48 px-3 py-1.5 text-sm rounded-lg"
                 style={rt.input}
               />
               <select

@@ -117,7 +117,7 @@ const AddClassDialog: React.FC<AddClassDialogProps> = ({
               ? 'bg-green-50 border-green-200 text-green-800'
               : 'bg-gray-50 border-gray-200 text-gray-600'
           }`}>
-            <span className={`inline-block h-2 w-2 rounded-full flex-shrink-0 ${!desktop && syncMode === 'public' ? 'bg-green-500' : 'bg-gray-400'}`} />
+            <span className={`inline-block h-2 w-2 rounded-full shrink-0 ${!desktop && syncMode === 'public' ? 'bg-green-500' : 'bg-gray-400'}`} />
             {desktop
               ? 'Local Mode — Changes will be applied to your local ontology.'
               : syncMode === 'public'

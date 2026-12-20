@@ -212,7 +212,7 @@ const SubscriptionPlanSelection: React.FC<SubscriptionPlanSelectionProps> = ({
     };
 
     return (
-        <div className="dark-surface h-screen bg-gradient-to-br from-slate-950 via-violet-950 to-slate-950 relative overflow-hidden">
+        <div className="dark-surface h-screen bg-linear-to-br from-slate-950 via-violet-950 to-slate-950 relative overflow-hidden">
             {/* Background orbs */}
             <div className="absolute inset-0 overflow-hidden pointer-events-none">
                 <div className="absolute -top-32 -right-32 w-96 h-96 bg-violet-600 rounded-full mix-blend-multiply filter blur-3xl opacity-15 animate-pulse" />
@@ -226,7 +226,7 @@ const SubscriptionPlanSelection: React.FC<SubscriptionPlanSelectionProps> = ({
                 <div className="flex items-center justify-between mb-3 shrink-0">
                     <div>
                         <div className="flex items-center gap-2 mb-1">
-                            <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center">
+                            <div className="w-7 h-7 rounded-lg bg-linear-to-br from-violet-500 to-indigo-600 flex items-center justify-center">
                                 <Star size={14} className="text-white" />
                             </div>
                             <span className="text-violet-300 text-xs font-semibold uppercase tracking-widest">OntoCode Studio</span>
@@ -249,7 +249,7 @@ const SubscriptionPlanSelection: React.FC<SubscriptionPlanSelectionProps> = ({
 
                 {/* Billing terms banner */}
                 <div className="mb-3 flex justify-center shrink-0">
-                    <div className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-violet-600/30 to-indigo-600/30 border border-violet-500/40 rounded-full backdrop-blur-sm">
+                    <div className="flex items-center gap-2 px-4 py-2 bg-linear-to-r from-violet-600/30 to-indigo-600/30 border border-violet-500/40 rounded-full backdrop-blur-xs">
                         <Gift size={16} className="text-violet-300" />
                         <span className="text-white text-sm font-medium">
                             {isCurrentActivePaidPlan ? (
@@ -269,7 +269,7 @@ const SubscriptionPlanSelection: React.FC<SubscriptionPlanSelectionProps> = ({
 
                 {/* Trial banner */}
                 <div className="hidden">
-                    <div className="flex items-center gap-2.5 px-5 py-2.5 bg-gradient-to-r from-violet-600/30 to-indigo-600/30 border border-violet-500/40 rounded-full backdrop-blur-sm">
+                    <div className="flex items-center gap-2.5 px-5 py-2.5 bg-linear-to-r from-violet-600/30 to-indigo-600/30 border border-violet-500/40 rounded-full backdrop-blur-xs">
                         <Gift size={16} className="text-violet-300" />
                         <span className="text-white text-sm font-medium">
                             {isEnterpriseSelected ? (
@@ -286,7 +286,7 @@ const SubscriptionPlanSelection: React.FC<SubscriptionPlanSelectionProps> = ({
                 {/* No-Downgrade Heads-up */}
                 {isUpgrade && (
                     <div className="mb-3 flex justify-center shrink-0">
-                        <div className="flex items-center gap-2 px-4 py-2 bg-amber-500/10 border border-amber-500/30 rounded-lg backdrop-blur-sm">
+                        <div className="flex items-center gap-2 px-4 py-2 bg-amber-500/10 border border-amber-500/30 rounded-lg backdrop-blur-xs">
                             <Shield size={14} className="text-amber-400" />
                             <p className="text-amber-200 text-xs">
                                 <strong>Note:</strong> Once you upgrade to {selectedPlanData?.name}, downgrading to a lower plan is not permitted.
@@ -308,7 +308,7 @@ const SubscriptionPlanSelection: React.FC<SubscriptionPlanSelectionProps> = ({
                             title={disableMonthlyInterval ? 'Annual subscriptions cannot switch to monthly until the current annual period ends.' : 'Monthly billing'}
                             className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${
                                 billingInterval === 'monthly'
-                                    ? 'bg-purple-600 text-white shadow-sm'
+                                    ? 'bg-purple-600 text-white shadow-xs'
                                     : 'text-slate-400 hover:text-white'
                             } ${disableMonthlyInterval ? 'opacity-40 cursor-not-allowed hover:text-slate-400' : ''}`}
                         >
@@ -318,7 +318,7 @@ const SubscriptionPlanSelection: React.FC<SubscriptionPlanSelectionProps> = ({
                             onClick={() => setBillingInterval('annual')}
                             className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-2 ${
                                 billingInterval === 'annual'
-                                    ? 'bg-purple-600 text-white shadow-sm'
+                                    ? 'bg-purple-600 text-white shadow-xs'
                                     : 'text-slate-400 hover:text-white'
                             }`}
                         >
@@ -367,7 +367,7 @@ const SubscriptionPlanSelection: React.FC<SubscriptionPlanSelectionProps> = ({
                                     {/* Badge */}
                                     {plan.badge && (
                                         <div className="absolute top-2 left-1/2 -translate-x-1/2">
-                                            <span className={`bg-gradient-to-r ${plan.gradient} text-white px-3 py-0.5 rounded-full text-xs font-bold shadow-lg`}>
+                                            <span className={`bg-linear-to-r ${plan.gradient} text-white px-3 py-0.5 rounded-full text-xs font-bold shadow-lg`}>
                                                 {plan.badge}
                                             </span>
                                         </div>
@@ -383,7 +383,7 @@ const SubscriptionPlanSelection: React.FC<SubscriptionPlanSelectionProps> = ({
                                     <div className={`px-4 pb-4 ${plan.badge ? 'pt-8' : 'pt-4'} flex flex-col flex-1`}>
                                         {/* Header */}
                                         <div className="flex items-center gap-3 mb-2">
-                                            <div className={`w-9 h-9 rounded-xl bg-gradient-to-br ${plan.gradient} flex items-center justify-center text-white shadow-lg flex-shrink-0`}>
+                                            <div className={`w-9 h-9 rounded-xl bg-linear-to-br ${plan.gradient} flex items-center justify-center text-white shadow-lg shrink-0`}>
                                                 {plan.icon}
                                             </div>
                                             <div>
@@ -434,13 +434,13 @@ const SubscriptionPlanSelection: React.FC<SubscriptionPlanSelectionProps> = ({
                                         <div className="flex-1 space-y-1.5">
                                             {orderPlanFeatures(plan.features).map((f, i) => (
                                                 <div key={i} className="flex items-start gap-2">
-                                                    <Check size={13} className="text-green-400 flex-shrink-0 mt-0.5" />
+                                                    <Check size={13} className="text-green-400 shrink-0 mt-0.5" />
                                                     <span className={`text-xs leading-relaxed ${isInheritedPlanFeature(f) ? 'font-semibold text-white' : 'text-slate-300'}`}>{f}</span>
                                                 </div>
                                             ))}
                                             {plan.limitations?.map((l, i) => (
                                                 <div key={i} className="flex items-start gap-2">
-                                                    <X size={13} className="text-slate-600 flex-shrink-0 mt-0.5" />
+                                                    <X size={13} className="text-slate-600 shrink-0 mt-0.5" />
                                                     <span className="text-slate-500 text-xs leading-relaxed">{l}</span>
                                                 </div>
                                             ))}
@@ -523,7 +523,7 @@ const SubscriptionPlanSelection: React.FC<SubscriptionPlanSelectionProps> = ({
                         <button
                             onClick={handleContinue}
                             disabled={disableContinue}
-                            className={`px-7 py-2.5 bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white rounded-xl font-semibold transition-all flex items-center gap-2 shadow-lg shadow-violet-500/30 text-sm disabled:opacity-50 ${disableContinue ? 'cursor-not-allowed opacity-70 grayscale-[0.5]' : ''}`}
+                            className={`px-7 py-2.5 bg-linear-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white rounded-xl font-semibold transition-all flex items-center gap-2 shadow-lg shadow-violet-500/30 text-sm disabled:opacity-50 ${disableContinue ? 'cursor-not-allowed opacity-70 grayscale-[0.5]' : ''}`}
                         >
                             {isProcessing ? "Processing..." : (
                                 <>
@@ -559,7 +559,7 @@ const SubscriptionPlanSelection: React.FC<SubscriptionPlanSelectionProps> = ({
             {/* Report Issue */}
             <button
                 onClick={() => openFeedbackPage("bug")}
-                className="fixed bottom-4 right-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-slate-400 hover:text-white transition-colors backdrop-blur-sm z-50"
+                className="fixed bottom-4 right-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-slate-400 hover:text-white transition-colors backdrop-blur-xs z-50"
             >
                 <Bug size={13} />
                 Report Issue

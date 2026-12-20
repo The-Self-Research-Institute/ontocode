@@ -23,11 +23,11 @@ const TopBarSearchField: React.FC<TopBarSearchFieldProps> = ({ onOpen }) => (
         placeholder="Search ontology…"
         onFocus={() => onOpen()}
         onChange={(e) => onOpen(e.target.value)}
-        className="flex-1 min-w-0 bg-transparent outline-none text-xs"
+        className="flex-1 min-w-0 bg-transparent outline-hidden text-xs"
         style={{ color: "var(--text-primary)" }}
       />
       <span
-        className="text-[10px] rounded px-1"
+        className="text-[10px] rounded-sm px-1"
         style={{ border: "1px solid var(--border)", color: "var(--text-tertiary)" }}
       >
         Ctrl F

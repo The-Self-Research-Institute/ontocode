@@ -105,7 +105,7 @@ export function ResizableAside({
   };
 
   return (
-    <aside className={`relative flex-shrink-0 ${className}`} style={stacked ? undefined : { width }}>
+    <aside className={`relative shrink-0 ${className}`} style={stacked ? undefined : { width }}>
       {children}
       {!stacked && (
         <div

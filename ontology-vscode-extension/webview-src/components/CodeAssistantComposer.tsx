@@ -156,7 +156,7 @@ export const CodeAssistantComposer: React.FC<CodeAssistantComposerProps> = (prop
       <button
         onClick={props.onSubmit}
         disabled={props.disabled || !input.trim()}
-        className="p-2.5 text-white bg-purple-600 rounded-lg hover:bg-purple-700 active:scale-90 transition-transform disabled:opacity-50 disabled:active:scale-100 flex-shrink-0"
+        className="p-2.5 text-white bg-purple-600 rounded-lg hover:bg-purple-700 active:scale-90 transition-transform disabled:opacity-50 disabled:active:scale-100 shrink-0"
         title="Send"
       >
         <Send size={16} />

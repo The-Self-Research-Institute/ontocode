@@ -30,7 +30,7 @@ export const ModelChoiceList: React.FC<{
         <button
           onClick={onRetry}
           title="Retry"
-          className="text-amber-700 hover:text-amber-900 flex-shrink-0"
+          className="text-amber-700 hover:text-amber-900 shrink-0"
         >
           <RefreshCw size={12} />
         </button>
@@ -44,7 +44,7 @@ export const ModelChoiceList: React.FC<{
       >
         <span className="text-sm text-gray-800 truncate">{m.label}</span>
         {getStoredModel() === m.id && getStoredProvider() === provider && (
-          <Check size={14} className="text-purple-600 flex-shrink-0" />
+          <Check size={14} className="text-purple-600 shrink-0" />
         )}
       </button>
     ))}

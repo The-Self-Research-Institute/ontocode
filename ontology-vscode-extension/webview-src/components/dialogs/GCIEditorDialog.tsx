@@ -96,7 +96,7 @@ const GCIEditorDialog: React.FC<GCIEditorDialogProps> = ({
 
   return (
     <div
-      className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[110]"
+      className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-110"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && e.button === 0) onClose();
       }}
@@ -105,7 +105,7 @@ const GCIEditorDialog: React.FC<GCIEditorDialogProps> = ({
         {/* Header */}
         <div className="bg-white px-4 py-2 flex justify-between items-center border-b border-gray-300">
           <div className="flex items-center gap-2">
-            <div className="w-5 h-5 bg-orange-600 rounded flex items-center justify-center">
+            <div className="w-5 h-5 bg-orange-600 rounded-sm flex items-center justify-center">
               <Code size={12} className="text-white" />
             </div>
             <span className="text-sm font-medium text-gray-800">{editMode ? 'Edit General Class Axiom' : 'Create General Class Axiom'}</span>
@@ -116,8 +116,8 @@ const GCIEditorDialog: React.FC<GCIEditorDialogProps> = ({
         </div>
 
         <div className="p-4 bg-white flex-1 space-y-4">
-          <div className="bg-blue-50 border border-blue-200 p-3 rounded flex gap-3">
-            <Info size={16} className="text-blue-500 flex-shrink-0 mt-0.5" />
+          <div className="bg-blue-50 border border-blue-200 p-3 rounded-sm flex gap-3">
+            <Info size={16} className="text-blue-500 shrink-0 mt-0.5" />
             <p className="text-[11px] text-blue-700">
               A General Class Axiom (GCI) allows you to define a SubClassOf relationship between two complex class expressions. 
               Use Manchester Syntax for the expressions.
@@ -136,10 +136,10 @@ const GCIEditorDialog: React.FC<GCIEditorDialogProps> = ({
                 onFocus={() => setShowSubClassSuggestions(true)}
                 onBlur={() => setTimeout(() => setShowSubClassSuggestions(false), 200)}
                 placeholder="e.g., Pizza or hasTopping some MeatTopping"
-                className="w-full px-3 py-2 border border-gray-300 rounded text-sm font-mono focus:outline-none focus:ring-1 focus:ring-blue-500 min-h-[80px]"
+                className="w-full px-3 py-2 border border-gray-300 rounded-sm text-sm font-mono focus:outline-hidden focus:ring-1 focus:ring-blue-500 min-h-[80px]"
               />
               {showSubClassSuggestions && subClassSuggestions.length > 0 && (
-                <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded shadow-lg max-h-[150px] overflow-y-auto">
+                <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-sm shadow-lg max-h-[150px] overflow-y-auto">
                   {subClassSuggestions.map((cls, idx) => (
                     <button
                       key={idx}
@@ -173,10 +173,10 @@ const GCIEditorDialog: React.FC<GCIEditorDialogProps> = ({
                 onFocus={() => setShowSuperClassSuggestions(true)}
                 onBlur={() => setTimeout(() => setShowSuperClassSuggestions(false), 200)}
                 placeholder="e.g., NonVegetarianPizza"
-                className="w-full px-3 py-2 border border-gray-300 rounded text-sm font-mono focus:outline-none focus:ring-1 focus:ring-blue-500 min-h-[80px]"
+                className="w-full px-3 py-2 border border-gray-300 rounded-sm text-sm font-mono focus:outline-hidden focus:ring-1 focus:ring-blue-500 min-h-[80px]"
               />
               {showSuperClassSuggestions && superClassSuggestions.length > 0 && (
-                <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded shadow-lg max-h-[150px] overflow-y-auto">
+                <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-sm shadow-lg max-h-[150px] overflow-y-auto">
                   {superClassSuggestions.map((cls, idx) => (
                     <button
                       key={idx}
@@ -197,7 +197,7 @@ const GCIEditorDialog: React.FC<GCIEditorDialogProps> = ({
           </div>
 
           {parseError && (
-            <div className="bg-red-50 border border-red-200 text-red-700 text-xs p-2 rounded">
+            <div className="bg-red-50 border border-red-200 text-red-700 text-xs p-2 rounded-sm">
               {parseError}
             </div>
           )}
@@ -208,13 +208,13 @@ const GCIEditorDialog: React.FC<GCIEditorDialogProps> = ({
           <button
             onClick={handleSave}
             disabled={isSubmitting || !subClass.trim() || !superClass.trim()}
-            className={`px-6 py-1.5 bg-white border border-gray-400 rounded text-sm hover:bg-gray-50 text-black min-w-[80px] flex items-center justify-center ${isSubmitting || !subClass.trim() || !superClass.trim() ? 'opacity-50 cursor-not-allowed' : ''}`}
+            className={`px-6 py-1.5 bg-white border border-gray-400 rounded-sm text-sm hover:bg-gray-50 text-black min-w-[80px] flex items-center justify-center ${isSubmitting || !subClass.trim() || !superClass.trim() ? 'opacity-50 cursor-not-allowed' : ''}`}
           >
             {isSubmitting ? 'Saving...' : 'OK'}
           </button>
           <button
             onClick={onClose}
-            className="px-6 py-1.5 bg-white border border-gray-400 rounded text-sm hover:bg-gray-50 text-black min-w-[80px]"
+            className="px-6 py-1.5 bg-white border border-gray-400 rounded-sm text-sm hover:bg-gray-50 text-black min-w-[80px]"
           >
             Cancel
           </button>

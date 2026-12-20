@@ -45,7 +45,7 @@ const EditOntologyIRIDialog: React.FC<EditOntologyIRIDialogProps> = ({
 
   return (
     <div
-      className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[110]"
+      className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-110"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && e.button === 0) onClose();
       }}
@@ -54,7 +54,7 @@ const EditOntologyIRIDialog: React.FC<EditOntologyIRIDialogProps> = ({
         {/* Header */}
         <div className="bg-white px-4 py-2 flex justify-between items-center border-b border-gray-300">
           <div className="flex items-center gap-2">
-            <div className="w-5 h-5 bg-green-600 rounded flex items-center justify-center">
+            <div className="w-5 h-5 bg-green-600 rounded-sm flex items-center justify-center">
               <Link size={12} className="text-white" />
             </div>
             <span className="text-sm font-medium text-gray-800">Edit Ontology IRIs</span>
@@ -72,7 +72,7 @@ const EditOntologyIRIDialog: React.FC<EditOntologyIRIDialogProps> = ({
               value={ontologyIri}
               onChange={e => setOntologyIri(e.target.value)}
               placeholder="http://www.semanticweb.org/ontology"
-              className="w-full px-3 py-2 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="w-full px-3 py-2 border border-gray-300 rounded-sm text-sm focus:outline-hidden focus:ring-1 focus:ring-blue-500"
               autoFocus
             />
             <p className="text-[10px] text-gray-500 mt-1">The unique identifier for this ontology.</p>
@@ -85,7 +85,7 @@ const EditOntologyIRIDialog: React.FC<EditOntologyIRIDialogProps> = ({
               value={versionIri}
               onChange={e => setVersionIri(e.target.value)}
               placeholder="http://www.semanticweb.org/ontology/1.0.0"
-              className="w-full px-3 py-2 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="w-full px-3 py-2 border border-gray-300 rounded-sm text-sm focus:outline-hidden focus:ring-1 focus:ring-blue-500"
             />
             <p className="text-[10px] text-gray-500 mt-1">The identifier for this specific version of the ontology.</p>
           </div>
@@ -96,13 +96,13 @@ const EditOntologyIRIDialog: React.FC<EditOntologyIRIDialogProps> = ({
           <button
             onClick={handleSave}
             disabled={isSubmitting || !ontologyIri.trim()}
-            className={`px-6 py-1.5 bg-white border border-gray-400 rounded text-sm hover:bg-gray-50 text-black min-w-[80px] flex items-center justify-center ${isSubmitting || !ontologyIri.trim() ? 'opacity-50 cursor-not-allowed' : ''}`}
+            className={`px-6 py-1.5 bg-white border border-gray-400 rounded-sm text-sm hover:bg-gray-50 text-black min-w-[80px] flex items-center justify-center ${isSubmitting || !ontologyIri.trim() ? 'opacity-50 cursor-not-allowed' : ''}`}
           >
             {isSubmitting ? 'Saving...' : 'OK'}
           </button>
           <button
             onClick={onClose}
-            className="px-6 py-1.5 bg-white border border-gray-400 rounded text-sm hover:bg-gray-50 text-black min-w-[80px]"
+            className="px-6 py-1.5 bg-white border border-gray-400 rounded-sm text-sm hover:bg-gray-50 text-black min-w-[80px]"
           >
             Cancel
           </button>

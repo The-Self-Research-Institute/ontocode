@@ -76,7 +76,7 @@ export const CollaborationChangeReview: React.FC<CollaborationChangeReviewProps>
       </button>
     </div>
 
-    <div className="text-xs text-gray-700 bg-white rounded border p-2">
+    <div className="text-xs text-gray-700 bg-white rounded-sm border p-2">
       <span className="font-medium">{selectedChange.changeType}</span>
       {selectedChange.oldValue && selectedChange.newValue && (
         <div className="mt-1 text-[10px]">
@@ -91,7 +91,7 @@ export const CollaborationChangeReview: React.FC<CollaborationChangeReviewProps>
       {selectedChange.entityIRI && (
         <button
           onClick={() => onNavigate(selectedChange)}
-          className="flex items-center gap-1 px-2 py-1 text-[10px] font-medium bg-purple-600 text-white rounded hover:bg-purple-700"
+          className="flex items-center gap-1 px-2 py-1 text-[10px] font-medium bg-purple-600 text-white rounded-sm hover:bg-purple-700"
         >
           <ExternalLink size={10} /> Go to entity
         </button>
@@ -100,7 +100,7 @@ export const CollaborationChangeReview: React.FC<CollaborationChangeReviewProps>
         onClick={() => onRollback(selectedChange)}
         disabled={!!actionLoading || !selectedChange.entityIRI || selectedChange.reverted || isRollbackRecord(selectedChange)}
         title={isRollbackRecord(selectedChange) ? "Rollback records can't be rolled back" : (selectedChange.reverted ? 'Already reverted' : undefined)}
-        className="flex items-center gap-1 px-2 py-1 text-[10px] font-medium border border-orange-500 text-orange-600 rounded hover:bg-orange-50 disabled:opacity-50"
+        className="flex items-center gap-1 px-2 py-1 text-[10px] font-medium border border-orange-500 text-orange-600 rounded-sm hover:bg-orange-50 disabled:opacity-50"
       >
         {actionLoading === 'rollback' ? <Loader2 size={10} className="animate-spin" /> : <Undo2 size={10} />}
         Rollback
@@ -120,7 +120,7 @@ export const CollaborationChangeReview: React.FC<CollaborationChangeReviewProps>
           Sub-changes ({selectedChange.subChanges.length})
         </label>
         {selectedChange.subChanges.map((sc) => (
-          <div key={sc.id} className="flex items-center justify-between gap-2 bg-white rounded border p-1.5">
+          <div key={sc.id} className="flex items-center justify-between gap-2 bg-white rounded-sm border p-1.5">
             <div className="min-w-0 text-[10px] text-gray-700 truncate">
               {sc.predicate || sc.annotationProperty || 'sub-change'}
               <span className={sc.addition ? 'text-green-600' : 'text-red-600'}> · {sc.addition ? 'added' : 'removed'}</span>
@@ -134,7 +134,7 @@ export const CollaborationChangeReview: React.FC<CollaborationChangeReviewProps>
               onClick={() => onSubChangeRollback(selectedChange, sc.id)}
               disabled={subChangeLoading === sc.id || sc.reverted || selectedChange.reverted}
               title={(sc.reverted || selectedChange.reverted) ? 'Already reverted' : 'Rollback this sub-change'}
-              className="flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium border border-orange-500 text-orange-600 rounded hover:bg-orange-50 disabled:opacity-50 flex-shrink-0"
+              className="flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium border border-orange-500 text-orange-600 rounded-sm hover:bg-orange-50 disabled:opacity-50 shrink-0"
             >
               {subChangeLoading === sc.id ? <Loader2 size={9} className="animate-spin" /> : <Undo2 size={9} />}
               Rollback
@@ -152,12 +152,12 @@ export const CollaborationChangeReview: React.FC<CollaborationChangeReviewProps>
         value={modificationNote}
         onChange={(e) => setModificationNote(e.target.value)}
         placeholder="Describe what should be changed..."
-        className="w-full text-xs border rounded p-1.5 resize-none h-14 bg-white"
+        className="w-full text-xs border rounded-sm p-1.5 resize-none h-14 bg-white"
       />
       <button
         onClick={() => onRequestModification(selectedChange)}
         disabled={!!actionLoading || !modificationNote.trim()}
-        className="w-full px-2 py-1 text-[10px] font-medium bg-amber-100 text-amber-800 rounded hover:bg-amber-200 disabled:opacity-50"
+        className="w-full px-2 py-1 text-[10px] font-medium bg-amber-100 text-amber-800 rounded-sm hover:bg-amber-200 disabled:opacity-50"
       >
         Send modification request
       </button>

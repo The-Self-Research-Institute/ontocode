@@ -12,7 +12,7 @@ interface DetailsCommentsProps {
 const CommentList: React.FC<{ comments: any[] }> = ({ comments }) => (
   <div className="space-y-2 mb-3 max-h-40 overflow-y-auto">
     {comments.map((comment: any, idx: number) => (
-      <div key={comment.id || idx} className="bg-white p-2 rounded border text-sm">
+      <div key={comment.id || idx} className="bg-white p-2 rounded-sm border text-sm">
         <div className="flex items-center gap-2 text-gray-600 mb-1">
           <span className="font-medium">{comment.username || 'User'}</span>
           <span className="text-xs">
@@ -41,7 +41,7 @@ const DetailsComments: React.FC<DetailsCommentsProps> = ({ details, newComment, 
         value={newComment}
         onChange={(e) => setNewComment(e.target.value)}
         placeholder="Add a comment..."
-        className="w-full border rounded p-2 text-sm h-16 resize-none bg-white text-black"
+        className="w-full border rounded-sm p-2 text-sm h-16 resize-none bg-white text-black"
       />
       <button
         onClick={() => {
@@ -51,7 +51,7 @@ const DetailsComments: React.FC<DetailsCommentsProps> = ({ details, newComment, 
           }
         }}
         disabled={!newComment.trim()}
-        className="mt-2 px-3 py-1 text-sm bg-purple-600 text-white rounded hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
+        className="mt-2 px-3 py-1 text-sm bg-purple-600 text-white rounded-sm hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
       >
         Add Comment
       </button>

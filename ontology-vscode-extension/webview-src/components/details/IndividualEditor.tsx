@@ -89,7 +89,7 @@ const IndividualUsageTab: React.FC<{
               placeholder="Filter usages..."
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              className="w-full pl-7 pr-2 py-1 text-xs rounded focus:outline-none theme-input"
+              className="w-full pl-7 pr-2 py-1 text-xs rounded-sm focus:outline-hidden theme-input"
             />
           </div>
         </div>
@@ -116,7 +116,7 @@ const IndividualUsageTab: React.FC<{
         ) : (
           <div className="space-y-1">
             {filteredUsages.map((u, idx) => (
-              <div key={idx} className="p-2 bg-gray-50 rounded border border-gray-200 hover:bg-gray-100">
+              <div key={idx} className="p-2 bg-gray-50 rounded-sm border border-gray-200 hover:bg-gray-100">
                 <div className="flex items-start gap-2">
                   <span className="text-[10px] font-semibold text-purple-600 uppercase min-w-[80px] mt-0.5">{u.type}</span>
                   <div className="flex-1 text-xs">
@@ -631,7 +631,7 @@ const IndividualEditor: React.FC<{
       {/* Header with IRI */}
      <div className="bg-gray-100 border-b border-gray-200 p-3 flex items-center justify-between">
   <div className="flex items-center gap-2 overflow-hidden">
-    <div className="bg-purple-200 text-purple-800 p-1 rounded text-xs font-bold">I</div>
+    <div className="bg-purple-200 text-purple-800 p-1 rounded-sm text-xs font-bold">I</div>
     <div className="flex flex-col min-w-0">
       <span className="font-bold text-sm truncate">{item.label}</span>
       <span className="text-xs text-gray-500 truncate font-mono">{item.id}</span>
@@ -639,7 +639,7 @@ const IndividualEditor: React.FC<{
   </div>
 <button
   onClick={openIRIEditor}
-  className="p-1.5 hover:bg-gray-200 rounded text-gray-600 hover:text-purple-600 flex-shrink-0"
+  className="p-1.5 hover:bg-gray-200 rounded-sm text-gray-600 hover:text-purple-600 shrink-0"
   title="Edit IRI and Label"
 >
   <Edit3 size={16} />
@@ -675,9 +675,9 @@ const IndividualEditor: React.FC<{
         {activeTab === 'types' && (
           <>
         {/* Annotations Section */}
-        <Panel title="Annotations" defaultOpen={true} themeColor="bg-gradient-to-b from-gray-50 to-gray-100 text-gray-800 border-gray-200"
+        <Panel title="Annotations" defaultOpen={true} themeColor="bg-linear-to-b from-gray-50 to-gray-100 text-gray-800 border-gray-200"
           actions={
-            <button onClick={isViewOnly ? () => onViewOnlyAction?.() : onAddAnnotation} className="p-1 hover:bg-gray-200 rounded text-gray-500 hover:text-purple-600" title={isViewOnly ? "View-only: upgrade to edit" : "Add annotation"}>
+            <button onClick={isViewOnly ? () => onViewOnlyAction?.() : onAddAnnotation} className="p-1 hover:bg-gray-200 rounded-sm text-gray-500 hover:text-purple-600" title={isViewOnly ? "View-only: upgrade to edit" : "Add annotation"}>
               <Plus size={14} />
             </button>
           }
@@ -688,21 +688,21 @@ const IndividualEditor: React.FC<{
         </Panel>
 
         {/* Description Section */}
-        <Panel title="Description" defaultOpen={true} themeColor="bg-gradient-to-b from-purple-50 to-purple-100 text-purple-900 border-purple-200">
+        <Panel title="Description" defaultOpen={true} themeColor="bg-linear-to-b from-purple-50 to-purple-100 text-purple-900 border-purple-200">
           <div className="p-3 space-y-4">
             {/* Types */}
             <div className="mb-4 last:mb-0">
               <div className="flex justify-between items-center mb-1">
                 <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider">Types</h4>
-                <button onClick={isViewOnly ? () => onViewOnlyAction?.() : openTypeDialog} className="p-1 hover:bg-gray-200 rounded text-gray-500 hover:text-purple-600 transition-colors" title={isViewOnly ? "View-only: upgrade to edit" : "Add type"}>
+                <button onClick={isViewOnly ? () => onViewOnlyAction?.() : openTypeDialog} className="p-1 hover:bg-gray-200 rounded-sm text-gray-500 hover:text-purple-600 transition-colors" title={isViewOnly ? "View-only: upgrade to edit" : "Add type"}>
                   <Plus size={14} />
                 </button>
               </div>
-              <div className="bg-white border border-gray-200 rounded-md overflow-hidden shadow-sm p-1.5 space-y-1">
+              <div className="bg-white border border-gray-200 rounded-md overflow-hidden shadow-xs p-1.5 space-y-1">
                 {item.types?.map(type => (
                   <AssertionRow
                     key={type}
-                    className="p-1 bg-gray-50 rounded border border-gray-100"
+                    className="p-1 bg-gray-50 rounded-sm border border-gray-100"
                     label={type.split('#').pop()?.split('/').pop() ?? type}
                     projectId={projectId}
                     copyIri={type}
@@ -715,7 +715,7 @@ const IndividualEditor: React.FC<{
                     onNavigate={onNavigate}
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      <div className="w-2 h-2 rounded-full bg-yellow-500 flex-shrink-0"></div>
+                      <div className="w-2 h-2 rounded-full bg-yellow-500 shrink-0"></div>
                       <span className="truncate">{type.split('#').pop()?.split('/').pop()}</span>
                     </div>
                   </AssertionRow>
@@ -723,7 +723,7 @@ const IndividualEditor: React.FC<{
                 {inferredTypes.map((type) => (
                   <AssertionRow
                     key={type.iri}
-                    className="p-1 bg-blue-50 rounded border border-blue-100"
+                    className="p-1 bg-blue-50 rounded-sm border border-blue-100"
                     label={type.label || type.iri.split('#').pop()?.split('/').pop() || type.iri}
                     projectId={projectId}
                     copyIri={type.iri}
@@ -732,9 +732,9 @@ const IndividualEditor: React.FC<{
                     title={type.iri}
                   >
                     <div className="flex items-center gap-2 min-w-0 cursor-pointer" onClick={() => onNavigate?.(type.iri, 'class')}>
-                      <div className="w-2 h-2 rounded-full bg-blue-500 flex-shrink-0"></div>
+                      <div className="w-2 h-2 rounded-full bg-blue-500 shrink-0"></div>
                       <span className="truncate text-blue-900">{type.label || type.iri.split('#').pop()?.split('/').pop()}</span>
-                      <span className="text-[9px] uppercase text-blue-600 font-semibold flex-shrink-0">inferred</span>
+                      <span className="text-[9px] uppercase text-blue-600 font-semibold shrink-0">inferred</span>
                     </div>
                   </AssertionRow>
                 ))}
@@ -749,19 +749,19 @@ const IndividualEditor: React.FC<{
                 <div className="flex justify-between items-center mb-1">
                   <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider">Fuzzy memberships</h4>
                 </div>
-                <div className="bg-white border border-gray-200 rounded-md overflow-hidden shadow-sm p-1.5 space-y-1">
+                <div className="bg-white border border-gray-200 rounded-md overflow-hidden shadow-xs p-1.5 space-y-1">
                   {item.fuzzyMemberships.map((membership) => (
                     <div
                       key={membership.classIri}
-                      className="text-xs p-1 bg-pink-50 rounded border border-pink-100 flex items-center justify-between gap-2 cursor-pointer hover:bg-pink-100"
+                      className="text-xs p-1 bg-pink-50 rounded-sm border border-pink-100 flex items-center justify-between gap-2 cursor-pointer hover:bg-pink-100"
                       onClick={() => onNavigate?.(membership.classIri, 'class')}
                       title={membership.classIri}
                     >
                       <div className="flex items-center gap-2 min-w-0">
-                        <div className="w-2 h-2 rounded-full bg-pink-500 flex-shrink-0"></div>
+                        <div className="w-2 h-2 rounded-full bg-pink-500 shrink-0"></div>
                         <span className="truncate text-pink-900">{membership.classIri.split('#').pop()?.split('/').pop()}</span>
                       </div>
-                      <span className="text-[9px] uppercase text-pink-600 font-semibold flex-shrink-0">{membership.degree.toFixed(2)}</span>
+                      <span className="text-[9px] uppercase text-pink-600 font-semibold shrink-0">{membership.degree.toFixed(2)}</span>
                     </div>
                   ))}
                 </div>
@@ -772,11 +772,11 @@ const IndividualEditor: React.FC<{
             <div className="mb-4 last:mb-0">
               <div className="flex justify-between items-center mb-1">
                 <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider">Object property assertions</h4>
-                <button onClick={isViewOnly ? () => onViewOnlyAction?.() : () => openPropertyAssertionDialog(true)} className="p-1 hover:bg-gray-200 rounded text-gray-500 hover:text-purple-600 transition-colors" title={isViewOnly ? "View-only: upgrade to edit" : "Add object property assertion"}>
+                <button onClick={isViewOnly ? () => onViewOnlyAction?.() : () => openPropertyAssertionDialog(true)} className="p-1 hover:bg-gray-200 rounded-sm text-gray-500 hover:text-purple-600 transition-colors" title={isViewOnly ? "View-only: upgrade to edit" : "Add object property assertion"}>
                   <Plus size={14} />
                 </button>
               </div>
-              <div className="bg-white border border-gray-200 rounded-md overflow-hidden shadow-sm">
+              <div className="bg-white border border-gray-200 rounded-md overflow-hidden shadow-xs">
                 <div className="p-1.5 space-y-1">
                     {isLoading ? (
                       <div className="flex items-center justify-center p-3 text-gray-500">
@@ -800,11 +800,11 @@ const IndividualEditor: React.FC<{
             <div className="mb-4 last:mb-0">
               <div className="flex justify-between items-center mb-1">
                 <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider">Data property assertions</h4>
-                <button onClick={isViewOnly ? () => onViewOnlyAction?.() : () => openPropertyAssertionDialog(false)} className="p-1 hover:bg-gray-200 rounded text-gray-500 hover:text-green-600 transition-colors" title={isViewOnly ? "View-only: upgrade to edit" : "Add data property assertion"}>
+                <button onClick={isViewOnly ? () => onViewOnlyAction?.() : () => openPropertyAssertionDialog(false)} className="p-1 hover:bg-gray-200 rounded-sm text-gray-500 hover:text-green-600 transition-colors" title={isViewOnly ? "View-only: upgrade to edit" : "Add data property assertion"}>
                   <Plus size={14} />
                 </button>
               </div>
-              <div className="bg-white border border-gray-200 rounded-md overflow-hidden shadow-sm">
+              <div className="bg-white border border-gray-200 rounded-md overflow-hidden shadow-xs">
                 <div className="p-1.5 space-y-1">
                     {isLoading ? (
                       <div className="flex items-center justify-center p-3 text-gray-500">
@@ -828,11 +828,11 @@ const IndividualEditor: React.FC<{
             <div className="mb-4 last:mb-0">
               <div className="flex justify-between items-center mb-1">
                 <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider">Negative object property assertions</h4>
-                <button onClick={isViewOnly ? () => onViewOnlyAction?.() : () => openPropertyAssertionDialog(true, true)} className="p-1 hover:bg-gray-200 rounded text-gray-500 hover:text-red-600 transition-colors" title={isViewOnly ? "View-only: upgrade to edit" : "Add negative object property assertion"}>
+                <button onClick={isViewOnly ? () => onViewOnlyAction?.() : () => openPropertyAssertionDialog(true, true)} className="p-1 hover:bg-gray-200 rounded-sm text-gray-500 hover:text-red-600 transition-colors" title={isViewOnly ? "View-only: upgrade to edit" : "Add negative object property assertion"}>
                   <Plus size={14} />
                 </button>
               </div>
-              <div className="bg-white border border-gray-200 rounded-md overflow-hidden shadow-sm">
+              <div className="bg-white border border-gray-200 rounded-md overflow-hidden shadow-xs">
                 <div className="p-1.5 space-y-1">
                   <IndividualAssertionList assertions={negativeObjectPropertyAssertions} tone="negative" {...listProps} />
                   {negativeObjectPropertyAssertions.length === 0 && (
@@ -846,11 +846,11 @@ const IndividualEditor: React.FC<{
             <div className="mb-4 last:mb-0">
               <div className="flex justify-between items-center mb-1">
                 <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider">Negative data property assertions</h4>
-                <button onClick={isViewOnly ? () => onViewOnlyAction?.() : () => openPropertyAssertionDialog(false, true)} className="p-1 hover:bg-gray-200 rounded text-gray-500 hover:text-red-600 transition-colors" title={isViewOnly ? "View-only: upgrade to edit" : "Add negative data property assertion"}>
+                <button onClick={isViewOnly ? () => onViewOnlyAction?.() : () => openPropertyAssertionDialog(false, true)} className="p-1 hover:bg-gray-200 rounded-sm text-gray-500 hover:text-red-600 transition-colors" title={isViewOnly ? "View-only: upgrade to edit" : "Add negative data property assertion"}>
                   <Plus size={14} />
                 </button>
               </div>
-              <div className="bg-white border border-gray-200 rounded-md overflow-hidden shadow-sm">
+              <div className="bg-white border border-gray-200 rounded-md overflow-hidden shadow-xs">
                 <div className="p-1.5 space-y-1">
                   <IndividualAssertionList assertions={negativeDataPropertyAssertions} tone="negative" {...listProps} />
                   {negativeDataPropertyAssertions.length === 0 && (
@@ -898,7 +898,7 @@ const IndividualEditor: React.FC<{
               <div className="flex justify-between items-center mb-1">
                 <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider">Same Individual As / Different Individual From</h4>
               </div>
-              <div className="bg-white border border-gray-200 rounded-md overflow-hidden shadow-sm p-1.5">
+              <div className="bg-white border border-gray-200 rounded-md overflow-hidden shadow-xs p-1.5">
                 {/* Same Individual As */}
                 <MultiSelectSection
                     title="Same Individual As"

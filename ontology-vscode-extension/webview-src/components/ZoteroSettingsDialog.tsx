@@ -221,7 +221,7 @@ const ZoteroSettingsDialog: React.FC<ZoteroSettingsDialogProps> = ({ isOpen, onC
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
               placeholder="Enter your Zotero API key"
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 text-sm"
             />
           </div>
 
@@ -239,7 +239,7 @@ const ZoteroSettingsDialog: React.FC<ZoteroSettingsDialogProps> = ({ isOpen, onC
             <select
               value={libraryType}
               onChange={(e) => setLibraryType(e.target.value as 'user' | 'group')}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 text-sm"
             >
               <option value="user">Personal Library</option>
               <option value="group">Group Library</option>
@@ -255,7 +255,7 @@ const ZoteroSettingsDialog: React.FC<ZoteroSettingsDialogProps> = ({ isOpen, onC
                 value={groupId}
                 onChange={(e) => setGroupId(e.target.value)}
                 placeholder="Enter your group ID"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 text-sm"
               />
             </div>
           )}

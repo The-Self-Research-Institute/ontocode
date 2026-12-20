@@ -50,7 +50,7 @@ export const FeedbackHost: React.FC = () => {
   const Page = type === "bug" ? ReportBugPage : RequestFeaturePage;
 
   return (
-    <div className="fixed inset-0 z-[100] overflow-y-auto bg-gray-50">
+    <div className="fixed inset-0 z-100 overflow-y-auto bg-gray-50">
       <Suspense fallback={<div className="min-h-screen bg-gray-50" />}>
         <Page {...context} onBack={close} onSwitch={switchKind} />
       </Suspense>

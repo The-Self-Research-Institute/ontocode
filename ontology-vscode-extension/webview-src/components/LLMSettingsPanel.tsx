@@ -41,9 +41,9 @@ const ManagedProviderNotice: React.FC<{ compact: boolean; config: Extract<Provid
   const managedLabel = providers.find((p) => p.id === config.provider)?.label ?? config.provider;
   return (
     <div className={`space-y-4 p-4 ${compact ? '' : 'sm:p-6 max-w-full sm:max-w-2xl'}`} data-managed-provider>
-      <div className="bg-gradient-to-r from-indigo-50 to-blue-50 border border-indigo-200 rounded-lg p-4">
+      <div className="bg-linear-to-r from-indigo-50 to-blue-50 border border-indigo-200 rounded-lg p-4">
         <div className="flex items-start gap-3">
-          <Building2 className="w-5 h-5 text-indigo-600 flex-shrink-0 mt-0.5" />
+          <Building2 className="w-5 h-5 text-indigo-600 shrink-0 mt-0.5" />
           <div>
             <h3 className="font-semibold text-indigo-900">Managed by your organization</h3>
             <p className="text-sm text-indigo-700 mt-1">
@@ -60,9 +60,9 @@ const ManagedProviderNotice: React.FC<{ compact: boolean; config: Extract<Provid
 };
 
 const IntroBanner: React.FC<{ title: string; description: string }> = ({ title, description }) => (
-  <div className="bg-gradient-to-r from-indigo-50 to-blue-50 border border-indigo-200 rounded-lg p-4">
+  <div className="bg-linear-to-r from-indigo-50 to-blue-50 border border-indigo-200 rounded-lg p-4">
     <div className="flex items-start gap-3">
-      <Zap className="w-5 h-5 text-indigo-600 flex-shrink-0 mt-0.5" />
+      <Zap className="w-5 h-5 text-indigo-600 shrink-0 mt-0.5" />
       <div>
         <h3 className="font-semibold text-indigo-900">{title}</h3>
         <p className="text-sm text-indigo-700 mt-1">{description}</p>
@@ -102,7 +102,7 @@ const ProviderPicker: React.FC<{
 const ProviderInfoCard: React.FC<{ provider: LlmProvider; label: string | undefined }> = ({ provider, label }) => {
   const currentInfo = providerInfo[provider];
   return (
-    <div className={`bg-gradient-to-r ${currentInfo.color} rounded-lg p-4 text-white`}>
+    <div className={`bg-linear-to-r ${currentInfo.color} rounded-lg p-4 text-white`}>
       <p className="font-medium mb-2">{label}</p>
       <p className="text-sm opacity-90">{currentInfo.description}</p>
       <a

@@ -71,9 +71,9 @@ export const DesktopUpdateBanner: React.FC = () => {
   };
 
   return (
-    <div className="fixed top-0 left-0 right-0 z-[9999] flex items-center justify-center px-4 py-2 bg-indigo-600 text-white text-sm shadow-lg">
+    <div className="fixed top-0 left-0 right-0 z-9999 flex items-center justify-center px-4 py-2 bg-indigo-600 text-white text-sm shadow-lg">
       <div className="flex flex-wrap items-center justify-center gap-3 max-w-4xl w-full">
-        <Download size={16} className="flex-shrink-0" />
+        <Download size={16} className="shrink-0" />
         <span>
           {isReady
             ? `OntoCode Studio ${version} is ready. Restart to update.`
@@ -112,7 +112,7 @@ export const DesktopUpdateBanner: React.FC = () => {
         <button
           type="button"
           onClick={() => setDismissed(true)}
-          className="p-1 rounded hover:bg-white/20 transition-colors"
+          className="p-1 rounded-sm hover:bg-white/20 transition-colors"
           aria-label="Dismiss update notification"
         >
           <X size={14} />

@@ -30,15 +30,15 @@ const ChangeGraph: React.FC<ChangeGraphProps> = ({ data }) => {
         <h3 className="text-sm font-semibold text-gray-700">Change Activity</h3>
         <div className="flex items-center gap-4 text-xs">
           <div className="flex items-center gap-1">
-            <div className="w-3 h-3 rounded bg-green-500"></div>
+            <div className="w-3 h-3 rounded-sm bg-green-500"></div>
             <span className="text-gray-600">Additions</span>
           </div>
           <div className="flex items-center gap-1">
-            <div className="w-3 h-3 rounded bg-red-500"></div>
+            <div className="w-3 h-3 rounded-sm bg-red-500"></div>
             <span className="text-gray-600">Deletions</span>
           </div>
           <div className="flex items-center gap-1">
-            <div className="w-3 h-3 rounded bg-blue-500"></div>
+            <div className="w-3 h-3 rounded-sm bg-blue-500"></div>
             <span className="text-gray-600">Modifications</span>
           </div>
         </div>

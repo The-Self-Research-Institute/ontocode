@@ -58,7 +58,7 @@ export function useVsCodeUndoRouting({ onUndo, onRedo }: Handlers): void {
       document.removeEventListener('focusin', reportSoon);
       document.removeEventListener('focusout', reportSoon);
       window.removeEventListener('focus', reportSoon);
-      window.removeEventListener('blur', reportSoon);
+      window.removeEventListener('blur-sm', reportSoon);
       window.removeEventListener('message', onMessage);
       api?.postMessage({ type: 'focusContext', ontology: false });
     };

@@ -37,7 +37,7 @@ const InfoGrid: React.FC<{ details: any }> = ({ details }) => (
     </div>
     <div>
       <span className="text-gray-500">Status:</span>
-      <span className={`ml-2 px-1.5 py-0.5 text-xs rounded ${statusClass(details.status)}`}>
+      <span className={`ml-2 px-1.5 py-0.5 text-xs rounded-sm ${statusClass(details.status)}`}>
         {(details.status || 'saved').toLowerCase()}
       </span>
     </div>
@@ -78,7 +78,7 @@ export const ValueChanges: React.FC<{ details: any }> = ({ details }) => (
       {details.oldValue && (
         <div>
           <span className="text-xs text-red-500 font-medium">Before:</span>
-          <div className="mt-1 px-2 py-1 bg-red-50 text-red-700 rounded text-sm font-mono border border-red-200 break-all">
+          <div className="mt-1 px-2 py-1 bg-red-50 text-red-700 rounded-sm text-sm font-mono border border-red-200 break-all">
             {details.oldValue}
           </div>
         </div>
@@ -86,7 +86,7 @@ export const ValueChanges: React.FC<{ details: any }> = ({ details }) => (
       {details.newValue && (
         <div>
           <span className="text-xs text-green-500 font-medium">After:</span>
-          <div className="mt-1 px-2 py-1 bg-green-50 text-green-700 rounded text-sm font-mono border border-green-200 break-all">
+          <div className="mt-1 px-2 py-1 bg-green-50 text-green-700 rounded-sm text-sm font-mono border border-green-200 break-all">
             {details.newValue}
           </div>
         </div>

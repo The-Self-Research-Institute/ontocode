@@ -154,7 +154,7 @@ const PropertyAssertionDialog: React.FC<PropertyAssertionDialogProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b" style={{ borderColor: 'var(--border)' }}>
           <div className="font-semibold">{title}</div>
-          <button onClick={onCancel} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800">
+          <button onClick={onCancel} className="p-1 rounded-sm hover:bg-gray-100 dark:hover:bg-gray-800">
             <X size={18} />
           </button>
         </div>
@@ -200,7 +200,7 @@ const PropertyAssertionDialog: React.FC<PropertyAssertionDialogProps> = ({
                 value={propertyLabel}
                 onChange={e => handlePropertyChange(e.target.value)}
                 list={propertySuggestions.length ? "prop-suggestions" : undefined}
-                className="w-full px-3 py-2 rounded border text-sm"
+                className="w-full px-3 py-2 rounded-sm border text-sm"
                 style={{ 
                   backgroundColor: 'var(--bg)', 
                   color: 'var(--text-primary)',
@@ -227,7 +227,7 @@ const PropertyAssertionDialog: React.FC<PropertyAssertionDialogProps> = ({
                     value={targetLabel}
                     onChange={e => handleTargetChange(e.target.value)}
                     list="target-suggestions"
-                    className="w-full px-3 py-2 rounded border text-sm"
+                    className="w-full px-3 py-2 rounded-sm border text-sm"
                     style={{ 
                       backgroundColor: 'var(--bg)', 
                       color: 'var(--text-primary)',
@@ -243,7 +243,7 @@ const PropertyAssertionDialog: React.FC<PropertyAssertionDialogProps> = ({
                 <textarea
                   value={targetLabel}
                   onChange={e => handleTargetChange(e.target.value)}
-                  className="w-full flex-1 px-3 py-2 rounded border text-sm resize-none font-mono"
+                  className="w-full flex-1 px-3 py-2 rounded-sm border text-sm resize-none font-mono"
                   style={{ 
                     backgroundColor: 'var(--bg)', 
                     color: 'var(--text-primary)',
@@ -263,7 +263,7 @@ const PropertyAssertionDialog: React.FC<PropertyAssertionDialogProps> = ({
                     type="text"
                     value={language}
                     onChange={e => setLanguage(e.target.value)}
-                    className="w-full px-3 py-2 rounded border text-sm"
+                    className="w-full px-3 py-2 rounded-sm border text-sm"
                     style={{ 
                       backgroundColor: 'var(--bg)', 
                       color: 'var(--text-primary)',
@@ -277,7 +277,7 @@ const PropertyAssertionDialog: React.FC<PropertyAssertionDialogProps> = ({
                   <select
                     value={datatype}
                     onChange={e => setDatatype(e.target.value)}
-                    className="w-full px-3 py-2 rounded border text-sm"
+                    className="w-full px-3 py-2 rounded-sm border text-sm"
                     style={{ 
                       backgroundColor: 'var(--bg)', 
                       color: 'var(--text-primary)',
@@ -298,7 +298,7 @@ const PropertyAssertionDialog: React.FC<PropertyAssertionDialogProps> = ({
         <div className="px-4 py-3 border-t flex justify-end gap-2" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface-2)' }}>
           <button
             onClick={onCancel}
-            className="px-4 py-2 rounded text-sm border hover-overlay"
+            className="px-4 py-2 rounded-sm text-sm border hover-overlay"
             style={{ 
               borderColor: 'var(--border)',
               color: 'var(--text-primary)'
@@ -309,7 +309,7 @@ const PropertyAssertionDialog: React.FC<PropertyAssertionDialogProps> = ({
           <button
             onClick={handleConfirm}
             disabled={!propertyLabel || !targetLabel}
-            className="px-4 py-2 rounded text-sm font-medium flex items-center gap-2 disabled:opacity-50 bg-blue-600 text-white hover:bg-blue-700"
+            className="px-4 py-2 rounded-sm text-sm font-medium flex items-center gap-2 disabled:opacity-50 bg-blue-600 text-white hover:bg-blue-700"
           >
             <Check size={16} />
             OK

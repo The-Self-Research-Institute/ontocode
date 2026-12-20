@@ -62,7 +62,7 @@ const DraftCopyModal: React.FC<DraftCopyModalProps> = ({ phase, tripleCount, fai
         {phase === 'copying' && (
           <>
             <div className="flex items-center gap-3 mb-4">
-              <div className="w-5 h-5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin flex-shrink-0" />
+              <div className="w-5 h-5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin shrink-0" />
               <h3 className="text-base font-semibold text-gray-900">Creating your draft{dots}</h3>
             </div>
             <p className="text-sm text-gray-600 mb-2">

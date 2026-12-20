@@ -248,7 +248,7 @@ const HierarchyNode: React.FC<HierarchyNodeProps> = ({
         {hasChildren ? (
           <button
             onClick={handleToggle}
-            className={`p-0.5 rounded hover:bg-gray-200 dark:hover:bg-gray-700`}
+            className={`p-0.5 rounded-sm hover:bg-gray-200 dark:hover:bg-gray-700`}
           >
             {isExpanded ? (
               <Minus size={12} className={isDark ? 'text-gray-500' : 'text-gray-400'} />
@@ -282,7 +282,7 @@ const HierarchyNode: React.FC<HierarchyNodeProps> = ({
 
       {showTooltip && (node.explanation || node.description) && (
         <div
-          className={`fixed z-[9999] border-2 rounded-lg shadow-xl p-3 max-w-sm ${
+          className={`fixed z-9999 border-2 rounded-lg shadow-xl p-3 max-w-sm ${
             isDark ? 'bg-gray-800 border-yellow-600 text-gray-200' : 'bg-yellow-50 border-yellow-400 text-gray-800'
           }`}
           style={{
@@ -1371,13 +1371,13 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
 
   return (
     <div className={`flex flex-col h-full ${isDark ? 'bg-gray-900 text-gray-100' : 'bg-white text-gray-900'}`}>
-      <div className={`flex flex-wrap items-center gap-2 px-3 py-2 border-b flex-shrink-0 ${
+      <div className={`flex flex-wrap items-center gap-2 px-3 py-2 border-b shrink-0 ${
         isDark ? 'border-gray-700 bg-gray-800' : 'border-gray-300 bg-gray-50'
       }`}>
         <button
           onClick={() => dashboardStartReasoner ? dashboardStartReasoner() : startReasoner('classification')}
           disabled={isLoading || !projectId || isRunning}
-          className="px-3 py-1.5 text-xs font-medium bg-green-600 text-white rounded hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
+          className="px-3 py-1.5 text-xs font-medium bg-green-600 text-white rounded-sm hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
           title="Start reasoner"
         >
           {isLoading ? (
@@ -1403,7 +1403,7 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
             }
           }}
           disabled={!isRunning}
-          className="px-3 py-1.5 text-xs font-medium bg-red-600 text-white rounded hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
+          className="px-3 py-1.5 text-xs font-medium bg-red-600 text-white rounded-sm hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
           title="Stop reasoner"
         >
           <Square size={14} />
@@ -1450,7 +1450,7 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
                     isDark ? 'hover:bg-gray-700' : 'hover:bg-blue-50'
                   } ${selectedReasoner === reasoner.name ? (isDark ? 'bg-gray-700' : 'bg-blue-50') : ''}`}
                 >
-                  {selectedReasoner === reasoner.name && <Check size={12} className="text-blue-500 flex-shrink-0" />}
+                  {selectedReasoner === reasoner.name && <Check size={12} className="text-blue-500 shrink-0" />}
                   <div className={selectedReasoner === reasoner.name ? '' : 'ml-5'}>
                     <div className={`font-medium ${selectedReasoner === reasoner.name ? 'text-blue-500' : ''}`}>{reasoner.name}</div>
                     <div className={`text-[10px] mt-0.5 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>{reasoner.desc}</div>
@@ -1572,14 +1572,14 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
       {reasonerAdvice && (
         <div
           role="status"
-          className={`flex items-center gap-3 px-3 py-2 text-xs border-b flex-shrink-0 ${
+          className={`flex items-center gap-3 px-3 py-2 text-xs border-b shrink-0 ${
             isDark ? 'bg-yellow-900/20 border-yellow-800 text-yellow-300' : 'bg-yellow-50 border-yellow-200 text-yellow-800'
           }`}
         >
           <span className="flex-1">{reasonerAdvice}</span>
           {dashboardSelectReasoner && selectedReasoner !== 'ELK' && (
             <button
-              className="px-3 py-1 font-medium bg-blue-600 text-white rounded hover:bg-blue-700 flex-shrink-0"
+              className="px-3 py-1 font-medium bg-blue-600 text-white rounded-sm hover:bg-blue-700 shrink-0"
               onClick={() => dashboardSelectReasoner('ELK')}
             >
               Switch to ELK
@@ -1817,7 +1817,7 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
                   <button
                     onClick={() => dashboardStartReasoner ? dashboardStartReasoner() : startReasoner('classification')}
                     disabled={isLoading || !projectId}
-                    className="w-full px-3 py-2 text-xs font-medium bg-purple-600 text-white rounded hover:bg-purple-700 disabled:opacity-50 flex items-center justify-center gap-2"
+                    className="w-full px-3 py-2 text-xs font-medium bg-purple-600 text-white rounded-sm hover:bg-purple-700 disabled:opacity-50 flex items-center justify-center gap-2"
                   >
                     <RefreshCw size={14} />
                     Re-classify
@@ -1853,14 +1853,14 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
                   <div className="flex items-center gap-2">
                     <button
                       onClick={expandAll}
-                      className={`p-1.5 rounded hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-500 transition-colors`}
+                      className={`p-1.5 rounded-sm hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-500 transition-colors`}
                       title="Expand All"
                     >
                       <ChevronDown size={14} />
                     </button>
                     <button
                       onClick={collapseAll}
-                      className={`p-1.5 rounded hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-500 transition-colors`}
+                      className={`p-1.5 rounded-sm hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-500 transition-colors`}
                       title="Collapse All"
                     >
                       <ChevronRight size={14} />
@@ -2017,7 +2017,7 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
       </div>
 
       {showExplainDialog && (
-        <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/50 p-4">
+        <div className="fixed inset-0 z-10000 flex items-center justify-center bg-black/50 p-4">
           <div className={`w-full max-w-2xl rounded-lg shadow-2xl flex flex-col max-h-[80vh] ${
             isDark ? 'bg-gray-800 text-gray-100' : 'bg-white text-gray-900'
           }`}>
@@ -2513,7 +2513,7 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
                   }));
                   setShowAdvancedSettings(false);
                 }}
-                className="px-4 py-2 text-sm font-medium bg-blue-600 text-white rounded hover:bg-blue-700"
+                className="px-4 py-2 text-sm font-medium bg-blue-600 text-white rounded-sm hover:bg-blue-700"
               >
                 Save Settings
               </button>

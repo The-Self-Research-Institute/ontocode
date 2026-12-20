@@ -32,13 +32,13 @@ const ShareMemberRow: React.FC<ShareMemberRowProps> = ({
         checked={isSelected}
         onChange={onToggle}
         disabled={privileged}
-        className="rounded text-purple-600 disabled:opacity-50 disabled:cursor-not-allowed"
+        className="rounded-sm text-purple-600 disabled:opacity-50 disabled:cursor-not-allowed"
       />
       <div className="text-sm flex-1 min-w-0">
         <div className="flex items-center gap-1.5">
           <span className="font-medium text-gray-900 truncate">{member.username}</span>
           {isPrivilegedMember(member) && (
-            <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-purple-100 text-purple-700 flex-shrink-0">
+            <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded-sm bg-purple-100 text-purple-700 shrink-0">
               {privilegedBadgeLabel(member)}
             </span>
           )}

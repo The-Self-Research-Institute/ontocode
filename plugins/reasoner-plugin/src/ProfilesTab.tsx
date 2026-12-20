@@ -37,10 +37,10 @@ export const ProfilesTab: React.FC<ProfilesTabProps> = ({ check, isDark }) => {
             role="tab"
             aria-selected={active?.profile === result.profile}
             onClick={() => setSelected(result.profile)}
-            className={`text-left rounded border px-3 py-2 ${active?.profile === result.profile ? 'border-purple-500' : isDark ? 'border-gray-700' : 'border-gray-300'}`}
+            className={`text-left rounded-sm border px-3 py-2 ${active?.profile === result.profile ? 'border-purple-500' : isDark ? 'border-gray-700' : 'border-gray-300'}`}
           >
             <div className={`text-sm font-semibold ${isDark ? 'text-gray-100' : 'text-gray-900'}`}>{result.profile}</div>
-            <span className={`text-[11px] font-semibold px-2 py-0.5 rounded ${PROFILE_BADGE[result.state]}`}>{resultTitle(result, report)}</span>
+            <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-sm ${PROFILE_BADGE[result.state]}`}>{resultTitle(result, report)}</span>
           </button>
         ))}
       </div>
@@ -48,7 +48,7 @@ export const ProfilesTab: React.FC<ProfilesTabProps> = ({ check, isDark }) => {
       {active && active.violations.length > 0 ? (
         <div className="space-y-2">
           {groupViolations(active.violations).map((group) => (
-            <details key={group.key} className={`rounded border ${line}`} open={active.violations.length <= 12}>
+            <details key={group.key} className={`rounded-sm border ${line}`} open={active.violations.length <= 12}>
               <summary className="cursor-pointer px-3 py-2 text-xs">
                 <span className="font-semibold">{group.items.length} {group.axiomType ?? 'items'}</span>
                 <span className={muted}>{': '}{group.message}</span>

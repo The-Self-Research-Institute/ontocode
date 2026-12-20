@@ -347,7 +347,7 @@ export const DraftPRPanel: React.FC<DraftPRPanelProps> = ({
       >
         {/* Header */}
         <div
-          className="flex items-center justify-between px-4 py-3 border-b flex-shrink-0"
+          className="flex items-center justify-between px-4 py-3 border-b shrink-0"
           style={{ borderColor: "var(--color-border)" }}
         >
           <div className="flex items-center gap-2 font-semibold text-sm">
@@ -366,9 +366,9 @@ export const DraftPRPanel: React.FC<DraftPRPanelProps> = ({
 
         {/* Raise PR section */}
         {canRaisePR && (
-          <div className="px-4 py-3 border-b flex-shrink-0" style={{ borderColor: "var(--color-border)" }}>
+          <div className="px-4 py-3 border-b shrink-0" style={{ borderColor: "var(--color-border)" }}>
             {myOpenPR ? (
-              <div className="text-xs rounded px-3 py-2 bg-amber-50 border border-amber-200 text-amber-700">
+              <div className="text-xs rounded-sm px-3 py-2 bg-amber-50 border border-amber-200 text-amber-700">
                 You have an open pull request: <strong>{myOpenPR.title}</strong>. Wait for it to be reviewed before raising another.
                 {(myOpenPR.draftChanged || myOpenPR.needsCopy) && (
                   <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -380,7 +380,7 @@ export const DraftPRPanel: React.FC<DraftPRPanelProps> = ({
                     <button
                       onClick={() => handleUpdatePR(myOpenPR)}
                       disabled={reviewing}
-                      className="text-xs px-3 py-1 rounded border border-amber-400 font-medium bg-white text-amber-800 hover:bg-amber-100 disabled:opacity-60"
+                      className="text-xs px-3 py-1 rounded-sm border border-amber-400 font-medium bg-white text-amber-800 hover:bg-amber-100 disabled:opacity-60"
                     >
                       Update this PR to my current draft
                     </button>
@@ -391,7 +391,7 @@ export const DraftPRPanel: React.FC<DraftPRPanelProps> = ({
               <button
                 onClick={() => setShowRaiseForm(true)}
                 disabled={liveDraftCount === 0}
-                className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded border font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-sm border font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 style={{
                   borderColor: "var(--color-border)",
                   backgroundColor: "var(--color-background-secondary, var(--color-background))",
@@ -409,7 +409,7 @@ export const DraftPRPanel: React.FC<DraftPRPanelProps> = ({
             ) : (
               <div className="flex flex-col gap-2">
                 <input
-                  className="w-full text-xs px-2 py-1.5 rounded border outline-none"
+                  className="w-full text-xs px-2 py-1.5 rounded-sm border outline-hidden"
                   style={{ borderColor: "var(--color-border)", backgroundColor: "var(--color-input, var(--color-background))", color: "var(--color-text)" }}
                   placeholder={`Title (default: Draft changes by ${username})`}
                   value={prTitle}
@@ -417,7 +417,7 @@ export const DraftPRPanel: React.FC<DraftPRPanelProps> = ({
                   maxLength={200}
                 />
                 <textarea
-                  className="w-full text-xs px-2 py-1.5 rounded border outline-none resize-none"
+                  className="w-full text-xs px-2 py-1.5 rounded-sm border outline-hidden resize-none"
                   style={{ borderColor: "var(--color-border)", backgroundColor: "var(--color-input, var(--color-background))", color: "var(--color-text)" }}
                   placeholder="Description (optional)"
                   value={prDescription}
@@ -430,14 +430,14 @@ export const DraftPRPanel: React.FC<DraftPRPanelProps> = ({
                   <button
                     onClick={handleRaisePR}
                     disabled={raising}
-                    className="flex items-center gap-1 text-xs px-3 py-1.5 rounded font-medium bg-blue-600 text-white hover:bg-blue-700 transition-colors disabled:opacity-60"
+                    className="flex items-center gap-1 text-xs px-3 py-1.5 rounded-sm font-medium bg-blue-600 text-white hover:bg-blue-700 transition-colors disabled:opacity-60"
                   >
                     {raising ? <RefreshCw size={12} className="animate-spin" /> : <GitPullRequest size={12} />}
                     {raising ? "Submitting…" : `Submit PR (${liveDraftCount} change${liveDraftCount !== 1 ? "s" : ""})`}
                   </button>
                   <button
                     onClick={() => { setShowRaiseForm(false); setRaiseError(null); setPrTitle(""); setPrDescription(""); }}
-                    className="text-xs px-3 py-1.5 rounded border transition-colors"
+                    className="text-xs px-3 py-1.5 rounded-sm border transition-colors"
                     style={{ borderColor: "var(--color-border)" }}
                   >
                     Cancel
@@ -449,7 +449,7 @@ export const DraftPRPanel: React.FC<DraftPRPanelProps> = ({
         )}
 
         {/* Tabs */}
-        <div className="flex border-b flex-shrink-0 px-4" style={{ borderColor: "var(--color-border)" }}>
+        <div className="flex border-b shrink-0 px-4" style={{ borderColor: "var(--color-border)" }}>
           {(["open", "closed"] as const).map((tab) => (
             <button
               key={tab}
@@ -480,7 +480,7 @@ export const DraftPRPanel: React.FC<DraftPRPanelProps> = ({
           {displayedPRs.map((pr) => (
             <div
               key={pr.id}
-              className="rounded border text-xs"
+              className="rounded-sm border text-xs"
               style={{ borderColor: "var(--color-border)", backgroundColor: "var(--color-background-secondary, transparent)" }}
             >
               {/* PR header row */}
@@ -494,7 +494,7 @@ export const DraftPRPanel: React.FC<DraftPRPanelProps> = ({
               >
                 <GitPullRequest
                   size={14}
-                  className={`mt-0.5 flex-shrink-0 ${pr.status === "OPEN" ? "text-blue-500" : pr.status === "APPROVED" ? "text-green-500" : pr.status === "REVERTED" ? "text-amber-500" : "text-red-400"}`}
+                  className={`mt-0.5 shrink-0 ${pr.status === "OPEN" ? "text-blue-500" : pr.status === "APPROVED" ? "text-green-500" : pr.status === "REVERTED" ? "text-amber-500" : "text-red-400"}`}
                 />
                 <div className="flex-1 min-w-0">
                   <div className="font-medium truncate">{pr.title}</div>
@@ -505,7 +505,7 @@ export const DraftPRPanel: React.FC<DraftPRPanelProps> = ({
                     )}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 flex-shrink-0">
+                <div className="flex items-center gap-2 shrink-0">
                   {pr.status === "OPEN" && prConflictMap[pr.id]?.conflictType === "IRI_OVERLAP" && (
                     <span title="Merge conflicts detected" className="inline-flex"><AlertTriangle size={12} className="text-amber-500" /></span>
                   )}
@@ -540,7 +540,7 @@ export const DraftPRPanel: React.FC<DraftPRPanelProps> = ({
                       <button
                         onClick={() => setRevertingPrId(pr.id)}
                         disabled={reviewing}
-                        className="text-xs px-3 py-1.5 rounded border font-medium transition-colors disabled:opacity-60"
+                        className="text-xs px-3 py-1.5 rounded-sm border font-medium transition-colors disabled:opacity-60"
                         style={{ borderColor: "var(--color-border)", color: "var(--color-text)" }}
                       >
                         Revert this pull request...
@@ -568,7 +568,7 @@ export const DraftPRPanel: React.FC<DraftPRPanelProps> = ({
                       <button
                         onClick={() => handleRestore(pr)}
                         disabled={reviewing}
-                        className="text-xs px-3 py-1.5 rounded border font-medium transition-colors disabled:opacity-60"
+                        className="text-xs px-3 py-1.5 rounded-sm border font-medium transition-colors disabled:opacity-60"
                         style={{ borderColor: "var(--color-border)", color: "var(--color-text)" }}
                       >
                         Restore these changes to my draft
@@ -582,7 +582,7 @@ export const DraftPRPanel: React.FC<DraftPRPanelProps> = ({
                     <div className="mt-2 text-xs opacity-80">{revertNotice[pr.id]}</div>
                   )}
                   {pr.status === "OPEN" && pr.draftChanged && (
-                    <div className="mt-2 text-xs rounded border border-amber-500 p-2">
+                    <div className="mt-2 text-xs rounded-sm border border-amber-500 p-2">
                       {pr.snapshotKey
                         ? (pr.authorId === userId
                           ? `Your draft now has ${pr.currentChangeCount ?? "more"} changes and this PR has ${pr.changeCount}. The newer ones are not in this PR. They stay in your draft and go in your next PR. Approving this PR publishes only its ${pr.changeCount}.`
@@ -595,7 +595,7 @@ export const DraftPRPanel: React.FC<DraftPRPanelProps> = ({
                       <button
                         onClick={() => handleUpdatePR(pr)}
                         disabled={reviewing}
-                        className="text-xs px-3 py-1.5 rounded border font-medium transition-colors disabled:opacity-60"
+                        className="text-xs px-3 py-1.5 rounded-sm border font-medium transition-colors disabled:opacity-60"
                         style={{ borderColor: "var(--color-border)", color: "var(--color-text)" }}
                       >
                         Update this PR to my current draft
@@ -623,7 +623,7 @@ export const DraftPRPanel: React.FC<DraftPRPanelProps> = ({
                             role="tab"
                             aria-selected={tab === value}
                             onClick={() => setPrTabMap((prev) => ({ ...prev, [pr.id]: value }))}
-                            className={`px-2 py-1 rounded border font-medium transition-opacity ${tab === value ? "border-blue-500 text-blue-600" : "opacity-60 hover:opacity-100"}`}
+                            className={`px-2 py-1 rounded-sm border font-medium transition-opacity ${tab === value ? "border-blue-500 text-blue-600" : "opacity-60 hover:opacity-100"}`}
                             style={tab === value ? undefined : { borderColor: "var(--color-border)" }}
                           >
                             {value === "notes" ? "Change notes" : `Full changes${fullConflicts ? ` · ${fullConflicts} conflict${fullConflicts !== 1 ? "s" : ""}` : ""}`}
@@ -689,7 +689,7 @@ export const DraftPRPanel: React.FC<DraftPRPanelProps> = ({
                         {/* Conflict banners */}
                         {ci?.conflictType === "IRI_OVERLAP" && (
                           <div
-                            className="rounded px-2 py-1.5 border"
+                            className="rounded-sm px-2 py-1.5 border"
                             style={{ borderColor: "rgba(234,179,8,0.4)", backgroundColor: "rgba(234,179,8,0.06)" }}
                           >
                             <div className="flex items-center gap-1 font-semibold text-amber-600">
@@ -727,7 +727,7 @@ export const DraftPRPanel: React.FC<DraftPRPanelProps> = ({
                           const isExpanded = expandedCats.has(cat);
                           const hasCatConflict = items.some((c) => conflictIris.has(getEntityIri(c.operationData)));
                           return (
-                            <div key={cat} className="rounded border" style={{ borderColor: "var(--color-border)" }}>
+                            <div key={cat} className="rounded-sm border" style={{ borderColor: "var(--color-border)" }}>
                               <button
                                 className="w-full flex items-center justify-between px-2 py-1.5 font-medium hover:opacity-80 transition-opacity"
                                 onClick={() => toggleCat(cat)}
@@ -772,12 +772,12 @@ export const DraftPRPanel: React.FC<DraftPRPanelProps> = ({
                                     const targetLabel = targetIri ? extractLocalName(targetIri) : null;
                                     return (
                                       <div key={c.id} className="flex items-start gap-2 px-2 py-1.5">
-                                        <span className={`font-bold flex-shrink-0 mt-0.5 ${cls}`}>{symbol}</span>
+                                        <span className={`font-bold shrink-0 mt-0.5 ${cls}`}>{symbol}</span>
                                         <div className="flex-1 min-w-0">
                                           <div className="flex items-center gap-1.5">
                                             <span className="opacity-80 truncate">{described ? described.label : name}</span>
                                             {isConflict && (
-                                              <span title="Conflict with public" className="inline-flex flex-shrink-0"><AlertTriangle size={10} className="text-amber-500" /></span>
+                                              <span title="Conflict with public" className="inline-flex shrink-0"><AlertTriangle size={10} className="text-amber-500" /></span>
                                             )}
                                           </div>
                                           {described && described.lines.map((line, i) => (
@@ -790,7 +790,7 @@ export const DraftPRPanel: React.FC<DraftPRPanelProps> = ({
                                             <div className="opacity-40 text-[10px] mt-0.5 truncate" title={targetIri}>→ {targetLabel}</div>
                                           )}
                                         </div>
-                                        <span className="opacity-40 flex-shrink-0 text-[10px] mt-0.5">
+                                        <span className="opacity-40 shrink-0 text-[10px] mt-0.5">
                                           {getOpLabel(c.operationType)}
                                         </span>
                                       </div>
@@ -812,7 +812,7 @@ export const DraftPRPanel: React.FC<DraftPRPanelProps> = ({
                       {reviewingPrId === pr.id ? (
                         <div className="flex flex-col gap-2">
                           <textarea
-                            className="w-full text-xs px-2 py-1.5 rounded border outline-none resize-none"
+                            className="w-full text-xs px-2 py-1.5 rounded-sm border outline-hidden resize-none"
                             style={{ borderColor: "var(--color-border)", backgroundColor: "var(--color-input, var(--color-background))", color: "var(--color-text)" }}
                             placeholder="Review note (optional)"
                             value={reviewNote}
@@ -833,7 +833,7 @@ export const DraftPRPanel: React.FC<DraftPRPanelProps> = ({
                             <button
                               onClick={() => handleApprove(pr)}
                               disabled={reviewing}
-                              className="flex items-center gap-1 text-xs px-3 py-1.5 rounded font-medium bg-green-600 text-white hover:bg-green-700 transition-colors disabled:opacity-60"
+                              className="flex items-center gap-1 text-xs px-3 py-1.5 rounded-sm font-medium bg-green-600 text-white hover:bg-green-700 transition-colors disabled:opacity-60"
                             >
                               {reviewing ? <RefreshCw size={11} className="animate-spin" /> : <Check size={11} />}
                               Approve & Merge
@@ -841,14 +841,14 @@ export const DraftPRPanel: React.FC<DraftPRPanelProps> = ({
                             <button
                               onClick={() => handleReject(pr)}
                               disabled={reviewing}
-                              className="flex items-center gap-1 text-xs px-3 py-1.5 rounded font-medium bg-red-600 text-white hover:bg-red-700 transition-colors disabled:opacity-60"
+                              className="flex items-center gap-1 text-xs px-3 py-1.5 rounded-sm font-medium bg-red-600 text-white hover:bg-red-700 transition-colors disabled:opacity-60"
                             >
                               {reviewing ? <RefreshCw size={11} className="animate-spin" /> : <XCircle size={11} />}
                               Reject
                             </button>
                             <button
                               onClick={() => { setReviewingPrId(null); setReviewNote(""); }}
-                              className="text-xs px-3 py-1.5 rounded border transition-colors"
+                              className="text-xs px-3 py-1.5 rounded-sm border transition-colors"
                               style={{ borderColor: "var(--color-border)" }}
                             >
                               Cancel
@@ -858,7 +858,7 @@ export const DraftPRPanel: React.FC<DraftPRPanelProps> = ({
                       ) : (
                         <button
                           onClick={() => { setReviewingPrId(pr.id); setReviewNote(""); }}
-                          className="text-xs px-3 py-1.5 rounded border font-medium transition-colors"
+                          className="text-xs px-3 py-1.5 rounded-sm border font-medium transition-colors"
                           style={{ borderColor: "var(--color-border)" }}
                         >
                           Review

@@ -64,11 +64,11 @@ const PropertyUsageTab: React.FC<Props> = ({ projectId, propertyIri, label, prop
   };
 
   return (
-    <div className="bg-white border border-gray-200 rounded-sm">
+    <div className="bg-white border border-gray-200 rounded-xs">
       <div className="px-3 py-2 border-b border-gray-200 flex items-center justify-between">
         <div className="text-xs font-semibold text-gray-700">Usage: {label}</div>
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filter usage..."
-          className="px-2 py-1 text-[11px] border rounded" />
+          className="px-2 py-1 text-[11px] border rounded-sm" />
       </div>
       {loading ? (
         <div className="p-4 text-xs text-gray-500 italic">Loading usage…</div>

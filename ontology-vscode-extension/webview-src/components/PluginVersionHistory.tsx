@@ -77,7 +77,7 @@ export const PluginVersionHistory: React.FC<PluginVersionHistoryProps> = ({
   const displayVersions = versions.slice(0, maxVersions);
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[60]">
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-60">
       <div className="bg-white rounded-lg shadow-2xl max-w-2xl w-full mx-4 max-h-[80vh] flex flex-col">
         <div className="border-b border-gray-200 px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -95,7 +95,7 @@ export const PluginVersionHistory: React.FC<PluginVersionHistoryProps> = ({
           )}
 
           {error && (
-            <div className="bg-red-50 text-red-700 p-3 rounded mb-4 text-sm">{error}</div>
+            <div className="bg-red-50 text-red-700 p-3 rounded-sm mb-4 text-sm">{error}</div>
           )}
 
           {!loading && !error && displayVersions.length === 0 && (
@@ -124,10 +124,10 @@ export const PluginVersionHistory: React.FC<PluginVersionHistoryProps> = ({
                       <div className="flex items-center gap-2 mb-1">
                         <span className="font-semibold text-black">v{v.version}</span>
                         {isLatest && (
-                          <span className="bg-blue-100 text-blue-700 px-2 py-0.5 rounded text-xs">Latest</span>
+                          <span className="bg-blue-100 text-blue-700 px-2 py-0.5 rounded-sm text-xs">Latest</span>
                         )}
                         {isInstalled && (
-                          <span className="bg-green-100 text-green-700 px-2 py-0.5 rounded text-xs">Installed</span>
+                          <span className="bg-green-100 text-green-700 px-2 py-0.5 rounded-sm text-xs">Installed</span>
                         )}
                       </div>
                       {v.publishedAt && (
@@ -149,7 +149,7 @@ export const PluginVersionHistory: React.FC<PluginVersionHistoryProps> = ({
                         <button
                           onClick={() => handleRollback(v.version)}
                           disabled={!!installing}
-                          className="px-3 py-1.5 bg-purple-600 text-white rounded text-xs font-medium hover:bg-purple-700 disabled:opacity-50 flex items-center gap-1"
+                          className="px-3 py-1.5 bg-purple-600 text-white rounded-sm text-xs font-medium hover:bg-purple-700 disabled:opacity-50 flex items-center gap-1"
                         >
                           {isLatest ? <Download size={12} /> : <RotateCcw size={12} />}
                           {installing === v.version
@@ -170,7 +170,7 @@ export const PluginVersionHistory: React.FC<PluginVersionHistoryProps> = ({
         <div className="border-t border-gray-200 px-6 py-3 flex justify-end">
           <button
             onClick={onClose}
-            className="px-4 py-2 bg-gray-200 text-gray-800 rounded hover:bg-gray-300 text-sm font-medium"
+            className="px-4 py-2 bg-gray-200 text-gray-800 rounded-sm hover:bg-gray-300 text-sm font-medium"
           >
             Close
           </button>

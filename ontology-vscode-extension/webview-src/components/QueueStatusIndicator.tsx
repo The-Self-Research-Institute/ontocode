@@ -125,7 +125,7 @@ export const QueueStatusIndicator: React.FC<QueueStatusIndicatorProps> = ({
   return (
     <div className={`fixed bottom-4 right-4 max-w-md rounded-lg border-2 shadow-lg p-4 ${getStatusColor()} z-50 animate-slide-up`}>
       <div className="flex items-start gap-3">
-        <div className="flex-shrink-0 mt-0.5">
+        <div className="shrink-0 mt-0.5">
           {getStatusIcon()}
         </div>
 
@@ -249,7 +249,7 @@ export const GlobalQueueStats: React.FC<GlobalQueueStatsProps> = ({ visible = tr
   }
 
   return (
-    <div className="fixed top-4 right-4 bg-white border border-gray-200 rounded-lg shadow-sm px-3 py-2 text-xs z-40">
+    <div className="fixed top-4 right-4 bg-white border border-gray-200 rounded-lg shadow-xs px-3 py-2 text-xs z-40">
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-1.5">
           <Loader2 size={12} className={stats.activeImports > 0 ? "animate-spin text-blue-600" : "text-gray-400"} />

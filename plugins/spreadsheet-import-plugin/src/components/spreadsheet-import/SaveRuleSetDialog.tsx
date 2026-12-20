@@ -23,7 +23,7 @@ const SaveRuleSetDialog: React.FC<SaveRuleSetDialogProps> = ({
   const [name, setName] = useState(initialName);
   const [description, setDescription] = useState(initialDescription ?? "");
   const inputClass =
-    "w-full px-2 py-1 text-xs border rounded bg-theme-surface focus:outline-none focus:ring-1 focus:ring-purple-500";
+    "w-full px-2 py-1 text-xs border rounded-sm bg-theme-surface focus:outline-hidden focus:ring-1 focus:ring-purple-500";
   const canSave = name.trim().length > 0 && !saving;
 
   return (
@@ -38,7 +38,7 @@ const SaveRuleSetDialog: React.FC<SaveRuleSetDialogProps> = ({
       >
         <div className="flex items-center justify-between px-4 py-2 border-b" style={{ borderColor: "var(--color-border)" }}>
           <h3 className="text-sm font-semibold">{title}</h3>
-          <button type="button" onClick={onCancel} className="p-1 rounded hover:bg-gray-100" aria-label="Close">
+          <button type="button" onClick={onCancel} className="p-1 rounded-sm hover:bg-gray-100" aria-label="Close">
             <X size={16} />
           </button>
         </div>
@@ -69,13 +69,13 @@ const SaveRuleSetDialog: React.FC<SaveRuleSetDialogProps> = ({
           {error && <p className="text-[11px] text-red-600">{error}</p>}
         </div>
         <div className="flex justify-end gap-2 px-4 py-2 border-t" style={{ borderColor: "var(--color-border)" }}>
-          <button type="button" onClick={onCancel} disabled={saving} className="px-3 py-1 text-xs rounded border hover:bg-gray-50">
+          <button type="button" onClick={onCancel} disabled={saving} className="px-3 py-1 text-xs rounded-sm border hover:bg-gray-50">
             Cancel
           </button>
           <button
             type="submit"
             disabled={!canSave}
-            className="flex items-center gap-1.5 px-3 py-1 text-xs rounded bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex items-center gap-1.5 px-3 py-1 text-xs rounded-sm bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {saving && <Loader2 size={12} className="animate-spin" />} Save
           </button>

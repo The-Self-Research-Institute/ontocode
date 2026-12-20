@@ -22,10 +22,10 @@ export default function UndoEditMenuItems({ menu, onClose }: { menu?: UndoMenu; 
       </button>
       <div className="border-t border-gray-100 my-1" />
       <button type="button" disabled={!menu?.canUndo} onClick={run(menu?.undo)} title={`Undo ontology change: ${menu?.undoLabel || "nothing to undo"}`} className={ITEM}>
-        <span className="min-w-0 break-words text-left">Undo ontology change: {menu?.undoLabel || "nothing to undo"}</span>
+        <span className="min-w-0 wrap-break-word text-left">Undo ontology change: {menu?.undoLabel || "nothing to undo"}</span>
       </button>
       <button type="button" disabled={!menu?.canRedo} onClick={run(menu?.redo)} title={[`Redo ontology change: ${menu?.redoLabel || "nothing to redo"} (${redoShortcutText()})`, menu?.redoHint].filter(Boolean).join(" - ")} className={ITEM}>
-        <span className="min-w-0 break-words text-left">Redo ontology change: {menu?.redoLabel || "nothing to redo"}</span>
+        <span className="min-w-0 wrap-break-word text-left">Redo ontology change: {menu?.redoLabel || "nothing to redo"}</span>
         <span className="text-gray-400 shrink-0 pl-3">{redoShortcutText()}</span>
       </button>
     </div>

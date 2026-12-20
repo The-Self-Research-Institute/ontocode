@@ -159,7 +159,7 @@ const DeprecateResultDialog: React.FC<DeprecateResultDialogProps> = ({ result, p
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs">
       <div className="bg-white rounded-lg shadow-2xl w-full max-w-md overflow-hidden border border-gray-200">
         <div className="flex items-center justify-between px-4 py-3 border-b bg-gray-50">
           <h3 className="text-sm font-bold text-gray-800">
@@ -211,7 +211,7 @@ const DeprecateResultDialog: React.FC<DeprecateResultDialogProps> = ({ result, p
         <div className="flex justify-end px-4 py-3 bg-gray-50 border-t">
           <button
             onClick={onClose}
-            className="px-4 py-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded shadow-sm transition-all"
+            className="px-4 py-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-sm shadow-xs transition-all"
           >
             OK
           </button>

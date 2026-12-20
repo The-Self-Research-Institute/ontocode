@@ -1885,7 +1885,7 @@ const AppContent = () => {
     };
 
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-linear-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center p-4">
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           <div className="absolute -top-40 -right-40 w-80 h-80 bg-purple-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse" />
           <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-indigo-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse delay-1000" />
@@ -1912,7 +1912,7 @@ const AppContent = () => {
               )}
               <button
                 onClick={handleGoToLogin}
-                className="w-full py-3 px-4 bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white rounded-lg text-sm font-medium transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full py-3 px-4 bg-linear-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white rounded-lg text-sm font-medium transition-all duration-300 focus:outline-hidden focus:ring-2 focus:ring-purple-500"
               >
                 Login to OntoCode Studio
               </button>
@@ -1937,7 +1937,7 @@ const AppContent = () => {
                   value={verifyResendEmail}
                   onChange={(e) => setVerifyResendEmail(e.target.value)}
                   placeholder="Enter your email address"
-                  className="w-full bg-white/10 border border-white/20 rounded-lg px-3 py-2 text-sm text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  className="w-full bg-white/10 border border-white/20 rounded-lg px-3 py-2 text-sm text-white placeholder:text-gray-500 focus:outline-hidden focus:ring-2 focus:ring-purple-500"
                 />
                 {verifyResendMessage && (
                   <p className="mt-2 text-xs text-green-300">{verifyResendMessage}</p>
@@ -1956,7 +1956,7 @@ const AppContent = () => {
               </div>
               <button
                 onClick={handleGoToLogin}
-                className="px-6 py-2 bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white rounded-lg text-sm font-medium"
+                className="px-6 py-2 bg-linear-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white rounded-lg text-sm font-medium"
               >
                 Back to Sign In
               </button>
@@ -2036,7 +2036,7 @@ const AppContent = () => {
               const api = (window as any).electronAPI;
               if (api?.openPurchase) api.openPurchase((expiredPlan || "pro").toLowerCase());
             }}
-            className="w-full py-3 px-4 rounded-lg text-sm font-medium text-white bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 transition-all"
+            className="w-full py-3 px-4 rounded-lg text-sm font-medium text-white bg-linear-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 transition-all"
           >
             Renew on the web
           </button>
@@ -2287,7 +2287,7 @@ const AppContent = () => {
             <button className="ml-3 underline" onClick={() => setGraphLinkError(null)}>Dismiss</button>
           </div>
         )}
-        <div className="flex-1 min-h-0 [&>div]:!h-full [&>div]:!min-h-0">
+        <div className="flex-1 min-h-0 [&>div]:h-full! [&>div]:min-h-0!">
         <ProjectDashboard
           onSelectProject={handleProjectSelected}
           pendingFile={pendingFile}

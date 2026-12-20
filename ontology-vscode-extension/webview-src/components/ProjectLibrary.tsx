@@ -989,7 +989,7 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-4">
             <div className="flex items-center gap-4 min-w-0 flex-1">
-              <button onClick={onBack} className="p-2 hover:bg-gray-100 rounded-lg transition-colors flex-shrink-0">
+              <button onClick={onBack} className="p-2 hover:bg-gray-100 rounded-lg transition-colors shrink-0">
                 <ArrowLeft size={20} className="text-gray-600" />
               </button>
               <div className="min-w-0">
@@ -1001,7 +1001,7 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
             </div>
 
             {storageUsage && (
-              <div className="flex flex-col gap-1 min-w-0 sm:min-w-[180px] flex-shrink-0">
+              <div className="flex flex-col gap-1 min-w-0 sm:min-w-[180px] shrink-0">
                 <div className="flex items-center justify-between text-xs text-gray-500">
                   <span>{storageUsage.usedMB} MB used</span>
                   <span>{storageUsage.limitGB === -1 ? "Unlimited" : `${storageUsage.limitGB} GB`}</span>
@@ -1087,7 +1087,7 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
                 <label
                   className={`flex items-center gap-1 sm:gap-2 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all whitespace-nowrap ${readOnlyRole
                       ? "bg-gray-300 text-gray-500 cursor-not-allowed opacity-60"
-                      : "hover:shadow-lg cursor-pointer bg-gradient-to-r from-purple-500 to-blue-500 text-white hover:from-purple-600 hover:to-blue-600"
+                      : "hover:shadow-lg cursor-pointer bg-linear-to-r from-purple-500 to-blue-500 text-white hover:from-purple-600 hover:to-blue-600"
                     }`}
                   title={readOnlyRole ? uploadBlockedTitle : ""}
                   onClick={blockedUploadClick}
@@ -1133,16 +1133,16 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
             </div>
 
             <LibraryHealthCheckAll projectId={projectId} userId={user?.userId ?? ""} fileIds={files.map((file) => file.id)} />
-            <div className="flex items-center gap-2 border border-gray-300 rounded-lg p-1 flex-shrink-0">
+            <div className="flex items-center gap-2 border border-gray-300 rounded-lg p-1 shrink-0">
               <button
                 onClick={() => setViewMode("grid")}
-                className={`p-2 rounded ${viewMode === "grid" ? "bg-purple-100 text-purple-600" : "text-gray-600 hover:bg-gray-100"}`}
+                className={`p-2 rounded-sm ${viewMode === "grid" ? "bg-purple-100 text-purple-600" : "text-gray-600 hover:bg-gray-100"}`}
               >
                 <Grid size={18} />
               </button>
               <button
                 onClick={() => setViewMode("list")}
-                className={`p-2 rounded ${viewMode === "list" ? "bg-purple-100 text-purple-600" : "text-gray-600 hover:bg-gray-100"}`}
+                className={`p-2 rounded-sm ${viewMode === "list" ? "bg-purple-100 text-purple-600" : "text-gray-600 hover:bg-gray-100"}`}
               >
                 <List size={18} />
               </button>
@@ -1235,7 +1235,7 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
                 <label
                   className={`group flex items-center gap-3 px-8 py-4 text-lg font-semibold rounded-xl transition-all ${readOnlyRole
                       ? "bg-gray-300 text-gray-500 cursor-not-allowed opacity-60"
-                      : "hover:shadow-lg cursor-pointer bg-gradient-to-r from-purple-500 to-blue-500 text-white hover:from-purple-600 hover:to-blue-600"
+                      : "hover:shadow-lg cursor-pointer bg-linear-to-r from-purple-500 to-blue-500 text-white hover:from-purple-600 hover:to-blue-600"
                     }`}
                   title={readOnlyRole ? uploadBlockedTitle : ""}
                   onClick={blockedUploadClick}
@@ -1331,7 +1331,7 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
                               e.stopPropagation();
                               setOpenMenuFileId(openMenuFileId === file.id ? null : file.id);
                             }}
-                            className="p-1 hover:bg-gray-100 rounded"
+                            className="p-1 hover:bg-gray-100 rounded-sm"
                           >
                             <MoreVertical size={16} className="text-gray-400" />
                           </button>
@@ -1548,7 +1548,7 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
                         {isImportDone ? (
                           <button
                             data-testid="import-open-btn"
-                            className="flex items-center gap-1 px-3 py-1 rounded text-sm font-medium bg-green-600 text-white hover:bg-green-700 transition-colors"
+                            className="flex items-center gap-1 px-3 py-1 rounded-sm text-sm font-medium bg-green-600 text-white hover:bg-green-700 transition-colors"
                             onClick={(e) => { e.stopPropagation(); onFileSelect(file.id, file.name); }}
                           >
                             <FolderOpen size={13} />
@@ -1666,16 +1666,16 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
       {/* Free Plan Member Open Restriction Dialog */}
       {showOwnerMustImportDialog && (
         <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[9999]"
+          className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-9999"
           onClick={() => setShowOwnerMustImportDialog(false)}
         >
           <div
             className="relative bg-white rounded-2xl shadow-2xl w-[420px] max-w-[92vw] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="h-1.5 w-full bg-gradient-to-r from-violet-500 via-purple-500 to-indigo-500" />
+            <div className="h-1.5 w-full bg-linear-to-r from-violet-500 via-purple-500 to-indigo-500" />
             <div className="px-6 pt-5 pb-4 flex items-start gap-4">
-              <div className="flex-shrink-0 w-11 h-11 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center">
+              <div className="shrink-0 w-11 h-11 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-amber-500">
                   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
                   <circle cx="12" cy="12" r="3" />
@@ -1690,7 +1690,7 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
               </div>
               <button
                 onClick={() => setShowOwnerMustImportDialog(false)}
-                className="flex-shrink-0 text-gray-400 hover:text-gray-600 transition-colors p-1 rounded-lg hover:bg-gray-100 -mt-1 -mr-1"
+                className="shrink-0 text-gray-400 hover:text-gray-600 transition-colors p-1 rounded-lg hover:bg-gray-100 -mt-1 -mr-1"
                 aria-label="Close"
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
@@ -1703,7 +1703,7 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
                 The workspace owner must import this file first by opening it in the OntoCode Studio editor.
               </div>
               <div className="flex items-start gap-2.5 text-sm text-gray-600">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="flex-shrink-0 mt-0.5 text-violet-500">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 mt-0.5 text-violet-500">
                   <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />
                 </svg>
                 <span>Ask the <span className="font-medium text-gray-800">workspace owner</span> to open this file once from the project library. After that, members can open it for viewing.</span>

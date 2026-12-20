@@ -95,7 +95,7 @@ export const LoadingDialog = ({
 
   return (
     <div
-      className={`fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm transition-opacity ease-out ${
+      className={`fixed inset-0 z-60 flex items-center justify-center bg-black/60 backdrop-blur-xs transition-opacity ease-out ${
         visible ? "opacity-100" : "opacity-0 pointer-events-none"
       }`}
       style={{ transitionDuration: `${MODAL_FADE_MS}ms` }}
@@ -118,12 +118,12 @@ export const LoadingDialog = ({
         <div className="relative h-1.5 overflow-hidden bg-gray-700">
           {hasProgress ? (
             <div
-              className="h-full bg-gradient-to-r from-purple-500 to-indigo-500 transition-all duration-500"
+              className="h-full bg-linear-to-r from-purple-500 to-indigo-500 transition-all duration-500"
               style={{ width: `${progress}%` }}
             />
           ) : (
             <div
-              className="ontocode-loading-shimmer h-full w-1/3 bg-gradient-to-r from-transparent via-purple-500 to-transparent"
+              className="ontocode-loading-shimmer h-full w-1/3 bg-linear-to-r from-transparent via-purple-500 to-transparent"
             />
           )}
         </div>
@@ -134,8 +134,8 @@ export const LoadingDialog = ({
             <div className="relative mb-3">
               <div className={`flex h-12 w-12 items-center justify-center rounded-full ${
                 showFailed
-                  ? "bg-gradient-to-br from-red-950 to-orange-950"
-                  : "bg-gradient-to-br from-purple-900 to-indigo-900"
+                  ? "bg-linear-to-br from-red-950 to-orange-950"
+                  : "bg-linear-to-br from-purple-900 to-indigo-900"
               }`}>
                 {showFailed ? (
                   <AlertCircle size={22} className="text-red-400" />
@@ -144,7 +144,7 @@ export const LoadingDialog = ({
                 )}
               </div>
               {hasProgress && (
-                <div className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-purple-600 text-[9px] font-bold text-white shadow">
+                <div className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-purple-600 text-[9px] font-bold text-white shadow-sm">
                   {Math.round(progress!)}%
                 </div>
               )}
@@ -215,7 +215,7 @@ export const LoadingDialog = ({
               </div>
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-700">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-purple-500 to-indigo-400 transition-all duration-500"
+                  className="h-full rounded-full bg-linear-to-r from-purple-500 to-indigo-400 transition-all duration-500"
                   style={{ width: `${progress}%` }}
                 />
               </div>

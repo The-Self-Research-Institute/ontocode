@@ -73,7 +73,7 @@ const RuleEditorDialog: React.FC<RuleEditorDialogProps> = ({
   const canSave = fieldErrors.length === 0;
 
   const inputClass =
-    "w-full px-2 py-1 text-xs border rounded bg-theme-surface focus:outline-none focus:ring-1 focus:ring-purple-500";
+    "w-full px-2 py-1 text-xs border rounded-sm bg-theme-surface focus:outline-hidden focus:ring-1 focus:ring-purple-500";
   const field = (label: string, input: React.ReactNode, hint?: string) => (
     <label className="grid grid-cols-[110px_1fr] items-center gap-2">
       <span className="text-xs text-gray-600">{label}</span>
@@ -92,7 +92,7 @@ const RuleEditorDialog: React.FC<RuleEditorDialogProps> = ({
       >
         <div className="flex items-center justify-between px-4 py-2 border-b" style={{ borderColor: "var(--color-border)" }}>
           <h3 className="text-sm font-semibold">{isNew ? "Add transformation rule" : "Edit transformation rule"}</h3>
-          <button onClick={onCancel} className="p-1 rounded hover:bg-gray-100" aria-label="Close">
+          <button onClick={onCancel} className="p-1 rounded-sm hover:bg-gray-100" aria-label="Close">
             <X size={16} />
           </button>
         </div>
@@ -158,13 +158,13 @@ const RuleEditorDialog: React.FC<RuleEditorDialogProps> = ({
         </div>
 
         <div className="flex justify-end gap-2 px-4 py-2 border-t" style={{ borderColor: "var(--color-border)" }}>
-          <button onClick={onCancel} className="px-3 py-1 text-xs rounded border hover:bg-gray-50">
+          <button onClick={onCancel} className="px-3 py-1 text-xs rounded-sm border hover:bg-gray-50">
             Cancel
           </button>
           <button
             onClick={() => onSave({ ...draft, startColumn: draft.startColumn.trim(), endColumn: draft.endColumn.trim(), startRow: draft.startRow.trim(), endRow: draft.endRow.trim() })}
             disabled={!canSave}
-            className="px-3 py-1 text-xs rounded bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-3 py-1 text-xs rounded-sm bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
             title={check && !check.valid ? "The rule has a syntax error; you can still save it and fix it later" : undefined}
           >
             OK

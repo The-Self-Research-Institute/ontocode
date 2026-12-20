@@ -57,7 +57,7 @@ const InlineRenameInput: React.FC<InlineRenameInputProps> = ({
       onChange={(e) => setValue(e.target.value)}
       onKeyDown={handleKeyDown}
       onBlur={handleBlur}
-      className={`px-2 py-0.5 text-xs border-2 border-purple-500 rounded bg-white focus:outline-none focus:ring-2 focus:ring-purple-300 ${className}`}
+      className={`px-2 py-0.5 text-xs border-2 border-purple-500 rounded-sm bg-white focus:outline-hidden focus:ring-2 focus:ring-purple-300 ${className}`}
       onClick={(e) => e.stopPropagation()}
     />
   );
