@@ -30,3 +30,4 @@ export { default as GCIEditorDialog } from './GCIEditorDialog';
 export { default as EditOntologyIRIDialog } from './EditOntologyIRIDialog';
 export { default as EditEntityIRIDialog } from './EditEntityIRIDialog';
 export { default as PrefixDialog } from './PrefixDialog';
+export { default as DeprecateEntityDialog } from './DeprecateEntityDialog';

@@ -22,7 +22,9 @@ import {
   XCircle,
   FolderOpen,
   Users,
+  Settings,
 } from "lucide-react";
+import DeprecationSettingsDialog from "./projectDashboard/DeprecationSettingsDialog";
 import apiClient from "../services/apiClient";
 import { formatQueueWait, sanitizeImportMessage } from "../utils/importStatusText";
 import { formatFileSize } from "../utils/fileSizeHints";
@@ -180,6 +182,8 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
   const [showOwnerMustImportDialog, setShowOwnerMustImportDialog] = useState(false);
   const [openMenuFileId, setOpenMenuFileId] = useState<string | null>(null);
   const [userProjectRole, setUserProjectRole] = useState<string>("VIEWER");
+  const [showDeprecationSettings, setShowDeprecationSettings] = useState(false);
+  const canManageSettings = userProjectRole === "OWNER" || userProjectRole === "ADMIN";
   const [workspaceOwnerId, setWorkspaceOwnerId] = useState<string | null>(null);
   const [workspacePlan, setWorkspacePlan] = useState<string>("FREE");
   // Refs mirror the above state so async handlers always read the latest values.
@@ -1052,6 +1056,18 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
                   <ListOrdered size={14} />
                   Feature Request
                 </button>
+                <button
+                  onClick={() => setShowDeprecationSettings(true)}
+                  disabled={!canManageSettings}
+                  className={`px-2.5 py-1.5 text-xs border rounded-md transition-colors flex items-center gap-1.5 font-medium ${canManageSettings
+                      ? "text-gray-600 border-gray-300 bg-gray-50 hover:bg-gray-100"
+                      : "text-gray-400 border-gray-200 bg-gray-50 cursor-not-allowed opacity-60"
+                    }`}
+                  title={canManageSettings ? "Deprecation settings" : "Only the project owner or an admin can change deprecation settings"}
+                >
+                  <Settings size={14} />
+                  Deprecation settings
+                </button>
                 <label
                   className={`flex items-center gap-1 sm:gap-2 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all whitespace-nowrap ${userProjectRole === "VIEWER"
                       ? "bg-gray-300 text-gray-500 cursor-not-allowed opacity-60"
@@ -1750,6 +1766,14 @@ const ProjectLibrary: React.FC<ProjectLibraryProps> = ({
             </div>
           </div>
         </div>
+      )}
+      {showDeprecationSettings && (
+        <DeprecationSettingsDialog
+          projectId={projectId}
+          onClose={() => setShowDeprecationSettings(false)}
+          onSaved={(message) => showToast(message, "success")}
+          onError={(message) => showToast(message, "error")}
+        />
       )}
     </div>
   );

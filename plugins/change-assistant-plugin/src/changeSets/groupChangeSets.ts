@@ -1,5 +1,5 @@
 import { ChangeEntry, ChangeSet, DaySection, Direction, EntityRow, ListItem, RollbackEvent } from './types';
-import { buildEntityRow, canUndoEntry, changeCount, manualHeading } from './entityRows';
+import { buildEntityRow, canUndoEntry, changeCount, isDeprecation, manualHeading } from './entityRows';
 import { dayLabel, formatTime, plural } from './timeFormat';
 
 export const ENTITY_CAP = 20;
@@ -62,6 +62,8 @@ export function setTitle(source: 'AI' | 'MANUAL', entries: ChangeEntry[], entity
   if (source === 'AI') return summary?.trim() || 'AI edit';
   const iriChange = ontologyIriChange(entries);
   if (iriChange) return `Ontology IRI changed: ${iriChange.from} → ${iriChange.to}`;
+  const deprecation = entries.find(isDeprecation);
+  if (deprecation) return `Deprecated ${deprecation.entityLabel || 'entity'}`;
   if (entityCount > 1) return 'Code View save';
   return entries[0].description || entries[0].entityLabel || 'Manual edit';
 }
@@ -85,7 +87,7 @@ export function buildChangeSet(key: string, entries: ChangeEntry[]): ChangeSet {
   const undoable = entities.filter(e => e.undoable);
   const fullyUndone = undoable.length > 0 && undoable.every(e => e.undone);
   const mergedPr = !!sorted[0].changeSetId?.startsWith('pr:');
-  const heading = !mergedPr && source === 'MANUAL' && entityCount === 1 ? manualHeading(sorted[0]) : undefined;
+  const heading = !mergedPr && source === 'MANUAL' && entityCount === 1 ? manualHeading(sorted.find(isDeprecation) || sorted[0]) : undefined;
   return {
     key,
     changeSetId: sorted[0].changeSetId || null,

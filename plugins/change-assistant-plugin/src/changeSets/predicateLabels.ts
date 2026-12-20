@@ -17,7 +17,11 @@ const LABELS: Record<string, string> = {
   'rdfs:range': 'Range',
   'owl:equivalentClass': 'Equivalent to',
   'skos:prefLabel': 'Preferred label',
-  'skos:definition': 'Definition'
+  'skos:definition': 'Definition',
+  'http://purl.obolibrary.org/obo/IAO_0000116': 'Editor note',
+  'http://purl.org/dc/terms/isReplacedBy': 'Replaced by',
+  'http://purl.obolibrary.org/obo/IAO_0100001': 'Replaced by',
+  removeLogicalAxioms: 'Logical axioms'
 };
 
 export function localName(iri: string): string {

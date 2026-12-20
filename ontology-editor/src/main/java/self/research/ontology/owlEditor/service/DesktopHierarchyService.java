@@ -137,6 +137,21 @@ public class DesktopHierarchyService {
             .orElse(Collections.emptyMap());
     }
 
+    public List<String> deprecatedIris(String projectId) {
+        return ontologyCache.get(projectId)
+            .map(c -> c.ontology().axioms(AxiomType.ANNOTATION_ASSERTION)
+                .filter(ax -> ax.getProperty().isDeprecated())
+                .filter(ax -> ax.getValue().asLiteral()
+                    .map(lit -> "true".equalsIgnoreCase(lit.getLiteral().trim()))
+                    .orElse(false))
+                .map(OWLAnnotationAssertionAxiom::getSubject)
+                .flatMap(subject -> subject.asIRI().stream())
+                .map(IRI::toString)
+                .distinct()
+                .collect(Collectors.toList()))
+            .orElse(Collections.emptyList());
+    }
+
     public Map<String, Object> classUsage(String projectId, String classIri) {
         return ontologyCache.get(projectId)
             .map(c -> buildClassUsage(c.ontology(), classIri))
@@ -722,9 +737,20 @@ public class DesktopHierarchyService {
                     .filter(ce -> !ce.isAnonymous() && !ce.asOWLClass().equals(cls))
                     .forEach(ce -> equivalentClasses.add(labeledEntry(ont, ce.asOWLClass())));
             } else if (axiom instanceof OWLDisjointClassesAxiom ax) {
-                ax.classExpressions()
+                List<Map<String, String>> others = ax.classExpressions()
                     .filter(ce -> !ce.isAnonymous() && !ce.asOWLClass().equals(cls))
-                    .forEach(ce -> disjointClasses.add(labeledEntry(ont, ce.asOWLClass())));
+                    .map(ce -> labeledEntry(ont, ce.asOWLClass()))
+                    .sorted(Comparator.comparing(m -> m.get("label")))
+                    .toList();
+                if (ax.classExpressions().count() <= 2) {
+                    disjointClasses.addAll(others);
+                } else if (!others.isEmpty()) {
+                    Map<String, String> group = new LinkedHashMap<>();
+                    group.put("iri", others.get(0).get("iri"));
+                    group.put("label", String.join(", ", others.stream().map(m -> m.get("label")).toList()));
+                    group.put("context", "DisjointClasses");
+                    disjointClasses.add(group);
+                }
             } else if (axiom instanceof OWLObjectPropertyDomainAxiom ax) {
                 if (!ax.getProperty().isAnonymous()) {
                     domainOf.add(labeledEntry(ont, ax.getProperty().asOWLObjectProperty()));
