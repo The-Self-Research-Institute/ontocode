@@ -1,4 +1,4 @@
-import { subject } from './clientSession';
+import { sessionSubjectFor } from './clientSession';
 import { isScopedDemo } from '../config/demoPrefix';
 
 const PREFIX = 'ontocode.demo.';
@@ -32,9 +32,8 @@ function appStorage(type: 'localStorage' | 'sessionStorage'): Storage {
     getItem(key: string) { return memory && key === 'authToken' ? bearer : window[type].getItem(key); },
     setItem(key: string, value: string) { if (memory && key === 'authToken') {
         bearer = value;
-        const id = subject(value);
+        const id = sessionSubjectFor(value);
         if (id) window.sessionStorage.setItem('ontocode.session', id);
-        else window.sessionStorage.removeItem('ontocode.session');
       } else window[type].setItem(key, value); },
     removeItem(key: string) { if (memory && key === 'authToken') {
         bearer = null;

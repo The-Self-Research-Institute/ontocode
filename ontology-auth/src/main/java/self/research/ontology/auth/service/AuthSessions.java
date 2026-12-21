@@ -171,7 +171,9 @@ public class AuthSessions {
             subject = UUID.fromString(current.get("sessionSubject", String.class));
             sessions.switchProfile(subject, UUID.fromString(current.get("sid", String.class)), sid, profile);
         }
-        request.setAttribute("issuedProfile", profile);
+        Map<String, Object> issued = new HashMap<>(profile);
+        issued.put("sessionSubject", subject.toString());
+        request.setAttribute("issuedProfile", issued);
         return SessionJwt.issue(secret, Map.of("sid", sid.toString()), subject.toString(), 900000L);
     }
 

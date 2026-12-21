@@ -11,6 +11,11 @@ export function profileFor(token: string) {
   return current?.jwt === token ? current?.profile : undefined;
 }
 
+export function sessionSubjectFor(token: string): string | undefined {
+  const id = profileFor(token)?.sessionSubject;
+  return typeof id === 'string' && id ? id : undefined;
+}
+
 export function forget() {
   current = undefined;
   pending = undefined;
