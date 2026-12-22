@@ -16,7 +16,7 @@ final class PastDueMarker {
     }
 
     static Optional<User> apply(UserRepository users, User user, Invoice invoice) {
-        String subscriptionId = invoice.getSubscription();
+        String subscriptionId = StripeFields.subscriptionId(invoice);
         if (subscriptionId == null || subscriptionId.isBlank()) {
             user.setSubscriptionStatus("past_due");
             return Optional.of(users.save(user));
