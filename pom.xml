@@ -39,6 +39,7 @@
         <maven.compiler.source>25</maven.compiler.source>
         <maven.compiler.target>25</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.build.outputTimestamp>2026-12-22T00:00:00Z</project.build.outputTimestamp>
 
         <!-- Latest Spring Boot (December 2024) -->
         <spring-boot.version>4.2.1</spring-boot.version>

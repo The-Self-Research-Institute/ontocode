@@ -1,7 +1,7 @@
 # Build the standalone React (webview-src) app.
 # Use Debian (glibc), not Alpine (musl): webview-src pins @rollup/rollup-linux-x64-gnu
 # for WSL/EC2 hosts; musl would fail npm ci with EBADPLATFORM.
-FROM --platform=linux/amd64 node:26-bookworm-slim AS builder
+FROM --platform=linux/amd64 node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS builder
 
 WORKDIR /app
 
@@ -27,7 +27,7 @@ RUN if [ -n "$ONTOCODE_DEMO_ORIGIN" ]; then VITE_ONTOCODE_DEMO=true VITE_ONTOCOD
 RUN sed -n 's/^VITE_CLOUD_GATEWAY_URL=//p' .env.production | head -1 | tr -d '\r"' | sed -E 's#^(https?://[^/]+).*#\1#' > /api-origin.txt; test -f /api-origin.txt
 
 # ── Runtime: nginx serving static files ──────────────────────────────────────
-FROM nginx:alpine
+FROM nginx:alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
 
 # Copy built assets
 COPY --from=builder /app/dist /usr/share/nginx/html

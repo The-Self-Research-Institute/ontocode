@@ -318,7 +318,7 @@ function buildPlugins() {
         }
         const nodeModules = path.join(dir, 'node_modules');
         if (!fs.existsSync(nodeModules)) {
-            run('npm install', dir, `npm install: ${plugin.pluginId}`);
+            run('npm ci', dir, `npm ci: ${plugin.pluginId}`);
         }
         run('npm run build', dir, `Build plugin: ${plugin.pluginId}`);
         const bundle = path.join(dir, 'dist', 'index.js');

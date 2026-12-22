@@ -42,6 +42,7 @@
         <maven.compiler.source>25</maven.compiler.source>
         <maven.compiler.target>25</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.build.outputTimestamp>2026-12-22T00:00:00Z</project.build.outputTimestamp>
         <git.commit>unknown</git.commit>
         <commons-lang3.version>3.20.0</commons-lang3.version>
         <rdf4j.version>6.1.0</rdf4j.version>

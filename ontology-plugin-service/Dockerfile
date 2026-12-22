@@ -1,4 +1,4 @@
-FROM maven:3.10.3-eclipse-temurin-27 AS build
+FROM maven:3.10.3-eclipse-temurin-27@sha256:d83a21e811015316979636601b39ad091a98b3dd544268e4ebb3521401daa6b4 AS build
 
 WORKDIR /app
 
@@ -11,7 +11,7 @@ COPY src ./src
 # Build the application
 RUN mvn clean package -DskipTests
 
-FROM eclipse-temurin:27-jre
+FROM eclipse-temurin:27-jre@sha256:e75a6c838b4ae25e225bd1c3d9cec1e705a2f451ab766b14315b93882623267d
 
 WORKDIR /app
 

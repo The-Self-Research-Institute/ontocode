@@ -32,6 +32,7 @@
 !ontology-vscode-extension/package-lock.json
 !ontology-vscode-extension/webview-src/package-lock.json
 !examples/ontology-demo-sandbox/package-lock.json
+!plugins/*/package-lock.json
 
 # VS Code Extension artifacts (exclude build artifacts but keep source)
 ontology-vscode-extension/node_modules/
@@ -52,6 +53,7 @@ ontology-vscode-extension/webview-src/dist/
 # Scripts (not needed in containers except for plugin-init)
 scripts/*
 !scripts/package.json
+!scripts/package-lock.json
 !scripts/manage-plugins.js
 !scripts/lib/
 k8s/
