@@ -1,0 +1,21 @@
+W3C RDF 1.1 test suites
+
+Repository: https://github.com/w3c/rdf-tests
+Commit:     d50a26826f57e04c356d5c30f47fc03125d2a370
+Folders:    rdf/rdf11/rdf-turtle, rdf-n-triples, rdf-n-quads, rdf-trig, rdf-xml
+Licence:    W3C Test Suite License or W3C 3-clause BSD License, full text in LICENSE-W3C-TEST-SUITE.txt
+            (copied from rdf-trig/LICENSE); LICENSE-NOTICE.txt is the repository's LICENSE.md
+Copyright:  World Wide Web Consortium and others. All Rights Reserved.
+            http://www.w3.org/Consortium/Legal/2008/04-testsuite-copyright.html
+
+The test files are unchanged copies. Only each manifest.ttl and the files its active entries name are here.
+993 tests are active. The rdf-xml manifest also contains seven entries that W3C commented out; they are not run.
+
+The suite runs twice:
+  rdf11-checked    the parser with SafeRdfParsing.secure, used by the import dialog, import probe and health checks
+  rdf11-bulk-load  the parser settings of SparqlDatasetService.bulkLoadChunked
+known-failures-<run>.tsv lists tests that are expected to fail: folder/name, a tab, the reason.
+
+To refresh: check out the new commit, copy each manifest.ttl and the files named by mf:action and mf:result,
+update the commit above and the expected number of tests in W3cRdf11Test, run W3cRdf11Test and review the lists.
+Do not let git change line endings (see the root .gitattributes).

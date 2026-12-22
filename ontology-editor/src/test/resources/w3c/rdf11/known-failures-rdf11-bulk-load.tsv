@@ -1,0 +1,59 @@
+rdf-n-quads/nt-syntax-bad-uri-01	Product setting: the bulk loader switches off IRI checks so that files with imperfect IRIs still import
+rdf-n-quads/nt-syntax-bad-uri-04	Product setting: the bulk loader switches off IRI checks so that files with imperfect IRIs still import
+rdf-n-triples/nt-syntax-bad-uri-01	Product setting: the bulk loader switches off IRI checks so that files with imperfect IRIs still import
+rdf-n-triples/nt-syntax-bad-uri-04	Product setting: the bulk loader switches off IRI checks so that files with imperfect IRIs still import
+rdf-trig/trig-syntax-bad-bnode-01	RDF4J leniency: a blank node label may start with a colon
+rdf-trig/trig-syntax-bad-esc-01	RDF4J leniency: an invalid character escape is kept as plain text instead of being refused
+rdf-trig/trig-syntax-bad-esc-02	RDF4J leniency: an invalid character escape is kept as plain text instead of being refused
+rdf-trig/trig-syntax-bad-esc-03	RDF4J leniency: an invalid character escape is kept as plain text instead of being refused
+rdf-trig/trig-syntax-bad-esc-04	RDF4J leniency: an invalid character escape is kept as plain text instead of being refused
+rdf-trig/trig-syntax-bad-lang-01	Product setting: the bulk loader treats a wrong language tag as a warning, not an error
+rdf-trig/trig-syntax-bad-n3-extras-01	RDF4J leniency: text after a closed TriG graph block is read as a new statement instead of being refused
+rdf-trig/trig-syntax-bad-num-02	RDF4J leniency: a number with an empty exponent (123e) is accepted
+rdf-trig/trig-syntax-bad-numeric-escape-01	RDF4J leniency: an invalid character escape is kept as plain text instead of being refused
+rdf-trig/trig-syntax-bad-numeric-escape-02	RDF4J leniency: an invalid character escape is kept as plain text instead of being refused
+rdf-trig/trig-syntax-bad-numeric-escape-03	RDF4J leniency: an invalid character escape is kept as plain text instead of being refused
+rdf-trig/trig-syntax-bad-numeric-escape-04	RDF4J leniency: an invalid character escape is kept as plain text instead of being refused
+rdf-trig/trig-syntax-bad-numeric-escape-05	RDF4J leniency: an invalid character escape is kept as plain text instead of being refused
+rdf-trig/trig-syntax-bad-numeric-escape-06	RDF4J leniency: an invalid character escape is kept as plain text instead of being refused
+rdf-trig/trig-syntax-bad-numeric-escape-07	RDF4J leniency: an invalid character escape is kept as plain text instead of being refused
+rdf-trig/trig-syntax-bad-numeric-escape-08	RDF4J leniency: an invalid character escape is kept as plain text instead of being refused
+rdf-trig/trig-syntax-bad-numeric-escape-09	RDF4J leniency: an invalid character escape is kept as plain text instead of being refused
+rdf-trig/trig-syntax-bad-numeric-escape-10	RDF4J leniency: an invalid character escape is kept as plain text instead of being refused
+rdf-trig/trig-syntax-bad-uri-01	Product setting: the bulk loader switches off IRI checks so that files with imperfect IRIs still import
+rdf-trig/trig-syntax-bad-uri-02	Product setting: the bulk loader switches off IRI checks so that files with imperfect IRIs still import
+rdf-trig/trig-syntax-bad-uri-03	Product setting: the bulk loader switches off IRI checks so that files with imperfect IRIs still import
+rdf-trig/trig-syntax-bad-uri-04	Product setting: the bulk loader switches off IRI checks so that files with imperfect IRIs still import
+rdf-trig/trig-syntax-bad-uri-05	Product setting: the bulk loader switches off IRI checks so that files with imperfect IRIs still import
+rdf-trig/trig-syntax-bad-uri-escape-01	Product setting: the bulk loader switches off IRI checks so that files with imperfect IRIs still import
+rdf-trig/trig-syntax-bad-uri-escape-02	Product setting: the bulk loader switches off IRI checks so that files with imperfect IRIs still import
+rdf-trig/trig-syntax-bad-uri-escape-03	Product setting: the bulk loader switches off IRI checks so that files with imperfect IRIs still import
+rdf-trig/trig-syntax-bad-uri-escape-04	Product setting: the bulk loader switches off IRI checks so that files with imperfect IRIs still import
+rdf-turtle/turtle-syntax-bad-bnode-01	RDF4J leniency: a blank node label may start with a colon
+rdf-turtle/turtle-syntax-bad-esc-01	RDF4J leniency: an invalid character escape is kept as plain text instead of being refused
+rdf-turtle/turtle-syntax-bad-esc-02	RDF4J leniency: an invalid character escape is kept as plain text instead of being refused
+rdf-turtle/turtle-syntax-bad-esc-03	RDF4J leniency: an invalid character escape is kept as plain text instead of being refused
+rdf-turtle/turtle-syntax-bad-esc-04	RDF4J leniency: an invalid character escape is kept as plain text instead of being refused
+rdf-turtle/turtle-syntax-bad-lang-01	Product setting: the bulk loader treats a wrong language tag as a warning, not an error
+rdf-turtle/turtle-syntax-bad-num-02	RDF4J leniency: a number with an empty exponent (123e) is accepted
+rdf-turtle/turtle-syntax-bad-numeric-escape-01	RDF4J leniency: an invalid character escape is kept as plain text instead of being refused
+rdf-turtle/turtle-syntax-bad-numeric-escape-02	RDF4J leniency: an invalid character escape is kept as plain text instead of being refused
+rdf-turtle/turtle-syntax-bad-numeric-escape-03	RDF4J leniency: an invalid character escape is kept as plain text instead of being refused
+rdf-turtle/turtle-syntax-bad-numeric-escape-04	RDF4J leniency: an invalid character escape is kept as plain text instead of being refused
+rdf-turtle/turtle-syntax-bad-numeric-escape-05	RDF4J leniency: an invalid character escape is kept as plain text instead of being refused
+rdf-turtle/turtle-syntax-bad-numeric-escape-06	RDF4J leniency: an invalid character escape is kept as plain text instead of being refused
+rdf-turtle/turtle-syntax-bad-numeric-escape-07	RDF4J leniency: an invalid character escape is kept as plain text instead of being refused
+rdf-turtle/turtle-syntax-bad-numeric-escape-08	RDF4J leniency: an invalid character escape is kept as plain text instead of being refused
+rdf-turtle/turtle-syntax-bad-numeric-escape-09	RDF4J leniency: an invalid character escape is kept as plain text instead of being refused
+rdf-turtle/turtle-syntax-bad-numeric-escape-10	RDF4J leniency: an invalid character escape is kept as plain text instead of being refused
+rdf-turtle/turtle-syntax-bad-uri-01	Product setting: the bulk loader switches off IRI checks so that files with imperfect IRIs still import
+rdf-turtle/turtle-syntax-bad-uri-02	Product setting: the bulk loader switches off IRI checks so that files with imperfect IRIs still import
+rdf-turtle/turtle-syntax-bad-uri-03	Product setting: the bulk loader switches off IRI checks so that files with imperfect IRIs still import
+rdf-turtle/turtle-syntax-bad-uri-04	Product setting: the bulk loader switches off IRI checks so that files with imperfect IRIs still import
+rdf-turtle/turtle-syntax-bad-uri-05	Product setting: the bulk loader switches off IRI checks so that files with imperfect IRIs still import
+rdf-turtle/turtle-syntax-bad-uri-escape-01	Product setting: the bulk loader switches off IRI checks so that files with imperfect IRIs still import
+rdf-turtle/turtle-syntax-bad-uri-escape-02	Product setting: the bulk loader switches off IRI checks so that files with imperfect IRIs still import
+rdf-turtle/turtle-syntax-bad-uri-escape-03	Product setting: the bulk loader switches off IRI checks so that files with imperfect IRIs still import
+rdf-turtle/turtle-syntax-bad-uri-escape-04	Product setting: the bulk loader switches off IRI checks so that files with imperfect IRIs still import
+rdf-xml/xml-canon-test001	RDF4J difference: every namespace in scope is written into an XML literal, W3C expects only the used ones
+rdf-xml/xml-canon-test002	RDF4J difference: every namespace in scope is written into an XML literal, W3C expects only the used ones

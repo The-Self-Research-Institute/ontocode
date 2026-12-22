@@ -1,0 +1,156 @@
+New-Feature-IrreflexiveProperty-001 QL	The Recommendation is unclear: section 3.1 lists irreflexive object properties as part of OWL 2 QL but the QL grammar leaves them out; the OWL API allows them
+New-Feature-ObjectPropertyChain-001 DL	Test data: the conclusion file leaves out the declaration of its object property, so read on its own it is not in the profile
+New-Feature-ObjectPropertyChain-001 EL	Test data: the conclusion file leaves out the declaration of its object property, so read on its own it is not in the profile
+New-Feature-ObjectPropertyChain-001 RL	Test data: the conclusion file leaves out the declaration of its object property, so read on its own it is not in the profile
+New-Feature-ObjectPropertyChain-BJP-003 DL	Test data: the conclusion file leaves out the declaration of its object property, so read on its own it is not in the profile
+New-Feature-ObjectPropertyChain-BJP-003 EL	Test data: the conclusion file leaves out the declaration of its object property, so read on its own it is not in the profile
+New-Feature-ObjectPropertyChain-BJP-003 RL	Test data: the conclusion file leaves out the declaration of its object property, so read on its own it is not in the profile
+New-Feature-ReflexiveProperty-001 RL	Outdated test: it uses ReflexiveObjectProperty, which OWL 2 RL excludes
+Plus and Minus Zero are Distinct EL	Outdated test: it uses xsd:float, which is not in the OWL 2 EL datatype list
+WebOnt-I4.6-004 EL	Test expectation differs from the final Recommendation: every construct used here is allowed in this profile
+WebOnt-I5.26-001 DL	No final answer: the OWL API leaves out a triple of a class expression that no axiom uses, so the checker answers indeterminate
+WebOnt-I5.26-001 EL	Outdated test: it uses an anonymous individual, which the final OWL 2 Recommendation does not allow in this profile
+WebOnt-I5.26-001 QL	Outdated test: it uses an anonymous individual, which the final OWL 2 Recommendation does not allow in this profile
+WebOnt-I5.26-001 RL	No final answer: the OWL API leaves out a triple of a class expression that no axiom uses, so the checker answers indeterminate
+WebOnt-I5.26-002 EL	Outdated test: it uses an anonymous individual, which the final OWL 2 Recommendation does not allow in this profile
+WebOnt-I5.26-002 QL	Outdated test: it uses an anonymous individual, which the final OWL 2 Recommendation does not allow in this profile
+WebOnt-I5.26-009 DL	OWL API: EquivalentClasses with the same class expression twice is reduced to one operand and then reported as having too few
+WebOnt-I5.26-010 DL	OWL API: a cardinality restriction that no axiom uses is read as an annotation with owl:minCardinality
+WebOnt-I5.26-010 EL	OWL API: a cardinality restriction that no axiom uses is read as an annotation with owl:minCardinality
+WebOnt-I5.26-010 QL	OWL API: a cardinality restriction that no axiom uses is read as an annotation with owl:minCardinality
+WebOnt-I5.26-010 RL	OWL API: a cardinality restriction that no axiom uses is read as an annotation with owl:minCardinality
+WebOnt-I5.5-005 DL	No final answer: the OWL API leaves out a triple of a class expression that no axiom uses, so the checker answers indeterminate
+WebOnt-I5.5-005 EL	No final answer: the OWL API leaves out a triple of a class expression that no axiom uses, so the checker answers indeterminate
+WebOnt-I5.5-005 QL	No final answer: the OWL API leaves out a triple of a class expression that no axiom uses, so the checker answers indeterminate
+WebOnt-I5.5-005 RL	No final answer: the OWL API leaves out a triple of a class expression that no axiom uses, so the checker answers indeterminate
+WebOnt-I5.8-011 DL	No final answer: the premise is an empty ontology and the checker answers indeterminate for a project without content
+WebOnt-I5.8-011 EL	No final answer: the premise is an empty ontology and the checker answers indeterminate for a project without content
+WebOnt-I5.8-011 QL	No final answer: the premise is an empty ontology and the checker answers indeterminate for a project without content
+WebOnt-I5.8-011 RL	No final answer: the premise is an empty ontology and the checker answers indeterminate for a project without content
+WebOnt-InverseFunctionalProperty-001 DL	Outdated test: the property is typed only as symmetric or inverse functional, and table 6 of the RDF mapping then adds the missing ObjectProperty declaration
+WebOnt-Nothing-001 EL	Outdated test: it uses an anonymous individual, which the final OWL 2 Recommendation does not allow in this profile
+WebOnt-Nothing-001 QL	Outdated test: it uses an anonymous individual, which the final OWL 2 Recommendation does not allow in this profile
+WebOnt-SymmetricProperty-003 DL	Outdated test: the property is typed only as symmetric or inverse functional, and table 6 of the RDF mapping then adds the missing ObjectProperty declaration
+WebOnt-SymmetricProperty-003 QL	Outdated test: the property is typed only as symmetric or inverse functional, and table 6 of the RDF mapping then adds the missing ObjectProperty declaration
+WebOnt-description-logic-104 QL	Outdated test: it uses an anonymous individual, which the final OWL 2 Recommendation does not allow in this profile
+WebOnt-someValuesFrom-003 EL	Outdated test: it uses an anonymous individual, which the final OWL 2 Recommendation does not allow in this profile
+bnode2somevaluesfrom EL	Outdated test: it uses an anonymous individual, which the final OWL 2 Recommendation does not allow in this profile
+consistent-integer-filler RL	Test expectation differs from the final Recommendation: every construct used here is allowed in this profile
+functionality-clash EL	Test expectation differs from the final Recommendation: every construct used here is allowed in this profile
+inconsistent-integer-filler RL	Test expectation differs from the final Recommendation: every construct used here is allowed in this profile
+rdfbased-sem-char-asymmetric-term DL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-char-asymmetric-term QL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-char-asymmetric-term RL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-char-functional-inst DL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-char-functional-inst EL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-char-functional-inst RL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-char-inversefunc-inst DL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-char-inversefunc-inst RL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-class-nothing-ext DL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-class-nothing-ext EL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-class-nothing-ext QL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-class-nothing-ext RL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-class-nothing-type DL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-class-nothing-type EL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-class-nothing-type QL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-class-nothing-type RL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-class-thing-type DL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-class-thing-type EL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-class-thing-type QL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-class-thing-type RL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-eqdis-different-sameas DL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-eqdis-different-sameas EL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-eqdis-different-sameas RL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-eqdis-disprop-eqprop DL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-disprop-eqprop EL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-disprop-eqprop QL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-disprop-eqprop RL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-disprop-inst DL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-disprop-inst EL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-disprop-inst QL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-disprop-inst RL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-disprop-irrflxv DL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-disprop-irrflxv EL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-disprop-irrflxv QL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-disprop-irrflxv RL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-eqclass-rflxv DL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-eqclass-rflxv EL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-eqclass-rflxv QL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-eqclass-rflxv RL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-eqclass-sym DL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-eqclass-sym EL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-eqclass-sym QL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-eqclass-sym RL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-eqclass-trans DL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-eqclass-trans EL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-eqclass-trans QL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-eqclass-trans RL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-eqprop-rflxv DL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-eqprop-rflxv EL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-eqprop-rflxv QL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-eqprop-rflxv RL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-eqprop-sym DL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-eqprop-sym EL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-eqprop-sym QL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-eqprop-sym RL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-eqprop-trans DL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-eqprop-trans EL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-eqprop-trans QL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-eqprop-trans RL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-eqdis-sameas-sym DL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-eqdis-sameas-sym EL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-eqdis-sameas-sym RL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-eqdis-sameas-trans DL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-eqdis-sameas-trans EL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-eqdis-sameas-trans RL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-ndis-alldifferent-fw DL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-ndis-alldifferent-fw EL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-ndis-alldifferent-fw RL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-ndis-alldifferent-fw-distinctmembers DL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-ndis-alldifferent-fw-distinctmembers EL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-ndis-alldifferent-fw-distinctmembers RL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-npa-dat-fw DL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-npa-dat-fw EL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-npa-dat-fw QL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-npa-dat-fw RL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-npa-ind-fw DL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-npa-ind-fw EL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-npa-ind-fw QL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-npa-ind-fw RL	No final answer: the OWL API could not read every triple of this OWL 2 Full file, so the checker answers indeterminate instead of violates
+rdfbased-sem-prop-backwardcompatiblewith-type-annot DL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-backwardcompatiblewith-type-annot EL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-backwardcompatiblewith-type-annot QL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-backwardcompatiblewith-type-annot RL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-comment-type DL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-comment-type EL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-comment-type QL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-comment-type RL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-deprecated-type DL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-deprecated-type EL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-deprecated-type QL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-deprecated-type RL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-incompatiblewith-type-annot DL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-incompatiblewith-type-annot EL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-incompatiblewith-type-annot QL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-incompatiblewith-type-annot RL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-isdefinedby-type DL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-isdefinedby-type EL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-isdefinedby-type QL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-isdefinedby-type RL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-label-type DL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-label-type EL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-label-type QL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-label-type RL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-priorversion-type-annot DL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-priorversion-type-annot EL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-priorversion-type-annot QL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-priorversion-type-annot RL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-seealso-type DL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-seealso-type EL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-seealso-type QL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-seealso-type RL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-versioninfo-type DL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-versioninfo-type EL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-versioninfo-type QL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+rdfbased-sem-prop-versioninfo-type RL	Lenient reading: the file has no owl:Ontology header, so it is not an OWL 2 DL document; the OWL API reads it anyway and the checker does not look at the header
+somevaluesfrom2bnode EL	Outdated test: it uses an anonymous individual, which the final OWL 2 Recommendation does not allow in this profile

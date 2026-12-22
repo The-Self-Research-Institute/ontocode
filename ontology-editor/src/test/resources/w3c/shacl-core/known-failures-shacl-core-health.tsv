@@ -1,0 +1,8 @@
+complex/personexample	Product setting: sh:pattern is refused, so these rules are not run
+node/pattern-001	Product setting: sh:pattern is refused, so these rules are not run
+node/pattern-002	Product setting: sh:pattern is refused, so these rules are not run
+property/pattern-001	Product setting: sh:pattern is refused, so these rules are not run
+property/pattern-002	Product setting: sh:pattern is refused, so these rules are not run
+property/property-001	Product setting: identical results are shown once, W3C expects the same result twice
+property/uniqueLang-001	Jena difference: each uniqueLang result also carries the offending value, W3C expects none
+validation-reports/shared	Product setting: identical results are shown once, W3C expects the same result twice

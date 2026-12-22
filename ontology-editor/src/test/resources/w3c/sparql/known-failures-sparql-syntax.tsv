@@ -1,0 +1,30 @@
+sparql10/syntax-sparql1/syntax-qname-05.rq	Product setting: queries are checked without a base IRI, so relative IRIs without a BASE line are refused
+sparql10/syntax-sparql1/syntax-qname-06.rq	Product setting: queries are checked without a base IRI, so relative IRIs without a BASE line are refused
+sparql10/syntax-sparql2/syntax-esc-01.rq	Product setting: queries are checked without a base IRI, so relative IRIs without a BASE line are refused
+sparql10/syntax-sparql2/syntax-esc-02.rq	Product setting: queries are checked without a base IRI, so relative IRIs without a BASE line are refused
+sparql10/syntax-sparql2/syntax-esc-03.rq	Product setting: queries are checked without a base IRI, so relative IRIs without a BASE line are refused
+sparql10/syntax-sparql2/syntax-esc-04.rq	Product setting: queries are checked without a base IRI, so relative IRIs without a BASE line are refused
+sparql10/syntax-sparql2/syntax-esc-05.rq	Product setting: queries are checked without a base IRI, so relative IRIs without a BASE line are refused
+sparql10/syntax-sparql2/syntax-form-construct01.rq	Product setting: queries are checked without a base IRI, so relative IRIs without a BASE line are refused
+sparql10/syntax-sparql2/syntax-form-construct02.rq	Product setting: queries are checked without a base IRI, so relative IRIs without a BASE line are refused
+sparql10/syntax-sparql2/syntax-form-describe01.rq	Product setting: queries are checked without a base IRI, so relative IRIs without a BASE line are refused
+sparql10/syntax-sparql2/syntax-form-describe02.rq	Product setting: queries are checked without a base IRI, so relative IRIs without a BASE line are refused
+sparql10/syntax-sparql2/syntax-general-01.rq	Product setting: queries are checked without a base IRI, so relative IRIs without a BASE line are refused
+sparql10/syntax-sparql2/syntax-general-02.rq	Product setting: queries are checked without a base IRI, so relative IRIs without a BASE line are refused
+sparql10/syntax-sparql2/syntax-general-03.rq	Product setting: queries are checked without a base IRI, so relative IRIs without a BASE line are refused
+sparql10/syntax-sparql2/syntax-general-04.rq	Product setting: queries are checked without a base IRI, so relative IRIs without a BASE line are refused
+sparql10/syntax-sparql2/syntax-general-05.rq	Product setting: queries are checked without a base IRI, so relative IRIs without a BASE line are refused
+sparql10/syntax-sparql2/syntax-general-06.rq	Product setting: queries are checked without a base IRI, so relative IRIs without a BASE line are refused
+sparql10/syntax-sparql2/syntax-general-07.rq	Product setting: queries are checked without a base IRI, so relative IRIs without a BASE line are refused
+sparql10/syntax-sparql2/syntax-general-08.rq	Product setting: queries are checked without a base IRI, so relative IRIs without a BASE line are refused
+sparql10/syntax-sparql2/syntax-general-09.rq	Product setting: queries are checked without a base IRI, so relative IRIs without a BASE line are refused
+sparql10/syntax-sparql2/syntax-general-10.rq	Product setting: queries are checked without a base IRI, so relative IRIs without a BASE line are refused
+sparql10/syntax-sparql2/syntax-general-11.rq	Product setting: queries are checked without a base IRI, so relative IRIs without a BASE line are refused
+sparql10/syntax-sparql2/syntax-general-12.rq	Product setting: queries are checked without a base IRI, so relative IRIs without a BASE line are refused
+sparql11/syntax-fed/syntax-service-01.rq	Product setting: queries are checked without a base IRI, so relative IRIs without a BASE line are refused
+sparql11/syntax-fed/syntax-service-02.rq	Product setting: queries are checked without a base IRI, so relative IRIs without a BASE line are refused
+sparql11/syntax-fed/syntax-service-03.rq	Product setting: queries are checked without a base IRI, so relative IRIs without a BASE line are refused
+sparql11/syntax-query/GROUP BY with trailing VALUES variable in SELECT expression	RDF4J strictness: a variable bound only by a trailing VALUES block is refused next to GROUP BY
+sparql11/syntax-query/GROUP BY with trailing VALUES variable in projection	RDF4J strictness: a variable bound only by a trailing VALUES block is refused next to GROUP BY
+sparql11/syntax-query/syntax-construct-where-02.rq	Product setting: queries are checked without a base IRI, so relative IRIs without a BASE line are refused
+sparql11/syntax-query/syntax-oneof-03.rq	Product setting: queries are checked without a base IRI, so relative IRIs without a BASE line are refused

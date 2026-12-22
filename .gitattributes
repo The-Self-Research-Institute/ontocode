@@ -7,3 +7,4 @@ Dockerfile text eol=lf
 Dockerfile.* text eol=lf
 .githooks/* text eol=lf
 *.patch text eol=lf
+**/src/test/resources/w3c/** -text

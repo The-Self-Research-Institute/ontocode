@@ -1,0 +1,2 @@
+path/path-sequence-002	Jena difference: a three-step path is written as nested lists in the report, W3C expects one flat list
+property/uniqueLang-001	Jena difference: each uniqueLang result also carries the offending value, W3C expects none

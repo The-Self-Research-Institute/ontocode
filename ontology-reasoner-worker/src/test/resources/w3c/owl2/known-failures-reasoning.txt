@@ -1,0 +1,22 @@
+WebOnt-description-logic-208 ConsistencyTest	TIMEOUT HermiT finds no answer: still running after 120 seconds in a separate trial of the consistency check
+WebOnt-description-logic-208 PositiveEntailmentTest	TIMEOUT HermiT finds no answer: still running after 120 seconds in a separate trial of the consistency check
+WebOnt-description-logic-209 ConsistencyTest	TIMEOUT HermiT finds no answer: still running after 120 seconds in a separate trial of the consistency check
+WebOnt-description-logic-209 NegativeEntailmentTest	TIMEOUT HermiT finds no answer: still running after 120 seconds in a separate trial of the consistency check
+New-Feature-BottomDataProperty-001 InconsistencyTest ELK	INCOMPLETE ELK does not support this construct completely, so a missing answer is expected: owl:bottomDataProperty
+New-Feature-BottomObjectProperty-001 InconsistencyTest ELK	INCOMPLETE ELK does not support this construct completely, so a missing answer is expected: owl:bottomObjectProperty
+New-Feature-Keys-001 PositiveEntailmentTest ELK	INCOMPLETE ELK does not support this construct completely, so a missing answer is expected: HasKey
+New-Feature-Keys-002 InconsistencyTest ELK	INCOMPLETE ELK does not support this construct completely, so a missing answer is expected: HasKey
+New-Feature-Keys-003 PositiveEntailmentTest ELK	INCOMPLETE ELK does not support this construct completely, so a missing answer is expected: HasKey
+New-Feature-Keys-006 InconsistencyTest ELK	INCOMPLETE ELK does not support this construct completely, so a missing answer is expected: HasKey
+New-Feature-NegativeDataPropertyAssertion-001 InconsistencyTest ELK	INCOMPLETE ELK does not support this construct completely, so a missing answer is expected: NegativeDataPropertyAssertion
+New-Feature-NegativeObjectPropertyAssertion-001 InconsistencyTest ELK	INCOMPLETE ELK does not support this construct completely, so a missing answer is expected: NegativeObjectPropertyAssertion
+New-Feature-SelfRestriction-002 PositiveEntailmentTest ELK	INCOMPLETE ELK does not support this construct completely, so a missing answer is expected: ObjectHasSelf
+Plus and Minus Zero are Distinct InconsistencyTest ELK	INCOMPLETE ELK does not support this construct completely, so a missing answer is expected: data properties and xsd:float values
+WebOnt-Nothing-001 InconsistencyTest ELK	INCOMPLETE ELK does not support this construct completely, so a missing answer is expected: anonymous individuals
+WebOnt-equivalentProperty-002 PositiveEntailmentTest ELK	INCOMPLETE ELK does not support this construct completely, so a missing answer is expected: questions about SubObjectPropertyOf
+WebOnt-equivalentProperty-003 PositiveEntailmentTest ELK	INCOMPLETE ELK does not support this construct completely, so a missing answer is expected: questions about EquivalentObjectProperties
+WebOnt-someValuesFrom-003 PositiveEntailmentTest ELK	INCOMPLETE ELK does not support this construct completely, so a missing answer is expected: anonymous individuals
+bnode2somevaluesfrom PositiveEntailmentTest ELK	INCOMPLETE ELK does not support this construct completely, so a missing answer is expected: anonymous individuals
+chain2trans1 PositiveEntailmentTest ELK	INCOMPLETE ELK does not support this construct completely, so a missing answer is expected: questions about TransitiveObjectProperty
+somevaluesfrom2bnode PositiveEntailmentTest ELK	INCOMPLETE ELK does not support this construct completely, so a missing answer is expected: anonymous individuals
+string-integer-clash InconsistencyTest ELK	INCOMPLETE ELK does not support this construct completely, so a missing answer is expected: data property ranges
