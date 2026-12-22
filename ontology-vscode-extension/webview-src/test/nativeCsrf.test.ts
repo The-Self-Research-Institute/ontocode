@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { sessionHeaders, saveSession } from '../../src/nativeSession';
+import { sessionHeaders, saveSession } from '../../src/nativeCredentials';
 
 it('uses native headers and stores only the relevant gateway credentials for verification and refresh', async () => {
   const values = new Map<string, string>();
