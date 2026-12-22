@@ -5,6 +5,10 @@ import self.research.ontology.auth.security.SecurityValidationFilter;
 import self.research.ontology.auth.service.CustomUserDetailsService; // Adjust package
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
+import self.research.ontology.common.BrowserSessionPolicy;
+import self.research.ontology.common.net.DesktopBrowserGuard;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -40,6 +44,9 @@ public class SecurityConfig {
 
     // Desktop build: bypass auth entirely (localhost only) and authenticate every
     // request as the seeded local user. See DesktopLocalUserFilter / DesktopBootstrap.
+    @Value("${ontocode.desktop.launch-key:}")
+    private String launchKey;
+
     @Value("${ontocode.desktop.mode:false}")
     private boolean desktopMode;
 
@@ -78,8 +85,14 @@ public class SecurityConfig {
         // ── Desktop build: no real accounts — permit-all + synthetic local user ──
         // Runs on localhost only; the React app sends no Authorization header.
         if (desktopMode) {
+            DesktopBrowserGuard guard = new DesktopBrowserGuard(launchKey);
+            if (!guard.enabled()) {
+                throw new IllegalStateException("Desktop requires a per-launch key");
+            }
             http
-                    .csrf(AbstractHttpConfigurer::disable)
+                    .csrf(csrf -> csrf.requireCsrfProtectionMatcher(request ->
+                            CsrfFilter.DEFAULT_CSRF_MATCHER.matches(request)
+                            && !guard.allows(request.getMethod(), request.getRequestURI(), request::getHeader)))
                     .cors(AbstractHttpConfigurer::disable)
                     .authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll())
                     .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -88,8 +101,14 @@ public class SecurityConfig {
             return http.build();
         }
 
+        CookieCsrfTokenRepository tokens = new CookieCsrfTokenRepository();
+        tokens.setCookieName(BrowserSessionPolicy.CSRF_COOKIE);
+        tokens.setHeaderName(BrowserSessionPolicy.CSRF_HEADER);
+        tokens.setCookieCustomizer(cookie -> cookie.path("/").httpOnly(true).sameSite("Strict"));
         http
-                .csrf(AbstractHttpConfigurer::disable) // Disable CSRF for stateless API
+                .csrf(csrf -> csrf.csrfTokenRepository(tokens).requireCsrfProtectionMatcher(request ->
+                        BrowserSessionPolicy.browserWrite(request.getMethod(), request.getServletPath().isEmpty()
+                                ? request.getRequestURI() : request.getServletPath(), request::getHeader)))
                 .cors(AbstractHttpConfigurer::disable) // Disable CORS - handled by gateway
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll() // Always allow preflight

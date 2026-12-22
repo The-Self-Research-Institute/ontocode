@@ -76,12 +76,8 @@ class DesktopBrowserGuardFilterTest {
     }
 
     @Test
-    void withoutAConfiguredKeyNothingIsBlocked() throws Exception {
-        FilterChain chain = mock(FilterChain.class);
-
-        new DesktopBrowserGuardFilter("").doFilter(request("GET", "/api/projects", "https://evil.example", null),
-                new MockHttpServletResponse(), chain);
-
-        verify(chain).doFilter(any(), any());
+    void startupWithoutALaunchKeyIsRejected() {
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> new DesktopBrowserGuardFilter(""));
     }
 }

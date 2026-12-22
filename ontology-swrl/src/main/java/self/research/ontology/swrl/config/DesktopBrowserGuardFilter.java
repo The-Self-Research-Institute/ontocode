@@ -29,8 +29,7 @@ public class DesktopBrowserGuardFilter extends OncePerRequestFilter {
     public DesktopBrowserGuardFilter(@Value("${ontocode.desktop.launch-key:}") String launchKey) {
         this.guard = new DesktopBrowserGuard(launchKey);
         if (!guard.enabled()) {
-            log.warn("[Security] No desktop launch key was provided, so web pages open in a browser are not kept "
-                    + "away from the local API in this run.");
+            throw new IllegalStateException("Desktop requires a per-launch key. Start the service through OntoCode Desktop.");
         }
     }
 

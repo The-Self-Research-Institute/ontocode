@@ -50,6 +50,23 @@ class InternalUserControllerTest {
     }
 
     @Test
+    void theUsernameCanBeSentInTheRequestBody() {
+        ResponseEntity<?> response = controller.emailOfBody(Map.of("username", "alice"), "s3cret");
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals("alice@x.org", ((Map<?, ?>) response.getBody()).get("email"));
+    }
+
+    @Test
+    void aBodyRequestWithoutTheTokenOrUsernameLooksNothingUp() {
+        assertEquals(HttpStatus.FORBIDDEN, controller.emailOfBody(Map.of("username", "alice"), "wrong").getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN, controller.emailOfBody(null, null).getStatusCode());
+        assertEquals(HttpStatus.BAD_REQUEST, controller.emailOfBody(Map.of(), "s3cret").getStatusCode());
+        assertEquals(HttpStatus.BAD_REQUEST, controller.emailOfBody(null, "s3cret").getStatusCode());
+        verify(users, never()).findByUsername("alice");
+    }
+
+    @Test
     void anUnknownUserIsNotFound() {
         assertEquals(HttpStatus.NOT_FOUND, controller.emailOf("nobody", "s3cret").getStatusCode());
     }

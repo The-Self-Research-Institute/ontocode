@@ -195,4 +195,18 @@ class OntologyImportsTest {
         assertThat(policy.maxConcurrentDownloads()).isEqualTo(2);
         assertThat(OntologyImports.Policy.of("", false, false, false, 0, dir).allows("www.w3.org")).isTrue();
     }
+
+    @Test
+    void privateImportsRequireExplicitRestrictedHosts() {
+        assertThat(OntologyImports.Policy.of("", false, true, true, 2, null).allowInternal()).isFalse();
+        var desktop = OntologyImports.Policy.of("wiki.corp", true, true, true, 2, null);
+        assertThat(desktop.allows("www.w3.org")).isTrue();
+        assertThat(desktop.allowsInternal("www.w3.org")).isFalse();
+        assertThat(desktop.allowsInternal("WIKI.corp")).isTrue();
+        var trusted = OntologyImports.Policy.of("example.org", false, true, true, 2, null);
+        assertThat(trusted.allowInternal()).isTrue();
+        assertThat(trusted.allows("example.org")).isTrue();
+        assertThat(trusted.allows("other.example.org")).isFalse();
+        assertThat(trusted.allowLocalFiles()).isTrue();
+    }
 }

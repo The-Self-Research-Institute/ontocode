@@ -33,7 +33,10 @@ public class SecurityConfig {
         http
 
             .securityMatcher("/api/plugins/**", "/api/reasoner/**")
-            .csrf(csrf -> csrf.disable())
+            .csrf(csrf -> csrf.requireCsrfProtectionMatcher(request ->
+                        org.springframework.security.web.csrf.CsrfFilter.DEFAULT_CSRF_MATCHER.matches(request)
+                        && request.getHeader("Cookie") != null
+                        && !java.util.Objects.toString(request.getHeader("Authorization"), "").startsWith("Bearer ")))
             .cors(cors -> cors.configurationSource(corsConfigurationSource))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth

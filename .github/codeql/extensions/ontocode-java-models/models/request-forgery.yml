@@ -1,0 +1,7 @@
+extensions:
+  - addsTo:
+      pack: codeql/java-all
+      extensible: barrierModel
+    data:
+      - ["self.research.ontology.common.security", "SegmentIds", false, "require", "(String,String)", "", "ReturnValue", "request-forgery", "manual"]
+      - ["org.springframework.web.util", "UriComponentsBuilder", false, "queryParam", "(String,Object[])", "", "Argument[1]", "request-forgery", "manual"]

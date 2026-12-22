@@ -10,7 +10,7 @@ import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
 import org.apache.hc.core5.http.Header;
 import org.apache.hc.core5.http.HttpEntity;
-import org.apache.hc.core5.http.io.entity.EntityUtils;
+import org.apache.hc.core5.http.HttpHost;
 import org.apache.hc.core5.util.Timeout;
 
 import java.io.IOException;
@@ -37,11 +37,16 @@ public final class SafeUrlFetch {
     private record Fetched(Path file, URI redirect) {
     }
 
-    public record Limits(int connectTimeoutMs, int readTimeoutMs, Predicate<String> hostAllowed, long totalTimeoutMs) {
+    public record Limits(int connectTimeoutMs, int readTimeoutMs, Predicate<String> hostAllowed, long totalTimeoutMs,
+                         Predicate<String> internalHostAllowed) {
         public static final Limits DEFAULT = new Limits(15_000, 60_000, host -> true, 0);
 
         public Limits(int connectTimeoutMs, int readTimeoutMs, Predicate<String> hostAllowed) {
             this(connectTimeoutMs, readTimeoutMs, hostAllowed, 0);
+        }
+
+        public Limits(int connectTimeoutMs, int readTimeoutMs, Predicate<String> hostAllowed, long totalTimeoutMs) {
+            this(connectTimeoutMs, readTimeoutMs, hostAllowed, totalTimeoutMs, host -> true);
         }
     }
 
@@ -199,17 +204,34 @@ public final class SafeUrlFetch {
     static Path downloadToTemp(String uri, long maxBytes, boolean allowInternal, Limits limits, Resolver resolver,
                                Predicate<InetAddress> internal) throws IOException {
         long deadline = limits.totalTimeoutMs() > 0 ? System.nanoTime() + limits.totalTimeoutMs() * 1_000_000L : 0;
+        URI current = requireHttpUri(uri);
+        for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
+            String host = current.getHost().toLowerCase(java.util.Locale.ROOT);
+            if (!limits.hostAllowed().test(host)) {
+                throw new HostNotAllowedException();
+            }
+            InetAddress[] addresses = resolver.resolve(current.getHost());
+            if (!allowInternal || !limits.internalHostAllowed().test(host)) {
+                vet(addresses, internal);
+            }
+            Fetched fetched = fetchOnce(current, addresses, maxBytes, deadline, limits);
+            if (fetched.file() != null) {
+                return fetched.file();
+            }
+            current = requireHttpUri(fetched.redirect().toString());
+        }
+        throw new IOException("Too many redirects");
+    }
+
+    private static Fetched fetchOnce(URI target, InetAddress[] addresses, long maxBytes, long deadline, Limits limits)
+            throws IOException {
         DnsResolver dns = new DnsResolver() {
             @Override
             public InetAddress[] resolve(String host) throws UnknownHostException {
-                try {
-                    InetAddress[] addresses = resolver.resolve(host);
-                    return allowInternal ? addresses : vet(addresses, internal);
-                } catch (UnknownHostException e) {
-                    throw e;
-                } catch (IOException e) {
-                    throw new UnknownHostException(e.getMessage());
+                if (!target.getHost().equalsIgnoreCase(host)) {
+                    throw new BlockedAddressException();
                 }
+                return addresses.clone();
             }
 
             @Override
@@ -237,30 +259,29 @@ public final class SafeUrlFetch {
                 .disableRedirectHandling()
                 .disableCookieManagement()
                 .build()) {
-            URI current = requireHttpUri(uri);
-            for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
-                if (!limits.hostAllowed().test(current.getHost().toLowerCase(java.util.Locale.ROOT))) {
-                    throw new HostNotAllowedException();
-                }
-                Fetched fetched = fetchOnce(client, current, maxBytes, deadline);
-                if (fetched.file() != null) {
-                    return fetched.file();
-                }
-                current = requireHttpUri(fetched.redirect().toString());
+            HttpHost destination = new HttpHost(target.getScheme(), target.getHost(), target.getPort());
+            URI ascii = URI.create(target.toASCIIString());
+            String path = ascii.getRawPath();
+            if (path == null || path.isEmpty()) {
+                path = "/";
             }
+            if (!path.startsWith("/") || path.startsWith("//") || path.indexOf('\\') >= 0) {
+                throw new IOException("Ambiguous import path");
+            }
+            HttpGet get = new HttpGet("/");
+            get.setPath(ascii.getRawQuery() == null ? path : path + "?" + ascii.getRawQuery());
+            return readResponse(client, destination, get, target, maxBytes, deadline);
         }
-        throw new IOException("Too many redirects");
     }
 
-    private static Fetched fetchOnce(CloseableHttpClient client, URI target, long maxBytes, long deadline)
-            throws IOException {
-        HttpGet get = new HttpGet(target);
+    private static Fetched readResponse(CloseableHttpClient client, HttpHost destination, HttpGet get,
+                                        URI target, long maxBytes, long deadline) throws IOException {
         get.setHeader("Accept", "application/rdf+xml, text/turtle, application/n-triples, */*");
-        return client.execute(get, response -> {
+        return client.execute(destination, get, response -> {
             int code = response.getCode();
             if (code >= 300 && code < 400) {
                 Header location = response.getFirstHeader("Location");
-                EntityUtils.consumeQuietly(response.getEntity());
+                get.cancel();
                 if (location == null || location.getValue().isBlank()) {
                     throw new IOException("Redirect without a location");
                 }
@@ -271,7 +292,7 @@ public final class SafeUrlFetch {
                 }
             }
             if (code < 200 || code >= 300) {
-                EntityUtils.consumeQuietly(response.getEntity());
+                get.cancel();
                 throw new HttpStatusException(code);
             }
             HttpEntity entity = response.getEntity();
