@@ -3,7 +3,9 @@ package self.research.ontology.common.profile;
 import org.semanticweb.owlapi.formats.RDFDocumentFormat;
 import org.semanticweb.owlapi.model.OWLAnnotationProperty;
 import org.semanticweb.owlapi.model.OWLDatatype;
+import org.semanticweb.owlapi.model.OWLNaryBooleanClassExpression;
 import org.semanticweb.owlapi.model.OWLObjectIntersectionOf;
+import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.profiles.OWLProfileViolation;
 import org.semanticweb.owlapi.profiles.violations.InsufficientOperands;
 import org.semanticweb.owlapi.profiles.violations.UseOfNonSubClassExpression;
@@ -21,15 +23,22 @@ final class ProfileExceptions {
         }
         if ("RL".equals(profile) && violation instanceof UseOfIllegalDataRange
                 && violation.getExpression() instanceof OWLDatatype datatype) {
-            return OWL2Datatype.XSD_UNSIGNED_INT.getIRI().equals(datatype.getIRI());
+            return OWL2Datatype.XSD_UNSIGNED_INT.getIRI().equals(datatype.getIRI())
+                    || OWL2Datatype.XSD_UNSIGNED_SHORT.getIRI().equals(datatype.getIRI());
         }
-        if ((violation instanceof InsufficientOperands
-                || ("QL".equals(profile) && violation instanceof UseOfNonSubClassExpression))
+        if (violation instanceof InsufficientOperands
+                && violation.getExpression() instanceof OWLNaryBooleanClassExpression expression) {
+            return expression.getOperandsAsList().size() == 1 && readFromRdf(violation.getOntology());
+        }
+        if ("QL".equals(profile) && violation instanceof UseOfNonSubClassExpression
                 && violation.getExpression() instanceof OWLObjectIntersectionOf intersection
                 && intersection.getOperands().size() == 1 && !intersection.getOperands().iterator().next().isAnonymous()) {
-            var ontology = violation.getOntology();
-            return ontology.getOWLOntologyManager().getOntologyFormat(ontology) instanceof RDFDocumentFormat;
+            return readFromRdf(violation.getOntology());
         }
         return false;
+    }
+
+    private static boolean readFromRdf(OWLOntology ontology) {
+        return ontology.getOWLOntologyManager().getOntologyFormat(ontology) instanceof RDFDocumentFormat;
     }
 }

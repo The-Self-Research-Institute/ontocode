@@ -1,10 +1,10 @@
 package self.research.ontology.reasoner.service;
 
 import org.semanticweb.HermiT.Configuration;
-import org.semanticweb.HermiT.ReasonerFactory;
 import org.semanticweb.owlapi.reasoner.OWLReasonerConfiguration;
+import self.research.ontology.common.HermitReasonerFactory;
 
-final class LenientHermitReasonerFactory extends ReasonerFactory {
+final class LenientHermitReasonerFactory extends HermitReasonerFactory {
 
     @Override
     protected Configuration getProtegeConfiguration(OWLReasonerConfiguration config) {

@@ -124,7 +124,9 @@ public class ReasoningQueueProcessor {
         String prefix = "Reasoning timed out after " + minutes + " minutes. ";
         ReasonerType type = ReasonerType.fromRequest(reasonerType);
         if (type == ReasonerType.HERMIT || type == ReasonerType.FACTPLUSPLUS) {
-            return prefix + type.getDisplayName() + " can be very slow on large ontologies. "
+            ReasonerType other = type == ReasonerType.HERMIT ? ReasonerType.FACTPLUSPLUS : ReasonerType.HERMIT;
+            return prefix + type.getDisplayName() + " can be very slow on large ontologies, and on a few small complex ones. "
+                    + "Try " + other.getDisplayName() + ", which is sometimes much faster. "
                     + "Switch to the ELK reasoner, which is much faster but supports fewer OWL constructs.";
         }
         return prefix + "The ontology may be too complex for the selected reasoner. "

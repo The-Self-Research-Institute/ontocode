@@ -592,7 +592,7 @@ public class ReasonerController {
                 "reasoner:" + projectId, self.research.ontology.common.admission.WorkKind.REASONING,
                 ontology.getAxiomCount())) {
             return SwrlBuiltIns.prepareChained(ontology, ruleStage,
-                    input -> new org.semanticweb.HermiT.ReasonerFactory().createReasoner(input), "HermiT 1.4.5.519", projectId + ":" + ontology.getAxiomCount());
+                    input -> new self.research.ontology.common.HermitReasonerFactory().createReasoner(input), "HermiT 1.4.5.519", projectId + ":" + ontology.getAxiomCount());
         }
     }
 
@@ -1889,7 +1889,7 @@ public class ReasonerController {
             try (self.research.ontology.owlEditor.service.HeavyWorkAdmission.Hold hold =
                          heavyWork.admitRuleExecute(resolvedUserId, ontology.getAxiomCount())) {
                 result = new RuleExecution(ruleStage,
-                        input -> new org.semanticweb.HermiT.ReasonerFactory().createReasoner(input), "HermiT 1.4.5.519")
+                        input -> new self.research.ontology.common.HermitReasonerFactory().createReasoner(input), "HermiT 1.4.5.519")
                         .runForDisplay(ontology, projectId + ":" + ontology.getAxiomCount(), RuleExecutionLimits.defaults());
             } finally {
                 self.research.ontology.common.FullPrecisionRequest.clear();

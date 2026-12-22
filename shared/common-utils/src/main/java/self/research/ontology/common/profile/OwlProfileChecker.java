@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.PriorityQueue;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Stream;
 
 public final class OwlProfileChecker {
 
@@ -182,7 +183,9 @@ public final class OwlProfileChecker {
         int cap = Math.max(limits.maxViolations(), 0);
         PriorityQueue<Map.Entry<String, OWLProfileViolation>> kept =
                 new PriorityQueue<>(Map.Entry.<String, OWLProfileViolation>comparingByKey().reversed());
-        for (OWLProfileViolation v : report.getViolations()) {
+        Iterable<OWLProfileViolation> found = () -> Stream.concat(report.getViolations().stream(),
+                UseOfUnsupportedBuiltInProperty.in(key, ontology)).iterator();
+        for (OWLProfileViolation v : found) {
             OWLAxiom violated = axiomOf(v);
             if (violated != null && DisabledRules.isExcluded(violated) || ProfileExceptions.applies(key, v)) {
                 continue;

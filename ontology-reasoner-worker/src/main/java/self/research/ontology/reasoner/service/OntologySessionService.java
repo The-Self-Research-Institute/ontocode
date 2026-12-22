@@ -225,7 +225,7 @@ public class OntologySessionService {
     private PreparedOntology prepareRules(OWLOntology ontology, long revision, long tripleCount) {
         String snapshotId = revision + ":" + tripleCount + ":" + OntologyRulesFingerprint.of(ontology);
         return SwrlBuiltIns.prepareChained(ontology, ruleStage,
-                input -> new org.semanticweb.HermiT.ReasonerFactory().createReasoner(input), "HermiT 1.4.5.519",
+                input -> new self.research.ontology.common.HermitReasonerFactory().createReasoner(input), "HermiT 1.4.5.519",
                 snapshotId);
     }
 

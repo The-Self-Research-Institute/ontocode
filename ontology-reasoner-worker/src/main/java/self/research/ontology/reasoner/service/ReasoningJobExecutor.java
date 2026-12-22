@@ -75,7 +75,7 @@ public class ReasoningJobExecutor {
         this.snapshotService = snapshotService;
         OWLReasonerFactory factory = null;
         try {
-            factory = new org.semanticweb.HermiT.ReasonerFactory();
+            factory = new self.research.ontology.common.HermitReasonerFactory();
         } catch (Exception e) {
             log.warn("HermiT not available for DL Query: {}", e.getMessage());
         }

@@ -23,7 +23,7 @@ public final class OwlLoadGaps {
         OWLOntologyManager manager = ontology.getOWLOntologyManager();
         Set<String> missingImports = new LinkedHashSet<>();
         for (OWLOntology member : (Iterable<OWLOntology>) ontology.importsClosure()::iterator) {
-            addParserGaps(gaps, manager, member, member == ontology);
+            addParserGaps(gaps, manager, member, member.equals(ontology));
             member.importsDeclarations().forEach(declaration -> {
                 if (manager.getImportedOntology(declaration) == null) {
                     missingImports.add(declaration.getIRI().toString());
@@ -51,7 +51,7 @@ public final class OwlLoadGaps {
         }
         String where = root ? "" : " in the imported ontology " + member.getOntologyID().getOntologyIRI()
                 .map(Object::toString).orElse("(anonymous)");
-        long unparsed = rdf.getUnparsedTriples().count();
+        long unparsed = rdf.getUnparsedTriples().count() - NestedAnnotationTriples.alreadyRead(member, rdf);
         if (unparsed > 0) {
             gaps.add(unparsed + " triples could not be read as axioms and were left out" + where);
         }

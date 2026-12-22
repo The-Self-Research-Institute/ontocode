@@ -1,7 +1,7 @@
 package self.research.ontology.owlEditor.service.infer;
 
 import org.eclipse.rdf4j.model.Statement;
-import org.semanticweb.HermiT.ReasonerFactory;
+import self.research.ontology.common.HermitReasonerFactory;
 import org.semanticweb.owlapi.model.AxiomType;
 import org.semanticweb.owlapi.model.OWLAxiom;
 import org.semanticweb.owlapi.model.OWLClassAssertionAxiom;
@@ -58,7 +58,7 @@ public final class InferenceMaterializer {
             RuleExecutionLimits limits = new RuleExecutionLimits(InferenceProfile.RULE_MAX_ROUNDS,
                     Math.max(1L, deadline.remainingMillis()), InferenceProfile.RULE_MAX_DERIVED, deadline::expired);
             RuleExecutionResult result = new RuleExecution(ruleStage,
-                    input -> new ReasonerFactory().createReasoner(input), InferenceProfile.REASONER_VERSION)
+                    input -> new HermitReasonerFactory().createReasoner(input), InferenceProfile.REASONER_VERSION)
                     .run(asserted, "inference", limits);
             versions.putAll(result.engineVersions());
             switch (result.status()) {
@@ -93,7 +93,7 @@ public final class InferenceMaterializer {
 
     private ExtractedFacts reason(OWLOntology working, Deadline deadline, Map<String, Long> steps) {
         long started = System.nanoTime();
-        OWLReasoner reasoner = new ReasonerFactory().createReasoner(working);
+        OWLReasoner reasoner = new HermitReasonerFactory().createReasoner(working);
         ScheduledFuture<?> guard = WATCHDOG.schedule(reasoner::interrupt, deadline.remainingMillis(), TimeUnit.MILLISECONDS);
         try {
             if (!reasoner.isConsistent()) {
