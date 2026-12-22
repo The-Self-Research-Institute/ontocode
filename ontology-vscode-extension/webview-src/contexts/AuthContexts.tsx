@@ -590,7 +590,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     };
 
     const verifyEmailAndLogin = async (token: string): Promise<string> => {
-        const response = await apiClient.get('/api/auth/verify-email', { token });
+        const response = await apiClient.post('/api/auth/verify-email', { token });
         const data = response?.data || response;
 
         const jwt = data?.jwt;

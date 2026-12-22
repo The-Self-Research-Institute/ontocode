@@ -49,7 +49,7 @@ class ImportSourceResolverTest {
             exchange.close();
         });
         server.start();
-        OntologyImports.configure(OntologyImports.Policy.of("", true, true, false, 4, dir.resolve("cache")));
+        OntologyImports.configure(OntologyImports.Policy.of("127.0.0.1", true, true, false, 4, dir.resolve("cache")));
         StorageManager storage = mock(StorageManager.class);
         when(storage.projectDir("proj-1")).thenReturn(dir.resolve("proj-1"));
         resolver = new ImportSourceResolver(storage, file -> RDFFormat.TURTLE);

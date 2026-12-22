@@ -108,7 +108,7 @@ final class ImportFetcher {
         if (known != null) {
             return known;
         }
-        Path cached = policy.cacheDir().resolve(fileName(address));
+        Path cached = policy.cacheDir().resolve(fileName(policy.allowsInternal(host) ? "internal:" + address : address));
         if (fresh(cached)) {
             return Outcome.ok(cached);
         }
@@ -141,7 +141,7 @@ final class ImportFetcher {
     private Outcome download(String address, Path cached) {
         try {
             SafeUrlFetch.Limits limits = new SafeUrlFetch.Limits(CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS, policy::allows,
-                    TOTAL_TIMEOUT_MS);
+                    TOTAL_TIMEOUT_MS, policy::allowsInternal);
             Path downloaded = downloader.download(address, policy.maxDocumentBytes(), policy.allowInternal(), limits);
             Files.createDirectories(policy.cacheDir());
             Files.move(downloaded, cached, StandardCopyOption.REPLACE_EXISTING);
@@ -154,7 +154,7 @@ final class ImportFetcher {
                 failed.put(address, new Remembered(clock.getAsLong() + FAILURE_MEMORY_MS, outcome.failure(),
                         outcome.detail()));
             }
-            log.info("Import {} could not be downloaded and is skipped: {}", address, e.getMessage());
+            log.info("Import download skipped: {}", outcome.failure());
             return outcome;
         }
     }

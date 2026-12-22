@@ -1,9 +1,9 @@
 import axios from 'axios';
 
 type Secrets = {
-    get(key: string): Thenable<string | undefined>;
-    store(key: string, value: string): Thenable<void>;
-    delete(key: string): Thenable<void>;
+    get(key: string): PromiseLike<string | undefined>;
+    store(key: string, value: string): PromiseLike<void>;
+    delete(key: string): PromiseLike<void>;
 };
 
 const access = (base: string) => 'ontocode.access:' + base;

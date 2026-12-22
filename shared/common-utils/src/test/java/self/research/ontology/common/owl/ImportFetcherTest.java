@@ -192,4 +192,22 @@ class ImportFetcherTest {
         assertThat(ImportFetcher.hostOf("urn:x")).isNull();
         assertThat(ImportFetcher.fileName(BFO)).endsWith(".owl");
     }
+
+    @Test
+    void importsDownloadedBeforeAnUpgradeAreStillFound() throws IOException {
+        var policy = OntologyImports.Policy.of("", true, true, true, 1, dir.resolve("cache"));
+        java.nio.file.Files.createDirectories(policy.cacheDir());
+        java.nio.file.Files.writeString(policy.cacheDir().resolve(ImportFetcher.fileName(BFO)), "earlier");
+        assertThat(fetcher(policy, new IOException("offline")).fetch(BFO)).isPresent();
+        assertThat(downloads.get()).isZero();
+    }
+
+    @Test
+    void cacheIsSeparatedWhenPrivateHostPermissionChanges() {
+        var trusted = OntologyImports.Policy.of("purl.obolibrary.org", false, true, false, 1, dir.resolve("cache"));
+        var restricted = OntologyImports.Policy.of("purl.obolibrary.org", false, false, false, 1, dir.resolve("cache"));
+        assertThat(fetcher(trusted, null).fetch(BFO)).isPresent();
+        assertThat(fetcher(restricted, new IOException("blocked")).fetch(BFO)).isEmpty();
+        assertThat(downloads.get()).isEqualTo(2);
+    }
 }

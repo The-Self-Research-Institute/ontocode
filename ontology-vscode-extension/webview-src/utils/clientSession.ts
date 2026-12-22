@@ -1,3 +1,4 @@
+import axios from 'axios';
 import { localStorage } from './appStorage';
 let current: { jwt: string; profile: any } | undefined;
 let pending: { who: string; promise: Promise<any> } | undefined;
@@ -48,10 +49,31 @@ export function sessionResponse<T>(url: string, data: T): T {
   return data;
 }
 
+const sessionPath = /^\/api\/auth\/(login|verify-email|verify|refresh|logout|signup)$/;
+
 export function sessionHeaders(config: any, desktop: boolean) {
-  if (desktop || !/^\/api\/auth\/(login|verify-email|verify|refresh|logout|signup)$/.test(config.url || '')) return;
+  if (desktop || !sessionPath.test(config.url || '')) { return; }
   config.headers['X-Session-Client'] = 'web';
   config.withCredentials = true;
   const sub = config.headers['X-Session-Subject'] || subject(localStorage.getItem('authToken') || '') || window.sessionStorage.getItem('ontocode.session');
   if (sub && (config.url === '/api/auth/refresh' || config.url === '/api/auth/logout')) config.headers['X-Session-Subject'] = sub;
+}
+
+const pendingTokens = new Map<string, Promise<string>>();
+
+export async function protectSession(config: any, desktop: boolean) {
+  sessionHeaders(config, desktop);
+  if (desktop || config.method !== 'post' || !sessionPath.test(config.url)) { return; }
+  const base = config.baseURL || '';
+  let request = pendingTokens.get(base);
+  if (!request) {
+    request = axios.get('/api/auth/csrf', {
+      baseURL: base, withCredentials: true, timeout: 10000, headers: { 'X-Session-Client': 'web' },
+    }).then(({ data }) => {
+      if (typeof data?.token !== 'string' || !data.token) { throw new Error('Could not verify this session. Try again.'); }
+      return data.token as string;
+    }).finally(() => pendingTokens.delete(base));
+    pendingTokens.set(base, request);
+  }
+  config.headers['X-Ontocode-CSRF'] = await request;
 }
