@@ -167,4 +167,19 @@ class SwrlControllerAccessTest {
         Mockito.verify(engine).testSingleRuleById("p1", "r1", "owner");
         Mockito.verifyNoMoreInteractions(engine);
     }
+
+    @Test
+    void runAllCountsOnlyRulesThatRan() {
+        var result = new self.research.ontology.swrl.model.ExecutionResult();
+        result.setSuccess(true);
+        result.setExecutedRuleNames(List.of("Birds"));
+        result.setSkippedRules(List.of(new self.research.ontology.swrl.model.SkippedRule("Unreadable", "No atoms")));
+        Mockito.when(engine.executeRules("p1", null)).thenReturn(result);
+
+        var response = controller.executeRules("p1", false, null);
+        assertEquals(200, response.getStatusCode().value());
+        var body = (self.research.ontology.swrl.dto.ExecutionResponse) response.getBody();
+        assertEquals(1, body.getTotalRulesExecuted());
+        assertEquals(result.getSkippedRules(), body.getSkippedRules());
+    }
 }

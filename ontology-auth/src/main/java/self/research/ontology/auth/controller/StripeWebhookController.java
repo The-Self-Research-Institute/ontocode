@@ -1,5 +1,6 @@
 package self.research.ontology.auth.controller;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stripe.Stripe;
 import com.stripe.exception.EventDataObjectDeserializationException;
@@ -14,6 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import self.research.ontology.auth.model.StripeEvent;
 import self.research.ontology.auth.repository.StripeEventRepository;
+import self.research.ontology.auth.service.StripeFields;
 import self.research.ontology.auth.service.StripeService;
 
 import java.io.IOException;
@@ -91,9 +93,7 @@ public class StripeWebhookController {
 
     private void dispatch(Event event, byte[] payload) {
         StripeObject stripeObject = deserializeStripeObject(event);
-        if (stripeObject instanceof Invoice invoice) {
-            fillSubscriptionFromNewApiShape(invoice, payload);
-        }
+        fillFromOldApiShape(stripeObject, payload);
 
         switch (event.getType()) {
             case "checkout.session.completed" -> {
@@ -136,18 +136,23 @@ public class StripeWebhookController {
         }
     }
 
-    private void fillSubscriptionFromNewApiShape(Invoice invoice, byte[] payload) {
-        if (invoice.getSubscription() != null && !invoice.getSubscription().isBlank()) {
+    private void fillFromOldApiShape(StripeObject stripeObject, byte[] payload) {
+        boolean invoiceNeedsId = stripeObject instanceof Invoice invoice && StripeFields.subscriptionId(invoice) == null;
+        boolean subscriptionNeedsEnd = stripeObject instanceof Subscription subscription
+                && StripeFields.periodEnd(subscription) == null;
+        if (!invoiceNeedsId && !subscriptionNeedsEnd) {
             return;
         }
         try {
-            String id = JSON.readTree(payload).path("data").path("object").path("parent")
-                    .path("subscription_details").path("subscription").asText(null);
-            if (id != null && !id.isBlank()) {
-                invoice.setSubscription(id);
+            JsonNode raw = JSON.readTree(payload).path("data").path("object");
+            if (invoiceNeedsId && !raw.path("subscription").asText("").isBlank()) {
+                StripeFields.setSubscriptionId((Invoice) stripeObject, raw.path("subscription").asText());
+            }
+            if (subscriptionNeedsEnd && raw.path("current_period_end").isNumber()) {
+                StripeFields.setPeriodEnd((Subscription) stripeObject, raw.path("current_period_end").asLong());
             }
         } catch (IOException e) {
-            log.warn("Could not read the subscription id from the webhook body: {}", e.getMessage());
+            log.warn("Could not read the older fields from the webhook body: {}", e.getMessage());
         }
     }
 

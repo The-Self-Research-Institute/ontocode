@@ -74,6 +74,16 @@ test('a new install with no data folder just starts', () => {
     assert.deepEqual(upgrade.decide({ dataDir: missing, bundledRoot: runtime('19'), legacyRoot: runtime('17') }), { action: 'start' });
 });
 
+test('a package with only 19 leaves a 17 database untouched and refuses to start it', () => {
+    const user = userData('17');
+    const bundledRoot = runtime('19');
+    const legacyRoot = upgrade.legacyRootFor(tempDir());
+    const decision = upgrade.decide({ dataDir: user.dataDir, bundledRoot, legacyRoot });
+    assert.deepEqual(decision, { action: 'refuse', from: '17', to: '19' });
+    assert.equal(fs.readFileSync(path.join(user.dataDir, 'projects.dat'), 'utf8'), 'the user data');
+    assert.equal(fs.existsSync(upgrade.workDirFor(user.dataDir)), false);
+});
+
 test('a 17 data folder is upgraded when the app ships 19 and still carries 17', () => {
     const user = userData('17');
     assert.deepEqual(upgrade.decide({ dataDir: user.dataDir, bundledRoot: runtime('19'), legacyRoot: runtime('17') }),

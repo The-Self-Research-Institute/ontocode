@@ -409,8 +409,7 @@ public class SwrlController {
                 result.isSuccess(),
                 result.getExecutionTimeMs(),
                 result.getInferredAxiomsCount(),
-                result.getExecutedRuleNames() == null ? 0 : result.getExecutedRuleNames().size()
-                        + (result.getSkippedRules() == null ? 0 : result.getSkippedRules().size()),
+                result.getExecutedRuleNames() == null ? 0 : result.getExecutedRuleNames().size(),
                 result.getInferredAxioms(),
                 result.getErrorMessage()
             );

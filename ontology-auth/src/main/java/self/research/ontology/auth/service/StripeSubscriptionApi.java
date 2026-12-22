@@ -1,10 +1,11 @@
 package self.research.ontology.auth.service;
 
 import com.stripe.exception.StripeException;
+import com.stripe.model.Invoice;
 import com.stripe.model.Subscription;
 import com.stripe.net.RequestOptions;
+import com.stripe.param.InvoiceRetrieveParams;
 import com.stripe.param.SubscriptionCreateParams;
-import com.stripe.param.SubscriptionRetrieveParams;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -12,8 +13,13 @@ public class StripeSubscriptionApi implements SubscriptionStripeApi {
 
     @Override
     public Subscription retrieve(String subscriptionId) throws StripeException {
-        return Subscription.retrieve(subscriptionId, SubscriptionRetrieveParams.builder()
-                .addExpand("latest_invoice.payment_intent").build(), null);
+        return Subscription.retrieve(subscriptionId);
+    }
+
+    @Override
+    public Invoice invoiceWithPayments(String invoiceId) throws StripeException {
+        return Invoice.retrieve(invoiceId, InvoiceRetrieveParams.builder()
+                .addExpand("payments.data.payment.payment_intent").build(), null);
     }
 
     @Override
