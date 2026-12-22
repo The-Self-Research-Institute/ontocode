@@ -104,4 +104,24 @@ class OwlProfileW3cRulesTest {
         assertEquals(1, gaps.size(), gaps.toString());
         assertTrue(gaps.get(0).endsWith("triples could not be read as axioms and were left out"), gaps.get(0));
     }
+
+    @Test
+    void aNoteOnANoteWithALanguageOrALinkIsReadToo() throws Exception {
+        OWLOntology ontology = load(TURTLE.formatted("<urn:x> rdfs:label \"L\"@en ; rdfs:seeAlso <urn:more> . "
+                + "[] a owl:Annotation ; owl:annotatedSource <urn:x> ; owl:annotatedProperty rdfs:label ; "
+                + "owl:annotatedTarget \"L\"@en ; rdfs:comment \"why\" . "
+                + "[] a owl:Annotation ; owl:annotatedSource <urn:x> ; owl:annotatedProperty rdfs:seeAlso ; "
+                + "owl:annotatedTarget <urn:more> ; rdfs:comment \"where\" ."));
+
+        assertEquals(List.of(), OwlLoadGaps.of(ontology));
+    }
+
+    @Test
+    void aNoteAboutAnotherOntologyIsStillAGap() throws Exception {
+        OWLOntology ontology = load(TURTLE.formatted("<urn:x> rdfs:label \"L\" . "
+                + "[] a owl:Annotation ; owl:annotatedSource <urn:elsewhere> ; owl:annotatedProperty rdfs:label ; "
+                + "owl:annotatedTarget \"L\" ; rdfs:comment \"why\" ."));
+
+        assertEquals(1, OwlLoadGaps.of(ontology).size());
+    }
 }

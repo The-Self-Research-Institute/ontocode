@@ -12,8 +12,12 @@ import org.semanticweb.owlapi.model.OWLObjectProperty;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 
+import java.util.List;
+import java.util.stream.Stream;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HermitReasonerFactoryTest {
@@ -76,5 +80,16 @@ class HermitReasonerFactoryTest {
 
         assertFalse(reasoner.isSatisfiable(A));
         assertEquals(ontology, reasoner.getRootOntology());
+    }
+
+    @Test
+    void theReasonersOwnFactoryTurnsNoOperandsIntoNothingOrThing() throws Exception {
+        OWLDataFactory factory = new HermitReasonerFactory().createReasoner(ontology("")).getRootOntology()
+                .getOWLOntologyManager().getOWLDataFactory();
+
+        assertEquals(DF.getOWLObjectUnionOf(List.of(DF.getOWLNothing())), factory.getOWLObjectUnionOf(Stream.empty()));
+        assertEquals(DF.getOWLObjectIntersectionOf(List.of(DF.getOWLThing())), factory.getOWLObjectIntersectionOf());
+        assertEquals(DF.getOWLObjectUnionOf(A, B), factory.getOWLObjectUnionOf(A, B));
+        assertThrows(NullPointerException.class, () -> factory.getOWLObjectSomeValuesFrom(null, null));
     }
 }
