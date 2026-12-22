@@ -33,6 +33,7 @@
 !ontology-vscode-extension/webview-src/package-lock.json
 !examples/ontology-demo-sandbox/package-lock.json
 !plugins/*/package-lock.json
+!electron-app/package-lock.json
 
 # VS Code Extension artifacts (exclude build artifacts but keep source)
 ontology-vscode-extension/node_modules/
