@@ -29,6 +29,8 @@ interface InflightEntry {
   waiters: number;
   detached: boolean;
   settled: boolean;
+  progressListeners: Set<(job: any) => void>;
+  lastProgress: any;
 }
 
 const UNSUPPORTED_STATUSES = new Set([404, 405, 501]);
@@ -65,6 +67,7 @@ async function requestSnapshot(entry: InflightEntry, maxWaitMs?: number): Promis
       reasonerType: scope.reasonerType,
       draft: scope.draft ? "true" : "false",
       ...(scope.userId ? { userId: scope.userId } : {}),
+      ...(entry.progressListeners.size > 0 ? { async: "true" } : {}),
     });
   } catch (error) {
     if (UNSUPPORTED_STATUSES.has(Number((error as any)?.status ?? (error as any)?.response?.status))) {
@@ -84,6 +87,10 @@ async function requestSnapshot(entry: InflightEntry, maxWaitMs?: number): Promis
       signal: controller.signal,
       maxWaitMs,
       acceptPushResult: true,
+      onUpdate: (job) => {
+        entry.lastProgress = job;
+        entry.progressListeners.forEach((listener) => listener(job));
+      },
     });
     return failIfUnsuccessful(snapshotFromJob(job));
   }
@@ -93,7 +100,12 @@ async function requestSnapshot(entry: InflightEntry, maxWaitMs?: number): Promis
   return body;
 }
 
-function startRequest(key: string, scope: NormalizedSnapshotScope, maxWaitMs?: number): InflightEntry {
+function startRequest(
+  key: string,
+  scope: NormalizedSnapshotScope,
+  maxWaitMs?: number,
+  onProgress?: (job: any) => void,
+): InflightEntry {
   const entry = {
     key,
     scope,
@@ -102,6 +114,8 @@ function startRequest(key: string, scope: NormalizedSnapshotScope, maxWaitMs?: n
     waiters: 0,
     detached: false,
     settled: false,
+    progressListeners: new Set(onProgress ? [onProgress] : []),
+    lastProgress: null,
   } as unknown as InflightEntry;
   entry.promise = requestSnapshot(entry, maxWaitMs);
   inflight.set(key, entry);
@@ -122,8 +136,14 @@ function startRequest(key: string, scope: NormalizedSnapshotScope, maxWaitMs?: n
   return entry;
 }
 
-function join(entry: InflightEntry, signal?: AbortSignal): Promise<ReasonerSnapshot> {
+function join(entry: InflightEntry, signal?: AbortSignal, onProgress?: (job: any) => void): Promise<ReasonerSnapshot> {
   entry.waiters += 1;
+  if (onProgress) {
+    entry.progressListeners.add(onProgress);
+    if (entry.lastProgress) {
+      onProgress(entry.lastProgress);
+    }
+  }
   return new Promise((resolve, reject) => {
     let done = false;
     const settle = (finish: () => void) => {
@@ -131,6 +151,9 @@ function join(entry: InflightEntry, signal?: AbortSignal): Promise<ReasonerSnaps
         return;
       }
       done = true;
+      if (onProgress) {
+        entry.progressListeners.delete(onProgress);
+      }
       signal?.removeEventListener("abort", onAbort);
       entry.controller.signal.removeEventListener("abort", onEntryAbort);
       finish();
@@ -152,6 +175,7 @@ function join(entry: InflightEntry, signal?: AbortSignal): Promise<ReasonerSnaps
 export interface GetReasonerSnapshotOptions {
   signal?: AbortSignal;
   maxWaitMs?: number;
+  onProgress?: (job: any) => void;
 }
 
 export async function getReasonerSnapshot(
@@ -169,8 +193,8 @@ export async function getReasonerSnapshot(
   if (cached) {
     return cached.snapshot;
   }
-  const entry = inflight.get(key) ?? startRequest(key, normalizeSnapshotScope(scope), options.maxWaitMs);
-  return join(entry, options.signal);
+  const entry = inflight.get(key) ?? startRequest(key, normalizeSnapshotScope(scope), options.maxWaitMs, options.onProgress);
+  return join(entry, options.signal, options.onProgress);
 }
 
 export function peekReasonerSnapshot(scope: ReasonerSnapshotScope): ReasonerSnapshot | undefined {

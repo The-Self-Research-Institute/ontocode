@@ -83,6 +83,7 @@ export interface WaitForReasoningJobOptions {
   acceptPushResult?: boolean;
   push?: boolean;
   cancelUrl?: string;
+  onUpdate?: (job: any) => void;
 }
 
 export async function waitForReasoningJob(
@@ -134,6 +135,8 @@ export async function waitForReasoningJob(
       if (/^(COMPLETED|FAILED)$/i.test(String(payload?.status ?? ""))) {
         pushed = payload;
         wakeUp();
+      } else {
+        options.onUpdate?.(payload);
       }
     })
     : () => undefined;
@@ -163,7 +166,7 @@ export async function waitForReasoningJob(
       if (now >= deadline) {
         throw new ReasoningJobTimeoutError();
       }
-      const interval = push && isReasoningPushAvailable(jobId) ? pushIntervalMs : fallbackIntervalMs;
+      const interval = push && !options.onUpdate && isReasoningPushAvailable(jobId) ? pushIntervalMs : fallbackIntervalMs;
       const dueAt = checkNow ? now : lastCheckAt + interval;
       if (now < dueAt) {
         const until = Math.min(dueAt, deadline) - now;
@@ -199,6 +202,7 @@ export async function waitForReasoningJob(
       if (status === "FAILED") {
         throw new ReasoningJobFailedError(jobErrorMessage(job), job);
       }
+      options.onUpdate?.(job);
     }
   } finally {
     if (timer) {
