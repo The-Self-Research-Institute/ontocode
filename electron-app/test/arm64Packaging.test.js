@@ -28,45 +28,32 @@ test('ARM64 bundles PostgreSQL 19 like the other platforms', () => {
     assert.ok(pin.sha256 === null || /^[0-9a-f]{64}$/.test(pin.sha256));
 });
 
-test('ARM64 keeps the PostgreSQL 17 build for upgrading existing databases', () => {
-    const pin = pgArm64.loadPin(pgArm64.LEGACY_PIN_FILE);
-    assert.equal(pin.version, '17.11');
-    assert.match(pin.sha256, /^[0-9a-f]{64}$/);
-});
-
 test('a pin whose checksum is not filled in yet gives no source, even with a local file', () => {
     const pinFile = writePin(tempDir(), { version: '19.0', sha256: null, url: 'https://example.invalid/pg.zip' });
     assert.equal(pgArm64.resolveSource({ env: { ONTOCODE_PG_ARM64_FILE: 'C:\\pg.zip' }, pinFile }), null);
 });
 
-test('the PostgreSQL 17 build is read from its own environment variable', () => {
-    const pinFile = writePin(tempDir(), { version: '17.11', sha256: GOOD_SHA, url: null });
-    const env = { ONTOCODE_PG_ARM64_FILE: 'C:\\pg19.zip', ONTOCODE_PG_ARM64_LEGACY_FILE: 'C:\\pg17.zip' };
-    const source = pgArm64.resolveSource({ env, pinFile, fileEnv: pgArm64.LEGACY_FILE_ENV });
-    assert.equal(source.file, 'C:\\pg17.zip');
-});
-
 test('a pin without a proper checksum is refused', () => {
     const dir = tempDir();
-    assert.throws(() => pgArm64.loadPin(writePin(dir, { version: '17.11', sha256: 'not-a-checksum' })), /sha256/);
+    assert.throws(() => pgArm64.loadPin(writePin(dir, { version: '19.0', sha256: 'not-a-checksum' })), /sha256/);
     assert.throws(() => pgArm64.loadPin(writePin(dir, { sha256: GOOD_SHA })), /version/);
 });
 
 test('a local file named in the environment wins over a download link', () => {
-    const pinFile = writePin(tempDir(), { version: '17.11', sha256: GOOD_SHA, url: 'https://example.invalid/pg.zip' });
+    const pinFile = writePin(tempDir(), { version: '19.0', sha256: GOOD_SHA, url: 'https://example.invalid/pg.zip' });
     const source = pgArm64.resolveSource({ env: { ONTOCODE_PG_ARM64_FILE: 'C:\\pg.zip' }, pinFile });
-    assert.deepEqual(source, { kind: 'file', file: 'C:\\pg.zip', sha256: GOOD_SHA, version: '17.11' });
+    assert.deepEqual(source, { kind: 'file', file: 'C:\\pg.zip', sha256: GOOD_SHA, version: '19.0' });
 });
 
 test('with no local file the download link in the pin is used', () => {
-    const pinFile = writePin(tempDir(), { version: '17.11', sha256: GOOD_SHA, url: 'https://example.invalid/pg.zip' });
+    const pinFile = writePin(tempDir(), { version: '19.0', sha256: GOOD_SHA, url: 'https://example.invalid/pg.zip' });
     const source = pgArm64.resolveSource({ env: {}, pinFile });
     assert.equal(source.kind, 'url');
     assert.equal(source.url, 'https://example.invalid/pg.zip');
 });
 
 test('with no local file and no link there is no source', () => {
-    const pinFile = writePin(tempDir(), { version: '17.11', sha256: GOOD_SHA, url: null });
+    const pinFile = writePin(tempDir(), { version: '19.0', sha256: GOOD_SHA, url: null });
     assert.equal(pgArm64.resolveSource({ env: {}, pinFile }), null);
 });
 
