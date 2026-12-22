@@ -5,9 +5,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const PIN_FILE = path.join(__dirname, 'postgres-win-arm64.json');
-const LEGACY_PIN_FILE = path.join(__dirname, 'postgres-win-arm64-legacy.json');
 const FILE_ENV = 'ONTOCODE_PG_ARM64_FILE';
-const LEGACY_FILE_ENV = 'ONTOCODE_PG_ARM64_LEGACY_FILE';
 const SHA256 = /^[0-9a-f]{64}$/;
 
 function loadPin(file = PIN_FILE) {
@@ -44,4 +42,4 @@ function verify(file, expected) {
     return { ok: actual === expected, actual };
 }
 
-module.exports = { PIN_FILE, LEGACY_PIN_FILE, FILE_ENV, LEGACY_FILE_ENV, loadPin, major, resolveSource, sha256Of, verify };
+module.exports = { PIN_FILE, FILE_ENV, loadPin, major, resolveSource, sha256Of, verify };

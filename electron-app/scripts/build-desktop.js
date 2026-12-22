@@ -15,6 +15,7 @@
  */
 
 const fs = require('fs');
+const pgMarker = require('./postgresBuildMarker');
 const path = require('path');
 const { execSync, execFileSync } = require('child_process');
 const swrlJar = require('./swrlJar');
@@ -178,13 +179,14 @@ function copyDir(src, dest) {
 }
 
 /** Overlay-copy without deleting dest root (avoids EPERM when portable app holds backend/JRE open). */
-function syncDirOverlay(src, dest) {
+function syncDirOverlay(src, dest, root = src) {
     ensureDir(dest);
     for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
         const s = path.join(src, entry.name);
+        if (pgMarker.excludeFromPackage(path.relative(root, s))) continue;
         const d = path.join(dest, entry.name);
         if (entry.isDirectory()) {
-            syncDirOverlay(s, d);
+            syncDirOverlay(s, d, root);
         } else {
             ensureDir(path.dirname(d));
             fs.copyFileSync(s, d);
@@ -445,6 +447,17 @@ function ensurePortableShell(portableDir) {
 function packPortable(opts) {
     const portable = path.resolve(opts.portableDir);
     ensureDir(portable);
+    const output = path.join(portable, 'resources', 'backend');
+    if (!opts.patch && (fs.existsSync(path.join(output, 'postgres-legacy'))
+        || fs.existsSync(path.join(output, 'postgres', 'win32', 'cluster-template')))) {
+        throw new Error('This portable output contains old PostgreSQL resources. Choose a fresh --portable-dir for the new build.');
+    }
+    if (!opts.patch && fs.existsSync(path.join(output, 'jars', 'lib'))) {
+        throw new Error('Choose a fresh --portable-dir to replace the shared Java libraries.');
+    }
+    if (!opts.patch) {
+        pgMarker.checkRuntime(path.join(ELECTRON_APP, 'resources', 'backend', 'postgres', process.env.TARGET_PLATFORM || process.platform));
+    }
     ensurePortableShell(portable);
     const staging = syncPortableStaging(opts);
     const resourcesDir = path.join(portable, 'resources');
@@ -489,7 +502,7 @@ function packPortable(opts) {
         }
     }
 
-    if (fs.existsSync(DESKTOP_JAR_DEST)) {
+    if ((!opts.patch || opts.java) && fs.existsSync(DESKTOP_JAR_DEST)) {
         const portableJar = path.join(backendDest, 'jars', 'desktop.jar');
         ensureDir(path.dirname(portableJar));
         fs.copyFileSync(DESKTOP_JAR_DEST, portableJar);
@@ -497,6 +510,7 @@ function packPortable(opts) {
         copyDesktopLibs(DESKTOP_LIB_DEST, path.join(backendDest, 'lib'));
     }
 
+    if (!opts.patch) require('./shareJavaLibraries').shareJavaLibraries(path.join(backendDest, 'jars'));
     const pluginBundles = path.join(backendDest, 'plugin-bundles');
     if (fs.existsSync(pluginBundles)) {
         const count = fs.readdirSync(pluginBundles, { withFileTypes: true })

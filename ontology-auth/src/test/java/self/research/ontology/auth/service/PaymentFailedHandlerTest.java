@@ -46,7 +46,7 @@ class PaymentFailedHandlerTest {
         Invoice invoice = new Invoice();
         invoice.setId("in_1");
         invoice.setCustomer("cus_1");
-        invoice.setSubscription(subscriptionId);
+        StripeFields.setSubscriptionId(invoice, subscriptionId);
         invoice.setBillingReason("subscription_cycle");
         return invoice;
     }

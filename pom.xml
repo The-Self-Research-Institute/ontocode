@@ -44,7 +44,7 @@
         <spring-boot.version>4.2.1</spring-boot.version>
 
         <!-- Latest Spring Cloud (compatible with Spring Boot 3.4.x) -->
-        <spring-cloud.version>2026.0.0</spring-cloud.version>
+        <spring-cloud.version>2026.0.1</spring-cloud.version>
 
         <!-- OWLAPI 5.5.0 for main services (Java 21 compatible) -->
         <owlapi.version>5.5.1</owlapi.version>

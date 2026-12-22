@@ -439,6 +439,12 @@ public class SwrlEngineService {
         }
     }
 
+    private static ExecutionResult noneRunnable(List<SkippedRule> skipped) {
+        ExecutionResult none = failure("failed", SkippedRule.noneRunnableMessage(skipped));
+        none.setSkippedRules(skipped);
+        return none;
+    }
+
     private static ExecutionResult failure(String completion, String message) {
         ExecutionResult result = new ExecutionResult(false, 0, 0, Collections.emptyList(), message);
         result.setCompletion(completion);
@@ -683,8 +689,9 @@ public class SwrlEngineService {
                 enabledRules.add(entry);
             }
         }
-        logger.info("Executing {} enabled rules for project: {}", enabledRules.size(), projectId);
-        engineLog.info("[EXECUTE] {} rules to execute project={}", enabledRules.size(), projectId);
+        if (enabledRules.isEmpty() && !skipped.isEmpty()) {
+            return noneRunnable(skipped);
+        }
 
         Set<OWLAxiom> assertedBefore = InferredAxiomPresenter.assertionsOf(ontology);
         Inferred inferred = inferKeepingGoodRules(projectId, ontology, engine, enabledRules);
@@ -716,13 +723,7 @@ public class SwrlEngineService {
             .map(OntologyRules.Entry::name)
             .collect(Collectors.toList());
 
-        ExecutionResult result = new ExecutionResult(
-            true,
-            executionTime,
-            inferredAxioms.size(),
-            formattedAxioms,
-            null
-        );
+        ExecutionResult result = new ExecutionResult(true, executionTime, inferredAxioms.size(), formattedAxioms, null);
         result.setExecutedRuleNames(executedRuleNames);
         result.setExecutedRuleIds(enabledRules.stream().map(OntologyRules.Entry::id).collect(Collectors.toList()));
         result.setSkippedRules(skipped);
@@ -810,9 +811,7 @@ public class SwrlEngineService {
             }
         }
         if (selectedRules.isEmpty()) {
-            ExecutionResult none = failure("failed", SkippedRule.noneRunnableMessage(skipped));
-            none.setSkippedRules(skipped);
-            return none;
+            return noneRunnable(skipped);
         }
 
         logger.info("Executing {} selected rules for project: {}", selectedRules.size(), projectId);
