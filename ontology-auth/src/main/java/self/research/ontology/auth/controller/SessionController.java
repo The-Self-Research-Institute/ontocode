@@ -18,6 +18,16 @@ public class SessionController {
         this.secret = secret;
     }
 
+    @GetMapping("/api/auth/csrf")
+    public ResponseEntity<?> csrf(HttpServletRequest request, org.springframework.security.web.csrf.CsrfToken token) {
+        String origin = request.getHeader("Origin");
+        if (!"web".equals(request.getHeader("X-Session-Client"))
+                || (origin != null && !self.research.ontology.common.BrowserOrigin.allowed(origin, request.getServerName()))) {
+            return ResponseEntity.status(403).build();
+        }
+        return ResponseEntity.ok().header("Cache-Control", "no-store").body(java.util.Map.of("token", token.getToken()));
+    }
+
     @GetMapping("/api/auth/session")
     public ResponseEntity<?> profile(HttpServletRequest request) {
         String value = request.getHeader("Authorization");

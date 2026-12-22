@@ -47,7 +47,7 @@ async function main() {
   };
   const mutate = (ops) => retry(async () => {
     const r = await ctx.post(`${API}/api/ontology/mutations/${projectId}?draft=false`, {
-      headers, data: { ops, userId: 'ds-user', username: 'ds-user', sessionId: `s-${Date.now()}-${Math.random()}` },
+      headers, data: { ops, userId: 'ds-user', username: 'ds-user', sessionId: `s-${Date.now()}-${crypto.randomUUID()}` },
     });
     return { status: r.status(), text: await r.text().catch(() => '') };
   });

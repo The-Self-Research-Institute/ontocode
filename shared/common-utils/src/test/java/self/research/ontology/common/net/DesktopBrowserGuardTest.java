@@ -65,11 +65,11 @@ class DesktopBrowserGuardTest {
     }
 
     @Test
-    void withoutAKeyConfiguredNothingIsBlocked() {
+    void missingKeyFailsClosed() {
         DesktopBrowserGuard off = new DesktopBrowserGuard(" ");
 
         assertFalse(off.enabled());
-        assertTrue(off.allows("GET", "/api/projects", headers("User-Agent", CHROME, "Origin", "https://evil.example")));
+        assertFalse(off.allows("GET", "/api/projects", headers("User-Agent", CHROME, "Origin", "https://evil.example")));
     }
 
     @Test

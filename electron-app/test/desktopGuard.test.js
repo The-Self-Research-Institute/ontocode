@@ -34,8 +34,8 @@ test('server-to-server calls, preflights and health checks pass without the key'
     assert.equal(guard.allows(KEY, 'GET', '/actuator/env', { ...CHROME, origin: 'null' }), false);
 });
 
-test('with no key configured nothing is blocked', () => {
-    assert.equal(guard.allows('', 'GET', '/api/projects', { ...CHROME, origin: 'https://evil.example' }), true);
+test('missing launch key fails closed', () => {
+    assert.equal(guard.allows('', 'GET', '/api/projects', { ...CHROME, origin: 'https://evil.example' }), false);
 });
 
 test('the key is added only to the app window and only for local addresses', () => {

@@ -209,6 +209,9 @@ public class AuthController {
             @Valid @RequestBody LoginRequest request,
             HttpServletRequest httpRequest
     ) {
+        if (!sessions.validSessionClient()) {
+            return ResponseEntity.status(403).build();
+        }
         String clientIp = getClientIP(httpRequest);
         String loginIdentifier = request.getUsername() == null ? "" : request.getUsername().trim();
 
@@ -460,59 +463,7 @@ public class AuthController {
         ));
     }
 
-    /**
-     * Email verification endpoint.
-     * Mapped to both /verify and /verify-email so the gateway public allowlist
-     * and older deployments stay compatible.
-     */
-    @GetMapping({"/verify", "/verify-email"})
-    public ResponseEntity<?> verify(@RequestParam("token") String token) {
-        Optional<User> userOpt = userRepository.findByVerificationToken(token);
 
-        if (userOpt.isEmpty()) {
-            return ResponseEntity.badRequest().body(Map.of(
-                "error", "Invalid verification token"
-            ));
-        }
-
-        User user = userOpt.get();
-
-        // Check if token is expired
-        if (user.isVerificationTokenExpired()) {
-            return ResponseEntity.badRequest().body(Map.of(
-                "error", "Verification token has expired. Please request a new verification link.",
-                "email", user.getEmail()
-            ));
-        }
-
-        // Enable account
-        user.setEnabled(true);
-        user.clearVerificationToken();
-        user.setLastLoginAt(LocalDateTime.now());
-        userRepository.save(user);
-
-        enterpriseBypassService.applyBypassIfEligible(user);
-        user = userRepository.findByEmailIgnoreCase(user.getEmail()).orElse(user);
-
-        auditService.logEmailVerified(user.getEmail());
-
-        // Generate JWT for auto-login
-        UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
-        String jwt = jwtUtil.generateToken(userDetails, user.getEmail(), user.getId(), user.getSubscriptionPlanName());
-
-        Set<String> verifyRoles = user.getRoles() != null ? user.getRoles() : Set.of();
-        boolean isAdmin = verifyRoles.contains("ROLE_ADMIN");
-
-        Map<String, Object> verifyResp = new HashMap<>();
-        verifyResp.put("message", "Email verified successfully!");
-        verifyResp.put("jwt", jwt);
-        verifyResp.put("profile", jwtUtil.issuedProfile());
-        verifyResp.put("username", user.getUsername());
-        verifyResp.put("email", user.getEmail());
-        verifyResp.put("roles", verifyRoles);
-        verifyResp.put("isAdmin", isAdmin);
-        return ResponseEntity.ok(verifyResp);
-    }
 
     /**
      * Resend verification email

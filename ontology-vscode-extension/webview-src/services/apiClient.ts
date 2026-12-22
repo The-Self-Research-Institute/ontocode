@@ -1,4 +1,4 @@
-import { sessionResponse, sessionHeaders } from '../utils/clientSession';
+import { sessionResponse, protectSession } from '../utils/clientSession';
 import { localStorage } from "../utils/appStorage";
 // services/apiClient.ts
 import axios, { AxiosError, AxiosInstance, AxiosRequestConfig } from 'axios';
@@ -272,8 +272,8 @@ class ApiClient {
     // BASE_URL is evaluated at module init — before Electron's did-finish-load
     // sets window.__DESKTOP_API_URL__. Re-read it on every request so the first
     // call after page load picks up the correct desktop port (18083).
-    this.axiosClient.interceptors.request.use((config) => {
-      sessionHeaders(config, isDesktop());
+    this.axiosClient.interceptors.request.use(async (config) => {
+      await protectSession(config, isDesktop());
       const desktopUrl = (window as any).__DESKTOP_API_URL__;
       if (desktopUrl && config.baseURL !== desktopUrl) {
         config.baseURL = desktopUrl;

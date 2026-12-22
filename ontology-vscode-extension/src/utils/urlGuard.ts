@@ -74,6 +74,7 @@ const PUBLIC_EXACT_PATHS = [
     '/api/auth/login',
     '/api/auth/signup',
     '/api/auth/verify',
+    '/api/auth/verify-email',
     '/api/auth/resend-verification',
     '/api/auth/forgot-password',
     '/api/auth/reset-password'

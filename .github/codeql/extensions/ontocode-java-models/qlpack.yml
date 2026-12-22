@@ -1,0 +1,7 @@
+name: ontocode/java-models
+version: 0.0.1
+library: true
+extensionTargets:
+  codeql/java-all: "*"
+dataExtensions:
+  - models/*.yml

@@ -51,7 +51,7 @@ describe("one citation builder for every format", () => {
     const triples = graph(PREFIXES + citationBlock("turtle", FULL).join("\n"));
     expect(triples).toContain("urn:citation:PE2YNGJ2 http://www.w3.org/1999/02/22-rdf-syntax-ns#type NamedNode:http://purl.org/ontology/bibo/Document:");
     expect(triples.join("\n")).not.toContain("prov#Entity");
-    const creators = triples.filter((t) => t.includes("http://purl.org/dc/terms/creator"));
+    const creators = triples.filter((t) => t.split(" ")[1] === "http://purl.org/dc/terms/creator");
     expect(creators).toHaveLength(2);
     expect(triples.join("\n")).toContain('Public "trust" and anonymity');
     expect(triples.join("\n")).toContain("http://purl.org/dc/terms/issued Literal:2021:http://www.w3.org/2001/XMLSchema#gYear");

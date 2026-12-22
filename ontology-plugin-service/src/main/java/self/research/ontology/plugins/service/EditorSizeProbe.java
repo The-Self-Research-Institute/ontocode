@@ -10,6 +10,7 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
+import self.research.ontology.common.security.SegmentIds;
 
 import java.util.Map;
 
@@ -39,7 +40,7 @@ public class EditorSizeProbe {
             HttpHeaders headers = new HttpHeaders();
             headers.set("X-Ontocode-Internal-Token", internalToken);
             Map<?, ?> body = restTemplate.exchange(
-                    UriComponentsBuilder.fromUriString(base).pathSegment("internal", "reasoning", projectId, "triple-count")
+                    UriComponentsBuilder.fromUriString(base).pathSegment("internal", "reasoning", SegmentIds.require(projectId, "project id"), "triple-count")
                             .build().encode().toUri(),
                     HttpMethod.GET, new HttpEntity<>(headers), Map.class).getBody();
             return body != null && body.get("tripleCount") instanceof Number n ? n.longValue() : -1L;
