@@ -83,6 +83,11 @@ final class DesktopChildrenIndex {
         return stamped;
     }
 
+    static String revision(String projectId, OWLOntology ontology) {
+        Holder holder = holderFor(projectId, ontology);
+        return "memory:" + System.identityHashCode(holder) + "." + holder.version.get();
+    }
+
     private static synchronized Holder holderFor(String projectId, OWLOntology ontology) {
         Holder holder = HOLDERS.get(projectId);
         if (holder != null && holder.owner.get() == ontology) {

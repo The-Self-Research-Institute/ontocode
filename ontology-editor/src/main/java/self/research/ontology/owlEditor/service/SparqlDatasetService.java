@@ -1407,7 +1407,13 @@ public class SparqlDatasetService {
   evictPublicReadCache(projectId);
     }
 
+    public long getPublicReadStamp(String projectId) {
+        AtomicLong stamp = publicReadStamps.get(projectId);
+        return stamp == null ? 0L : stamp.get();
+    }
+
     public void evictPublicReadCache(String projectId) {
+        publicReadStamps.computeIfAbsent(projectId, key -> new AtomicLong()).incrementAndGet();
         if (projectRepoCache != null) {
             projectRepoCache.evict(projectId);
         }
@@ -1493,6 +1499,8 @@ public class SparqlDatasetService {
             throw new RuntimeException("Failed to export draft graph: " + e.getMessage(), e);
         }
     }
+
+    private final Map<String, AtomicLong> publicReadStamps = new java.util.concurrent.ConcurrentHashMap<>();
 
     public long getDraftWriteStamp(String projectId, String userId) {
         AtomicLong stamp = draftGraphWriteStamps.get(getDraftGraphUri(projectId, userId));

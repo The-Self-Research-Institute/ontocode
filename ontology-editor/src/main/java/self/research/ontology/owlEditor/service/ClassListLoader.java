@@ -20,6 +20,7 @@ final class ClassListLoader {
 
     private static final Logger log = LoggerFactory.getLogger(ClassListLoader.class);
     private static final int ROWS_PER_CLASS = 8;
+    private static final long TREE_ROWS = 200_000;
 
     private final ClassListReader reader;
     private final ClassSetExpressionReader expressions;
@@ -57,6 +58,24 @@ final class ClassListLoader {
         } finally {
             published.remove(key, mine);
         }
+    }
+
+    ClassTree loadTree(String projectId, Executor executor) {
+        long start = System.currentTimeMillis();
+        try (HeavyWorkAdmission.Hold ignored = heavyWork.admit(SparqlQueryContext.getUserId(), WorkKind.SPARQL_QUERY,
+                heavyWork.estimates().sparqlRows(TREE_ROWS))) {
+            ClassTree tree = reader.readTree(projectId, executor);
+            log.info("[PERF] Read the class tree with {} of {} classes in {}ms for project {}", tree.size(), tree.total(),
+                    System.currentTimeMillis() - start, projectId);
+            return tree;
+        }
+    }
+
+    void fill(String projectId, List<OntologyDto.TreeNode> nodes, Executor executor, Consumer<List<OntologyDto.TreeNode>> relations) {
+        reader.fill(projectId, nodes, executor, relations);
+        Map<String, OntologyDto.TreeNode> byId = new LinkedHashMap<>();
+        nodes.forEach(node -> byId.put(node.getId(), node));
+        expressions.addTo(projectId, byId);
     }
 
     private static ClassListPage joined(CompletableFuture<ClassListPage> running, Supplier<ClassListPage> ownLoad) {

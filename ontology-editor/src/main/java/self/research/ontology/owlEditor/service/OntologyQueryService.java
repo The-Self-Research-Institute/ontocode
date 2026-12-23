@@ -475,10 +475,20 @@ public class OntologyQueryService {
     @Cacheable(value = "allClasses", key = "#projectId + '_' + #limit + '_' + T(self.research.ontology.owlEditor.service.SparqlQueryContext).cacheKeyComponent()",
                condition = "!T(self.research.ontology.owlEditor.service.SparqlQueryContext).wantsDraft()")
     public ClassListPage allClasses(String projectId, int limit) {
-        return classListLoader.load(projectId, limit, queryExecutorFor(projectId), nodes -> {
-            enrichWithEquivalentClassAxiom(projectId, nodes);
-            disjointList.addTo(projectId, nodes);
-        });
+        return classListLoader.load(projectId, limit, queryExecutorFor(projectId), nodes -> addClassLinks(projectId, nodes));
+    }
+
+    private void addClassLinks(String projectId, List<OntologyDto.TreeNode> nodes) {
+        enrichWithEquivalentClassAxiom(projectId, nodes);
+        disjointList.addTo(projectId, nodes);
+    }
+
+    ClassTree classTree(String projectId) {
+        return classListLoader.loadTree(projectId, queryExecutorFor(projectId));
+    }
+
+    void fillClasses(String projectId, List<OntologyDto.TreeNode> nodes) {
+        classListLoader.fill(projectId, nodes, queryExecutorFor(projectId), some -> addClassLinks(projectId, some));
     }
 
     /**

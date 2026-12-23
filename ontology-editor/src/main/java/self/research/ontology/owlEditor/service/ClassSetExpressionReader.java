@@ -25,10 +25,16 @@ final class ClassSetExpressionReader {
         PREFIX owl: <http://www.w3.org/2002/07/owl#>
         """;
 
+    private static final int OWNER_LIMIT = 500;
+
     private final SparqlDatasetService datasetService;
 
     ClassSetExpressionReader(SparqlDatasetService datasetService) {
         this.datasetService = datasetService;
+    }
+
+    private static String ownedBy(Map<String, OntologyDto.TreeNode> nodes) {
+        return "VALUES ?c { " + EntityTextLookup.values(nodes.keySet()) + "} VALUES ?owns { rdfs:subClassOf owl:equivalentClass } ?c ?owns ?bnode .";
     }
 
     void addTo(String projectId, Map<String, OntologyDto.TreeNode> nodeMap) {
@@ -40,6 +46,7 @@ final class ClassSetExpressionReader {
         long start = System.currentTimeMillis();
         String query = PREFIXES + """
             SELECT ?c ?rel ?bnode ?member ?memberLabel ?exprType WHERE {
+              %s
               {
                 { ?bnode owl:intersectionOf ?list . BIND("intersection" AS ?exprType) }
                 UNION
@@ -68,7 +75,7 @@ final class ClassSetExpressionReader {
               OPTIONAL { ?member rdfs:label ?memberLabel }
             }
             LIMIT 5000
-            """;
+            """.replace("%s", nodeMap.size() > OWNER_LIMIT ? "" : ownedBy(nodeMap));
 
         try {
             TupleQueryResult rs = datasetService.execSelectInProjectGraph(projectId, query);

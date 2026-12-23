@@ -26,6 +26,7 @@ final class ClassListReader {
 
     static final int MAX_CLASSES = 50_000;
     static final int MAX_SCAN_ROWS = 250_000;
+    static final int MAX_PARENT_ROWS = 400_000;
 
     private static final String OWL = "http://www.w3.org/2002/07/owl#";
     private static final String RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
@@ -60,21 +61,68 @@ final class ClassListReader {
     ClassListPage read(String projectId, int limit, Executor executor, Consumer<List<OntologyDto.TreeNode>> relations) {
         Found found = find(projectId, executor);
         List<OntologyDto.TreeNode> nodes = firstByLabel(found.labels(), Math.max(1, Math.min(MAX_CLASSES, limit)));
-        if (!nodes.isEmpty()) {
-            Map<String, OntologyDto.TreeNode> byId = new HashMap<>();
-            nodes.forEach(node -> byId.put(node.getId(), node));
-            together(executor, () -> {
-                texts.texts(projectId, byId.keySet(), EntityTextLookup.COMMENT)
-                        .forEach((iri, text) -> byId.get(iri).setDescription(text));
-                restrictions.addTo(projectId, nodes);
-                return null;
-            }, () -> {
-                addParents(projectId, byId);
-                relations.accept(nodes);
-                return null;
-            });
-        }
+        fill(projectId, nodes, executor, relations);
         return new ClassListPage(nodes, Math.max(found.total(), nodes.size()));
+    }
+
+    void fill(String projectId, List<OntologyDto.TreeNode> nodes, Executor executor, Consumer<List<OntologyDto.TreeNode>> relations) {
+        if (nodes.isEmpty()) {
+            return;
+        }
+        Map<String, OntologyDto.TreeNode> byId = new HashMap<>();
+        nodes.forEach(node -> byId.put(node.getId(), node));
+        together(executor, () -> {
+            texts.texts(projectId, byId.keySet(), EntityTextLookup.COMMENT)
+                    .forEach((iri, text) -> byId.get(iri).setDescription(text));
+            restrictions.addTo(projectId, nodes);
+            return null;
+        }, () -> {
+            addParents(projectId, byId);
+            relations.accept(nodes);
+            return null;
+        });
+    }
+
+    ClassTree readTree(String projectId, Executor executor) {
+        Found found = find(projectId, executor);
+        Map<String, Set<String>> parents = new HashMap<>();
+        List<Object> both = together(executor, () -> {
+            Map<String, Set<String>> direct = new HashMap<>();
+            boolean whole = scanParents(projectId, "?c rdfs:subClassOf ?parent .", direct);
+            return whole ? direct : null;
+        }, () -> {
+            Map<String, Set<String>> defined = new HashMap<>();
+            boolean whole = scanParents(projectId, "VALUES ?rel { rdfs:subClassOf owl:equivalentClass } ?expr owl:intersectionOf ?list . "
+                    + "?c ?rel ?expr . FILTER(isIRI(?c)) ?list rdf:rest*/rdf:first ?parent .", defined);
+            return whole ? defined : null;
+        });
+        for (Object part : both) {
+            if (part == null) {
+                throw new IllegalStateException("This ontology has too many subclass links to open class by class");
+            }
+            @SuppressWarnings("unchecked")
+            Map<String, Set<String>> links = (Map<String, Set<String>>) part;
+            links.forEach((iri, above) -> parents.computeIfAbsent(iri, key -> new TreeSet<>()).addAll(above));
+        }
+        Set<String> deprecated = iris(projectId, "SELECT DISTINCT ?c WHERE { ?c owl:deprecated ?flag . "
+                + "FILTER(isIRI(?c) && LCASE(STR(?flag)) IN (\"true\", \"1\")) } LIMIT " + maxScanRows);
+        return ClassTree.of(found.labels(), parents, deprecated, found.total());
+    }
+
+    private boolean scanParents(String projectId, String pattern, Map<String, Set<String>> into) {
+        TupleQueryResult rows = datasetService.execSelectInProjectGraph(projectId, PREFIXES + "SELECT DISTINCT ?c ?parent WHERE { "
+                + pattern + " FILTER(isIRI(?c) && isIRI(?parent)) } LIMIT " + MAX_PARENT_ROWS);
+        int read = 0;
+        while (rows.hasNext()) {
+            BindingSet row = rows.next();
+            read++;
+            String iri = SparqlRows.resource(row, "c");
+            String parent = SparqlRows.resource(row, "parent");
+            if (iri != null && parent != null && !iri.equals(parent)) {
+                into.computeIfAbsent(iri, key -> new TreeSet<>()).add(parent);
+            }
+        }
+        return read < MAX_PARENT_ROWS;
     }
 
     private record Found(Map<String, String> labels, long total) {
