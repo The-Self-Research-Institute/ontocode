@@ -76,8 +76,8 @@ describe('buildSigmaOptions', () => {
     const small = buildSigmaOptions(true, 100, true, sources()).settings ?? {};
     const large = buildSigmaOptions(true, 5000, false, sources()).settings ?? {};
     expect(small.labelDensity).toBe(0.7);
-    expect(large.labelDensity).toBe(0.25);
-    expect(large.labelRenderedSizeThreshold).toBe(12);
+    expect(large.labelDensity).toBe(0.5);
+    expect(large.labelRenderedSizeThreshold).toBe(7);
     expect(large.enableEdgeEvents).toBe(false);
   });
 

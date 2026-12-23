@@ -128,6 +128,7 @@ interface AdvancedGraphViewProps {
 type AssertionViewMode = 'asserted' | 'inferred' | 'all';
 
 const LARGE_GRAPH_THRESHOLD = 800;
+const MIN_WIDTH_FOR_PANEL = 720;
 const BLOOM_MAX_VISIBLE = 300;
 const CALM_MAX_VISIBLE = 1500;
 const CAMERA_MS = 650;
@@ -7553,14 +7554,13 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                 projectId={projectId}
                 draftMode={draftScope}
                 showGrid={showGrid}
-                physicsEnabled={settings.physics}
                 onZoomChange={setZoomLevel}
                 onNodeClick={(id) => {
                   const found = allNodes.find(n => n.id === id);
                   setSelectedNodes(new Set([id]));
                   if (found) {
                     setSelectedNodeInfo(found);
-                    setShowPropertyPanel(true);
+                    if (window.innerWidth >= MIN_WIDTH_FOR_PANEL) setShowPropertyPanel(true);
                     if (found.type === 'class') {
                       setHierarchyRootNode(found);
                     }

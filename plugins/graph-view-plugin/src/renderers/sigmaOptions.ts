@@ -123,9 +123,9 @@ export function buildSigmaOptions(dark: boolean, nodeCount: number, edgeEvents: 
       enableNodeDrag: true,
       enableCameraMouseRotation: false,
       itemSizesReference: 'screen',
-      labelDensity: dense ? 0.25 : 0.7,
-      labelGridCellSize: dense ? 220 : 160,
-      labelRenderedSizeThreshold: dense ? 12 : 5
+      labelDensity: dense ? 0.5 : 0.7,
+      labelGridCellSize: dense ? 180 : 160,
+      labelRenderedSizeThreshold: dense ? 7 : 5
     },
     primitives: { edges: { extremities: [extremityArrow({ lengthRatio: 8, widthRatio: 6 })], defaultHead: 'arrow' } },
     styles: {
