@@ -158,7 +158,6 @@ const ClassEditor: React.FC<{
 
     const debounceTimer = setTimeout(() => { void loadConflictIris(); }, 300);
     return () => { cancelled = true; clearTimeout(debounceTimer); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item.id, item.isUnsatisfiable, projectId, lastEditAt, selectedReasoner]);
 
   const [isEditorOpen, setIsEditorOpen] = useState(false);
@@ -253,7 +252,6 @@ const ClassEditor: React.FC<{
       clearInterval(refreshInterval);
       collaboration.releaseLock(item.id);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isIRIEditorOpen, item.id]);
 
   const openIRIEditor = () => {
@@ -362,14 +360,12 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
       detailsLoadGenRef.current++;
       automaticDescriptionKey.current = '';
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [descriptionKey]);
 
   useEffect(() => {
     if (isEditorOpen || isGCAEditorOpen || (classDetails?.generalClassAxioms?.length ?? 0) > 0) {
       loadAllClassesLookup();
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEditorOpen, isGCAEditorOpen, classDetails?.generalClassAxioms?.length]);
 
   useEffect(() => {
@@ -390,7 +386,6 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
     };
     window.addEventListener("remoteEditReceived", handleRemoteEdit);
     return () => window.removeEventListener("remoteEditReceived", handleRemoteEdit);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item.id]);
 
   const loadProperties = async () => {
@@ -690,7 +685,6 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
       automaticDescriptionKey.current = descriptionKey;
       void loadDescription();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, axiomsLoaded, loadingDetails, parentResult, descriptionKey]);
 
   const loadDescription = async () => {

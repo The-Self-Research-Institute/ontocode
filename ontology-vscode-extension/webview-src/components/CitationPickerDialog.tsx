@@ -235,7 +235,6 @@ const CitationPickerDialog: React.FC<CitationPickerDialogProps> = ({ isOpen, onC
     } catch {
       /* ignore */
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reopen only: compare against current `searchQuery` without subscribing to every keystroke
   }, [isOpen]);
 
   /** Refetch whenever the typed query changes: search `q=` vs full-library paging */

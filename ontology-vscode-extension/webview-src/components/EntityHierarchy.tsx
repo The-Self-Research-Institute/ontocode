@@ -178,7 +178,6 @@ const EntityHierarchy = ({
     return () => {
       releaseLock(renamingItemId);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [renamingItemId]);
 
   // Search input is decoupled from searchQuery so keystrokes stay instant even
@@ -193,7 +192,6 @@ const EntityHierarchy = ({
     if (searchInputValue === searchQuery) return;
     const timeoutId = setTimeout(() => onSearchQueryChange(searchInputValue), 200);
     return () => clearTimeout(timeoutId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchInputValue]);
   const RESIZE_MIN = 280;
   const RESIZE_MAX = 720;
