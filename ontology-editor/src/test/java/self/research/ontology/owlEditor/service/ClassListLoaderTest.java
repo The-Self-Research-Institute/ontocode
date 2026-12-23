@@ -56,7 +56,7 @@ class ClassListLoaderTest {
     @BeforeEach
     void setUp() {
         repo.init();
-        when(data.execSelect(Mockito.eq(P), anyString())).thenAnswer(inv -> {
+        when(data.execSelectInProjectGraph(Mockito.eq(P), anyString())).thenAnswer(inv -> {
             reads.incrementAndGet();
             RuntimeException problem = failure.get();
             if (problem != null) {

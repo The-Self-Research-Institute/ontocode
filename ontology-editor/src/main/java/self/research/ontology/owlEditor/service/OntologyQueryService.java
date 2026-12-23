@@ -1587,7 +1587,7 @@ public class OntologyQueryService {
             }
             """.formatted(values);
 
-        TupleQueryResult rs = datasetService.execSelect(projectId, q);
+        TupleQueryResult rs = datasetService.execSelectInProjectGraph(projectId, q);
         // Group results by class IRI
         Map<String, List<Map<String, String>>> byClass = new java.util.LinkedHashMap<>();
         while (rs.hasNext()) {

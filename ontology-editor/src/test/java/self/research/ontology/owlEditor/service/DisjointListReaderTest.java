@@ -66,7 +66,7 @@ class DisjointListReaderTest {
         try (var connection = repo.getConnection()) {
             connection.add(model);
         }
-        when(data.execSelect(anyString(), anyString())).thenAnswer(call -> {
+        when(data.execSelectInProjectGraph(anyString(), anyString())).thenAnswer(call -> {
             try (var connection = repo.getConnection();
                  TupleQueryResult rows = connection.prepareTupleQuery(call.<String>getArgument(1)).evaluate()) {
                 return new IteratingTupleQueryResult(rows.getBindingNames(), QueryResults.asList(rows));

@@ -54,7 +54,7 @@ final class DisjointListReader {
     }
 
     private void addPairs(String projectId, Set<String> wanted, Map<String, Set<String>> others) {
-        TupleQueryResult rows = datasetService.execSelect(projectId, pairsQuery(wanted));
+        TupleQueryResult rows = datasetService.execSelectInProjectGraph(projectId, pairsQuery(wanted));
         while (rows.hasNext()) {
             BindingSet row = rows.next();
             String left = SparqlRows.resource(row, "a");
@@ -76,7 +76,7 @@ final class DisjointListReader {
     }
 
     private void addGroups(String projectId, Set<String> wanted, Map<String, Set<String>> others) {
-        TupleQueryResult rows = datasetService.execSelect(projectId, GROUPS);
+        TupleQueryResult rows = datasetService.execSelectInProjectGraph(projectId, GROUPS);
         Map<String, Set<String>> groups = new LinkedHashMap<>();
         while (rows.hasNext()) {
             BindingSet row = rows.next();

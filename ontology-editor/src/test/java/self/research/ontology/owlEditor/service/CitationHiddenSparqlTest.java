@@ -55,6 +55,7 @@ class CitationHiddenSparqlTest {
         }
         SparqlDatasetService data = Mockito.mock(SparqlDatasetService.class);
         when(data.execSelect(Mockito.eq(P), anyString())).thenAnswer(inv -> select(inv.getArgument(1)));
+        when(data.execSelectInProjectGraph(Mockito.eq(P), anyString())).thenAnswer(inv -> select(inv.getArgument(1)));
         when(data.execSelect(Mockito.eq(P), anyString(), Mockito.anyBoolean())).thenAnswer(inv -> select(inv.getArgument(1)));
         when(data.execAsk(Mockito.eq(P), anyString())).thenAnswer(inv -> ask(inv.getArgument(1)));
         return new OntologyQueryService(data, Mockito.mock(TopLevelClassCacheService.class));

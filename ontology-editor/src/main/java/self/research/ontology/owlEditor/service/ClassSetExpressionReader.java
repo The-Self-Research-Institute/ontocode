@@ -71,7 +71,7 @@ final class ClassSetExpressionReader {
             """;
 
         try {
-            TupleQueryResult rs = datasetService.execSelect(projectId, query);
+            TupleQueryResult rs = datasetService.execSelectInProjectGraph(projectId, query);
             Map<String, OntologyDto.ClassExpressionDto> byKey = new LinkedHashMap<>();
             Map<String, List<String>> operandLabelsByKey = new LinkedHashMap<>();
 

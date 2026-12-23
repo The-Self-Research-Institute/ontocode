@@ -1012,8 +1012,17 @@ public class SparqlDatasetService {
         return execSelect(projectId, sparqlQuery, includeInferred, DEFAULT_QUERY_TIMEOUT_SECONDS);
     }
 
+    public TupleQueryResult execSelectInProjectGraph(String projectId, String sparqlQuery) {
+        return execSelect(projectId, sparqlQuery, false, DEFAULT_QUERY_TIMEOUT_SECONDS, true);
+    }
+
     public TupleQueryResult execSelect(String projectId, String sparqlQuery, boolean includeInferred,
                                        int timeoutSeconds) {
+        return execSelect(projectId, sparqlQuery, includeInferred, timeoutSeconds, false);
+    }
+
+    private TupleQueryResult execSelect(String projectId, String sparqlQuery, boolean includeInferred,
+                                        int timeoutSeconds, boolean preferGraphBlock) {
         // Copy-on-switch draft is per-user; in-memory cache cannot include another user's draft graph.
         boolean draftScope = isDraftCopyReadyForRead(projectId);
         if (!includeInferred && !draftScope && projectRepoCache != null && projectRepoCache.isEnabled()) {
@@ -1022,7 +1031,7 @@ public class SparqlDatasetService {
                 return cached;
             }
         }
-        return execSelectGraphDB(projectId, sparqlQuery, includeInferred, timeoutSeconds);
+        return execSelectGraphDB(projectId, sparqlQuery, includeInferred, timeoutSeconds, preferGraphBlock);
     }
 
     private ProjectRepoCache.Loader projectRepoLoader() {
@@ -1121,7 +1130,7 @@ public class SparqlDatasetService {
      * in-memory cache.
      */
     private TupleQueryResult execSelectGraphDB(String projectId, String sparqlQuery, boolean includeInferred,
-                                               int timeoutSeconds) {
+                                               int timeoutSeconds, boolean preferGraphBlock) {
         ProjectGraphBinding binding = resolveBinding(projectId, false);
         String graphUri = binding.graphUri();
         long totalStart = System.nanoTime();
@@ -1132,8 +1141,7 @@ public class SparqlDatasetService {
             // Scope query to this project's graph only — strip user-supplied FROM <> to prevent cross-project reads.
             sparqlQuery = SparqlText.removeFromClauses(sparqlQuery);
             if (!SparqlText.hasFromClause(sparqlQuery)) {
-                sparqlQuery = SparqlText.replaceFirstKeyword(sparqlQuery, "WHERE",
-                    buildFromClause(conn, projectId) + " WHERE");
+                sparqlQuery = scopedTo(scopeGraphUris(conn, projectId), sparqlQuery, preferGraphBlock);
             }
 
             // Extract query type for logging (first SELECT/ASK/CONSTRUCT keyword)
@@ -3359,6 +3367,12 @@ public class SparqlDatasetService {
 
     private String buildFromClause(RepositoryConnection conn, String projectId) {
         return fromClause(scopeGraphUris(conn, projectId));
+    }
+
+    static String scopedTo(List<String> graphs, String sparqlQuery, boolean preferGraphBlock) {
+        String within = preferGraphBlock && graphs.size() == 1 ? SparqlText.withinGraph(sparqlQuery, graphs.get(0)) : null;
+        return within != null ? within
+                : SparqlText.replaceFirstKeyword(sparqlQuery, "WHERE", fromClause(graphs) + " WHERE");
     }
 
     private static String fromClause(List<String> graphs) {

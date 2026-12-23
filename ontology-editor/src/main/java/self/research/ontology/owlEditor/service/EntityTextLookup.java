@@ -39,7 +39,7 @@ final class EntityTextLookup {
         List<String> all = new ArrayList<>(iris);
         for (int from = 0; from < all.size(); from += BATCH) {
             String values = values(all.subList(from, Math.min(all.size(), from + BATCH)));
-            TupleQueryResult rows = datasetService.execSelect(projectId, template.replace("%s", values));
+            TupleQueryResult rows = datasetService.execSelectInProjectGraph(projectId, template.replace("%s", values));
             while (rows.hasNext()) {
                 BindingSet row = rows.next();
                 String iri = SparqlRows.resource(row, "c");

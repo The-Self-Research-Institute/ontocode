@@ -106,7 +106,7 @@ final class ClassListReader {
 
     private Declared declared(String projectId) {
         Map<String, String> labels = new HashMap<>();
-        TupleQueryResult rows = datasetService.execSelect(projectId, PREFIXES
+        TupleQueryResult rows = datasetService.execSelectInProjectGraph(projectId, PREFIXES
                 + "SELECT ?c ?text WHERE { ?c a owl:Class . FILTER(isIRI(?c)) OPTIONAL { ?c rdfs:label ?text . FILTER(isLiteral(?text)) } } LIMIT "
                 + maxScanRows);
         int read = 0;
@@ -135,7 +135,7 @@ final class ClassListReader {
     }
 
     private long countDeclared(String projectId) {
-        TupleQueryResult rows = datasetService.execSelect(projectId, PREFIXES
+        TupleQueryResult rows = datasetService.execSelectInProjectGraph(projectId, PREFIXES
                 + "SELECT (COUNT(DISTINCT ?c) AS ?n) WHERE { ?c a owl:Class . FILTER(isIRI(?c)) }");
         return rows.hasNext() ? Long.parseLong(SparqlRows.literal(rows.next(), "n")) : 0;
     }
@@ -152,7 +152,7 @@ final class ClassListReader {
 
     private Set<String> iris(String projectId, String query) {
         Set<String> found = new HashSet<>();
-        TupleQueryResult rows = datasetService.execSelect(projectId, PREFIXES + query);
+        TupleQueryResult rows = datasetService.execSelectInProjectGraph(projectId, PREFIXES + query);
         while (rows.hasNext()) {
             String iri = SparqlRows.resource(rows.next(), "c");
             if (iri != null) {

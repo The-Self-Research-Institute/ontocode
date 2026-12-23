@@ -89,7 +89,7 @@ final class RestrictionListReader {
 
     private List<Shown> read(String projectId, List<OntologyDto.TreeNode> nodes) {
         String owners = EntityTextLookup.values(nodes.stream().map(OntologyDto.TreeNode::getId).toList());
-        TupleQueryResult rows = datasetService.execSelect(projectId, PREFIXES + """
+        TupleQueryResult rows = datasetService.execSelectInProjectGraph(projectId, PREFIXES + """
                 SELECT ?owner ?rel ?restriction ?key ?value WHERE {
                   VALUES ?owner { %s }
                   VALUES ?rel { rdfs:subClassOf owl:equivalentClass }
