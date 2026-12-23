@@ -141,7 +141,7 @@ class SnapshotJobFlowTest {
                 }
             }
             return invocation.callRealMethod();
-        }).when(sessions).openSnapshotSession(any(), any(), any());
+        }).when(sessions).openSnapshotSession(any(), any(), any(), any());
         ReasoningJobExecutor executor = new ReasoningJobExecutor(sessions, SnapshotTestSupport.snapshots(sessions));
         ReasoningQueueManager manager = QueueTestSupport.queueManager(editor.client);
         ReasoningQueueProcessor processor = new ReasoningQueueProcessor(manager, executor, pool,
