@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, Loader2, Search, Edit3 } from 'lucide-react';
-import { Panel, AnnotationsDisplay, CollaboratorPresenceBar } from './common';
+import { Panel, AnnotationsDisplay, CollaboratorPresenceBar, useStrikeDeprecated } from './common';
 import apiClient from '../../services/apiClient';
 import { withDraftScope } from '../../utils/draftScope';
 import datatypeDefinitionService, { DatatypeDefinition } from '../../services/datatypeDefinitionService';
@@ -17,6 +17,8 @@ interface UsageItem {
   predicate?: string;
   object?: string;
   context?: string;
+  predicateLabel?: string;
+  value?: string;
 }
 
 const UsageTab: React.FC<{
@@ -27,6 +29,7 @@ const UsageTab: React.FC<{
   const [loading, setLoading] = useState(true);
   const [usages, setUsages] = useState<UsageItem[]>([]);
   const [filter, setFilter] = useState('');
+  const strike = useStrikeDeprecated();
   const [showTypes, setShowTypes] = useState({
     range: true,
     restriction: true
@@ -105,9 +108,11 @@ const UsageTab: React.FC<{
           <div className="space-y-1">
             {filteredUsages.map((usage, idx) => (
               <div key={idx} className="bg-white border border-gray-200 rounded-sm p-2 text-xs hover:bg-gray-50">
-                <div className="font-semibold text-gray-800">{usage.subjectLabel || usage.subject}</div>
+                <div className={'font-semibold text-gray-800' + strike(usage.subject)}>{usage.subjectLabel || usage.subject}</div>
                 <div className="text-gray-500 text-[11px] font-mono mt-1">{usage.type}</div>
-                {usage.context && <div className="text-gray-600 text-[11px] mt-1">{usage.context}</div>}
+                {usage.type === 'annotation' ? (
+                  <div className="text-gray-600 text-[11px] mt-1"><span className={strike(datatypeIri).trim() || undefined}>{usage.subjectLabel || label}</span> {usage.predicateLabel || usage.predicate} "{usage.value}"</div>
+                ) : usage.context && <div className="text-gray-600 text-[11px] mt-1">{usage.context}</div>}
               </div>
             ))}
           </div>

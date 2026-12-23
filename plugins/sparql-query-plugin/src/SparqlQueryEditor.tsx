@@ -111,7 +111,8 @@ export const SparqlQueryEditor: React.FC<SparqlQueryEditorProps> = ({
   prefixes = [],
   context,
   draftMode = false,
-  storage
+  storage,
+  deprecatedIds
 }) => {
   const { apiClient } = context;
   const mainAreaRef = useRef<HTMLDivElement>(null);
@@ -1152,7 +1153,10 @@ export const SparqlQueryEditor: React.FC<SparqlQueryEditorProps> = ({
                                 const shown = formatTerm(binding[col], shortPrefixes);
                                 return (
                                   <td key={col} className="p-2 text-primary font-mono text-xs">
-                                    <span title={shown.title ?? binding[col]?.value}>{shown.text}</span>
+                                    <span
+                                      title={shown.title ?? binding[col]?.value}
+                                      className={shown.kind === 'uri' && deprecatedIds?.has(binding[col]?.value ?? '') ? 'line-through opacity-60' : undefined}
+                                    >{shown.text}</span>
                                   </td>
                                 );
                               })}

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Plus, Edit2, Trash2, RefreshCw, Check, X } from 'lucide-react';
 import type { AnnotationProperty } from '../../types';
+import { useDeprecatedView, useStrikeDeprecated } from '../details/common';
 
 interface AddAnnotationDialogProps {
   isOpen: boolean;
@@ -41,6 +42,8 @@ const AddAnnotationDialog: React.FC<AddAnnotationDialogProps> = ({
   onRefreshProperties,
   ontologyNamespace = 'http://ontocode.org/ontology/annotation#',
 }) => {
+  const { deprecatedIds, showDeprecated } = useDeprecatedView();
+  const strike = useStrikeDeprecated();
   const [selectedProperty, setSelectedProperty] = useState(initialProperty);
   const [value, setValue] = useState(initialValue);
   const [lang, setLang] = useState(initialLang);
@@ -280,14 +283,14 @@ const AddAnnotationDialog: React.FC<AddAnnotationDialogProps> = ({
 
             {/* Property List */}
             <div className="flex-1 overflow-y-auto">
-              {filteredProperties.map(prop => (
+              {filteredProperties.filter(prop => showDeprecated || prop.iri === selectedProperty || !deprecatedIds?.has(prop.iri)).map(prop => (
                 <div
                   key={prop.iri}
                   onClick={() => setSelectedProperty(prop.iri)}
                   className={`flex items-center gap-2 px-3 py-1.5 cursor-pointer hover:bg-blue-50 ${selectedProperty === prop.iri ? 'bg-blue-100' : ''}`}
                 >
                   <div className="w-3 h-3 bg-[#B87333] rounded-xs shrink-0" />
-                  <span className={`text-xs truncate ${selectedProperty === prop.iri ? 'text-blue-700 font-medium' : 'text-gray-700'}`}>
+                  <span className={`text-xs truncate ${selectedProperty === prop.iri ? 'text-blue-700 font-medium' : 'text-gray-700'}${strike(prop.iri)}`}>
                     {prop.label}
                   </span>
                 </div>
@@ -385,7 +388,7 @@ const AddAnnotationDialog: React.FC<AddAnnotationDialogProps> = ({
                             }}
                             className={`px-2 py-1 text-xs cursor-pointer hover:bg-blue-50 rounded-sm ${value === (entity.id || entity.iri) ? 'bg-blue-100 text-blue-700 font-medium' : 'text-gray-700'}`}
                           >
-                            {entity.label || (entity.id || entity.iri).split('#').pop()}
+                            <span className={strike(entity.id || entity.iri).trim() || undefined}>{entity.label || (entity.id || entity.iri).split('#').pop()}</span>
                           </div>
                         ))}
                       </div>

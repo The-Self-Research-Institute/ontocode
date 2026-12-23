@@ -30,6 +30,7 @@ import self.research.ontology.owlEditor.service.ReasonerWorkerClient;
 import self.research.ontology.owlEditor.service.ReasoningJobRelayService;
 import self.research.ontology.owlEditor.service.MainGraphRevisionService;
 import self.research.ontology.owlEditor.model.DLQueryJob;
+import self.research.ontology.common.ReasoningProgress;
 import self.research.ontology.common.ReasoningSnapshot;
 import java.util.concurrent.atomic.AtomicReference;
 import self.research.ontology.owlEditor.service.SparqlDatasetService;
@@ -136,14 +137,28 @@ public class ReasonerController {
 
     private static final Set<String> WORKER_JOB_KEYS = Set.of(
             "async", "jobId", "jobType", "projectId", "status", "queuePosition",
-            "estimatedWaitTimeMs", "executionTimeMs", "error", "rateLimited");
+            "estimatedWaitTimeMs", "executionTimeMs", "error", "rateLimited",
+            "phase", "phaseStartedAt", "startedAt", "completedPhases");
+
+    static final String LOCAL_RUN_PREFIX = "local-";
+
+    private static final long FINISHED_RUN_KEEP_MS = 10 * 60 * 1000L;
 
     private static final class LocalSnapshotRun {
+        final String id = LOCAL_RUN_PREFIX + UUID.randomUUID();
+        final String projectId;
+        final ReasoningProgress progress;
         final CompletableFuture<Map<String, Object>> result = new CompletableFuture<>();
         final AtomicReference<Future<?>> task = new AtomicReference<>();
         private final List<OWLReasoner> reasoners = new ArrayList<>();
         volatile String rulesFingerprint = OntologyRulesFingerprint.NONE;
+        volatile long finishedAt;
         private boolean stopped;
+
+        LocalSnapshotRun(String projectId, ReasoningProgress progress) {
+            this.projectId = projectId;
+            this.progress = progress;
+        }
 
         synchronized void attach(OWLReasoner reasoner) {
             reasoners.add(reasoner);
@@ -172,6 +187,8 @@ public class ReasonerController {
     }
 
     private final ConcurrentHashMap<String, LocalSnapshotRun> snapshotsInFlight = new ConcurrentHashMap<>();
+
+    private final ConcurrentHashMap<String, LocalSnapshotRun> localRunsById = new ConcurrentHashMap<>();
 
     private final ExecutorService snapshotExecutor = new ThreadPoolExecutor(2, 2, 60, TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(10), r -> {
@@ -385,6 +402,9 @@ public class ReasonerController {
             @PathVariable String jobId,
             HttpServletRequest request
     ) {
+        if (jobId.startsWith(LOCAL_RUN_PREFIX)) {
+            return localRunStatus(projectId, jobId, request);
+        }
         if (!reasonerWorkerEnabled || reasonerWorkerClient == null) {
             return ResponseEntity.status(404).body(Map.of(
                     "success", false, "error", "Reasoner worker is not enabled on this deployment"));
@@ -414,6 +434,61 @@ public class ReasonerController {
 
     private static ResponseEntity<Map<String, Object>> jobNotFound() {
         return ResponseEntity.status(404).body(Map.of("success", false, "error", "Job not found"));
+    }
+
+    private LocalSnapshotRun accessibleLocalRun(String projectId, String jobId,
+                                                self.research.ontology.owlEditor.service.JobAccess.Caller caller) {
+        purgeFinishedLocalRuns();
+        LocalSnapshotRun run = localRunsById.get(jobId);
+        if (run == null || !jobAccess.check(caller, projectId, jobId, run.projectId).allowed()) {
+            return null;
+        }
+        return run;
+    }
+
+    private ResponseEntity<Map<String, Object>> localRunStatus(String projectId, String jobId, HttpServletRequest request) {
+        java.util.Optional<self.research.ontology.owlEditor.service.JobAccess.Caller> caller = jobAccess.caller(request);
+        if (caller.isEmpty()) {
+            return ResponseEntity.status(401).body(Map.of("success", false, "error", "Authentication required"));
+        }
+        LocalSnapshotRun run = accessibleLocalRun(projectId, jobId, caller.get());
+        if (run == null) {
+            return jobNotFound();
+        }
+        return ResponseEntity.ok(localRunBody(projectId, run));
+    }
+
+    private Map<String, Object> localRunBody(String projectId, LocalSnapshotRun run) {
+        Map<String, Object> body = new HashMap<>(run.progress.toMap());
+        body.put("success", true);
+        body.put("async", true);
+        body.put("jobId", run.id);
+        body.put("jobType", SNAPSHOT_JOB_TYPE);
+        body.put("projectId", projectId);
+        body.put("queuePosition", 0);
+        if (!run.result.isDone()) {
+            body.put("status", "PROCESSING");
+            return body;
+        }
+        try {
+            body.put("status", "COMPLETED");
+            body.put("result", snapshotBody(projectId, run.result.getNow(Map.of()), false));
+        } catch (CompletionException | CancellationException e) {
+            Throwable cause = e instanceof CompletionException && e.getCause() != null ? e.getCause() : e;
+            Exception failure = cause instanceof Exception ex ? ex : new RuntimeException(cause);
+            Map<String, Object> error = snapshotError(projectId, failure);
+            body.put("status", "FAILED");
+            body.put("error", error.get("error"));
+            if (Boolean.TRUE.equals(error.get("timeout"))) {
+                body.put("timeout", true);
+            }
+        }
+        return body;
+    }
+
+    private void purgeFinishedLocalRuns() {
+        long now = System.currentTimeMillis();
+        localRunsById.values().removeIf(run -> run.finishedAt > 0 && now - run.finishedAt > FINISHED_RUN_KEEP_MS);
     }
 
     static Map<String, Object> withNestedSnapshotResult(Map<String, Object> job) {
@@ -452,6 +527,7 @@ public class ReasonerController {
             @RequestParam(defaultValue = "HERMIT") String reasonerType,
             @RequestParam(required = false) String userId,
             @RequestParam(defaultValue = "false") boolean draft,
+            @RequestParam(defaultValue = "false") boolean async,
             HttpServletRequest request
     ) {
         try {
@@ -465,13 +541,18 @@ public class ReasonerController {
                     return fromWorker;
                 }
             }
-            return localSnapshot(projectId, requestedType, isDraft ? resolvedUserId : null);
+            return localSnapshot(projectId, requestedType, isDraft ? resolvedUserId : null, async ? request : null);
         } catch (WorkerQueueFullException e) {
             return queueFull(projectId, e);
         } catch (Exception e) {
             log.error("Error building reasoner snapshot for project {}", projectId, e);
             return ResponseEntity.ok(snapshotError(projectId, e));
         }
+    }
+
+    public ResponseEntity<Map<String, Object>> getReasonerSnapshot(String projectId, String reasonerType, String userId,
+                                                                   boolean draft, HttpServletRequest request) {
+        return getReasonerSnapshot(projectId, reasonerType, userId, draft, false, request);
     }
 
     private ResponseEntity<Map<String, Object>> snapshotFromWorker(String projectId, String requested, HttpServletRequest request) {
@@ -520,7 +601,7 @@ public class ReasonerController {
     }
 
     private ResponseEntity<Map<String, Object>> localSnapshot(String projectId, ReasonerType requestedType,
-                                                              String draftUserId) throws Exception {
+                                                              String draftUserId, HttpServletRequest asyncRequest) throws Exception {
         boolean isDraft = draftUserId != null;
         long draftVersion = isDraft ? draftGraphVersion(projectId, draftUserId) : 0L;
         long draftWriteStamp = isDraft ? datasetService.getDraftWriteStamp(projectId, draftUserId) : 0L;
@@ -548,6 +629,10 @@ public class ReasonerController {
         LocalSnapshotRun run = snapshotsInFlight.computeIfAbsent(cacheKey, key -> startLocalSnapshot(
                 projectId, requestedType, draftUserId, draftVersion, revision, key));
         run.result.whenComplete((snapshot, error) -> snapshotsInFlight.remove(cacheKey, run));
+        if (asyncRequest != null) {
+            jobAccess.register(asyncRequest, run.id, projectId);
+            return ResponseEntity.ok(localRunBody(projectId, run));
+        }
         try {
             Map<String, Object> snapshot = run.result.get(snapshotTimeoutMs, TimeUnit.MILLISECONDS);
             return ResponseEntity.ok(snapshotBody(projectId, snapshot, false));
@@ -566,12 +651,20 @@ public class ReasonerController {
 
     private LocalSnapshotRun startLocalSnapshot(String projectId, ReasonerType requestedType, String draftUserId,
                                                 long draftVersion, long revision, String cacheKey) {
-        LocalSnapshotRun run = new LocalSnapshotRun();
+        LocalSnapshotRun run = new LocalSnapshotRun(projectId,
+                new ReasoningProgress(projectId + " " + requestedType.name()));
+        purgeFinishedLocalRuns();
+        localRunsById.put(run.id, run);
+        run.result.whenComplete((snapshot, error) -> {
+            run.progress.finish();
+            run.finishedAt = System.currentTimeMillis();
+        });
         try {
             run.task.set(snapshotExecutor.submit(() -> {
                 try {
                     Map<String, Object> snapshot = computeSnapshot(projectId, requestedType, draftUserId,
                             draftVersion, revision, run);
+                    run.progress.enter(ReasoningProgress.Phase.SAVING);
                     if (!"partial".equals(snapshot.get("completion"))) {
                         editorReasonerCache.putSnapshot(cacheKey, snapshot, run.rulesFingerprint);
                     }
@@ -580,6 +673,14 @@ public class ReasonerController {
                     run.result.completeExceptionally(t);
                 }
             }));
+            CompletableFuture.delayedExecutor(snapshotTimeoutMs, TimeUnit.MILLISECONDS).execute(() -> {
+                if (!run.result.isDone()) {
+                    run.stop();
+                    run.result.completeExceptionally(new TimeoutException("Reasoning timed out after "
+                            + (snapshotTimeoutMs / 1000)
+                            + "s — the ontology may be too large or complex for this reasoner."));
+                }
+            });
         } catch (RejectedExecutionException e) {
             run.result.completeExceptionally(
                     new RuntimeException("Too many reasoning requests in progress — please try again shortly."));
@@ -605,6 +706,7 @@ public class ReasonerController {
     private Map<String, Object> computeSnapshot(String projectId, ReasonerType requestedType, String draftUserId,
                                                 long draftVersion, long revision, LocalSnapshotRun run) throws Exception {
         boolean isDraft = draftUserId != null;
+        run.progress.enter(ReasoningProgress.Phase.LOADING);
         OWLOntology ontology = isDraft
                 ? datasetService.loadDraftAsOntology(projectId, draftUserId, draftVersion)
                 : loadOntology(projectId);
@@ -628,6 +730,7 @@ public class ReasonerController {
                     + "hierarchy is shown instead of %s.", axiomCount, requestedType.getDisplayName());
         }
 
+        run.progress.enter(ReasoningProgress.Phase.PREPARING_RULES);
         self.research.ontology.common.PreparedOntology prepared = classType == ReasonerType.HERMIT
                 ? chained(ontology, projectId) : null;
         if (prepared != null && prepared.note() != null) {
@@ -637,6 +740,7 @@ public class ReasonerController {
         OWLOntology classInput = prepared != null ? prepared.forHermit() : ontology;
 
         boolean classOneShot = classInput != ontology;
+        run.progress.enter(ReasoningProgress.Phase.CLASS_HIERARCHY);
         ReasonerLease classLease;
         try {
             classLease = reasonerService.leaseClassHierarchy(classInput, classType, classOneShot);
@@ -676,7 +780,7 @@ public class ReasonerController {
 
             snapshot.put("success", true);
             try {
-                snapshot.putAll(ReasoningSnapshot.build(ontology, classReasoner, propertyReasoner));
+                snapshot.putAll(ReasoningSnapshot.build(ontology, classReasoner, propertyReasoner, run.progress));
             } catch (RuntimeException e) {
                 if (run.isStopped()) {
                     classLease.retire();
@@ -776,6 +880,18 @@ public class ReasonerController {
         java.util.Optional<self.research.ontology.owlEditor.service.JobAccess.Caller> caller = jobAccess.caller(request);
         if (caller.isEmpty()) {
             return ResponseEntity.status(401).body(Map.of("success", false, "error", "Authentication required"));
+        }
+        if (jobId.startsWith(LOCAL_RUN_PREFIX)) {
+            LocalSnapshotRun run = accessibleLocalRun(projectId, jobId, caller.get());
+            if (run == null) {
+                return jobNotFound();
+            }
+            boolean running = !run.result.isDone();
+            if (running) {
+                run.stop();
+                run.result.completeExceptionally(new CancellationException("Reasoning was stopped."));
+            }
+            return ResponseEntity.ok(Map.of("success", true, "cancelled", running));
         }
         if (!reasonerWorkerEnabled || reasonerWorkerClient == null) {
             return ResponseEntity.ok(Map.of("success", true, "cancelled", false));

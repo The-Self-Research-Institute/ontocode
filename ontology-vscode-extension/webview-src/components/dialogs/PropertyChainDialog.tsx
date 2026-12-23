@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useStrikeDeprecated } from '../details/common';
 import { X, Plus, Trash2, ChevronDown, ChevronRight } from 'lucide-react';
 import type { Property } from '../../types';
 
@@ -17,6 +18,7 @@ const PropertyChainDialog: React.FC<PropertyChainDialogProps> = ({
   properties,
   title = "Create Property Chain"
 }) => {
+  const strike = useStrikeDeprecated();
   const [chain, setChain] = useState<string[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [isHierarchyVisible, setIsHierarchyVisible] = useState(true);
@@ -101,7 +103,7 @@ const PropertyChainDialog: React.FC<PropertyChainDialogProps> = ({
                         onClick={() => handleAddToChain(prop.id)}
                         className="w-full text-left px-3 py-2 text-sm rounded-sm hover:bg-blue-50 transition-colors flex items-center justify-between group"
                       >
-                        <span className="font-mono text-gray-700">{prop.label}</span>
+                        <span className={`font-mono text-gray-700${strike(prop.id)}`}>{prop.label}</span>
                         <Plus size={14} className="text-gray-400 group-hover:text-blue-600" />
                       </button>
                     ))}

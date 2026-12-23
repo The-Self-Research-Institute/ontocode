@@ -51,6 +51,7 @@ interface EntityHierarchyProps {
   onQuickAddNote?: (item: SelectableItem) => void;
   onDeprecateItem?: (item: SelectableItem) => void;
   deprecatedIds?: Set<string>;
+  showDeprecated?: boolean;
   viewMode?: 'asserted' | 'inferred';
   onViewModeChange?: (mode: 'asserted' | 'inferred') => void;
   displayMode?: 'label' | 'id' | 'annotation' | 'custom';
@@ -116,6 +117,7 @@ const EntityHierarchy = ({
   onQuickAddNote,
   onDeprecateItem,
   deprecatedIds,
+  showDeprecated = false,
   viewMode = 'asserted',
   onViewModeChange,
   displayMode = 'label' as EntityHierarchyProps['displayMode'],
@@ -143,6 +145,8 @@ const EntityHierarchy = ({
   const entityPreferences = useEntityPreferenceValues();
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; item: SelectableItem } | null>(null);
   const [draggedItem, setDraggedItem] = useState<SelectableItem | null>(null);
+  const isHiddenDeprecated = (item: SelectableItem) =>
+    !showDeprecated && !!deprecatedIds?.has(item.id);
   const [renamingItemId, setRenamingItemId] = useState<string | null>(null);
   const contextMenuRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -611,6 +615,7 @@ const EntityHierarchy = ({
   // Recursive wrapper used by the non-virtualized path: a row plus its expanded
   // descendants. The virtualized path renders flattened rows directly instead.
   const renderItem = (item: SelectableItem, level = 0): React.JSX.Element => {
+    if (isHiddenDeprecated(item)) return <React.Fragment key={item.id} />;
     const isTreeNodeTab = entitiesTab === 'Classes' || entitiesTab === 'ObjectProperties' || entitiesTab === 'DataProperties' || entitiesTab === 'AnnotationProperties';
     const nodeHasChildren = 'hasChildren' in item && (item as TreeNode).hasChildren;
     const nodeExpanded = isTreeNodeTab && !!nodeHasChildren && expandedNodes.includes(item.id);
@@ -629,6 +634,7 @@ const EntityHierarchy = ({
     const out: { item: SelectableItem; level: number }[] = [];
     const walk = (items: SelectableItem[], level: number) => {
       for (const item of items) {
+        if (!showDeprecated && deprecatedIds?.has(item.id)) continue;
         out.push({ item, level });
         const hasKids = 'hasChildren' in item && (item as TreeNode).hasChildren;
         const expanded = isTreeNodeTab && !!hasKids && expandedNodes.includes(item.id);
@@ -639,7 +645,7 @@ const EntityHierarchy = ({
     };
     walk(filteredData || [], 0);
     return out;
-  }, [filteredData, expandedNodes, entitiesTab]);
+  }, [filteredData, expandedNodes, entitiesTab, showDeprecated, deprecatedIds]);
 
   // Classes that appear more than once in the visible tree are multi-parent.
   // Shown with a double-border icon so the user understands
