@@ -2183,6 +2183,12 @@ const Dashboard: React.FC<DashboardProps> = ({
   const [inferredAxioms, setInferredAxioms] = useState<any[]>([]);
   const [inferredAxiomsTotal, setInferredAxiomsTotal] = useState(0);
   const [isReasonerLoading, setIsReasonerLoading] = useState(false);
+  const [reasonerProgress, setReasonerProgress] = useState<any>(null);
+  useEffect(() => {
+    if (!isReasonerLoading) {
+      setReasonerProgress(null);
+    }
+  }, [isReasonerLoading]);
   const [isConsistencyLoading, setIsConsistencyLoading] = useState(false);
   const [consistencyResult, setConsistencyResult] = useState<any | null>(null);
   const [explanationState, setExplanationState] = useState<{
@@ -2702,13 +2708,16 @@ const Dashboard: React.FC<DashboardProps> = ({
   };
 
   const loadReasonerSnapshot = async (
-    options: { signal?: AbortSignal; reasonerLabel?: string } = {},
+    options: { signal?: AbortSignal; reasonerLabel?: string; onProgress?: (job: any) => void } = {},
   ): Promise<ReasonerSnapshot | null> => {
     if (!projectId) {
       return null;
     }
     const scope = pageReasonerSnapshotScope(projectId, options.reasonerLabel ?? selectedReasoner);
-    return withReasonerSnapshot<ReasonerSnapshot | null>(scope, (snapshot) => snapshot, () => null, { signal: options.signal });
+    return withReasonerSnapshot<ReasonerSnapshot | null>(scope, (snapshot) => snapshot, () => null, {
+      signal: options.signal,
+      onProgress: options.onProgress,
+    });
   };
 
   const loadReasonerSnapshotForTab = async (): Promise<ReasonerSnapshot | null> => {
@@ -3240,7 +3249,13 @@ const Dashboard: React.FC<DashboardProps> = ({
 
     try {
       const reasonerType = normalizeReasonerType(selectedReasoner);
-      const snapshot = await loadReasonerSnapshot();
+      const snapshot = await loadReasonerSnapshot({
+        onProgress: (job) => {
+          if (!isStaleRun()) {
+            setReasonerProgress(job);
+          }
+        },
+      });
       if (isStaleRun()) {
         return;
       }
@@ -14128,6 +14143,7 @@ const updateItemInState = useCallback(
                   reasonerAdvice={reasonerAdvice}
                   isReasonerRunning={isReasonerRunning}
                   isReasonerLoading={isReasonerLoading}
+                  reasonerProgress={reasonerProgress}
                   reasonerResults={reasonerResults}
                   consistencyResult={consistencyResult}
                   inferredClassHierarchy={inferredClassHierarchy}

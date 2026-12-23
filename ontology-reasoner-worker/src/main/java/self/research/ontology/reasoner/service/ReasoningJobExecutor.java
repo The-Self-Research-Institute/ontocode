@@ -29,6 +29,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import self.research.ontology.common.EntailmentAxiomBuilder;
 import self.research.ontology.common.JustificationRendering;
+import self.research.ontology.common.ReasoningProgress;
 import self.research.ontology.common.owl.ManchesterNames;
 import self.research.ontology.common.rules.DisabledRules;
 import self.research.ontology.reasoner.model.ReasoningJob;
@@ -95,7 +96,7 @@ public class ReasoningJobExecutor {
             case REASONER_INFERRED_AXIOMS -> executeInferredAxioms(job);
             case REASONER_EXPLAIN_INCONSISTENCY -> executeExplainInconsistency(job);
             case REASONER_EXPLAIN_ENTAILMENT -> executeExplainEntailment(job);
-            case REASONER_SNAPSHOT -> snapshotService.snapshot(job.getProjectId(), job.getReasonerType(), job.getOwnerEmail());
+            case REASONER_SNAPSHOT -> runSnapshot(job);
             case EXPLAIN_INFERENCE -> executeExplainInference(job);
             case PROFILE_CHECK -> new ProfileCheckJob(sessionService).run(job);
         };
@@ -940,6 +941,16 @@ public class ReasoningJobExecutor {
         result.put("message", inferred.get("message"));
         attachSnapshotMetadata(result, snapshot);
         return result;
+    }
+
+    private Map<String, Object> runSnapshot(ReasoningJob job) throws Exception {
+        ReasoningProgress progress = new ReasoningProgress(job.getProjectId() + " " + job.getReasonerType());
+        job.setProgress(progress);
+        try {
+            return snapshotService.snapshot(job.getProjectId(), job.getReasonerType(), job.getOwnerEmail(), progress);
+        } finally {
+            progress.finish();
+        }
     }
 
     private Map<String, Object> snapshotFor(ReasoningJob job) throws Exception {

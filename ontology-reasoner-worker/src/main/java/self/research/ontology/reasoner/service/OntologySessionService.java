@@ -12,6 +12,7 @@ import org.semanticweb.owlapi.reasoner.ReasonerInterruptedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import self.research.ontology.common.PreparedOntology;
+import self.research.ontology.common.ReasoningProgress;
 import self.research.ontology.common.RuleStage;
 import self.research.ontology.common.rules.DisabledRules;
 import self.research.ontology.common.rules.OntologyRulesFingerprint;
@@ -97,15 +98,20 @@ public class OntologySessionService {
     }
 
     public ReasoningSession openSession(String projectId, ReasonerType reasonerType, String userId) throws Exception {
-        return open(projectId, reasonerType, userId, false);
+        return open(projectId, reasonerType, userId, false, ReasoningProgress.NONE);
     }
 
     public ReasoningSession openSnapshotSession(String projectId, ReasonerType requestedType, String userId) throws Exception {
-        return open(projectId, requestedType, userId, true);
+        return openSnapshotSession(projectId, requestedType, userId, ReasoningProgress.NONE);
     }
 
-    private ReasoningSession open(String projectId, ReasonerType reasonerType, String userId, boolean snapshot)
-            throws Exception {
+    public ReasoningSession openSnapshotSession(String projectId, ReasonerType requestedType, String userId,
+                                                ReasoningProgress progress) throws Exception {
+        return open(projectId, requestedType, userId, true, progress);
+    }
+
+    private ReasoningSession open(String projectId, ReasonerType reasonerType, String userId, boolean snapshot,
+                                  ReasoningProgress progress) throws Exception {
         long tripleCount = editorClient.getTripleCount(projectId);
         log.info("[Reasoner] Triple count for project {}: {}", projectId, tripleCount);
 
@@ -147,6 +153,7 @@ public class OntologySessionService {
             if (cached.isPresent()) {
                 OWLOntology ontology = cached.get();
                 log.info("[Reasoner] Skipping OWL load — reusing cached ontology for {} (revision={})", projectId, revision);
+                progress.enter(ReasoningProgress.Phase.PREPARING_RULES);
                 try {
                     return startSession(null, ontology, effectiveType, downgradedWarning, true, ontologyCache,
                             revision, snapshot, tripleCount, projectId, userId);
@@ -167,6 +174,7 @@ public class OntologySessionService {
             ontologyCache.putAndBeginUse(projectId, revision, tripleCount, manager, ontology);
         }
 
+        progress.enter(ReasoningProgress.Phase.PREPARING_RULES);
         try {
             return startSession(storedInCache ? null : manager, ontology, effectiveType, downgradedWarning,
                     storedInCache, storedInCache ? ontologyCache : null, revision, snapshot, tripleCount, projectId, userId);
