@@ -20,7 +20,7 @@ const MAX_HISTORY_ENTRIES = 50;
 
 export const useRouter = (
     currentRoute: RouteState,
-    onRouteChange: (route: RouteState, fromBrowserNav?: boolean) => void
+    onRouteChange: (route: RouteState, fromBrowserNav?: boolean) => void, paused = false
 ) => {
     const isInitialMount = useRef(true);
     const isPopStateNavigation = useRef(false);
@@ -62,7 +62,7 @@ export const useRouter = (
     }, []);
 
     useEffect(() => {
-        if (isInitialMount.current) {
+        if (!paused && isInitialMount.current) {
             isInitialMount.current = false;
 
             const parsedRoute = parseUrlPath();
@@ -119,7 +119,7 @@ export const useRouter = (
                 saveRouteHistory([currentRoute]);
             }
         }
-    }, []); // Only run on mount
+    }, [paused]);
 
     useEffect(() => {
         const handlePopState = (event: PopStateEvent) => {

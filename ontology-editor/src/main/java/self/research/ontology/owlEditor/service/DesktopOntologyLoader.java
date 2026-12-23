@@ -550,7 +550,7 @@ public class DesktopOntologyLoader {
             );
             OWLFormatConverter.blockRemoteImports(manager);
 
-            OWLOntology ontology = manager.loadOntologyFromOntologyDocument(self.research.ontology.owlEditor.util.SharedFileDocumentSource.of(owlFilePath));
+            OWLOntology ontology = self.research.ontology.owlEditor.util.NamedSwrlRules.load(manager, owlFilePath);
             long parseMs = System.currentTimeMillis() - start;
             long classCount = ontology.classesInSignature().count();
             log.info("[Desktop] OWLAPI parsed {} classes in {}ms", classCount, parseMs);

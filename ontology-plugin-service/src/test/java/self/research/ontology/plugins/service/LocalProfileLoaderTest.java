@@ -84,4 +84,13 @@ class LocalProfileLoaderTest {
 
         assertEquals(10L, stop.limit());
     }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.NullAndEmptySource
+    @org.junit.jupiter.params.provider.ValueSource(strings = {".", "..", "%2e%2e", "a/b", "a\\b", "../admin"})
+    void aBadProjectIdIsRefusedAndNeverReachesTheEditor(String id) {
+        assertThrows(IllegalArgumentException.class, () -> loader(100).load(id, null));
+        assertEquals(List.of(), requests);
+        assertEquals(List.of(), tokens);
+    }
 }

@@ -156,4 +156,13 @@ class AuthControllerUpdateRoleTest {
         assertFalse(String.valueOf(result.getBody()).contains("synthetic-marker"));
         assertFalse(output.getAll().contains("synthetic-marker"));
     }
+
+    @Test
+    void rejectedVerificationNeverReadsOrConsumesTheToken() {
+        var sessions = mock(self.research.ontology.auth.service.AuthSessions.class);
+        var verification = new EmailVerificationController(sessions, users, mock(EnterpriseBypassService.class),
+                mock(AuditService.class), mock(UserDetailsService.class), jwt);
+        assertEquals(403, verification.verify(Map.of("token", "test-only")).getStatusCode().value());
+        org.mockito.Mockito.verifyNoInteractions(users);
+    }
 }

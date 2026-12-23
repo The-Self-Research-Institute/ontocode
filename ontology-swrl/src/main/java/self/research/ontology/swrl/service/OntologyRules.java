@@ -244,7 +244,7 @@ public final class OntologyRules {
             }
         }
         for (Entry entry : entries) {
-            if (!active.test(entry)) {
+            if (!active.test(entry) || empty(entry.axiom())) {
                 continue;
             }
             manager.addAxiom(root, engineAxiom(factory, entry));
@@ -301,7 +301,14 @@ public final class OntologyRules {
         }
     }
 
+    private static boolean empty(SWRLRule rule) {
+        return rule.getBody().isEmpty() && rule.getHead().isEmpty();
+    }
+
     static String fallbackText(SWRLRule rule) {
+        if (empty(rule)) {
+            return "";
+        }
         return atoms(rule.getBody()) + " -> " + atoms(rule.getHead());
     }
 

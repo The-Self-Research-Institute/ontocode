@@ -1,6 +1,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const pgMarker = require('./postgresBuildMarker');
 
 const ELECTRON_APP = path.resolve(__dirname, '..');
 const SRC = path.join(ELECTRON_APP, 'resources', 'backend');
@@ -20,6 +21,7 @@ function copyDir(src, dest) {
     fs.mkdirSync(dest, { recursive: true });
     for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
         const from = path.join(src, entry.name);
+        if (pgMarker.excludeFromPackage(path.relative(SRC, from))) continue;
         const to = path.join(dest, entry.name);
         if (entry.isDirectory()) {
             copyDir(from, to);

@@ -23,6 +23,7 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
     private static final AntPathMatcher PATH = new AntPathMatcher();
     private static final List<String> PUBLIC_API_PATTERNS = List.of(
             "/api/auth/login",
+            "/api/auth/csrf",
             "/api/auth/signup",
             "/api/auth/register",
             "/api/auth/refresh",

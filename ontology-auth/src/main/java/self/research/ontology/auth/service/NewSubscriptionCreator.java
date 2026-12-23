@@ -2,7 +2,6 @@ package self.research.ontology.auth.service;
 
 import com.stripe.exception.InvalidRequestException;
 import com.stripe.exception.StripeException;
-import com.stripe.model.Invoice;
 import com.stripe.model.PaymentIntent;
 import com.stripe.model.Subscription;
 import com.stripe.param.SubscriptionCreateParams;
@@ -17,7 +16,9 @@ import self.research.ontology.auth.model.User;
 public class NewSubscriptionCreator {
 
     private static final Logger log = LoggerFactory.getLogger(NewSubscriptionCreator.class);
-    private static final String EXPAND_PAYMENT_INTENT = "latest_invoice.payment_intent";
+    private static final SubscriptionCreateParams.BillingMode CLASSIC_BILLING = SubscriptionCreateParams.BillingMode.builder()
+            .setType(SubscriptionCreateParams.BillingMode.Type.CLASSIC)
+            .build();
 
     private final SubscriptionStripeApi stripe;
 
@@ -35,12 +36,15 @@ public class NewSubscriptionCreator {
             cancelStale(stale, user);
         }
         Subscription subscription = stripe.create(
-                params.putMetadata("setupIntentId", setupIntentId).addExpand(EXPAND_PAYMENT_INTENT).build(),
+                params.putMetadata("setupIntentId", setupIntentId).setBillingMode(CLASSIC_BILLING).build(),
                 "sub-create-" + user.getId() + "-" + setupIntentId);
         return failIfDeclined(subscription);
     }
 
-    private Subscription failIfDeclined(Subscription subscription) {
+    private Subscription failIfDeclined(Subscription subscription) throws StripeException {
+        if (isIncomplete(subscription) && subscription.getLatestInvoice() != null) {
+            subscription.setLatestInvoiceObject(stripe.invoiceWithPayments(subscription.getLatestInvoice()));
+        }
         if (isIncomplete(subscription) && "requires_payment_method".equals(paymentIntentStatus(subscription))) {
             cancelQuietly(subscription);
             throw new CardDeclinedException();
@@ -104,8 +108,7 @@ public class NewSubscriptionCreator {
     }
 
     private static PaymentIntent paymentIntent(Subscription subscription) {
-        Invoice invoice = subscription.getLatestInvoiceObject();
-        return invoice == null ? null : invoice.getPaymentIntentObject();
+        return StripeFields.paymentIntent(subscription.getLatestInvoiceObject());
     }
 
     private static String paymentIntentStatus(Subscription subscription) {

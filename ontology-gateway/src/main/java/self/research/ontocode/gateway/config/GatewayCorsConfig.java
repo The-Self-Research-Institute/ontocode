@@ -43,7 +43,7 @@ public class GatewayCorsConfig {
                 HttpHeaders h = res.getHeaders();
                 h.set(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN,
                         (origin != null && !origin.isEmpty()) ? origin : "*");
-                h.set(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS, "true");
+                credentials(exchange, h);
                 h.set(HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS,
                         "GET, POST, PUT, DELETE, OPTIONS, PATCH, HEAD");
                 h.set(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS, allowedHeaders(exchange));
@@ -56,7 +56,7 @@ public class GatewayCorsConfig {
             if (origin != null && !origin.isEmpty()) {
                 HttpHeaders h = exchange.getResponse().getHeaders();
                 h.set(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, origin);
-                h.set(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS, "true");
+                credentials(exchange, h);
                 h.set(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, "*");
             }
 
@@ -78,7 +78,7 @@ public class GatewayCorsConfig {
 
             if (origin != null && !origin.isEmpty()) {
                 headers.set(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, origin);
-                headers.set(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS, "true");
+                credentials(exchange, headers);
             }
             dedup(headers, HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS);
             dedup(headers, HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS);
@@ -87,14 +87,20 @@ public class GatewayCorsConfig {
         }));
     }
 
-    static final List<String> SESSION_COOKIE_ROUTES = List.of(
-            "/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/api/auth/session");
-
     static boolean isSessionCookieRoute(String path) {
-        return SESSION_COOKIE_ROUTES.contains(path.endsWith("/") ? path.substring(0, path.length() - 1) : path);
+        return self.research.ontology.common.BrowserSessionPolicy.sessionRoute(path);
     }
 
-    static final String DEFAULT_ALLOWED_HEADERS = "Content-Type, Authorization, X-Session-Client, X-Session-Subject";
+    private static void credentials(ServerWebExchange exchange, HttpHeaders headers) {
+        String path = exchange.getRequest().getPath().value();
+        if (isSessionCookieRoute(path) || path.startsWith("/ws/")) {
+            headers.set(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS, "true");
+        } else {
+            headers.remove(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS);
+        }
+    }
+
+    static final String DEFAULT_ALLOWED_HEADERS = "Content-Type, Authorization, X-Session-Client, X-Session-Subject, X-Ontocode-CSRF";
 
     private static String allowedHeaders(ServerWebExchange exchange) {
         String requested = exchange.getRequest().getHeaders().getFirst(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS);
@@ -155,7 +161,7 @@ public class GatewayCorsConfig {
         headers.remove(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS);
         if (origin != null && !origin.isEmpty()) {
             headers.set(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, origin);
-            headers.set(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS, "true");
+            credentials(exchange, headers);
         } else {
             headers.set(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "*");
         }

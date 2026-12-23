@@ -17,7 +17,7 @@ function sameKey(expected, presented) {
 }
 
 function allows(key, method, url, headers) {
-    if (!key) return true;
+    if (!key || !key.trim()) return false;
     if (method === 'OPTIONS') return true;
     if (url === '/actuator/health' || (url || '').startsWith('/actuator/health/')) return true;
     if (!cameFromABrowser(headers)) return true;

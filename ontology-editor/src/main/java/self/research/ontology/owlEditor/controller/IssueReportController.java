@@ -11,12 +11,12 @@ import org.springframework.web.multipart.MultipartFile;
 import self.research.ontology.owlEditor.model.IssueReport;
 import self.research.ontology.owlEditor.service.IssueReportService;
 import self.research.ontology.owlEditor.service.OpenProjectService;
+import self.research.ontology.owlEditor.util.ContactEmail;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 
 @Slf4j
 @RestController
@@ -28,7 +28,6 @@ public class IssueReportController {
     private static final int MAX_LOG_CHARS = 200_000;
     private static final int MAX_EMAIL_CHARS = 254;
     private static final int MAX_TITLE_CHARS = 300;
-    private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
     private final IssueReportService issueReportService;
 
@@ -68,7 +67,7 @@ public class IssueReportController {
 
             boolean signedIn = reporterEmail != null && !reporterEmail.isBlank();
             boolean validContactEmail = userEmail != null && userEmail.length() <= MAX_EMAIL_CHARS
-                    && EMAIL_PATTERN.matcher(userEmail.trim()).matches();
+                    && ContactEmail.isValid(userEmail.trim());
             if (!signedIn && !validContactEmail) {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
                     "success", false,

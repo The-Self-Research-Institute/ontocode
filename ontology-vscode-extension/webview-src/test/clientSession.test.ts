@@ -69,3 +69,19 @@ it('starts a new refresh after a logout even if one is still in flight', async (
   expect(await first).toBe(1);
   expect(await second).toBe(2);
 });
+
+it('keeps the session id the server sent with the token, never one read out of the token', () => {
+  window.sessionStorage.removeItem('ontocode.session');
+  const token = `h.${btoa(JSON.stringify({ sid: 's', sub: 'from-token' })).replace(/=+$/, '')}.s`;
+  app.setItem('authToken', token);
+  expect(window.sessionStorage.getItem('ontocode.session')).toBeNull();
+  remember({ jwt: token, profile: { userId: 'one', sessionSubject: 'from-server' } });
+  app.setItem('authToken', token);
+  expect(window.sessionStorage.getItem('ontocode.session')).toBe('from-server');
+  remember({ jwt: 'next', profile: { userId: 'one' } });
+  app.setItem('authToken', 'next');
+  expect(window.sessionStorage.getItem('ontocode.session')).toBe('from-server');
+  app.removeItem('authToken');
+  expect(window.sessionStorage.getItem('ontocode.session')).toBeNull();
+  forget();
+});

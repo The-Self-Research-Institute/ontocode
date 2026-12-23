@@ -17,6 +17,36 @@ class ExecutedRuleNamesTest {
     private static final String SENIOR = "Patient(?p) ^ hasAge(?p, ?a) ^ swrlb:greaterThanOrEqual(?a, 65) -> Senior(?p)";
 
     @Test
+    void emptyRuleIsNotReportedAsExecuted() throws Exception {
+        TriageHarness harness = new TriageHarness();
+        harness.addAxiom(emptyRule());
+        ExecutionResult result = harness.service.executeRules("p1");
+        assertFalse(result.isSuccess());
+        assertTrue(result.getExecutedRuleIds().isEmpty());
+        assertEquals(1, result.getSkippedRules().size());
+        assertEquals("", OntologyRules.fallbackText(emptyRule()));
+        ExecutionResult selected = harness.service.executeSelectedRules("p1", List.of(OntologyRules.stableId(emptyRule())));
+        assertFalse(selected.isSuccess());
+        assertTrue(selected.getExecutedRuleNames().isEmpty());
+    }
+
+    @Test
+    void onlyRunnableRulesCountInAMixedRun() throws Exception {
+        TriageHarness harness = new TriageHarness(rule("r1", "HighFever", CHILD));
+        harness.addAxiom(emptyRule());
+        ExecutionResult result = harness.service.executeRules("p1");
+        assertTrue(result.isSuccess(), result.getErrorMessage());
+        assertEquals(List.of("r1"), result.getExecutedRuleIds());
+        assertEquals(1, result.getSkippedRules().size());
+        assertEquals("completed_with_warnings", result.getCompletion());
+    }
+
+    private SWRLRule emptyRule() {
+        return org.semanticweb.owlapi.apibinding.OWLManager.getOWLDataFactory()
+                .getSWRLRule(java.util.Set.of(), java.util.Set.of());
+    }
+
+    @Test
     void aLabelledRuleIsReportedByItsLabelAndItsIdIsKeptSeparately() throws Exception {
         ExecutionResult result = new TriageHarness(rule("r1", "HighFever", CHILD), rule("r2", "Senior age", SENIOR)).service.executeRules("p1");
 

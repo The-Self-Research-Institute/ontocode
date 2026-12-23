@@ -3,6 +3,8 @@ package self.research.ontology.auth.service;
 import com.stripe.exception.ApiConnectionException;
 import com.stripe.exception.StripeException;
 import com.stripe.model.Invoice;
+import com.stripe.model.InvoicePayment;
+import com.stripe.model.InvoicePaymentCollection;
 import com.stripe.model.PaymentIntent;
 import com.stripe.model.Subscription;
 import com.stripe.param.SubscriptionCreateParams;
@@ -21,6 +23,8 @@ class NewSubscriptionCreatorTest {
 
     static class FakeApi implements SubscriptionStripeApi {
         final Map<String, Subscription> existing = new HashMap<>();
+        final Map<String, Invoice> invoices = new HashMap<>();
+        boolean failInvoice;
         final List<String> cancelled = new ArrayList<>();
         final List<String> events = new ArrayList<>();
         Subscription toCreate;
@@ -44,6 +48,15 @@ class NewSubscriptionCreatorTest {
         }
 
         @Override
+        public Invoice invoiceWithPayments(String id) throws StripeException {
+            events.add("invoice:" + id);
+            if (failInvoice) {
+                throw new ApiConnectionException("down");
+            }
+            return invoices.get(id);
+        }
+
+        @Override
         public Subscription create(SubscriptionCreateParams params, String key) {
             events.add("create");
             lastParams = params;
@@ -64,7 +77,7 @@ class NewSubscriptionCreatorTest {
         user.setStripeCustomerId("cus_1");
     }
 
-    private static Subscription sub(String id, String status, String customer, String piStatus, String secret) {
+    private Subscription sub(String id, String status, String customer, String piStatus, String secret) {
         Subscription s = new Subscription();
         s.setId(id);
         s.setStatus(status);
@@ -73,11 +86,30 @@ class NewSubscriptionCreatorTest {
             PaymentIntent pi = new PaymentIntent();
             pi.setStatus(piStatus);
             pi.setClientSecret(secret);
+            String invoiceId = "in_" + id;
             Invoice inv = new Invoice();
-            inv.setPaymentIntentObject(pi);
-            s.setLatestInvoiceObject(inv);
+            inv.setId(invoiceId);
+            inv.setPayments(payments(payment(pi, "open", true)));
+            api.invoices.put(invoiceId, inv);
+            s.setLatestInvoice(invoiceId);
         }
         return s;
+    }
+
+    private static InvoicePayment payment(PaymentIntent intent, String status, boolean isDefault) {
+        InvoicePayment.Payment link = new InvoicePayment.Payment();
+        link.setPaymentIntentObject(intent);
+        InvoicePayment payment = new InvoicePayment();
+        payment.setPayment(link);
+        payment.setStatus(status);
+        payment.setIsDefault(isDefault);
+        return payment;
+    }
+
+    private static InvoicePaymentCollection payments(InvoicePayment... payments) {
+        InvoicePaymentCollection collection = new InvoicePaymentCollection();
+        collection.setData(List.of(payments));
+        return collection;
     }
 
     private SubscriptionCreateParams.Builder params() {
@@ -98,10 +130,38 @@ class NewSubscriptionCreatorTest {
     }
 
     @Test
-    void requestExpandsLatestInvoicePaymentIntent() throws Exception {
+    void incompleteSubscriptionReadsThePaymentFromItsInvoice() throws Exception {
+        api.toCreate = sub("sub_new", "incomplete", "cus_1", "requires_action", "s");
+        creator.create(user, params(), "k");
+        assertEquals(List.of("create", "invoice:in_sub_new"), api.events);
+    }
+
+    @Test
+    void newSubscriptionsKeepClassicBilling() throws Exception {
         api.toCreate = sub("sub_new", "active", "cus_1", null, null);
         creator.create(user, params(), "k");
-        assertTrue(api.lastParams.getExpand().contains("latest_invoice.payment_intent"));
+        assertEquals(SubscriptionCreateParams.BillingMode.Type.CLASSIC, api.lastParams.getBillingMode().getType());
+    }
+
+    @Test
+    void unreadablePaymentIsReportedAsAFailureNotAsSuccess() {
+        api.toCreate = sub("sub_new", "incomplete", "cus_1", "requires_action", "s");
+        api.failInvoice = true;
+        assertThrows(ApiConnectionException.class, () -> creator.create(user, params(), "k"));
+        assertTrue(api.cancelled.isEmpty());
+    }
+
+    @Test
+    void canceledPaymentAttemptIsSkippedInFavourOfTheLiveOne() throws Exception {
+        api.toCreate = sub("sub_new", "incomplete", "cus_1", "requires_action", "live_secret");
+        PaymentIntent old = new PaymentIntent();
+        old.setStatus("requires_payment_method");
+        Invoice invoice = api.invoices.get("in_sub_new");
+        InvoicePayment live = invoice.getPayments().getData().get(0);
+        invoice.setPayments(payments(payment(old, "canceled", false), live));
+        SubscriptionResult result = creator.resultFor(creator.create(user, params(), "k"));
+        assertTrue(result.requiresAction());
+        assertEquals("live_secret", result.clientSecret());
     }
 
     @Test
@@ -206,7 +266,7 @@ class NewSubscriptionCreatorTest {
     void sameSetupIntentRetryReusesIncompleteSubscriptionWithoutCancelOrCreate() throws Exception {
         incompleteFor("seti_1", "requires_action");
         SubscriptionResult result = creator.resultFor(creator.create(user, params(), "seti_1"));
-        assertEquals(List.of("retrieve:sub_old"), api.events);
+        assertEquals(List.of("retrieve:sub_old", "invoice:in_sub_old"), api.events);
         assertEquals("sub_old", result.subscriptionId());
         assertTrue(result.requiresAction());
         assertEquals("pi_old_secret", result.clientSecret());
@@ -234,7 +294,7 @@ class NewSubscriptionCreatorTest {
         CardDeclinedException e = assertThrows(CardDeclinedException.class,
                 () -> creator.create(user, params(), "seti_1"));
         assertEquals("Your card was declined. Use a different card and try again.", e.getMessage());
-        assertEquals(List.of("retrieve:sub_old", "cancel:sub_old"), api.events);
+        assertEquals(List.of("retrieve:sub_old", "invoice:in_sub_old", "cancel:sub_old"), api.events);
     }
 
     @Test

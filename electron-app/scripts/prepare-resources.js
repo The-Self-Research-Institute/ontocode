@@ -39,7 +39,7 @@ const FUSEKI_ARCHIVE_URL = `https://archive.apache.org/dist/jena/binaries/apache
 const TAR_LOCAL = process.platform === 'win32' ? '--force-local ' : '';
 
 const POSTGRES_VERSION = '19.0.0';
-const POSTGRES_MAJOR = '19';
+const POSTGRES_MAJOR = pgMarker.MAJOR;
 const POSTGRES_MAVEN_BASE = 'https://repo1.maven.org/maven2/io/zonky/test/postgres';
 const POSTGRES_BUILDS = {
     'win32-x64':    { artifact: 'windows-amd64',  sha256: '538f61803fb19e959f57831af9e81102ba0e41f782387cfc60a8e55e2fec1bb1' },
@@ -48,16 +48,6 @@ const POSTGRES_BUILDS = {
     'darwin-x64':   { artifact: 'darwin-amd64',   sha256: '99a17c697cd3be22e3ea40fcabc5a1453c79889bef4620f4f3a85dcb3de12e2c' },
     'darwin-arm64': { artifact: 'darwin-arm64v8', sha256: 'b1792b1bf3a8e36bd245e14095cdabb34eae93d8fe55e27a2d44938846efe1e7' },
 };
-const POSTGRES_LEGACY_VERSION = '17.12.0';
-const POSTGRES_LEGACY_MAJOR = '17';
-const POSTGRES_LEGACY_BUILDS = {
-    'win32-x64':    { artifact: 'windows-amd64',  sha256: 'bebadbe868ed53adb1c12033a381e41005915205ea9fedaa2349f5467fa7016b' },
-    'linux-x64':    { artifact: 'linux-amd64',    sha256: '7a8951dc117490f2d4161600836c8b1055306aff86e0a472aad55457651e5cbd' },
-    'linux-arm64':  { artifact: 'linux-arm64v8',  sha256: 'b1b880df7027b711852b6fb64d8ceb4d149e1d02bc5fc7665b6af881c64d0fdc' },
-    'darwin-x64':   { artifact: 'darwin-amd64',   sha256: 'aa639f96ffc1358a6191364835d93a8739289cee01d95ff1eab54ffe365625a8' },
-    'darwin-arm64': { artifact: 'darwin-arm64v8', sha256: '31fcf0b329fa909e050c1bc615bdb0fd6180add1043c2612f5acd5a086449c0b' },
-};
-
 const JLINK_MODULES = [
     'java.base',
     'java.compiler',
@@ -360,14 +350,10 @@ async function copyPostgres() {
     if (MAS_POSTGRES) {
         if (!(await copyPinnedPostgres(destDir, PINNED_POSTGRES.mas, { pinFile: MAS_PIN_FILE, fileEnv: MAS_FILE_ENV }))) return false;
         await buildPostgresClusterTemplate(destDir);
-        removeDir(legacyPostgresDir());
-        console.log('  ℹ  Mac App Store build: no previous PostgreSQL, a new app sandbox has no old databases to upgrade');
         return true;
     }
     if (key === 'win32-arm64') {
-        if (!(await copyPinnedPostgres(destDir, PINNED_POSTGRES.winArm64, { pinFile: pgArm64.PIN_FILE, fileEnv: pgArm64.FILE_ENV }))) return false;
-        await buildPostgresClusterTemplate(destDir);
-        return copyPinnedPostgres(legacyPostgresDir(), PINNED_POSTGRES.winArm64, { pinFile: pgArm64.LEGACY_PIN_FILE, fileEnv: pgArm64.LEGACY_FILE_ENV });
+        return copyPinnedPostgres(destDir, PINNED_POSTGRES.winArm64, { pinFile: pgArm64.PIN_FILE, fileEnv: pgArm64.FILE_ENV });
     }
     const source = POSTGRES_BUILDS[key];
     if (!source) {
@@ -380,8 +366,8 @@ async function copyPostgres() {
         const ok = await downloadPostgres(source, destDir, POSTGRES_VERSION, POSTGRES_MAJOR);
         if (!ok) return false;
     }
-    await buildPostgresClusterTemplate(destDir);
-    return copyLegacyPostgres();
+    if (TARGET_PLATFORM !== 'win32') await buildPostgresClusterTemplate(destDir);
+    return true;
 }
 
 function postgresAlreadyPrepared(destDir, exe, major, version) {
@@ -389,27 +375,6 @@ function postgresAlreadyPrepared(destDir, exe, major, version) {
         && fs.readFileSync(path.join(destDir, 'PG_MAJOR'), 'utf8').trim() === major
         && pgMarker.matches(destDir, pgMarker.label(TARGET_PLATFORM, TARGET_ARCH, version))
         && postgresPreparedForThisArch(destDir);
-}
-
-function legacyPostgresDir() {
-    return path.join(RESOURCES, 'postgres-legacy', TARGET_PLATFORM);
-}
-
-async function copyLegacyPostgres() {
-    const key = `${TARGET_PLATFORM}-${TARGET_ARCH}`;
-    const destDir = legacyPostgresDir();
-    const source = POSTGRES_LEGACY_BUILDS[key];
-    if (!source) {
-        console.log(`  ℹ  No previous PostgreSQL for ${key}; existing ${POSTGRES_LEGACY_MAJOR} databases there are not upgraded`);
-        removeDir(destDir);
-        return true;
-    }
-    const exe = TARGET_PLATFORM === 'win32' ? 'postgres.exe' : 'postgres';
-    if (postgresAlreadyPrepared(destDir, exe, POSTGRES_LEGACY_MAJOR, POSTGRES_LEGACY_VERSION)) {
-        console.log(`  ✓  postgres-legacy/${TARGET_PLATFORM} (PostgreSQL ${POSTGRES_LEGACY_MAJOR}, for upgrading old databases) already prepared`);
-        return true;
-    }
-    return downloadPostgres(source, destDir, POSTGRES_LEGACY_VERSION, POSTGRES_LEGACY_MAJOR);
 }
 
 async function downloadPostgres(source, destDir, version, major) {
@@ -813,7 +778,8 @@ async function main() {
 
     copyOwlEditorJar();
     await copyFusekiJar();
-    await copyPostgres();
+    if (!(await copyPostgres())) throw new Error('PostgreSQL preparation failed. Stopping the Desktop build.');
+    pgMarker.checkRuntime(path.join(RESOURCES, 'postgres', TARGET_PLATFORM));
     await bundleJre();
     removeDir(LEGACY_JRE17_DIR);
     copyVcRuntimeForPostgres();
@@ -831,20 +797,13 @@ function postgresBinDir() {
     return path.join(RESOURCES, 'postgres', TARGET_PLATFORM, 'bin');
 }
 
-function postgresBinDirs() {
-    const legacyBin = path.join(legacyPostgresDir(), 'bin');
-    return fs.existsSync(legacyBin) ? [postgresBinDir(), legacyBin] : [postgresBinDir()];
-}
-
 function copyVcRuntimeForPostgres() {
     if (TARGET_PLATFORM !== 'win32') return;
     console.log('\n[PostgreSQL] Visual C++ runtime next to postgres.exe (a clean Windows does not have it)');
-    for (const binDir of postgresBinDirs()) {
-        const result = vcRuntime.bundleVcRuntime(binDir, [path.join(JRE_DIR, 'bin')], vcRuntime.requiredFor(TARGET_ARCH));
-        result.copied.forEach((name) => console.log(`  ✓  copied ${name}`));
-        result.present.forEach((name) => console.log(`  ✓  ${name} already there`));
-        result.missing.forEach((name) => console.error(`  ✗  ${name} not found in the bundled JREs`));
-    }
+    const result = vcRuntime.bundleVcRuntime(postgresBinDir(), [path.join(JRE_DIR, 'bin')], vcRuntime.requiredFor(TARGET_ARCH));
+    result.copied.forEach((name) => console.log(`  ✓  copied ${name}`));
+    result.present.forEach((name) => console.log(`  ✓  ${name} already there`));
+    result.missing.forEach((name) => console.error(`  ✗  ${name} not found in the bundled JREs`));
 }
 
 function requiredResourcesPresent() {
@@ -861,17 +820,11 @@ function requiredResourcesPresent() {
         console.log(`  ${ok ? '✓' : '✗'}  ${label}`);
         if (!ok) allOk = false;
     }
-    const legacyExpected = !MAS_POSTGRES && (Boolean(POSTGRES_LEGACY_BUILDS[`${TARGET_PLATFORM}-${TARGET_ARCH}`]) || `${TARGET_PLATFORM}-${TARGET_ARCH}` === 'win32-arm64');
-    const legacyOk = fs.existsSync(path.join(legacyPostgresDir(), 'bin', `postgres${TARGET_PLATFORM === 'win32' ? '.exe' : ''}`));
-    if (legacyExpected) {
-        console.log(`  ${legacyOk ? '✓' : '✗'}  PostgreSQL ${POSTGRES_LEGACY_MAJOR} for upgrading existing databases`);
-        if (!legacyOk) allOk = false;
-    }
     if (TARGET_PLATFORM === 'win32') {
-        const lacking = postgresBinDirs().flatMap((dir) => vcRuntime.missingVcRuntime(dir, vcRuntime.requiredFor(TARGET_ARCH)));
+        const lacking = vcRuntime.missingVcRuntime(postgresBinDir(), vcRuntime.requiredFor(TARGET_ARCH));
         console.log(`  ${lacking.length ? '✗' : '✓'}  Visual C++ runtime next to postgres.exe${lacking.length ? ` — missing ${lacking.join(', ')}` : ''}`);
         if (lacking.length) allOk = false;
-        const wrongArch = peArch.findArchMismatches([...postgresBinDirs(), path.join(JRE_DIR, 'bin')], TARGET_ARCH);
+        const wrongArch = peArch.findArchMismatches([postgresBinDir(), path.join(JRE_DIR, 'bin')], TARGET_ARCH);
         if (wrongArch.length) {
             wrongArch.slice(0, 5).forEach((w) => console.log(`  ${TARGET_ARCH === 'arm64' ? '✗' : '⚠'}  ${path.basename(w.file)} is ${w.arch}, not ${TARGET_ARCH}`));
             if (TARGET_ARCH === 'arm64') allOk = false;
@@ -879,8 +832,10 @@ function requiredResourcesPresent() {
             console.log(`  ✓  every bundled program is ${TARGET_ARCH}`);
         }
     }
-    const templateOk = fs.existsSync(path.join(RESOURCES, 'postgres', TARGET_PLATFORM, 'cluster-template', 'PG_VERSION'));
-    console.log(`  ${templateOk ? '✓' : '⚠'}  empty database template${templateOk ? '' : ' — missing, the first start will take about 35 seconds longer'}`);
+    if (TARGET_PLATFORM !== 'win32') {
+        const templateOk = fs.existsSync(path.join(RESOURCES, 'postgres', TARGET_PLATFORM, 'cluster-template', 'PG_VERSION'));
+        console.log(`  ${templateOk ? '✓' : '⚠'}  empty database template${templateOk ? '' : ' — missing, the first start will take about 35 seconds longer'}`);
+    }
 
     const swrlJarOk = fs.existsSync(path.join(JARS_DIR, 'swrl.jar'));
     console.log(`  ${swrlJarOk ? '✓' : '⚠'}  swrl.jar${swrlJarOk ? '' : ' — missing, build it with: mvn package -pl ontology-swrl -am -DskipTests'}`);

@@ -190,6 +190,35 @@ class SafeUrlFetchTest {
     }
 
     @Test
+    void anApprovedPrivateHostWorksButCannotRedirectToAnotherPrivateHost() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/ok", exchange -> {
+            exchange.sendResponseHeaders(200, 2);
+            exchange.getResponseBody().write("ok".getBytes());
+            exchange.close();
+        });
+        server.createContext("/away", exchange -> {
+            exchange.getResponseHeaders().add("Location",
+                    "http://other.corp:" + server.getAddress().getPort() + "/ok");
+            exchange.sendResponseHeaders(302, -1);
+            exchange.close();
+        });
+        server.start();
+        SafeUrlFetch.Limits approved = new SafeUrlFetch.Limits(2_000, 2_000, host -> true, 0, "wiki.corp"::equals);
+        SafeUrlFetch.Resolver loopback = host -> new InetAddress[]{InetAddress.getByName("127.0.0.1")};
+        String base = "http://wiki.corp:" + server.getAddress().getPort();
+        try {
+            Path file = SafeUrlFetch.downloadToTemp(base + "/ok", 1024, true, approved, loopback);
+            assertEquals("ok", Files.readString(file));
+            Files.delete(file);
+            assertThrows(SafeUrlFetch.BlockedAddressException.class,
+                    () -> SafeUrlFetch.downloadToTemp(base + "/away", 1024, true, approved, loopback));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
     void aDownloadOverTheLimitIsRefusedAndNothingIsLeftBehind() throws Exception {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
@@ -276,6 +305,32 @@ class SafeUrlFetchTest {
             Files.deleteIfExists(file);
             assertEquals("files.example:" + port, hostHeader.get());
             assertEquals(List.of("files.example"), asked);
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void sendsOnlyTheEncodedPathAndQueryToTheApprovedServer() throws Exception {
+        AtomicReference<String> request = new AtomicReference<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            request.set(exchange.getRequestURI().toASCIIString());
+            exchange.sendResponseHeaders(200, 1);
+            exchange.getResponseBody().write(42);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String base = "http://files.example:" + server.getAddress().getPort();
+            SafeUrlFetch.Resolver pinned = host -> new InetAddress[]{InetAddress.getByName("127.0.0.1")};
+            assertThrows(IOException.class, () -> SafeUrlFetch.downloadToTemp(
+                    base + "//other.example/not.owl", 1024, true, pinned));
+            assertEquals(null, request.get());
+            Path file = SafeUrlFetch.downloadToTemp(
+                    base + "/café%20x.owl?a=one%2Ftwo&b=3#ignored", 1024, true, pinned);
+            Files.deleteIfExists(file);
+            assertEquals("/caf%C3%A9%20x.owl?a=one%2Ftwo&b=3", request.get());
         } finally {
             server.stop(0);
         }

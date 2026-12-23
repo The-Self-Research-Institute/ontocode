@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestTemplate;
@@ -18,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -44,9 +46,10 @@ class ProjectShareAuthLookupTest {
 
     @Test
     void theOwnersEmailIsLookedUpOnTheInternalRouteWithTheInternalToken() {
-        auth.expect(requestTo("http://auth:8086/api/internal/users/email?username=alice"))
-                .andExpect(method(HttpMethod.GET))
+        auth.expect(requestTo("http://auth:8086/api/internal/users/email"))
+                .andExpect(method(HttpMethod.POST))
                 .andExpect(header("X-Ontocode-Internal-Token", "s3cret"))
+                .andExpect(content().json("{\"username\":\"alice\"}", JsonCompareMode.STRICT))
                 .andRespond(withSuccess("{\"username\":\"alice\",\"email\":\"alice@x.org\"}", MediaType.APPLICATION_JSON));
 
         ProjectShare share = service.createShare("p1", "alice", "view");
@@ -56,12 +59,23 @@ class ProjectShareAuthLookupTest {
     }
 
     @Test
-    void aUsernameCannotInjectExtraQueryParameters() {
-        auth.expect(requestTo("http://auth:8086/api/internal/users/email?username=a%26admin%3Dtrue"))
+    void aUsernameCannotChangeTheAddressItIsSentTo() {
+        auth.expect(requestTo("http://auth:8086/api/internal/users/email"))
+                .andExpect(content().json("{\"username\":\"a&admin=true/../x?y\"}", JsonCompareMode.STRICT))
                 .andRespond(withSuccess("{\"email\":\"a@x.org\"}", MediaType.APPLICATION_JSON));
 
-        service.createShare("p1", "a&admin=true", "view");
+        service.createShare("p1", "a&admin=true/../x?y", "view");
 
+        auth.verify();
+    }
+
+    @Test
+    void aUsernameWithControlCharactersOrAbsurdLengthIsNeverSentToTheAuthService() {
+        ProjectShare control = service.createShare("p1", "al\r\nice", "view");
+        ProjectShare tooLong = service.createShare("p1", "a".repeat(255), "view");
+
+        assertEquals("al\r\nice", control.getOwnerEmail());
+        assertEquals("a".repeat(255), tooLong.getOwnerEmail());
         auth.verify();
     }
 }
