@@ -80,7 +80,7 @@ class HealthShapeSaveCheckTest {
     void unsupportedFeaturesAreRefusedAndNamed() {
         String[][] cases = {
                 {"ex:S a sh:NodeShape ; sh:sparql [ sh:select \"SELECT $this WHERE { $this ?p ?o }\" ] .", "SPARQL constraints (sh:sparql)"},
-                {"ex:S a sh:NodeShape ; sh:targetClass ex:P ; sh:property [ sh:path ex:n ; sh:pattern \"^A\" ] .", "sh:pattern"},
+                {"ex:S a sh:NodeShape ; sh:targetClass ex:P ; sh:property [ sh:path ex:n ; sh:pattern \"(?=A)\" ] .", "the text pattern (?=A) (sh:pattern)"},
                 {"ex:S a sh:NodeShape ; sh:targetClass ex:P ; sh:rule [ a sh:TripleRule ] .", "sh:rule"},
                 {"ex:S a sh:NodeShape ; sh:target [ a sh:SPARQLTarget ] .", "sh:target"},
                 {"ex:S a sh:NodeShape ; sh:targetClass ex:P ; sh:js [ sh:jsFunctionName \"f\" ] .", "JavaScript constraints (sh:js)"},

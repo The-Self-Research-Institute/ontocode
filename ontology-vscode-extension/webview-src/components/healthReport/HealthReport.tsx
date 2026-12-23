@@ -22,6 +22,7 @@ import { subscribeOpenPrHealth } from "../../utils/prHealthBridge";
 import HealthReportPanel from "./HealthReportPanel";
 import HealthShapeEditor from "./HealthShapeEditor";
 import HealthRulesNotice from "./HealthRulesNotice";
+import HealthShaclDownload from "./HealthShaclDownload";
 import { useHealthRules } from "../../hooks/useHealthRules";
 import HealthVersionPicker, { VERSION_ACTION, type HealthVersion } from "./HealthVersionPicker";
 
@@ -260,10 +261,14 @@ export default function HealthReport(props: HealthReportProps) {
           top={panelTop}
           resize={panelSize}
           onAddLabel={canWrite && activeScope !== "EDITS" ? addLabel : undefined}
-          shapes={activeScope === "PR" ? null : (
-            <HealthShapeEditor key={`${projectId}:${activeScope === "DRAFT" ? "DRAFT" : "SAVED"}`} projectId={projectId} draft={activeScope === "DRAFT"}
-              editable={canWrite} state={shapeCardState(shown)} onSaved={onShapesSaved} onCheck={() => active.start(true, choice.request)} />
-          )}
+          shapes={<>
+            {activeScope !== "PR" && (
+              <HealthShapeEditor key={`${projectId}:${activeScope === "DRAFT" ? "DRAFT" : "SAVED"}`} projectId={projectId} draft={activeScope === "DRAFT"}
+                editable={canWrite} state={shapeCardState(shown)} onSaved={onShapesSaved} onCheck={() => active.start(true, choice.request)} />
+            )}
+            <HealthShaclDownload key={`${projectId}:${activeScope}:${prId ?? ""}`} projectId={projectId}
+              target={prId ? { scope: "PR", prId } : activeScope === "PR" ? "SAVED" : activeScope} view={shown} />
+          </>}
         />
       )}
     </span>

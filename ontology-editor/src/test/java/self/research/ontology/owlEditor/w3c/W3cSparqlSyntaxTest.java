@@ -10,6 +10,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.DynamicContainer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
+import self.research.ontology.owlEditor.service.SparqlQueryBase;
 import self.research.ontology.owlEditor.service.SparqlQueryGuard;
 import self.research.ontology.owlEditor.service.SparqlQueryRejectedException;
 import self.research.ontology.owlEditor.service.SparqlUpdateLimits;
@@ -26,6 +27,7 @@ class W3cSparqlSyntaxTest {
     private static final String ROOT_IRI = "https://w3c.github.io/rdf-tests/sparql/";
     private static final Path ROOT = W3cFiles.directory("sparql");
     private static final String PROJECT_GRAPH = "urn:w3c:project";
+    private static final String ONTOLOGY_IRI = "http://example.org/w3c/ontology";
     private static final List<String> SYNTAX_REFUSALS = List.of("The query could not be parsed",
             "The update could not be parsed", "The query contains nested unicode escapes");
     private static final List<String> FOLDERS = List.of(
@@ -67,8 +69,10 @@ class W3cSparqlSyntaxTest {
     }
 
     private static void check(W3cManifest.Entry entry) {
-        String text = W3cFiles.text(entry.action());
         boolean update = entry.action().toString().endsWith(".ru");
+        String written = W3cFiles.text(entry.action());
+        String text = update ? SparqlQueryBase.updateWithBase(written, ONTOLOGY_IRI)
+                : SparqlQueryBase.queryWithBase(written, ONTOLOGY_IRI);
         String parseError = null;
         String refusal = refusal(text, update);
         if (refusal != null && SYNTAX_REFUSALS.stream().anyMatch(refusal::startsWith)) {

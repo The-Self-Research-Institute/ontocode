@@ -1,5 +1,7 @@
 package self.research.ontology.reasoner.service;
 
+import org.eclipse.rdf4j.rio.RDFFormat;
+import org.eclipse.rdf4j.rio.Rio;
 import org.semanticweb.owlapi.formats.FunctionalSyntaxDocumentFormat;
 import org.semanticweb.owlapi.formats.RDFXMLDocumentFormat;
 import org.semanticweb.owlapi.io.StringDocumentSource;
@@ -16,8 +18,14 @@ import org.semanticweb.owlapi.model.OWLOntologyCreationException;
 import org.semanticweb.owlapi.model.OWLOntologyManager;
 import org.semanticweb.owlapi.model.parameters.Imports;
 import self.research.ontology.common.owl.OntologyImports;
+import self.research.ontology.common.profile.OntologyHeaderWatch;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.io.StringReader;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -44,8 +52,24 @@ final class W3cOwlLoader {
         OWLOntologyManager manager = OntologyImports.manager();
         manager.getIRIMappers().clear();
         manager.getIRIMappers().add(iri -> documents.getOrDefault(iri.toString(), missing));
-        return manager.loadOntologyFromOntologyDocument(new StringDocumentSource(source.text(), IRI.create(test.iri()),
+        OWLOntology ontology = manager.loadOntologyFromOntologyDocument(new StringDocumentSource(source.text(), IRI.create(test.iri()),
                 source.functional() ? new FunctionalSyntaxDocumentFormat() : new RDFXMLDocumentFormat(), null));
+        if (!source.functional()) {
+            watchHeader(source.text(), test.iri(), ontology);
+        }
+        return ontology;
+    }
+
+    private static void watchHeader(String rdfXml, String base, OWLOntology ontology) {
+        ByteArrayOutputStream triples = new ByteArrayOutputStream();
+        try {
+            Rio.write(Rio.parse(new StringReader(rdfXml), base, RDFFormat.RDFXML), triples, RDFFormat.NTRIPLES);
+            OntologyHeaderWatch watched = new OntologyHeaderWatch(new ByteArrayInputStream(triples.toByteArray()));
+            watched.transferTo(OutputStream.nullOutputStream());
+            watched.recordOn(ontology);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     static Set<OWLAxiom> logicalAxioms(OWLOntology ontology, OWLOntology declarations) {

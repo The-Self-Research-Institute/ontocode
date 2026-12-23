@@ -1,5 +1,6 @@
 package self.research.ontology.owlEditor.service;
 
+import org.eclipse.rdf4j.rio.RDFFormat;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mockito;
@@ -58,6 +59,17 @@ class DesktopSavedHealthGraphLimitsTest {
 
     private static List<String> statuses(OntologyValidationService.HealthFindings found) {
         return found.checks().stream().map(check -> check.status() + "/" + check.reason()).distinct().toList();
+    }
+
+    @Test
+    void aBrokenCharacterEscapeIsReportedWithItsLineHoweverTheFileIsRead(@TempDir Path dir) throws IOException {
+        Path file = write(dir, "broken.ttl", (new String(turtle(3), StandardCharsets.UTF_8)
+                + "<urn:c:9> <urn:p> \"C:\\zoo\" .\n").getBytes(StandardCharsets.UTF_8));
+        List<String> expected = List.of("UNAVAILABLE/SAVED_BROKEN_ESCAPE:5");
+        assertEquals(expected, statuses(inspect(file, HealthFileLimits.current())));
+        assertEquals(expected, statuses(HealthStreamScan.inspect(file, RDFFormat.TURTLE, HealthScanOptions.all(), 1000)));
+        var shapes = new HealthShaclTrial(true).inspect(null, file, HealthScanOptions.all());
+        assertEquals("SAVED_BROKEN_ESCAPE:5", shapes.check().reason());
     }
 
     @Test

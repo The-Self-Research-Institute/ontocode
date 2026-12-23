@@ -1,7 +1,5 @@
 package self.research.ontology.owlEditor.service;
 
-import org.apache.jena.graph.Graph;
-import org.apache.jena.graph.Node;
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.rdf.model.Property;
@@ -10,11 +8,7 @@ import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.rdf.model.ResourceFactory;
 import org.apache.jena.rdf.model.Statement;
 import org.apache.jena.riot.out.NodeFmtLib;
-import org.apache.jena.shacl.Shapes;
-import org.apache.jena.shacl.ValidationReport;
 import org.apache.jena.shacl.engine.ShaclPaths;
-import org.apache.jena.shacl.engine.ValidationContext;
-import org.apache.jena.shacl.validation.VLib;
 import org.apache.jena.vocabulary.RDF;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.DynamicTest;
@@ -150,19 +144,15 @@ class W3cShaclCoreTest {
     }
 
     private static void checkFullReport(Case test) {
-        Graph data = W3cManifest.model(test.data(), test.dataIri()).getGraph();
-        Shapes shapes = Shapes.parse(W3cManifest.model(test.shapes(), test.shapesIri()).getGraph());
-        var builder = ValidationReport.create();
-        for (var shape : shapes.getTargetShapes()) {
-            for (Node focus : VLib.focusNodes(data, shape)) {
-                var context = ValidationContext.create(shapes, data);
-                VLib.validateShape(context, data, shape, focus);
-                context.generateReport().getEntries().forEach(builder::addReportEntry);
-            }
+        var outcome = new HealthShaclTrial(true).report(null, test.data(), HealthScanOptions.all(),
+                W3cFiles.text(test.shapes()));
+        if (!"COMPLETE".equals(outcome.check().status())) {
+            throw new W3cSuite.Mismatch("report was not made: " + outcome.check().status() + " " + outcome.check().reason());
         }
         Model expected = reportOnly(test.report());
         boolean messages = expected.contains(null, sh("resultMessage"));
-        Model actual = reportOnly(builder.build().getResource());
+        Model actual = reportOnly(outcome.report()
+                .listSubjectsWithProperty(RDF.type, sh("ValidationReport")).next());
         if (!messages) {
             actual.removeAll(null, sh("resultMessage"), null);
         }

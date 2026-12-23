@@ -187,7 +187,7 @@ class HealthShaclUnitRulesTest {
     @Test
     void shapeFeaturesThatCanRunCodeOrQueriesAreRefused() {
         var data = load(owl).getGraph();
-        for (String feature : List.of("sparql", "select", "ask", "pattern", "target", "rule", "js", "validator", "function", "expression")) {
+        for (String feature : List.of("sparql", "select", "ask", "target", "rule", "js", "validator", "function", "expression")) {
             String text = "@prefix sh: <http://www.w3.org/ns/shacl#> . <urn:s:S> sh:" + feature + " \"x\" .";
             var result = HealthShaclTrial.validate(text, data, deadline(), 1_000);
             assertEquals("FAILED", result.check().status(), feature);

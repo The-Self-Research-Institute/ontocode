@@ -12,7 +12,7 @@ The test files are unchanged copies.
 The suite runs twice:
   shacl-core-health  HealthShaclTrial.inspect, compared on conforms and on every finding shown to the user
                      (severity, focus node, shape, path, value, constraint)
-  shacl-core-report  the same Jena calls without the product limits, compared with the complete W3C report
+  shacl-core-report  HealthShaclTrial.report, the report users download, compared with the complete W3C report
 known-failures-<run>.tsv lists tests that are expected to fail: folder/name, a tab, the reason.
 
 To refresh: check out the new commit, copy tests/core, update the commit above and the expected number of tests

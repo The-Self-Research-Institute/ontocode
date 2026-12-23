@@ -10,6 +10,7 @@ import org.eclipse.rdf4j.rio.helpers.AbstractRDFHandler;
 import org.eclipse.rdf4j.sail.memory.MemoryStore;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
+import self.research.ontology.common.owl.InvalidEscapeException;
 import self.research.ontology.common.owl.SafeRdfParsing;
 
 import java.io.ByteArrayInputStream;
@@ -79,7 +80,7 @@ class DesktopSavedHealthGraph {
             var repository = new SailRepository(new MemoryStore());
             try (var conn = repository.getConnection()) {
                 var context = SimpleValueFactory.getInstance().createIRI(GRAPH);
-                var parser = SafeRdfParsing.secure(Rio.createParser(format));
+                var parser = SafeRdfParsing.checked(format);
                 parser.setRDFHandler(new AbstractRDFHandler() {
                     private int count;
 
@@ -104,6 +105,8 @@ class DesktopSavedHealthGraph {
             return HealthStreamScan.inspect(file.path(), format, options, maxNotes);
         } catch (QueryInterruptedException e) {
             return settled("NOT_RUN", HealthScanOptions.TIME_LIMIT, options);
+        } catch (InvalidEscapeException e) {
+            return unavailable(HealthStreamScan.brokenEscape(e), options);
         } catch (IOException | RuntimeException e) {
             return unavailable("SAVED_GRAPH_UNAVAILABLE", options);
         }

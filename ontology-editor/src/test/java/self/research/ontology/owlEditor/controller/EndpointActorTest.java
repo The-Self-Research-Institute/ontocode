@@ -4,20 +4,24 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.test.util.ReflectionTestUtils;
 import self.research.ontology.owlEditor.repository.SparqlQueryRepository;
 import self.research.ontology.owlEditor.service.OntologyMutationService;
 import self.research.ontology.owlEditor.service.RequestActor;
 import self.research.ontology.owlEditor.service.SparqlDatasetService;
+import self.research.ontology.owlEditor.service.SparqlQueryBase;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class EndpointActorTest {
 
@@ -41,6 +45,30 @@ class EndpointActorTest {
         ArgumentCaptor<String> user = ArgumentCaptor.forClass(String.class);
         verify(mutations).applyRawUpdateWithHistory(eq("proj"), anyString(), eq(false), user.capture(), anyString());
         assertEquals("real@x.org", user.getValue());
+    }
+
+    @Test
+    void shortAddressesAreResolvedBeforeAQueryOrUpdateIsCheckedAndRun() {
+        String full = "BASE <http://ex.org/o> ";
+        SparqlDatasetService datasets = mock(SparqlDatasetService.class);
+        OntologyMutationService mutations = mock(OntologyMutationService.class);
+        InferredQueryHandler inferred = mock(InferredQueryHandler.class);
+        SparqlQueryBase base = mock(SparqlQueryBase.class);
+        when(base.query(eq("proj"), anyString())).thenAnswer(call -> full + call.getArgument(1));
+        when(base.update(eq("proj"), anyString(), eq(true), eq("user-1"))).thenAnswer(call -> full + call.getArgument(1));
+        SparqlQueryController controller = new SparqlQueryController(datasets,
+                mock(SimpMessagingTemplate.class), mock(SparqlQueryRepository.class), mutations);
+        ReflectionTestUtils.setField(controller, "queryBase", base);
+        ReflectionTestUtils.setField(controller, "inferredQueryHandler", inferred);
+
+        controller.query("proj", new SparqlQueryController.SparqlRequest("ASK { <#a> <#b> 1 }"), null);
+        verify(datasets).execUserQuery(eq("proj"), eq(full + "ASK { <#a> <#b> 1 }"), anyInt());
+        controller.query("proj", new SparqlQueryController.SparqlRequest("ASK { <#c> <#b> 1 }", null, true, false), null);
+        verify(inferred).handle(eq("proj"), eq(full + "ASK { <#c> <#b> 1 }"), any(), eq(false), any());
+        controller.update("proj", new SparqlQueryController.SparqlRequest("INSERT DATA { <#a> <#b> 1 }"),
+                "someone-else", "Anonymous", true, signedIn("real@x.org"));
+        verify(mutations).applyRawUpdateWithHistory(eq("proj"), eq(full + "INSERT DATA { <#a> <#b> 1 }"), eq(true),
+                eq("user-1"), anyString());
     }
 
     @Test

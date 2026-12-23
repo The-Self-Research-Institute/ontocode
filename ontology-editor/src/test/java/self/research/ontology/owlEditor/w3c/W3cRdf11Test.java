@@ -45,7 +45,7 @@ class W3cRdf11Test {
     private static final W3cSuite CHECKED = new W3cSuite("rdf11", "rdf11-checked", TESTS);
     private static final W3cSuite BULK_LOAD = new W3cSuite("rdf11", "rdf11-bulk-load", TESTS);
     private static final List<DynamicContainer> CHECKED_TESTS =
-            containers(CHECKED, format -> SafeRdfParsing.secure(Rio.createParser(format)));
+            containers(CHECKED, SafeRdfParsing::checked);
     private static final List<DynamicContainer> BULK_LOAD_TESTS =
             containers(BULK_LOAD, W3cRdf11Test::bulkLoadParser);
 
