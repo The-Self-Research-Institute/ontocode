@@ -191,6 +191,21 @@ public class HealthReportService {
                 result.status() == Status.COMPLETE);
     }
 
+    Key shaclKey(String projectId, String caller, Scope scope, String prId, String reportId) {
+        Run run = requireScoped(projectId, caller, scope, prId, reportId);
+        boolean complete = run.result.checks().stream()
+                .anyMatch(check -> HealthShaclTrial.CODE.equals(check.code()) && "COMPLETE".equals(check.status()));
+        if (!complete) {
+            throw new ReportError(422, "SHACL_REPORT_UNAVAILABLE", "UNAVAILABLE",
+                    "The shape rules did not finish in this report.", null);
+        }
+        return run.key;
+    }
+
+    boolean current(Key key) {
+        return stillCurrent(key);
+    }
+
     public List<String> retainedSavedProjects(java.util.Set<String> requested) {
         synchronized (runs) {
             expire();

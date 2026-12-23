@@ -36,10 +36,13 @@ export default function HealthShaclDownload({ projectId, target, view }: HealthS
   }
 
   const download = async () => {
+    if (view.kind !== "report") {
+      return;
+    }
     setBusy(true);
     setProblem(null);
     try {
-      const file = await fetchShaclReport(projectId, target);
+      const file = await fetchShaclReport(projectId, view.report.reportId, target);
       if (mounted.current) {
         window.vscode.postMessage({ type: "downloadFile", content: file.turtle, filename: file.filename, format: "turtle" });
       }

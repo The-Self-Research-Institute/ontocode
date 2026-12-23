@@ -31,11 +31,11 @@ public class HealthShaclReportService {
         this.edits = edits;
     }
 
-    public String turtle(String projectId, String caller, Scope scope, String prId) {
+    public String turtle(String projectId, String caller, Scope scope, String prId, String reportId) {
         if (!shacl.enabled()) {
             throw unavailable("DISABLED");
         }
-        Key key = reports.scopedKey(projectId, caller, scope, prId);
+        Key key = reports.shaclKey(projectId, caller, scope, prId, reportId);
         long started = System.nanoTime();
         String user = SparqlQueryContext.getUserId();
         boolean draft = SparqlQueryContext.wantsDraft();
@@ -51,7 +51,7 @@ public class HealthShaclReportService {
                 throw unavailable(outcome.check().reason());
             }
             String turtle = write(outcome, options);
-            if (!key.equals(reports.scopedKey(projectId, caller, scope, prId))) {
+            if (!reports.current(key)) {
                 throw new ReportError(409, "STALE_REPORT", "STALE",
                         "The ontology changed while the report was made. Try again.", null);
             }

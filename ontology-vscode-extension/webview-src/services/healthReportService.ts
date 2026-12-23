@@ -175,8 +175,12 @@ export interface ShaclReportFile {
   turtle: string;
 }
 
-export async function fetchShaclReport(projectId: string, target: HealthTarget = "SAVED"): Promise<ShaclReportFile> {
-  const raw: any = await apiClient.get(scoped(`${base(projectId)}/shacl`, target));
+export async function fetchShaclReport(
+  projectId: string,
+  reportId: string,
+  target: HealthTarget = "SAVED",
+): Promise<ShaclReportFile> {
+  const raw: any = await apiClient.get(scoped(`${base(projectId)}/${encodeURIComponent(reportId)}/shacl`, target));
   const file = raw && typeof raw === "object" && "turtle" in raw ? raw : raw?.data;
   if (!file || typeof file.turtle !== "string" || typeof file.filename !== "string") {
     throw Object.assign(new Error("Unexpected SHACL report response"), { status: 500 });
