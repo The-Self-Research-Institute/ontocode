@@ -3,7 +3,7 @@
  *
  * Start-up sequence:
  *   1. Show splash window immediately (fast — no services needed).
- *   2. Check Java 25+ is available; abort with dialog if not.
+ *   2. Check Java 27+ is available; abort with dialog if not.
  *   3. Start PostgreSQL → Fuseki → OWL Editor (sequential, each health-checked).
  *   4. Close splash, open main window pointing at the local OWL Editor.
  *
@@ -458,7 +458,7 @@ app.whenReady().then(async () => {
             await dialog.showMessageBox({
                 type: 'error',
                 title: 'Java not found',
-                message: 'OntoCode Studio requires Java 25 or newer.\n\nPlease install the Java Development Kit (JDK 25+) and restart OntoCode Studio.',
+                message: 'OntoCode Studio requires Java 27 or newer.\n\nPlease install the Java Development Kit (JDK 27+) and restart OntoCode Studio.',
                 buttons: ['Open Download Page', 'Quit'],
             }).then(({ response }) => {
                 if (response === 0) shell.openExternal('https://adoptium.net/');

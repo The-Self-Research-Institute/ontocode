@@ -66,7 +66,7 @@ function check() {
             const match = out.match(/(\d+)(?:\.(\d+))?(?:\.(\d+))?/);
             if (match) {
                 const major = parseInt(match[1], 10);
-                if (major >= 25) {
+                if (major >= 27) {
                     return `${major}${match[2] ? '.' + match[2] : ''}${match[3] ? '.' + match[3] : ''}`;
                 }
             }

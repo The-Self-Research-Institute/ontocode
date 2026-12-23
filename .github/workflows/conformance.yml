@@ -23,7 +23,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: '27'
           cache: maven
       - name: Official W3C tests
         run: mvn -B -ntp -pl ontology-editor,ontology-reasoner-worker -am test -Dtest='W3c*Test' -Dsurefire.failIfNoSpecifiedTests=false
@@ -47,7 +47,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: '27'
           cache: maven
       - uses: actions/setup-node@v7
         with:

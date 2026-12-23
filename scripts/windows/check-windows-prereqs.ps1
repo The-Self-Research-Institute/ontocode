@@ -95,8 +95,8 @@ function Ensure-Jdk([int]$Major) {
     }
 
     Write-Warn "JDK $Major missing - attempting auto-install..."
-    $wingetId = "Microsoft.OpenJDK.$Major"
-    $chocoName = "microsoft-openjdk$Major"
+    $wingetId = "EclipseAdoptium.Temurin.$Major.JDK"
+    $chocoName = "temurin$Major"
 
     $installed = Install-WingetPackage -Id $wingetId -Label "JDK $Major"
     if (-not $installed) {
@@ -116,7 +116,7 @@ function Ensure-Jdk([int]$Major) {
     }
 
     if ($ForDesktopExe) {
-        Write-Bad "JDK $Major - auto-install failed. Install manually: winget install -e --id Microsoft.OpenJDK.$Major"
+        Write-Bad "JDK $Major - auto-install failed. Install manually: winget install -e --id EclipseAdoptium.Temurin.$Major.JDK"
     } else {
         Write-Warn "JDK $Major still missing after auto-install attempt"
     }
@@ -153,7 +153,7 @@ if ($node -and $npm) {
 }
 
 # JDKs (auto-install when requested)
-$null = Ensure-Jdk 25
+$null = Ensure-Jdk 27
 
 # Maven
 $mvn = Get-Command mvn -ErrorAction SilentlyContinue
@@ -202,7 +202,7 @@ if ($failed.Count -gt 0) {
     if ($AutoInstall) {
         Write-Host "Auto-install was attempted but some items still failed (often needs Admin / UAC)." -ForegroundColor Yellow
         Write-Host "Re-run this CMD as Administrator, or install manually:" -ForegroundColor Yellow
-        Write-Host "  winget install -e --id Microsoft.OpenJDK.25" -ForegroundColor Yellow
+        Write-Host "  winget install -e --id EclipseAdoptium.Temurin.27.JDK" -ForegroundColor Yellow
     }
     if (-not $Soft) { exit 1 }
     exit 0

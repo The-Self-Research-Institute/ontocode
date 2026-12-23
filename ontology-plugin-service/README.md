@@ -4,7 +4,7 @@ The plugin service provides OntoCode's plugin marketplace API and reasoner endpo
 
 ## Requirements
 
-- Java 25 and Maven 3.9+
+- Java 27 and Maven 3.9+
 - PostgreSQL
 - The editor service for operations that need ontology data
 
