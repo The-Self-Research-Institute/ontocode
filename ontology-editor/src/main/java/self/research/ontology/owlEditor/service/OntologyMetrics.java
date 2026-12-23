@@ -103,7 +103,7 @@ final class OntologyMetrics {
         Map<String, Integer> typeCountMap = new HashMap<>();
         boolean typeCountsFailed = false;
         try {
-            TupleQueryResult rs = datasetService.execSelect(projectId, typeCounts);
+            TupleQueryResult rs = datasetService.execSelectInProjectGraph(projectId, typeCounts);
             while (rs.hasNext()) {
                 BindingSet sol = rs.next();
                 if (sol.hasBinding("type") && sol.hasBinding("count")) {
@@ -166,7 +166,7 @@ final class OntologyMetrics {
             """;
         Map<String, Integer> predCountMap = new HashMap<>();
         try {
-            TupleQueryResult rs = datasetService.execSelect(projectId, predicateCounts);
+            TupleQueryResult rs = datasetService.execSelectInProjectGraph(projectId, predicateCounts);
             while (rs.hasNext()) {
                 BindingSet sol = rs.next();
                 if (sol.hasBinding("pred") && sol.hasBinding("count")) {
@@ -221,7 +221,7 @@ final class OntologyMetrics {
             """;
         Map<String, Integer> predTypeMap = new HashMap<>();
         try {
-            TupleQueryResult rs = datasetService.execSelect(projectId, predTypeCounts);
+            TupleQueryResult rs = datasetService.execSelectInProjectGraph(projectId, predTypeCounts);
             while (rs.hasNext()) {
                 BindingSet sol = rs.next();
                 if (sol.hasBinding("ptype") && sol.hasBinding("count")) {
@@ -266,7 +266,7 @@ final class OntologyMetrics {
             """;
         Map<String, Integer> predCountMap = new HashMap<>();
         try {
-            TupleQueryResult rs = datasetService.execSelect(projectId, predicateCounts);
+            TupleQueryResult rs = datasetService.execSelectInProjectGraph(projectId, predicateCounts);
             while (rs.hasNext()) {
                 BindingSet sol = rs.next();
                 if (sol.hasBinding("pred") && sol.hasBinding("count")) {
@@ -320,7 +320,7 @@ final class OntologyMetrics {
             """;
         Map<String, Integer> predTypeMap = new HashMap<>();
         try {
-            TupleQueryResult rs = datasetService.execSelect(projectId, predTypeCounts);
+            TupleQueryResult rs = datasetService.execSelectInProjectGraph(projectId, predTypeCounts);
             while (rs.hasNext()) {
                 BindingSet sol = rs.next();
                 if (sol.hasBinding("ptype") && sol.hasBinding("count")) {
