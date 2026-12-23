@@ -9,6 +9,7 @@ const os   = require('os');
 const crypto = require('crypto');
 
 const guard = require('./SharedGuard');
+const { sharedJarId } = require('./JavaLayout');
 const policy = require('./ResourcePolicy');
 const pg = require('./PostgresRuntime');
 const pgElevated = require('./PostgresElevated');
@@ -444,6 +445,9 @@ async function upgradePostgresIfNeeded(elevated) {
         return;
     }
     if (decision.action === 'refuse') {
+        if (decision.from === '17' && decision.to === '19') {
+            throw new Error('Your local database still uses PostgreSQL 17. Your data is unchanged. Back up your OntoCode data folder, then open it with an OntoCode Studio release that includes both PostgreSQL 17 and 19 to finish the upgrade. Once the upgrade succeeds, reopen this version.');
+        }
         throw new Error(`The local database in ${POSTGRES_DATA_DIR} was created by PostgreSQL ${decision.from} but this version of OntoCode Studio ships PostgreSQL ${decision.to}. Your data has not been changed. Please install the OntoCode Studio version that matches it.`);
     }
     const legacyRoot = await legacyPostgresRoot(elevated);
@@ -775,17 +779,18 @@ function lgplLibFingerprint() {
 }
 
 function desktopJarArgs(jar, originalJar) {
-    if (jar === originalJar) return [`-Dloader.path=${LGPL_LIB_DIR}`, '-jar', jar];
+    if (jar === originalJar && !sharedJarId(jar)) return [`-Dloader.path=${LGPL_LIB_DIR}`, '-jar', jar];
     return ['-cp', [jar, path.join(LGPL_LIB_DIR, '*')].join(path.delimiter), DESKTOP_MAIN_CLASS];
 }
 
 async function prepareCds(name, originalJar, cdsDir, springArgs, env, javaBinPath) {
-    const extractedJar = path.join(cdsDir, 'extracted', path.basename(originalJar));
+    const sharedId = sharedJarId(originalJar);
+    const extractedJar = sharedId ? originalJar : path.join(cdsDir, 'extracted', path.basename(originalJar));
     const archiveFile  = path.join(cdsDir, `${name.toLowerCase()}.jsa`);
     const markerFile   = path.join(cdsDir, '.java-bin');
 
     const jarStat = fs.statSync(originalJar);
-    const jarFingerprint = `${jarStat.mtimeMs}:${jarStat.size}` + (name === 'Desktop' ? `:${lgplLibFingerprint()}` : '');
+    const jarFingerprint = (sharedId || `${jarStat.mtimeMs}:${jarStat.size}`) + (name === 'Desktop' ? `:${lgplLibFingerprint()}` : '');
     let recorded = null;
     if (fs.existsSync(markerFile)) {
         try { recorded = JSON.parse(fs.readFileSync(markerFile, 'utf8')); } catch {  }
@@ -804,7 +809,7 @@ async function prepareCds(name, originalJar, cdsDir, springArgs, env, javaBinPat
         return { launchJar: extractedJar, cdsFlags: [`-XX:SharedArchiveFile=${archiveFile}`] };
     }
 
-    queueCdsTraining({ name, originalJar, cdsDir, springArgs, env, javaBinPath, jarFingerprint });
+    queueCdsTraining({ name, originalJar, extractedJar, cdsDir, springArgs, env, javaBinPath, jarFingerprint });
     return { launchJar: originalJar, cdsFlags: [] };
 }
 
@@ -875,10 +880,9 @@ async function startScratchPostgres(scratchDir) {
     return { proc, port, password, dataDir };
 }
 
-async function trainCdsInBackground({ name, originalJar, cdsDir, springArgs, env, javaBinPath, jarFingerprint }) {
+async function trainCdsInBackground({ name, originalJar, extractedJar, cdsDir, springArgs, env, javaBinPath, jarFingerprint }) {
     const failuresFile = path.join(cdsDir, '.train-failures');
     const extractedDir = path.join(cdsDir, 'extracted');
-    const extractedJar = path.join(extractedDir, path.basename(originalJar));
     const archiveFile  = path.join(cdsDir, `${name.toLowerCase()}.jsa`);
     const tempArchive  = `${archiveFile}.tmp`;
     const scratchDir   = path.join(cdsDir, 'scratch');

@@ -44,7 +44,7 @@ public class StripeRenewalGuard {
     }
 
     public static LocalDateTime futurePeriodEnd(Subscription live) {
-        Long end = live == null ? null : live.getCurrentPeriodEnd();
+        Long end = StripeFields.periodEnd(live);
         if (end == null || end <= Instant.now().getEpochSecond()) {
             return null;
         }

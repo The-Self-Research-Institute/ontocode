@@ -23,8 +23,11 @@ public final class DesktopBrowserGuard {
     }
 
     public boolean allows(String method, String path, UnaryOperator<String> header) {
-        if (key == null || "OPTIONS".equalsIgnoreCase(method) || isHealthCheck(path)) {
+        if ("OPTIONS".equalsIgnoreCase(method) || isHealthCheck(path)) {
             return true;
+        }
+        if (!enabled()) {
+            return false;
         }
         if (!cameFromABrowser(header)) {
             return true;

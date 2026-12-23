@@ -67,7 +67,7 @@ public class DraftPublishMergeService {
 
     private String writeBaselineSnapshot(String projectId, String userId, String rdf) throws IOException {
         String relative = "baselines/" + sanitizeUserId(userId) + ".owl";
-        Path path = storageManager.projectDir(projectId).resolve(relative);
+        Path path = ProjectPaths.within(storageManager.projectDir(projectId), relative);
         Files.createDirectories(path.getParent());
         DiskSpaceGate.defaults().requireFree(path, rdf.length());
         AtomicFileWrite.writeString(path, rdf);

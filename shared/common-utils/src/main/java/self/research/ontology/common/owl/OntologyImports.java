@@ -47,13 +47,17 @@ public final class OntologyImports {
                     .filter(host -> !host.isEmpty())
                     .collect(Collectors.toUnmodifiableSet());
             Policy base = defaults();
-            return new Policy(hosts, anyHost || hosts.isEmpty(), allowInternal, allowLocalFiles,
+            return new Policy(hosts, anyHost || hosts.isEmpty(), allowInternal && !hosts.isEmpty(), allowLocalFiles,
                     cacheDir == null ? base.cacheDir() : cacheDir, base.cacheTtl(), base.maxDocumentBytes(),
                     base.maxCacheBytes(), maxConcurrentDownloads > 0 ? maxConcurrentDownloads : 4);
         }
 
         boolean allows(String host) {
             return host != null && (anyHost || allowedHosts.contains(host.toLowerCase(Locale.ROOT)));
+        }
+
+        boolean allowsInternal(String host) {
+            return allowInternal && host != null && allowedHosts.contains(host.toLowerCase(Locale.ROOT));
         }
     }
 
@@ -102,7 +106,7 @@ public final class OntologyImports {
         fetcher = new ImportFetcher(policy);
         log.info("Ontology imports: {} hosts allowed{}{}, {} downloads at once, cache {}",
                 policy.anyHost() ? "all public" : policy.allowedHosts(),
-                policy.allowInternal() ? " including internal addresses" : "",
+                policy.allowInternal() ? " including internal addresses of " + policy.allowedHosts() : "",
                 policy.allowLocalFiles() ? " plus local files" : "",
                 policy.maxConcurrentDownloads(), policy.cacheDir());
     }

@@ -33,6 +33,20 @@ class AuthSessionsTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void theReturnedProfileNamesTheSessionButTheStoredProfileDoesNot() {
+        request.setSecure(true);
+        request.addHeader("X-Session-Client", "web");
+        request.addHeader("Sec-Fetch-Site", "same-origin");
+        String token = sessions.issue(key, Map.of("userId", "user"), "user@example.invalid");
+        String subject = com.auth0.jwt.JWT.decode(token).getSubject();
+        assertEquals(subject, ((Map<String, Object>) sessions.issuedProfile()).get("sessionSubject"));
+        var stored = org.mockito.ArgumentCaptor.forClass(Map.class);
+        verify(store).create(any(), any(), any(), stored.capture());
+        assertFalse(stored.getValue().containsKey("sessionSubject"));
+    }
+
+    @Test
     void crossSiteAndImpersonatedNativeRequestsAreRejected() {
         request.addHeader("Origin", "https://example.invalid");
         request.addHeader("X-Session-Client", "vscode");

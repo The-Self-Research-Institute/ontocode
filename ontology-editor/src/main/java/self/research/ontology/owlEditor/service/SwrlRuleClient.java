@@ -6,6 +6,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import self.research.ontology.common.security.SegmentIds;
+
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -66,8 +68,12 @@ public class SwrlRuleClient {
         return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
+    private static String segment(String id, String what) {
+        return encode(SegmentIds.require(id, what));
+    }
+
     public List<Map<String, Object>> listEmbedded(String projectId, boolean draft, String userId) {
-        StringBuilder url = new StringBuilder(baseUrl).append("/api/swrl/").append(encode(projectId))
+        StringBuilder url = new StringBuilder(baseUrl).append("/api/swrl/").append(segment(projectId, "project id"))
                 .append("/rules/embedded?draft=").append(draft);
         if (draft && userId != null && !userId.isBlank()) {
             url.append("&userId=").append(encode(userId));
@@ -93,7 +99,7 @@ public class SwrlRuleClient {
     }
 
     public List<Map<String, Object>> listLegacy(String projectId) {
-        String url = baseUrl + "/api/swrl/" + encode(projectId) + "/rules/legacy";
+        String url = baseUrl + "/api/swrl/" + segment(projectId, "project id") + "/rules/legacy";
         Answer answer = call("GET", url, null);
         if (answer.status() != 200) {
             throw new UnavailableException("The older saved rules could not be read (HTTP " + answer.status() + ")");
@@ -115,7 +121,7 @@ public class SwrlRuleClient {
     }
 
     public void markMigrated(String projectId, String legacyId) {
-        String url = baseUrl + "/api/swrl/" + encode(projectId) + "/rules/legacy/" + encode(legacyId) + "/migrated";
+        String url = baseUrl + "/api/swrl/" + segment(projectId, "project id") + "/rules/legacy/" + segment(legacyId, "rule id") + "/migrated";
         Answer answer = call("POST", url, null);
         if (answer.status() != 200 && answer.status() != 404) {
             throw new UnavailableException("The older saved rule could not be marked as moved (HTTP " + answer.status() + ")");
@@ -123,7 +129,7 @@ public class SwrlRuleClient {
     }
 
     public Parsed parse(String projectId, String ruleName, String ruleText) {
-        String url = baseUrl + "/api/swrl/" + encode(projectId) + "/rules/parse";
+        String url = baseUrl + "/api/swrl/" + segment(projectId, "project id") + "/rules/parse";
         String body;
         try {
             Map<String, String> payload = new LinkedHashMap<>();

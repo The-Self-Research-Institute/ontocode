@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
+import self.research.ontology.common.security.SegmentIds;
 import self.research.ontology.common.owl.OntologyImports;
 import self.research.ontology.common.profile.TripleBudgetInputStream;
 
@@ -48,7 +49,7 @@ public class LocalProfileLoader {
     public OWLOntology load(String projectId, String userId) {
         String base = editorServiceUrl.endsWith("/") ? editorServiceUrl.substring(0, editorServiceUrl.length() - 1) : editorServiceUrl;
         UriComponentsBuilder uri = UriComponentsBuilder.fromUriString(base)
-                .pathSegment("internal", "reasoning", projectId, "export.nt");
+                .pathSegment("internal", "reasoning", SegmentIds.require(projectId, "project id"), "export.nt");
         if (userId != null && !userId.isBlank()) {
             uri.queryParam("userId", userId);
         }

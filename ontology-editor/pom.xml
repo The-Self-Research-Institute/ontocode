@@ -56,6 +56,11 @@
 
     <dependencies>
         <dependency>
+            <groupId>com.google.re2j</groupId>
+            <artifactId>re2j</artifactId>
+            <version>1.8</version>
+        </dependency>
+        <dependency>
             <groupId>self.research.ontology</groupId>
             <artifactId>common-db</artifactId>
             <version>${project.version}</version>

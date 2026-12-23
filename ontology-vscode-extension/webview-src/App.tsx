@@ -1,3 +1,4 @@
+import { ConfirmEmail } from "./components/ConfirmEmail";
 import { localStorage, sessionStorage } from "./utils/appStorage";
 import { appPath, stripAppPrefix } from "./config/demoPrefix";
 import React, { useState, useEffect, useCallback, useMemo, useRef, Suspense, lazy } from "react";
@@ -180,16 +181,6 @@ const AppContent = () => {
     ? new URLSearchParams(window.location.search).get("token")
     : null;
   const [emailVerifyToken, setEmailVerifyToken] = useState<string | null>(_verifyTokenFromUrl);
-  const [emailVerifyStatus, setEmailVerifyStatus] = useState<"idle" | "verifying" | "success" | "error">(
-    _verifyTokenFromUrl ? "verifying" : "idle",
-  );
-  const [emailVerifyError, setEmailVerifyError] = useState<string>("");
-  const [verifiedEmail, setVerifiedEmail] = useState<string>("");
-  const [verifyResendEmail, setVerifyResendEmail] = useState<string>("");
-  const [verifyResendMessage, setVerifyResendMessage] = useState<string>("");
-  const [verifyResendError, setVerifyResendError] = useState<string>("");
-  const [isVerifyResending, setIsVerifyResending] = useState(false);
-
   // Helper to check if workspace selection is required
   const shouldShowWorkspaceSelection = useCallback((): boolean => {
     // Desktop: single-user local app — projects only, no workspace picker or billing gate.
@@ -609,14 +600,14 @@ const AppContent = () => {
   const currentRoute: RouteState = useMemo(() => {
     // Deployment type must always be set first — no other screen is accessible without it
     // (except email verification which needs its own URL-based flow)
-    if (!deploymentType && !(emailVerifyToken && emailVerifyStatus !== "idle")) {
+    if (!deploymentType && !(emailVerifyToken)) {
       return { view: "deployment", deploymentType };
     }
 
     // While the verify-email flow is active, keep the router in a neutral state
     // so useRouter doesn't overwrite window.location to /deployment (which would
     // break the verify useEffect's ability to detect the original URL).
-    if (emailVerifyToken && emailVerifyStatus !== "idle") {
+    if (emailVerifyToken) {
       return { view: "login", isLoginView: true };
     }
 
@@ -680,7 +671,6 @@ const AppContent = () => {
     };
   }, [
     emailVerifyToken,
-    emailVerifyStatus,
     restoredRoute,
     user,
     deploymentType,
@@ -861,7 +851,7 @@ const AppContent = () => {
   }, [clearLastOpenedSelection]);
 
   // Initialize router
-  const { clearHistory, navigateTo } = useRouter(currentRoute, handleRouteChange);
+  const { clearHistory, navigateTo } = useRouter(currentRoute, handleRouteChange, !!emailVerifyToken);
 
   const openAccountSubscription = useCallback(async () => {
     await refreshAccountSubscription().catch(() => null);
@@ -957,39 +947,7 @@ const AppContent = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Ref to prevent the verify fetch from running twice in React 18 StrictMode.
-  // (useRouter's init effect changes window.location.pathname before this effect
-  //  runs, so we cannot rely on a pathname guard — use a ref instead.)
-  const _verifyFetchStarted = useRef(false);
   const paymentRecoveryAttempted = useRef(false);
-
-  // Detect /verify-email?token=... URL, verify the account, and show success screen.
-  // State is already initialised from the URL above; this effect just kicks off the fetch.
-  useEffect(() => {
-    if (!emailVerifyToken) return;
-    // Guard against StrictMode double-invocation (ref persists across the simulated
-    // unmount/remount cycle, unlike component state).
-    if (_verifyFetchStarted.current) return;
-    _verifyFetchStarted.current = true;
-
-    verifyEmailAndLogin(emailVerifyToken)
-      .then((email) => {
-        setVerifiedEmail(email);
-        setEmailVerifyStatus("success");
-        window.history.replaceState({}, "", appPath("/"));
-      })
-      .catch((err: any) => {
-        console.error("[App] Email verification failed:", err);
-        const email = err?.data?.email || "";
-        if (email) {
-          setVerifiedEmail(email);
-          setVerifyResendEmail(email);
-        }
-        setEmailVerifyStatus("error");
-        setEmailVerifyError(err?.message || "Verification failed");
-      });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
   // Clear /reset-password URL on first render (token already captured in state above).
   useEffect(() => {
     if (_resetTokenFromUrl) {
@@ -1845,126 +1803,21 @@ const AppContent = () => {
     }
   }, [user, showAuthForInvitation, inviteToken]);
 
-  // Show email verification UI when arriving via /verify-email?token=...
-  // Rendered BEFORE the loading spinner so it shows immediately on first paint.
-  if (emailVerifyToken && emailVerifyStatus !== "idle") {
-    const handleGoToLogin = () => {
-      // Ensure deployment type is set so the login form renders (webapp = always cloud)
+  if (emailVerifyToken) {
+    const handleGoToLogin = (verifiedEmail: string) => {
       if (!deploymentType) {
         setDeploymentType("cloud");
         localStorage.setItem("deploymentType", "cloud");
         updateBaseUrl("cloud");
       }
-      // Pre-fill the verified email in the login form
       setVerificationEmail(verifiedEmail);
       setEmailVerifyToken(null);
-      setEmailVerifyStatus("idle");
       setAuthSubView("login");
       setIsLoginView(true);
     };
 
-    const handleResendVerification = async () => {
-      const email = verifyResendEmail.trim();
-      setVerifyResendMessage("");
-      setVerifyResendError("");
-
-      if (!email) {
-        setVerifyResendError("Enter your email address to resend the verification link.");
-        return;
-      }
-
-      setIsVerifyResending(true);
-      try {
-        const message = await resendVerification(email);
-        setVerifyResendMessage(message);
-      } catch (err) {
-        setVerifyResendError(err instanceof Error ? err.message : "Failed to resend verification email");
-      } finally {
-        setIsVerifyResending(false);
-      }
-    };
-
-    return (
-      <div className="min-h-screen bg-linear-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center p-4">
-        <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          <div className="absolute -top-40 -right-40 w-80 h-80 bg-purple-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse" />
-          <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-indigo-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse delay-1000" />
-        </div>
-        <div className="relative bg-white/10 backdrop-blur-xl border border-white/20 rounded-2xl shadow-2xl p-8 w-full max-w-md text-center">
-          {emailVerifyStatus === "verifying" && (
-            <>
-              <Loader2 className="animate-spin mx-auto mb-4 text-purple-400" size={48} />
-              <h2 className="text-xl font-bold text-white mb-2">Verifying your email...</h2>
-              <p className="text-gray-300 text-sm">Please wait while we verify your account.</p>
-            </>
-          )}
-          {emailVerifyStatus === "success" && (
-            <>
-              <div className="w-16 h-16 bg-green-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
-                <svg className="w-8 h-8 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
-              </div>
-              <h2 className="text-2xl font-bold text-white mb-2">Email Verified!</h2>
-              <p className="text-gray-300 text-sm mb-1">Your account has been verified successfully.</p>
-              {verifiedEmail && (
-                <p className="text-purple-300 text-sm font-medium mb-6">{verifiedEmail}</p>
-              )}
-              <button
-                onClick={handleGoToLogin}
-                className="w-full py-3 px-4 bg-linear-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white rounded-lg text-sm font-medium transition-all duration-300 focus:outline-hidden focus:ring-2 focus:ring-purple-500"
-              >
-                Login to OntoCode Studio
-              </button>
-            </>
-          )}
-          {emailVerifyStatus === "error" && (
-            <>
-              <div className="w-16 h-16 bg-red-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
-                <svg className="w-8 h-8 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </div>
-              <h2 className="text-xl font-bold text-white mb-2">Verification Failed</h2>
-              <p className="text-red-300 text-sm mb-4">{emailVerifyError}</p>
-              <div className="bg-white/5 border border-white/10 rounded-xl p-4 mb-4 text-left">
-                <label htmlFor="verify-resend-email" className="block text-xs font-medium text-gray-300 mb-2">
-                  Resend verification link
-                </label>
-                <input
-                  id="verify-resend-email"
-                  type="email"
-                  value={verifyResendEmail}
-                  onChange={(e) => setVerifyResendEmail(e.target.value)}
-                  placeholder="Enter your email address"
-                  className="w-full bg-white/10 border border-white/20 rounded-lg px-3 py-2 text-sm text-white placeholder:text-gray-500 focus:outline-hidden focus:ring-2 focus:ring-purple-500"
-                />
-                {verifyResendMessage && (
-                  <p className="mt-2 text-xs text-green-300">{verifyResendMessage}</p>
-                )}
-                {verifyResendError && (
-                  <p className="mt-2 text-xs text-red-300">{verifyResendError}</p>
-                )}
-                <button
-                  onClick={handleResendVerification}
-                  disabled={isVerifyResending}
-                  className="mt-3 w-full flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium text-white transition-all duration-300 bg-white/10 border border-white/20 hover:bg-white/20 disabled:opacity-60"
-                >
-                  {isVerifyResending ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
-                  {isVerifyResending ? "Sending..." : "Resend Verification Link"}
-                </button>
-              </div>
-              <button
-                onClick={handleGoToLogin}
-                className="px-6 py-2 bg-linear-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white rounded-lg text-sm font-medium"
-              >
-                Back to Sign In
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-    );
+    return <ConfirmEmail emailVerifyToken={emailVerifyToken} verifyEmailAndLogin={verifyEmailAndLogin}
+      resendVerification={resendVerification} handleGoToLogin={handleGoToLogin} />;
   }
 
   if (maintenanceActive) {
@@ -2395,7 +2248,6 @@ const AppContent = () => {
       setAuthSubView("login");
       setIsLoginView(true);
       setEmailVerifyToken(null);
-      setEmailVerifyStatus("idle");
     };
 
     if (authSubView === "verifyEmail") {

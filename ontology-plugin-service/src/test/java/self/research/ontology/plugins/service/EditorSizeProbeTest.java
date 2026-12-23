@@ -73,4 +73,13 @@ class EditorSizeProbeTest {
         editor.stop(0);
         assertEquals(-1L, probe("http://127.0.0.1:" + editor.getAddress().getPort()).tripleCount("P1"));
     }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.NullAndEmptySource
+    @org.junit.jupiter.params.provider.ValueSource(strings = {".", "..", "%2e%2e", "a/b", "a\\b", "../admin"})
+    void aBadProjectIdIsUnknownSizeAndNeverReachesTheEditor(String id) {
+        assertEquals(-1L, probe("http://127.0.0.1:" + editor.getAddress().getPort()).tripleCount(id));
+        assertEquals(List.of(), paths);
+        assertEquals(List.of(), tokens);
+    }
 }
