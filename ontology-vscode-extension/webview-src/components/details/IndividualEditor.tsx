@@ -286,7 +286,6 @@ const IndividualEditor: React.FC<{
     })();
 
     return () => { alive = false; clearTimeout(watchdog); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item.id, projectId, syncMode]);
 
   // Auto-reload when a collaborator modifies this individual
@@ -304,7 +303,6 @@ const IndividualEditor: React.FC<{
     };
     window.addEventListener("remoteEditReceived", handleRemoteEdit);
     return () => window.removeEventListener("remoteEditReceived", handleRemoteEdit);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item.id]);
 
   // Separate positive/negative property assertions
@@ -336,7 +334,6 @@ const IndividualEditor: React.FC<{
       clearInterval(refreshInterval);
       collaboration.releaseLock(item.id);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isIRIEditorOpen, item.id]);
 
   const openIRIEditor = () => {
