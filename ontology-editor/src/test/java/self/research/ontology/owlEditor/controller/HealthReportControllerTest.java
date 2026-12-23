@@ -101,21 +101,33 @@ class HealthReportControllerTest {
 
     @Test
     void shaclReportNeedsProjectAccessAndUsesTheVerifiedCaller() throws Exception {
-        mvc.perform(get(BASE + "/shacl").header("X-User-Id", "reader")).andExpect(status().isUnauthorized());
-        mvc.perform(get(BASE + "/shacl").requestAttr(VERIFIED, "outsider")).andExpect(status().isForbidden());
+        mvc.perform(get(BASE + "/report-id/shacl").header("X-User-Id", "reader")).andExpect(status().isUnauthorized());
+        mvc.perform(get(BASE + "/report-id/shacl").requestAttr(VERIFIED, "outsider")).andExpect(status().isForbidden());
         verifyNoInteractions(shacl);
 
-        when(shacl.turtle("sample", "reader", HealthReportService.Scope.DRAFT, null)).thenReturn("[] a <urn:report> .");
-        mvc.perform(get(BASE + "/shacl").param("scope", "DRAFT").param("userId", "someone-else").requestAttr(VERIFIED, "reader"))
+        when(shacl.turtle("sample", "reader", HealthReportService.Scope.DRAFT, null, "report-id"))
+                .thenReturn("[] a <urn:report> .");
+        mvc.perform(get(BASE + "/report-id/shacl").param("scope", "DRAFT").param("userId", "someone-else").requestAttr(VERIFIED, "reader"))
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
-                .andExpect(jsonPath("$.filename").value("shacl-report.ttl"))
+                .andExpect(jsonPath("$.filename").value("shacl-report-report-id.ttl"))
                 .andExpect(jsonPath("$.turtle").value("[] a <urn:report> ."));
 
         var refusal = mock(HealthReportService.ReportError.class);
         when(refusal.httpStatus()).thenReturn(422);
         when(refusal.getMessage()).thenReturn("No rules.");
-        when(shacl.turtle("sample", "reader", HealthReportService.Scope.SAVED, null)).thenThrow(refusal);
-        mvc.perform(get(BASE + "/shacl").requestAttr(VERIFIED, "reader"))
+        when(shacl.turtle("sample", "reader", HealthReportService.Scope.SAVED, null, "saved-id")).thenThrow(refusal);
+        mvc.perform(get(BASE + "/saved-id/shacl").requestAttr(VERIFIED, "reader"))
                 .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.message").value("No rules."));
+    }
+
+    @Test
+    void theReportCanBeSavedAsASpreadsheetAndOtherFormatsAreRefused() throws Exception {
+        when(shacl.csv("sample", "reader", HealthReportService.Scope.SAVED, null, "report-id")).thenReturn("\uFEFFSeverity\r\n");
+        mvc.perform(get(BASE + "/report-id/shacl").param("format", "csv").requestAttr(VERIFIED, "reader"))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.filename").value("health-report-report-id.csv"))
+                .andExpect(jsonPath("$.csv").value("\uFEFFSeverity\r\n"));
+        mvc.perform(get(BASE + "/report-id/shacl").param("format", "xml").requestAttr(VERIFIED, "reader"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("BAD_FORMAT"));
     }
 }

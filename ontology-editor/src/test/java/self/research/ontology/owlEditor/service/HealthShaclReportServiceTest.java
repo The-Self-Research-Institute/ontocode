@@ -22,6 +22,7 @@ import self.research.ontology.owlEditor.service.HealthReportService.ReportError;
 import self.research.ontology.owlEditor.service.HealthReportService.Scope;
 
 import java.time.Clock;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -79,7 +80,8 @@ class HealthShaclReportServiceTest {
     void savedReportListsTheProblemInTheStandardFormat() {
         rules("urn:public", NAME_RULE);
         person("urn:public", "Bob");
-        Model report = parse(service(true).turtle("project", "reader", Scope.SAVED, null));
+        var exporter = service(true);
+        Model report = parse(exporter.turtle("project", "reader", Scope.SAVED, null, start("reader", Scope.SAVED)));
         assertEquals("false", conforms(report));
         assertTrue(report.contains(null, sh("focusNode"), report.createResource(EX + "Bob")));
         assertTrue(report.contains(null, sh("sourceConstraintComponent"), report.createResource(HealthShaclTrial.SH + "MinCountConstraintComponent")));
@@ -90,35 +92,67 @@ class HealthShaclReportServiceTest {
         rules("urn:public", NAME_RULE);
         rules("urn:graph:alice", NAME_RULE);
         person("urn:graph:alice", "Secret");
-        assertTrue(service(true).turtle("project", "alice", Scope.DRAFT, null).contains("Secret"));
-        String saved = service(true).turtle("project", "bob", Scope.SAVED, null);
+        var exporter = service(true);
+        String draftId = start("alice", Scope.DRAFT);
+        assertTrue(exporter.turtle("project", "alice", Scope.DRAFT, null, draftId).contains("Secret"));
+        assertEquals("REPORT_NOT_FOUND", failure(exporter, "bob", Scope.DRAFT, draftId).code());
+        String saved = exporter.turtle("project", "bob", Scope.SAVED, null, start("bob", Scope.SAVED));
         assertFalse(saved.contains("Secret"));
         assertEquals("true", conforms(parse(saved)));
-        assertEquals("DRAFT_NOT_READY", failure(service(true), "bob", Scope.DRAFT).code());
+        assertEquals("DRAFT_NOT_READY", assertThrows(ReportError.class,
+                () -> reports.startScoped("project", "bob", Scope.DRAFT, null, false, List.of(HealthShaclTrial.CODE))).code());
     }
 
     @Test
     void reasonsAreExplainedInsteadOfAnEmptyReport() {
-        assertTrue(failure(service(true), "reader", Scope.SAVED).getMessage().contains("no shape rules"));
-        assertTrue(failure(service(false), "reader", Scope.SAVED).getMessage().contains("no shape rules"));
+        var exporter = service(true);
+        assertTrue(failure(exporter, "reader", Scope.SAVED, start("reader", Scope.SAVED)).getMessage().contains("did not finish"));
+        assertTrue(failure(service(false), "reader", Scope.SAVED, "report-id").getMessage().contains("no shape rules"));
         rules("urn:public", PREFIXES + "ex:Shape a sh:NodeShape ; sh:targetClass ex:Person ; sh:pattern \"(?=a)\" .");
-        var refused = failure(service(true), "reader", Scope.SAVED);
+        exporter = service(true);
+        var refused = failure(exporter, "reader", Scope.SAVED, start("reader", Scope.SAVED, true));
         assertEquals(422, refused.httpStatus());
-        assertTrue(refused.getMessage().contains("does not run"));
+        assertTrue(refused.getMessage().contains("did not finish"));
     }
 
     @Test
     void anOntologyThatChangesMeanwhileIsNotReported() {
         rules("urn:public", NAME_RULE);
-        when(metadata.readHealthSavedState("project")).thenReturn(saved(1L), saved(2L));
-        assertEquals("STALE_REPORT", failure(service(true), "reader", Scope.SAVED).code());
+        var exporter = service(true);
+        String reportId = start("reader", Scope.SAVED);
+        savedRevision(1L);
+        assertEquals("STALE_REPORT", failure(exporter, "reader", Scope.SAVED, reportId).code());
+    }
+
+    @Test
+    void theSpreadsheetListsOneRowPerProblem() {
+        rules("urn:public", NAME_RULE);
+        person("urn:public", "Bob");
+        var exporter = service(true);
+        String csv = exporter.csv("project", "reader", Scope.SAVED, null, start("reader", Scope.SAVED));
+        assertTrue(csv.startsWith("\uFEFFSeverity,Item,Property,Rule,Message\r\n"));
+        assertTrue(csv.contains("Violation," + EX + "Bob," + EX + "name,MinCount,"));
+        assertEquals(2, csv.split("\r\n").length);
+    }
+
+    @Test
+    void spreadsheetCellsCannotRunAsFormulas() {
+        assertEquals("'=1+1", HealthShaclReport.cell("=1+1"));
+        assertEquals("'@x", HealthShaclReport.cell("@x"));
+        assertEquals("'-2", HealthShaclReport.cell("-2"));
+        assertEquals("\"a,b\"", HealthShaclReport.cell("a,b"));
+        assertEquals("\"say \"\"hi\"\"\"", HealthShaclReport.cell("say \"hi\""));
+        assertEquals("", HealthShaclReport.cell(null));
     }
 
     @Test
     void aBusyServerRefusesBeforeReadingTheProject() {
         rules("urn:public", NAME_RULE);
+        var exporter = service(true);
+        String reportId = start("reader", Scope.SAVED);
+        clearInvocations(dataset);
         doThrow(new BusyException(self.research.ontology.common.admission.RefusalReason.values()[0], "busy", 3_000)).when(admission).admit(any(), any(), anyLong());
-        assertThrows(BusyException.class, () -> service(true).turtle("project", "reader", Scope.SAVED, null));
+        assertThrows(BusyException.class, () -> exporter.turtle("project", "reader", Scope.SAVED, null, reportId));
         verify(dataset, never()).graphTarget(any());
     }
 
@@ -178,11 +212,24 @@ class HealthShaclReportServiceTest {
     }
 
     private HealthShaclReportService service(boolean enabled) {
-        return new HealthShaclReportService(reports, graphs, new HealthShaclTrial(enabled), admission, mock(ObjectProvider.class));
+        var trial = new HealthShaclTrial(enabled);
+        ReflectionTestUtils.setField(reports, "shacl", trial);
+        return new HealthShaclReportService(reports, graphs, trial, admission, mock(ObjectProvider.class));
     }
 
-    private ReportError failure(HealthShaclReportService service, String caller, Scope scope) {
-        return assertThrows(ReportError.class, () -> service.turtle("project", caller, scope, null));
+    private String start(String caller, Scope scope) {
+        return start(caller, scope, false);
+    }
+
+    private String start(String caller, Scope scope, boolean retry) {
+        var page = scope == Scope.SAVED
+                ? reports.start("project", caller, retry, List.of(HealthShaclTrial.CODE))
+                : reports.startScoped("project", caller, scope, null, retry, List.of(HealthShaclTrial.CODE));
+        return page.reportId();
+    }
+
+    private ReportError failure(HealthShaclReportService service, String caller, Scope scope, String reportId) {
+        return assertThrows(ReportError.class, () -> service.turtle("project", caller, scope, null, reportId));
     }
 
     private void savedRevision(long revision) {
