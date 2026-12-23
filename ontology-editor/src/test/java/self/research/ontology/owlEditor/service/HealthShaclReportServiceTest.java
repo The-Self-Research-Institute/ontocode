@@ -125,6 +125,27 @@ class HealthShaclReportServiceTest {
     }
 
     @Test
+    void theSpreadsheetListsOneRowPerProblem() {
+        rules("urn:public", NAME_RULE);
+        person("urn:public", "Bob");
+        var exporter = service(true);
+        String csv = exporter.csv("project", "reader", Scope.SAVED, null, start("reader", Scope.SAVED));
+        assertTrue(csv.startsWith("\uFEFFSeverity,Item,Property,Rule,Message\r\n"));
+        assertTrue(csv.contains("Violation," + EX + "Bob," + EX + "name,MinCount,"));
+        assertEquals(2, csv.split("\r\n").length);
+    }
+
+    @Test
+    void spreadsheetCellsCannotRunAsFormulas() {
+        assertEquals("'=1+1", HealthShaclReport.cell("=1+1"));
+        assertEquals("'@x", HealthShaclReport.cell("@x"));
+        assertEquals("'-2", HealthShaclReport.cell("-2"));
+        assertEquals("\"a,b\"", HealthShaclReport.cell("a,b"));
+        assertEquals("\"say \"\"hi\"\"\"", HealthShaclReport.cell("say \"hi\""));
+        assertEquals("", HealthShaclReport.cell(null));
+    }
+
+    @Test
     void aBusyServerRefusesBeforeReadingTheProject() {
         rules("urn:public", NAME_RULE);
         var exporter = service(true);

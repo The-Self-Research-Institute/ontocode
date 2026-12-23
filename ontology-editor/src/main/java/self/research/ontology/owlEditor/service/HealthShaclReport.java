@@ -17,6 +17,9 @@ import self.research.ontology.owlEditor.service.HealthReportService.CheckResult;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.stream.Collectors;
 
 final class HealthShaclReport {
 
@@ -145,12 +148,69 @@ final class HealthShaclReport {
         return ResourceFactory.createProperty(HealthShaclTrial.SH, name);
     }
 
+    private static String text(Resource result, String property) {
+        var statement = result.getProperty(sh(property));
+        if (statement == null) {
+            return "";
+        }
+        RDFNode value = statement.getObject();
+        return value.isURIResource() ? value.asResource().getURI() : value.isLiteral() ? value.asLiteral().getLexicalForm() : "";
+    }
+
+    private static String severity(Resource result) {
+        String uri = text(result, "resultSeverity");
+        return uri.endsWith("Warning") ? "Warning" : uri.endsWith("Info") ? "Info" : "Violation";
+    }
+
+    private static String rule(Resource result) {
+        String uri = text(result, "sourceConstraintComponent");
+        String name = uri.startsWith(HealthShaclTrial.SH) ? uri.substring(HealthShaclTrial.SH.length()) : uri;
+        return name.endsWith("ConstraintComponent") ? name.substring(0, name.length() - "ConstraintComponent".length()) : name;
+    }
+
+    private static String messages(Resource result) {
+        return result.listProperties(sh("resultMessage")).toList().stream()
+                .map(row -> row.getObject().isLiteral() ? row.getObject().asLiteral().getLexicalForm() : "")
+                .sorted().collect(Collectors.joining(" | "));
+    }
+
+    static String cell(String value) {
+        String text = value == null ? "" : value;
+        if (!text.isEmpty() && "=+-@\t\r".indexOf(text.charAt(0)) >= 0) {
+            text = "'" + text;
+        }
+        boolean quote = text.indexOf(',') >= 0 || text.indexOf('"') >= 0 || text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0;
+        return quote ? '"' + text.replace("\"", "\"\"") + '"' : text;
+    }
+
     record Outcome(CheckResult check, Model report) {
 
         String turtle(long deadline) {
             var out = new LimitedOutput(deadline);
             RDFDataMgr.write(out, report, Lang.TURTLE);
             return out.toString(StandardCharsets.UTF_8);
+        }
+
+        String csv(long deadline) {
+            var rows = new ArrayList<String[]>();
+            for (var result : report.listResourcesWithProperty(RDF.type,
+                    ResourceFactory.createResource(HealthShaclTrial.SH + "ValidationResult")).toList()) {
+                HealthShaclTrial.checkTime(deadline);
+                rows.add(new String[]{severity(result), text(result, "focusNode"), text(result, "resultPath"), rule(result),
+                        messages(result)});
+            }
+            rows.sort(Comparator.<String[], Integer>comparing(row -> "Violation".equals(row[0]) ? 0 : "Warning".equals(row[0]) ? 1 : 2)
+                    .thenComparing(row -> row[1]).thenComparing(row -> row[4]));
+            var out = new StringBuilder("\uFEFFSeverity,Item,Property,Rule,Message\r\n");
+            for (var row : rows) {
+                HealthShaclTrial.checkTime(deadline);
+                out.append(cell(row[0])).append(',').append(cell(row[1])).append(',').append(cell(row[2])).append(',')
+                        .append(cell(row[3])).append(',').append(cell(row[4])).append("\r\n");
+                if (out.length() > MAX_BYTES) {
+                    throw new HealthShaclTrial.TrialLimit(TOO_LARGE);
+                }
+            }
+            return out.toString();
         }
     }
 
