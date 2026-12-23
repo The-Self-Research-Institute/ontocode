@@ -312,7 +312,7 @@ services:
           # HermiT hierarchy fallback (worker-side job likely OOM'd first, then
           # editor's local fallback hit the same pressure). Bumped both together
           # so the ~500m non-heap headroom ratio used elsewhere in this file holds.
-          memory: 3g
+          memory: 3584m
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8083/actuator/health/liveness"]
       interval: 20s
