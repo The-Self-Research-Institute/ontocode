@@ -96,8 +96,18 @@ public class HealthReportController {
     @GetMapping("/{reportId}/shacl")
     public ResponseEntity<?> shacl(@PathVariable String projectId, @PathVariable String reportId,
                                    @RequestParam(defaultValue = "SAVED") HealthReportService.Scope scope,
-                                   @RequestParam(required = false) String prId, HttpServletRequest request) {
+                                   @RequestParam(required = false) String prId,
+                                   @RequestParam(defaultValue = "ttl") String format, HttpServletRequest request) {
         var caller = authorize(request, projectId);
+        if ("csv".equals(format)) {
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                    .body(new CsvReport("health-report-" + reportId + ".csv",
+                            shaclReports.csv(projectId, caller.userId(), scope, prId, reportId)));
+        }
+        if (!"ttl".equals(format)) {
+            return ResponseEntity.badRequest().cacheControl(CacheControl.noStore())
+                    .body(new ErrorBody("BAD_FORMAT", "INVALID", "The format must be csv or ttl.", null));
+        }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(new ShaclReport("shacl-report-" + reportId + ".ttl",
                         shaclReports.turtle(projectId, caller.userId(), scope, prId, reportId)));
@@ -160,6 +170,9 @@ public class HealthReportController {
     }
 
     public record ShaclReport(String filename, String turtle) {
+    }
+
+    public record CsvReport(String filename, String csv) {
     }
 
     public record StartRequest(boolean retryFailed, java.util.List<String> checks) {

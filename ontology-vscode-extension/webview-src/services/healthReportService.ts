@@ -187,3 +187,22 @@ export async function fetchShaclReport(
   }
   return { filename: file.filename, turtle: file.turtle };
 }
+
+export interface HealthCsvFile {
+  filename: string;
+  csv: string;
+}
+
+export async function fetchHealthCsv(
+  projectId: string,
+  reportId: string,
+  target: HealthTarget = "SAVED",
+): Promise<HealthCsvFile> {
+  const url = scoped(`${base(projectId)}/${encodeURIComponent(reportId)}/shacl`, target);
+  const raw: any = await apiClient.get(`${url}${url.includes("?") ? "&" : "?"}format=csv`);
+  const file = raw && typeof raw === "object" && "csv" in raw ? raw : raw?.data;
+  if (!file || typeof file.csv !== "string" || typeof file.filename !== "string") {
+    throw Object.assign(new Error("Unexpected report response"), { status: 500 });
+  }
+  return { filename: file.filename, csv: file.csv };
+}

@@ -119,4 +119,15 @@ class HealthReportControllerTest {
         mvc.perform(get(BASE + "/saved-id/shacl").requestAttr(VERIFIED, "reader"))
                 .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.message").value("No rules."));
     }
+
+    @Test
+    void theReportCanBeSavedAsASpreadsheetAndOtherFormatsAreRefused() throws Exception {
+        when(shacl.csv("sample", "reader", HealthReportService.Scope.SAVED, null, "report-id")).thenReturn("\uFEFFSeverity\r\n");
+        mvc.perform(get(BASE + "/report-id/shacl").param("format", "csv").requestAttr(VERIFIED, "reader"))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.filename").value("health-report-report-id.csv"))
+                .andExpect(jsonPath("$.csv").value("\uFEFFSeverity\r\n"));
+        mvc.perform(get(BASE + "/report-id/shacl").param("format", "xml").requestAttr(VERIFIED, "reader"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("BAD_FORMAT"));
+    }
 }
