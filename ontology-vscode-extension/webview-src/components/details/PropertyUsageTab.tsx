@@ -4,6 +4,7 @@ import { withDraftScope } from '../../utils/draftScope';
 import {
   PROPERTY_USAGE_SECTIONS, PropertyUsageItem, isNavigableIri, usageNavType, usageSectionKey,
 } from '../../utils/propertyUsage';
+import { useStrikeDeprecated } from './common';
 
 interface Props {
   projectId: string;
@@ -17,6 +18,7 @@ const PropertyUsageTab: React.FC<Props> = ({ projectId, propertyIri, label, prop
   const [usageItems, setUsageItems] = useState<PropertyUsageItem[]>([]);
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
+  const strike = useStrikeDeprecated();
 
   useEffect(() => {
     let cancelled = false;
@@ -57,10 +59,10 @@ const PropertyUsageTab: React.FC<Props> = ({ projectId, propertyIri, label, prop
     if (onNavigate && isNavigableIri(item.subject)) {
       return (
         <button type="button" className="font-semibold text-blue-700 hover:underline"
-          onClick={() => onNavigate(item.subject!, usageNavType(key, propertyIsData))}>{text}</button>
+          onClick={() => onNavigate(item.subject!, usageNavType(key, propertyIsData))}><span className={strike(item.subject).trim() || undefined}>{text}</span></button>
       );
     }
-    return <span className="font-semibold">{text}</span>;
+    return <span className={'font-semibold' + strike(item.subject)}>{text}</span>;
   };
 
   return (
@@ -82,11 +84,17 @@ const PropertyUsageTab: React.FC<Props> = ({ projectId, propertyIri, label, prop
               <div className="space-y-1">
                 {grouped[section.key].map((item, idx) => (
                   <div key={`${section.key}-${idx}`} className="text-[11px] text-gray-600">
-                    {subjectNode(item, section.key)}
-                    {item.targetLabel || item.target ? (
-                      <span>{item.subjectLabel || item.subject ? ' → ' : ''}{item.targetLabel || item.target}</span>
-                    ) : null}
-                    {item.value ? <span className="font-mono"> {item.value}</span> : null}
+                    {section.key === 'annotation' ? (
+                      <span><span className={strike(propertyIri).trim() || undefined}>{label}</span> {item.predicateLabel || item.predicate} "{item.value}"</span>
+                    ) : (
+                      <>
+                        {subjectNode(item, section.key)}
+                        {item.targetLabel || item.target ? (
+                          <span>{item.subjectLabel || item.subject ? ' → ' : ''}{item.targetLabel || item.target}</span>
+                        ) : null}
+                        {item.value ? <span className="font-mono"> {item.value}</span> : null}
+                      </>
+                    )}
                   </div>
                 ))}
               </div>

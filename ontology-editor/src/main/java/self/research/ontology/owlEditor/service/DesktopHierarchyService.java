@@ -780,6 +780,20 @@ public class DesktopHierarchyService {
             }
         });
 
+        List<Map<String, String>> classAnnotations = new ArrayList<>();
+        ont.annotationAssertionAxioms(cls.getIRI(), org.semanticweb.owlapi.model.parameters.Imports.EXCLUDED).forEach(ax -> {
+            String value = ax.getValue().asLiteral().map(OWLLiteral::getLiteral)
+                .orElseGet(() -> ax.getValue().asIRI().map(IRI::toString).orElse(""));
+            if (value.isBlank()) {
+                return;
+            }
+            Map<String, String> m = new LinkedHashMap<>();
+            m.put("iri", classIri);
+            m.put("label", getLabel(ont, ax.getProperty().getIRI()));
+            m.put("context", value.length() > 100 ? value.substring(0, 97) + "..." : value);
+            classAnnotations.add(m);
+        });
+
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("superClasses", superClasses);
         result.put("subClasses", subClasses);
@@ -790,6 +804,7 @@ public class DesktopHierarchyService {
         result.put("rangeOf", rangeOf);
         result.put("instances", instances);
         result.put("annotations", annotations);
+        result.put("classAnnotations", classAnnotations);
         return result;
     }
 
@@ -846,7 +861,7 @@ public class DesktopHierarchyService {
     private Map<String, String> labeledEntry(OWLOntology ont, OWLClass cls) {
         Map<String, String> m = new LinkedHashMap<>();
         m.put("iri", cls.getIRI().toString());
-        m.put("label", cls.getIRI().getShortForm());
+        m.put("label", getLabel(ont, cls.getIRI()));
         return m;
     }
 }

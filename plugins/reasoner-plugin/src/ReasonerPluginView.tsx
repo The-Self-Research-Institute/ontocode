@@ -92,11 +92,38 @@ const OWL_AXIOM_KEYWORDS = [
   'some', 'only', 'and', 'or', 'min', 'max', 'exactly',
 ];
 
+function localNameOf(iri: string): string {
+  const cut = Math.max(iri.lastIndexOf('#'), iri.lastIndexOf('/'));
+  return cut >= 0 ? iri.slice(cut + 1) : iri;
+}
+
+function renderDeprecatedInAxiom(
+  text: string,
+  iris: (string | undefined)[],
+  deprecatedIds: Set<string>,
+): React.ReactNode {
+  const names = Array.from(new Set(
+    iris
+      .filter((iri): iri is string => !!iri && deprecatedIds.has(iri))
+      .map(localNameOf)
+      .filter((name) => name && text.includes(name)),
+  )).sort((a, b) => b.length - a.length);
+  if (names.length === 0) return text;
+  const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`\\b(${names.map(escapeRegExp).join('|')})\\b`, 'g');
+  return text.split(pattern).map((part, i) =>
+    names.includes(part)
+      ? <span key={i} className="line-through opacity-60">{part}</span>
+      : <React.Fragment key={i}>{part}</React.Fragment>,
+  );
+}
+
 function renderLinkedAxiomText(
   text: string,
   entities: { iri: string; label: string; kind: string }[] | undefined,
   onNavigate: (iri: string, kind: string, label: string) => void,
   isDark: boolean,
+  deprecatedIds?: Set<string>,
 ): React.ReactNode {
   const byLabel = new Map(
     (entities || [])
@@ -121,7 +148,7 @@ function renderLinkedAxiomText(
         <button
           key={i}
           onClick={(ev) => { ev.stopPropagation(); onNavigate(entity.iri, entity.kind, entity.label); }}
-          className={`hover:underline ${isDark ? 'hover:text-blue-400' : 'hover:text-blue-700'}`}
+          className={`hover:underline ${isDark ? 'hover:text-blue-400' : 'hover:text-blue-700'} ${deprecatedIds?.has(entity.iri) ? 'line-through opacity-60' : ''}`}
           title={`Go to ${entity.label}`}
         >
           {part}
@@ -189,6 +216,7 @@ interface HierarchyNodeProps {
   expandedSet: Set<string>;
   onToggle: (id: string) => void;
   onNavigate: (id: string, kind?: string) => void;
+  deprecatedIds: Set<string>;
 }
 
 const HierarchyNode: React.FC<HierarchyNodeProps> = ({
@@ -198,7 +226,8 @@ const HierarchyNode: React.FC<HierarchyNodeProps> = ({
   isDark,
   expandedSet,
   onToggle,
-  onNavigate
+  onNavigate,
+  deprecatedIds
 }) => {
   const [showTooltip, setShowTooltip] = useState(false);
   const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 });
@@ -260,7 +289,7 @@ const HierarchyNode: React.FC<HierarchyNodeProps> = ({
           <span className="w-4" />
         )}
         {getIcon()}
-        <span className={`font-mono ${isDark ? 'text-blue-400' : 'text-blue-700'} ${node.isUnsatisfiable ? 'text-red-600 font-bold' : ''}`}>
+        <span className={`font-mono ${isDark ? 'text-blue-400' : 'text-blue-700'} ${node.isUnsatisfiable ? 'text-red-600 font-bold' : ''} ${id && deprecatedIds.has(id) ? 'line-through opacity-60' : ''}`}>
           {node.name || node.label || (node.iri ? (node.iri.includes('#') ? node.iri.split('#').pop() : node.iri.split('/').pop()) : (typeof node === 'string' ? node : 'Unknown'))}
         </span>
         {node.equivalentClasses && node.equivalentClasses.length > 0 && (
@@ -306,6 +335,7 @@ const HierarchyNode: React.FC<HierarchyNodeProps> = ({
           expandedSet={expandedSet}
           onToggle={onToggle}
           onNavigate={onNavigate}
+          deprecatedIds={deprecatedIds}
         />
       ))}
     </div>
@@ -391,6 +421,7 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
   const [isExplainingInconsistency, setIsExplainingInconsistency] = useState(false);
   const inconsistencyRequestIdRef = useRef(0);
   const [autoSync, setAutoSync] = useState(true);
+  const [deprecatedIds, setDeprecatedIds] = useState<Set<string>>(() => new Set());
 
   const [topPanelHeight, setTopPanelHeight] = useState<number | null>(() => {
     try {
@@ -1056,6 +1087,7 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
         expandedSet={expandedSet}
         onToggle={handleToggle}
         onNavigate={navigateToEntity}
+        deprecatedIds={deprecatedIds}
       />
     ));
   };
@@ -1097,6 +1129,21 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
     console.log('[ReasonerPlugin] Data Property Hierarchy Tree:', tree);
     return tree;
   }, [dashboardInferredDataPropertyHierarchy, reasonerResults, dataPropertyHierarchy]);
+
+  useEffect(() => {
+    if (!projectId) return;
+    let cancelled = false;
+    const draftParams = draftUserId ? `?draft=true&userId=${encodeURIComponent(draftUserId)}` : '';
+    authFetch(`${normalizedApiBaseUrl}/api/ontology/deprecated/${encodeURIComponent(projectId)}${draftParams}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => {
+        if (cancelled) return;
+        const list = body?.data;
+        setDeprecatedIds(new Set(Array.isArray(list) ? list : []));
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [projectId, draftUserId, normalizedApiBaseUrl, classHierarchyToRender, objectPropertyHierarchyToRender, dataPropertyHierarchyToRender]);
 
   useEffect(() => {
     if (classHierarchyToRender.length > 0) {
@@ -1971,7 +2018,7 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
                                     }`}>
                                       {ax.axiomType}
                                     </span>
-                                    {ax.readable || ax.axiom}
+                                    {renderDeprecatedInAxiom(ax.readable || ax.axiom, [ax.entailment?.subjectIri, ax.entailment?.targetIri, ax.entailment?.propertyIri], deprecatedIds)}
                                   </span>
                                   {ax.entailment && (
                                     <button
@@ -2166,7 +2213,7 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
                                 <div className="flex items-baseline justify-between gap-3">
                                   <span className="flex items-baseline gap-2 min-w-0">
                                     <span className="opacity-50 shrink-0">{ai + 1})</span>
-                                    <span className="font-medium">{renderLinkedAxiomText(axiom.text, axiom.entities, navigateToEntityPanel, isDark)}</span>
+                                    <span className="font-medium">{renderLinkedAxiomText(axiom.text, axiom.entities, navigateToEntityPanel, isDark, deprecatedIds)}</span>
                                   </span>
                                   <span className="opacity-50 italic whitespace-nowrap shrink-0">
                                     {axiom.membershipNote}
@@ -2416,7 +2463,7 @@ export const ReasonerPluginView: React.FC<ReasonerPluginProps> = ({
                                       <div className="flex items-baseline justify-between gap-3">
                                         <span className="flex items-baseline gap-2 min-w-0">
                                           <span className="opacity-50 shrink-0">{ai + 1})</span>
-                                          <span className="font-medium">{renderLinkedAxiomText(axiom.text, axiom.entities, navigateToEntityPanel, isDark)}</span>
+                                          <span className="font-medium">{renderLinkedAxiomText(axiom.text, axiom.entities, navigateToEntityPanel, isDark, deprecatedIds)}</span>
                                         </span>
                                         <span className="opacity-50 italic whitespace-nowrap shrink-0">
                                           {axiom.membershipNote}

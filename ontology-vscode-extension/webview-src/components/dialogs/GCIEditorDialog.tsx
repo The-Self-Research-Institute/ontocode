@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useStrikeDeprecated } from '../details/common';
 import { Code, X, Info } from 'lucide-react';
 import apiClient from '../../services/apiClient';
 
@@ -23,6 +24,7 @@ const GCIEditorDialog: React.FC<GCIEditorDialogProps> = ({
   availableClasses,
   projectId,
 }) => {
+  const strike = useStrikeDeprecated();
   const [subClass, setSubClass] = useState(initialSubClass);
   const [superClass, setSuperClass] = useState(initialSuperClass);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -150,7 +152,7 @@ const GCIEditorDialog: React.FC<GCIEditorDialogProps> = ({
                       }}
                       className="w-full px-3 py-2 text-left text-xs hover:bg-blue-50 flex flex-col"
                     >
-                      <span className="font-semibold text-gray-800">{cls.label}</span>
+                      <span className={`font-semibold text-gray-800${strike(cls.id)}`}>{cls.label}</span>
                       <span className="text-[10px] text-gray-500 font-mono truncate">{cls.id}</span>
                     </button>
                   ))}
@@ -187,7 +189,7 @@ const GCIEditorDialog: React.FC<GCIEditorDialogProps> = ({
                       }}
                       className="w-full px-3 py-2 text-left text-xs hover:bg-blue-50 flex flex-col"
                     >
-                      <span className="font-semibold text-gray-800">{cls.label}</span>
+                      <span className={`font-semibold text-gray-800${strike(cls.id)}`}>{cls.label}</span>
                       <span className="text-[10px] text-gray-500 font-mono truncate">{cls.id}</span>
                     </button>
                   ))}

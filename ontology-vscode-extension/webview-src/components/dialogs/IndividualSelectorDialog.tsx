@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useStrikeDeprecated } from '../details/common';
 import { X, User, Search, PlusCircle, Trash2 } from 'lucide-react';
 import type { Individual } from '../../types';
 import apiClient from '../../services/apiClient';
@@ -34,6 +35,7 @@ const IndividualSelectorDialog: React.FC<IndividualSelectorDialogProps> = ({
   classIri,
   classLabel
 }) => {
+  const strike = useStrikeDeprecated();
   const [selectedIndividuals, setSelectedIndividuals] = useState<Individual[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [hasInitialized, setHasInitialized] = useState(false);
@@ -342,7 +344,7 @@ const IndividualSelectorDialog: React.FC<IndividualSelectorDialogProps> = ({
                         }`}>
                           <User size={10} className="text-white -rotate-45" />
                         </div>
-                        <span className={`text-sm ${isAlreadyAdded ? 'text-gray-500' : 'text-gray-800'}`}>{individual.label}</span>
+                        <span className={`text-sm ${isAlreadyAdded ? 'text-gray-500' : 'text-gray-800'}${strike(individual.id)}`}>{individual.label}</span>
                       </div>
                       <div className="flex items-center gap-1">
                         {isAlreadyAdded && (

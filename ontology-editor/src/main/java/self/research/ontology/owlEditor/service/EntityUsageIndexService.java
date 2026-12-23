@@ -94,11 +94,13 @@ public class EntityUsageIndexService {
 
     private void buildSubclassUsages(String projectId, Map<String, List<Map<String, String>>> out) {
         String q = PREFIXES + """
-            SELECT DISTINCT ?parent ?child ?childLabel WHERE {
+            SELECT ?parent ?child (SAMPLE(?cl) AS ?childLabel) (SAMPLE(?pl) AS ?parentLabel) WHERE {
               ?child rdfs:subClassOf ?parent .
               FILTER(isIRI(?parent) && isIRI(?child))
-              OPTIONAL { ?child rdfs:label ?childLabel }
+              OPTIONAL { ?child rdfs:label ?cl }
+              OPTIONAL { ?parent rdfs:label ?pl }
             }
+            GROUP BY ?parent ?child
             """;
         try (TupleQueryResult rs = datasetService.execSelect(projectId, q)) {
             while (rs.hasNext()) {
@@ -111,7 +113,7 @@ public class EntityUsageIndexService {
                    .add(entry("subclass", child, label(sol, "childLabel", child), "SubClassOf " + parent));
 
                 out.computeIfAbsent(child, k -> new ArrayList<>())
-                   .add(entry("superclass", parent, localName(parent), "SuperClassOf"));
+                   .add(entry("superclass", parent, label(sol, "parentLabel", parent), "SuperClassOf"));
             }
         }
     }
@@ -173,11 +175,13 @@ public class EntityUsageIndexService {
 
     private void buildEquivalentUsages(String projectId, Map<String, List<Map<String, String>>> out) {
         String q = PREFIXES + """
-            SELECT DISTINCT ?a ?b ?bLabel WHERE {
+            SELECT ?a ?b (SAMPLE(?bl) AS ?bLabel) (SAMPLE(?al) AS ?aLabel) WHERE {
               ?a owl:equivalentClass ?b .
               FILTER(isIRI(?a) && isIRI(?b) && ?a != ?b)
-              OPTIONAL { ?b rdfs:label ?bLabel }
+              OPTIONAL { ?b rdfs:label ?bl }
+              OPTIONAL { ?a rdfs:label ?al }
             }
+            GROUP BY ?a ?b
             """;
         try (TupleQueryResult rs = datasetService.execSelect(projectId, q)) {
             while (rs.hasNext()) {
@@ -188,18 +192,20 @@ public class EntityUsageIndexService {
                 out.computeIfAbsent(a, k -> new ArrayList<>())
                    .add(entry("equivalent", b, label(sol, "bLabel", b), "EquivalentClass"));
                 out.computeIfAbsent(b, k -> new ArrayList<>())
-                   .add(entry("equivalent", a, localName(a), "EquivalentClass"));
+                   .add(entry("equivalent", a, label(sol, "aLabel", a), "EquivalentClass"));
             }
         }
     }
 
     private void buildDisjointUsages(String projectId, Map<String, List<Map<String, String>>> out) {
         String q = PREFIXES + """
-            SELECT DISTINCT ?a ?b ?bLabel WHERE {
+            SELECT ?a ?b (SAMPLE(?bl) AS ?bLabel) (SAMPLE(?al) AS ?aLabel) WHERE {
               ?a owl:disjointWith ?b .
               FILTER(isIRI(?a) && isIRI(?b))
-              OPTIONAL { ?b rdfs:label ?bLabel }
+              OPTIONAL { ?b rdfs:label ?bl }
+              OPTIONAL { ?a rdfs:label ?al }
             }
+            GROUP BY ?a ?b
             """;
         try (TupleQueryResult rs = datasetService.execSelect(projectId, q)) {
             while (rs.hasNext()) {
@@ -210,7 +216,7 @@ public class EntityUsageIndexService {
                 out.computeIfAbsent(a, k -> new ArrayList<>())
                    .add(entry("disjoint", b, label(sol, "bLabel", b), "DisjointWith"));
                 out.computeIfAbsent(b, k -> new ArrayList<>())
-                   .add(entry("disjoint", a, localName(a), "DisjointWith"));
+                   .add(entry("disjoint", a, label(sol, "aLabel", a), "DisjointWith"));
             }
         }
     }
@@ -355,7 +361,7 @@ public class EntityUsageIndexService {
                   ?entity ?prop ?value .
                   FILTER(isIRI(?entity) && (isIRI(?value) || isLiteral(?value)) && ?prop != rdf:type)
                   { ?prop a owl:AnnotationProperty }
-                  UNION { VALUES ?prop { rdfs:label rdfs:comment rdfs:seeAlso rdfs:isDefinedBy } }
+                  UNION { VALUES ?prop { rdfs:label rdfs:comment rdfs:seeAlso rdfs:isDefinedBy owl:deprecated owl:versionInfo owl:priorVersion owl:backwardCompatibleWith owl:incompatibleWith } }
                   OPTIONAL { ?prop rdfs:label ?propLabel }
                 }
                 LIMIT 100001

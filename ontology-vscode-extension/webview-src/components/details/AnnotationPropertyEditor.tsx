@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Plus, Tag, Edit3, Search } from 'lucide-react';
-import { AnnotationsDisplay, MultiSelectSection, CollaboratorPresenceBar } from './common';
+import { AnnotationsDisplay, MultiSelectSection, CollaboratorPresenceBar, useStrikeDeprecated } from './common';
 import { annotationLiteralsOf } from '../../utils/annotationLiterals';
 import { IRIEditorDialog } from '../dialogs';
 import ontologyMutationService from '../../services/ontologyMutationService';
@@ -47,6 +47,7 @@ const PropertyUsageTab: React.FC<{
   label: string;
   propertyType: string;
 }> = ({ propertyIri, projectId, label, propertyType }) => {
+  const strike = useStrikeDeprecated();
   const [loading, setLoading] = useState(true);
   const [usages, setUsages] = useState<UsageItem[]>([]);
   const [filter, setFilter] = useState('');
@@ -170,8 +171,8 @@ const PropertyUsageTab: React.FC<{
                 <div className="flex items-start gap-2">
                   <span className="text-[10px] font-semibold text-orange-600 uppercase min-w-[80px] mt-0.5">{u.type || 'annotation'}</span>
                   <div className="flex-1 text-xs">
-                    <div className="font-mono text-purple-700 break-all">{u.subjectLabel || u.subject}</div>
-                    {(u.context || u.value) && <div className="text-gray-500 mt-1 italic">{u.context || u.value}</div>}
+                    <div className={"font-mono text-purple-700 break-all" + strike(u.subject)}>{u.subjectLabel || u.subject}</div>
+                    {(u.context || u.value) && <div className="text-gray-500 mt-1 italic">{u.context && u.subjectLabel && strike(u.subject) && u.context.startsWith(u.subjectLabel) ? <><span className={strike(u.subject).trim()}>{u.subjectLabel}</span>{u.context.slice(u.subjectLabel.length)}</> : (u.context || u.value)}</div>}
                   </div>
                 </div>
               </div>
