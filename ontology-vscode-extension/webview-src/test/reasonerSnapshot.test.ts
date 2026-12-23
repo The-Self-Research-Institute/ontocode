@@ -214,6 +214,47 @@ describe("reasoner snapshot jobs", () => {
     expect(result.async).toBeUndefined();
   });
 
+  it("polls every 2.5 s with a socket while progress is being shown", async () => {
+    vi.useFakeTimers();
+    attachReasoningSocket(() => () => undefined);
+    get.mockResolvedValueOnce({ success: true, async: true, jobId: "j7" }).mockResolvedValue({ status: "PROCESSING", progress: 40 });
+    const onProgress = vi.fn();
+
+    const pending = getReasonerSnapshot(scope, { onProgress });
+    const assertion = expect(pending).rejects.toBeInstanceOf(ReasoningJobCancelledError);
+    await vi.advanceTimersByTimeAsync(2_500);
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(onProgress).toHaveBeenCalledWith({ status: "PROCESSING", progress: 40 });
+    cancelReasonerSnapshots();
+    await assertion;
+  });
+
+  it("speeds up when progress is opened during a quiet wait and slows down when it is closed", async () => {
+    vi.useFakeTimers();
+    attachReasoningSocket(() => () => undefined);
+    get.mockResolvedValueOnce({ success: true, async: true, jobId: "j8" }).mockResolvedValue({ status: "PROCESSING" });
+
+    const quiet = expect(getReasonerSnapshot(scope)).rejects.toBeInstanceOf(ReasoningJobCancelledError);
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(get).toHaveBeenCalledTimes(1);
+
+    const viewer = new AbortController();
+    const onProgress = vi.fn();
+    const watching = expect(getReasonerSnapshot(scope, { onProgress, signal: viewer.signal })).rejects.toBeInstanceOf(ReasoningJobCancelledError);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(onProgress).toHaveBeenCalledTimes(1);
+
+    viewer.abort();
+    await watching;
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(get).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(get).toHaveBeenCalledTimes(3);
+    cancelReasonerSnapshots();
+    await quiet;
+  });
+
   it("stops polling on a terminal 4xx answer", async () => {
     vi.useFakeTimers();
     get
