@@ -21,7 +21,8 @@ class HealthReportWorkingCopyControllerTest {
     private final ProjectAccessService access = mock(ProjectAccessService.class);
     private final HealthReportService service = mock(HealthReportService.class);
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(
-                    new HealthReportController(service, new ProjectAuthorization(access, false), mock(HealthLabelGuard.class)))
+                    new HealthReportController(service, new ProjectAuthorization(access, false), mock(HealthLabelGuard.class),
+                            mock(self.research.ontology.owlEditor.service.HealthShaclReportService.class)))
             .setControllerAdvice(new GlobalExceptionHandler()).build();
 
     @BeforeEach

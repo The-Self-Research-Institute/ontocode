@@ -1,0 +1,20 @@
+W3C SHACL Core test suite
+
+Repository: https://github.com/w3c/data-shapes
+Commit:     4b7656a19d161089b94f31fe66eaf0519ac6ba9b
+Folder:     data-shapes-test-suite/tests/core
+Licence:    W3C Software and Document License, http://www.w3.org/Consortium/Legal/copyright-software
+            (LICENSE-NOTICE.txt is the repository's LICENSE.md)
+Copyright:  World Wide Web Consortium and others. All Rights Reserved.
+
+The test files are unchanged copies.
+
+The suite runs twice:
+  shacl-core-health  HealthShaclTrial.inspect, compared on conforms and on every finding shown to the user
+                     (severity, focus node, shape, path, value, constraint)
+  shacl-core-report  HealthShaclTrial.report, the report users download, compared with the complete W3C report
+known-failures-<run>.tsv lists tests that are expected to fail: folder/name, a tab, the reason.
+
+To refresh: check out the new commit, copy tests/core, update the commit above and the expected number of tests
+in W3cShaclCoreTest, run it and review the lists.
+Do not let git change line endings (see the root .gitattributes).

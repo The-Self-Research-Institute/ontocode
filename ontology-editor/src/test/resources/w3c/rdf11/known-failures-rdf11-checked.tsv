@@ -1,0 +1,7 @@
+rdf-trig/trig-syntax-bad-bnode-01	RDF4J leniency: a blank node label may start with a colon
+rdf-trig/trig-syntax-bad-n3-extras-01	RDF4J leniency: text after a closed TriG graph block is read as a new statement instead of being refused
+rdf-trig/trig-syntax-bad-num-02	RDF4J leniency: a number with an empty exponent (123e) is accepted
+rdf-turtle/turtle-syntax-bad-bnode-01	RDF4J leniency: a blank node label may start with a colon
+rdf-turtle/turtle-syntax-bad-num-02	RDF4J leniency: a number with an empty exponent (123e) is accepted
+rdf-xml/xml-canon-test001	RDF4J difference: every namespace in scope is written into an XML literal, W3C expects only the used ones
+rdf-xml/xml-canon-test002	RDF4J difference: every namespace in scope is written into an XML literal, W3C expects only the used ones

@@ -469,7 +469,7 @@ branch_web_remote_build() {
     rsync_paths+=(ontology-vscode-extension/package.json ontology-vscode-extension/webview-src/ plugins/ examples/ontology-demo-sandbox/paused/)
   fi
   if [[ " ${SERVICES[*]} " == *" plugin-init "* ]]; then
-    rsync_paths+=(plugins/ scripts/package.json scripts/manage-plugins.js scripts/lib/)
+    rsync_paths+=(plugins/ scripts/package.json scripts/package-lock.json scripts/manage-plugins.js scripts/lib/)
   fi
 
   echo "[progress][$m-web] $(date '+%H:%M:%S') START remote build → ${HOST[$m]}:${DIR[$m]}"

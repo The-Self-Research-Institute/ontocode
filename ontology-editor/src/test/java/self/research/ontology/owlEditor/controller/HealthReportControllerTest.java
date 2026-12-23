@@ -7,6 +7,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import self.research.ontology.owlEditor.config.EditorApiAuthInterceptor;
 import self.research.ontology.owlEditor.service.HealthReportService;
+import self.research.ontology.owlEditor.service.HealthShaclReportService;
 import self.research.ontology.owlEditor.service.ProjectAccessService;
 import self.research.ontology.owlEditor.service.ProjectAuthorization;
 
@@ -22,9 +23,10 @@ class HealthReportControllerTest {
     private static final String VERIFIED = EditorApiAuthInterceptor.VERIFIED_USER_ID_ATTRIBUTE;
     private final ProjectAccessService access = mock(ProjectAccessService.class);
     private final HealthReportService service = mock(HealthReportService.class);
+    private final HealthShaclReportService shacl = mock(HealthShaclReportService.class);
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(
             new HealthReportController(service, new ProjectAuthorization(access, false),
-                    mock(self.research.ontology.owlEditor.service.HealthLabelGuard.class)))
+                    mock(self.research.ontology.owlEditor.service.HealthLabelGuard.class), shacl))
             .setControllerAdvice(new GlobalExceptionHandler()).build();
 
     @BeforeEach
@@ -97,4 +99,23 @@ class HealthReportControllerTest {
         verify(service).stop("sample", "reader", HealthReportService.Scope.SAVED, null, "report-id");
     }
 
+    @Test
+    void shaclReportNeedsProjectAccessAndUsesTheVerifiedCaller() throws Exception {
+        mvc.perform(get(BASE + "/shacl").header("X-User-Id", "reader")).andExpect(status().isUnauthorized());
+        mvc.perform(get(BASE + "/shacl").requestAttr(VERIFIED, "outsider")).andExpect(status().isForbidden());
+        verifyNoInteractions(shacl);
+
+        when(shacl.turtle("sample", "reader", HealthReportService.Scope.DRAFT, null)).thenReturn("[] a <urn:report> .");
+        mvc.perform(get(BASE + "/shacl").param("scope", "DRAFT").param("userId", "someone-else").requestAttr(VERIFIED, "reader"))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.filename").value("shacl-report.ttl"))
+                .andExpect(jsonPath("$.turtle").value("[] a <urn:report> ."));
+
+        var refusal = mock(HealthReportService.ReportError.class);
+        when(refusal.httpStatus()).thenReturn(422);
+        when(refusal.getMessage()).thenReturn("No rules.");
+        when(shacl.turtle("sample", "reader", HealthReportService.Scope.SAVED, null)).thenThrow(refusal);
+        mvc.perform(get(BASE + "/shacl").requestAttr(VERIFIED, "reader"))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.message").value("No rules."));
+    }
 }

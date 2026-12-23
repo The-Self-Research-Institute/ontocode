@@ -10,7 +10,6 @@ import org.apache.jena.riot.RDFParser;
 import org.apache.jena.riot.out.NodeFmtLib;
 import org.apache.jena.riot.system.ErrorHandlerFactory;
 import org.apache.jena.riot.system.StreamRDFBase;
-import org.apache.jena.shacl.Shapes;
 import org.apache.jena.shacl.engine.ValidationContext;
 import org.apache.jena.shacl.validation.ReportEntry;
 import org.apache.jena.shacl.validation.VLib;
@@ -22,6 +21,7 @@ import org.eclipse.rdf4j.rio.RDFFormat;
 import org.eclipse.rdf4j.rio.Rio;
 import org.eclipse.rdf4j.rio.helpers.AbstractRDFHandler;
 import org.springframework.stereotype.Component;
+import self.research.ontology.common.owl.InvalidEscapeException;
 import self.research.ontology.common.owl.SafeRdfParsing;
 import self.research.ontology.owlEditor.service.HealthReportService.*;
 
@@ -47,7 +47,7 @@ class HealthShaclTrial {
     static final String CODE = "SHACL_SHAPES";
     private static final List<String> EXCLUDED = List.of("sparql", "select", "ask", "js", "jsFunctionName",
             "jsLibrary", "jsLibraryURL", "rule", "target", "nodeValidator", "propertyValidator", "validator",
-            "function", "expression", "pattern");
+            "function", "expression");
     private final boolean enabled;
 
     HealthShaclTrial(@org.springframework.beans.factory.annotation.Value("${ontocode.health.shacl-trial:true}") boolean enabled) {
@@ -61,24 +61,39 @@ class HealthShaclTrial {
     }
 
     TrialResult inspect(HealthReportGraphs.ReadScope scope, Path file, HealthScanOptions options, String rulesOverride) {
+        return read(scope, file, options, rulesOverride,
+                (shapes, data) -> validate(shapes, data, options.deadlineNanos(), options.maxIssues()),
+                check -> new TrialResult(check, List.of()));
+    }
+
+    HealthShaclReport.Outcome report(HealthReportGraphs.ReadScope scope, Path file, HealthScanOptions options, String rulesOverride) {
+        return read(scope, file, options, rulesOverride,
+                (shapes, data) -> HealthShaclReport.build(shapes, data, options.deadlineNanos(), options.maxIssues()),
+                check -> new HealthShaclReport.Outcome(check, null));
+    }
+
+    private static <T> T read(HealthReportGraphs.ReadScope scope, Path file, HealthScanOptions options, String rulesOverride,
+                              java.util.function.BiFunction<String, Graph, T> use, java.util.function.Function<CheckResult, T> none) {
         long deadline = options.deadlineNanos();
         Graph data = ModelFactory.createDefaultModel().getGraph();
         try {
             String shapes;
             if (file == null) {
                 shapes = readShapes(scope);
-                if (shapes == null) return outcome("SKIPPED", "NO_SHAPES");
+                if (shapes == null) return none.apply(check("SKIPPED", "NO_SHAPES"));
                 loadGraph(scope, data, deadline);
             } else {
                 loadFile(file, data, deadline);
                 shapes = rulesOverride == null ? localShapes(data) : rulesOverride.isBlank() ? null : rulesOverride;
-                if (shapes == null) return outcome("SKIPPED", "NO_SHAPES");
+                if (shapes == null) return none.apply(check("SKIPPED", "NO_SHAPES"));
             }
-            return validate(shapes, data, deadline, options.maxIssues());
+            return use.apply(shapes, data);
         } catch (TrialLimit e) {
-            return stopped(e);
+            return none.apply(stopped(e));
+        } catch (InvalidEscapeException e) {
+            return none.apply(check("UNAVAILABLE", HealthStreamScan.brokenEscape(e)));
         } catch (RuntimeException | java.io.IOException e) {
-            return outcome("UNAVAILABLE", "SHACL_DATA_UNAVAILABLE");
+            return none.apply(check("UNAVAILABLE", "SHACL_DATA_UNAVAILABLE"));
         } finally {
             data.close();
         }
@@ -101,6 +116,7 @@ class HealthShaclTrial {
                     shapes.add(triple);
                 }
             });
+            HealthTextPatterns.check(shapes);
             return shapes;
         } catch (RuntimeException | StackOverflowError e) {
             shapes.close();
@@ -113,7 +129,7 @@ class HealthShaclTrial {
         Graph shapes = null;
         try {
             shapes = parseShapes(text);
-            var parsed = Shapes.parse(shapes);
+            var parsed = HealthTextPatterns.parse(shapes, deadline);
             var findings = new java.util.ArrayList<Issue>();
             var unmatched = new java.util.LinkedHashSet<String>();
             boolean unstable = false;
@@ -125,6 +141,7 @@ class HealthShaclTrial {
                     var focusContext = ValidationContext.create(parsed, data, event -> checkTime(deadline));
                     VLib.validateShape(focusContext, data, shape, focus);
                     for (ReportEntry entry : focusContext.generateReport().getEntries()) {
+                        checkTime(deadline);
                         if (findings.size() >= maxIssues) return outcome("FAILED", "TOO_MANY");
                         Found found = issue(entry, shapes, data);
                         if (!found.verified()) unstable = true;
@@ -136,7 +153,7 @@ class HealthShaclTrial {
             return new TrialResult(new CheckResult(CODE, "COMPLETE", unstable ? "SHACL_IDENTITY_UNVERIFIED" : null, null,
                     HealthShapeNames.capped(unmatched, UNMATCHED_SHOWN)), findings.stream().distinct().toList());
         } catch (TrialLimit e) {
-            return stopped(e);
+            return new TrialResult(stopped(e), List.of());
         } catch (RuntimeException | StackOverflowError e) {
             return outcome("FAILED", "SHAPES_INVALID");
         } finally {
@@ -205,7 +222,7 @@ class HealthShaclTrial {
         try (var stream = Files.newInputStream(file)) {
             byte[] bytes = stream.readNBytes(DATA_BYTES + 1);
             if (bytes.length > DATA_BYTES) throw new TrialLimit("SHACL_DATA_LIMIT");
-            var parser = SafeRdfParsing.secure(Rio.createParser(format));
+            var parser = SafeRdfParsing.checked(format);
             parser.setRDFHandler(new AbstractRDFHandler() {
                 private int count;
                 @Override public void handleStatement(Statement statement) {
@@ -290,7 +307,7 @@ class HealthShaclTrial {
         }
     }
 
-    private static void checkTime(long due) {
+    static void checkTime(long due) {
         if (System.nanoTime() >= due || Thread.currentThread().isInterrupted()) throw new TrialLimit("DEADLINE");
     }
 
@@ -299,12 +316,16 @@ class HealthShaclTrial {
     }
 
     private static TrialResult outcome(String status, String reason) {
-        return new TrialResult(new CheckResult(CODE, status, reason), List.of());
+        return new TrialResult(check(status, reason), List.of());
     }
 
-    private static TrialResult stopped(TrialLimit e) {
-        return "DEADLINE".equals(e.getMessage()) ? outcome("NOT_RUN", HealthScanOptions.TIME_LIMIT)
-                : outcome("FAILED", e.getMessage());
+    static CheckResult check(String status, String reason) {
+        return new CheckResult(CODE, status, reason);
+    }
+
+    static CheckResult stopped(TrialLimit e) {
+        return "DEADLINE".equals(e.getMessage()) ? check("NOT_RUN", HealthScanOptions.TIME_LIMIT)
+                : check("FAILED", e.getMessage());
     }
 
     record TrialResult(CheckResult check, List<Issue> findings) {}

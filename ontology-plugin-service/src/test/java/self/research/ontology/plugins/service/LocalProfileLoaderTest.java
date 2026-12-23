@@ -5,11 +5,14 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.semanticweb.owlapi.model.OWLOntology;
+import self.research.ontology.common.profile.OwlProfileChecker;
+import self.research.ontology.common.profile.OwlProfileLimits;
 import self.research.ontology.common.profile.TripleBudgetInputStream;
 
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -58,6 +61,20 @@ class LocalProfileLoaderTest {
         assertEquals(1, ontology.getAxiomCount());
         assertEquals(List.of("/internal/reasoning/P--child/export.nt?null"), requests);
         assertEquals(List.of("secret-token"), tokens);
+    }
+
+    @Test
+    void theProfileCheckLearnsFromTheExportWhetherTheHeaderIsThere() {
+        assertEquals("violates", dlState());
+
+        body = ONE_CLASS + "<http://x> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Ontology> .\n";
+        assertEquals("conforms", dlState());
+    }
+
+    private Object dlState() {
+        Map<String, Object> report = OwlProfileChecker.check(loader(100).load("P1", null), List.of("DL"),
+                new OwlProfileLimits(50, 0, 0), List.of(), () -> false);
+        return ((Map<?, ?>) ((List<?>) report.get("profiles")).get(0)).get("state");
     }
 
     @Test

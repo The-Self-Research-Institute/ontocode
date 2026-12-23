@@ -144,9 +144,11 @@ class ReasoningQueueProcessorTest {
 
         assertTrue(message.startsWith("Reasoning timed out after 12 minutes."));
         assertTrue(message.contains("HermiT can be very slow on large ontologies"));
+        assertTrue(message.contains("Try FaCT++"));
         assertTrue(message.contains("Switch to the ELK reasoner"));
         assertTrue(ReasoningQueueProcessor.timeoutMessage(12, null).contains("HermiT can be very slow"));
         assertTrue(ReasoningQueueProcessor.timeoutMessage(12, "FACTPLUSPLUS").contains("ELK"));
+        assertTrue(ReasoningQueueProcessor.timeoutMessage(12, "FACTPLUSPLUS").contains("Try HermiT"));
     }
 
     @Test

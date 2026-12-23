@@ -169,3 +169,17 @@ export function classifyHealthError(error: unknown): HealthError {
   }
   return { kind: "FAILED", retryAfterSeconds: null };
 }
+
+export interface ShaclReportFile {
+  filename: string;
+  turtle: string;
+}
+
+export async function fetchShaclReport(projectId: string, target: HealthTarget = "SAVED"): Promise<ShaclReportFile> {
+  const raw: any = await apiClient.get(scoped(`${base(projectId)}/shacl`, target));
+  const file = raw && typeof raw === "object" && "turtle" in raw ? raw : raw?.data;
+  if (!file || typeof file.turtle !== "string" || typeof file.filename !== "string") {
+    throw Object.assign(new Error("Unexpected SHACL report response"), { status: 500 });
+  }
+  return { filename: file.filename, turtle: file.turtle };
+}

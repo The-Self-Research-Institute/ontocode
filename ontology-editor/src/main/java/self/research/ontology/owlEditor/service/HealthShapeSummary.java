@@ -209,6 +209,8 @@ final class HealthShapeSummary {
                             : "no two " + path + " values may be in the same language");
                     else if (!lex.equals("false")) parts.unsummarized.add("sh:uniqueLang");
                 });
+                case "pattern" -> single(objects, parts, "sh:pattern", node -> parts.sentences.add(each
+                        + " must match the pattern " + (node.isLiteral() ? node.getLiteralLexicalForm() : name(g, node))));
                 case "not" -> negation(g, objects, each, parts);
                 default -> parts.unsummarized.add("sh:" + key);
             }

@@ -30,6 +30,7 @@ public class AssistantSparqlToolService {
     private final ProjectWriteLockRegistry lockRegistry;
     private final AssistantAdmissionLimiter admissionLimiter;
     private final OntologyMetadataService ontologyMetadataService;
+    private final SparqlQueryBase queryBase;
 
     @Value("${assistant.sparql.max-rows:200}")
     private int maxRows;
@@ -52,6 +53,7 @@ public class AssistantSparqlToolService {
         this.lockRegistry = lockRegistry;
         this.admissionLimiter = admissionLimiter;
         this.ontologyMetadataService = ontologyMetadataService;
+        this.queryBase = new SparqlQueryBase(ontologyMetadataService, datasetService, HeavyWorkAdmission.disabled());
     }
 
     public SparqlToolResult runSparql(String sessionId, String userEmail, String query) {
@@ -66,7 +68,10 @@ public class AssistantSparqlToolService {
             return revisionStale();
         }
 
-        AssistantSparqlGuard.Verdict verdict = AssistantSparqlGuard.check(query, maxQueryChars);
+        String resolved = query == null || query.length() > maxQueryChars ? query
+                : queryBase.query(session.getProjectId(), query, session.isDraft(), session.getDraftUserId());
+        int allowedChars = resolved == null ? maxQueryChars : maxQueryChars + resolved.length() - query.length();
+        AssistantSparqlGuard.Verdict verdict = AssistantSparqlGuard.check(resolved, allowedChars);
         if (!verdict.allowed()) {
             return SparqlToolResult.builder().ok(false).errorCode(verdict.errorCode()).message(verdict.message()).build();
         }
@@ -81,11 +86,12 @@ public class AssistantSparqlToolService {
                     .build();
         }
         try (AssistantAdmissionLimiter.Admitted ignored = (AssistantAdmissionLimiter.Admitted) admission) {
-            return runAdmitted(sessionId, session, query);
+            return runAdmitted(sessionId, session, query, resolved);
         }
     }
 
-    private SparqlToolResult runAdmitted(String sessionId, AssistantSessionDocument session, String query) {
+    private SparqlToolResult runAdmitted(String sessionId, AssistantSessionDocument session, String query,
+                                         String resolved) {
         if (!sessionService.tryConsumeRetrievalAttempt(sessionId)) {
             return SparqlToolResult.builder().ok(false).errorCode("BUDGET_EXHAUSTED")
                     .message("Retrieval budget exhausted for this session")
@@ -93,7 +99,7 @@ public class AssistantSparqlToolService {
         }
 
         try (AssistantReadScope ignored = AssistantReadScope.enter(AssistantReadScope.of(session))) {
-            String effectiveQuery = injectPrefixes(query, session.getProjectId());
+            String effectiveQuery = missingPrefixes(query, session.getProjectId()) + resolved;
             Optional<SparqlDatasetService.CappedSparqlResult> readResult = lockRegistry.runShared(session.getProjectId(), () -> {
                 SparqlDatasetService.CappedSparqlResult read =
                         datasetService.execSelectCapped(session.getProjectId(), effectiveQuery, timeoutSeconds, maxRows, maxBytes);
@@ -138,7 +144,7 @@ public class AssistantSparqlToolService {
         }
     }
 
-    private String injectPrefixes(String query, String projectId) {
+    private String missingPrefixes(String query, String projectId) {
         Set<String> declared = new HashSet<>();
         Matcher matcher = DECLARED_PREFIX_PATTERN.matcher(query);
         while (matcher.find()) {
@@ -154,7 +160,7 @@ public class AssistantSparqlToolService {
             }
             header.append("PREFIX ").append(prefix).append(": <").append(namespace).append(">\n");
         }
-        return header.length() == 0 ? query : header + query;
+        return header.toString();
     }
 
     private SparqlToolResult revisionStale() {

@@ -156,6 +156,9 @@ export function shortName(iri: string | null): string {
 export function incompleteNote(report: ProfileReport): string | null {
   if (report.complete) return null;
   if (report.refused) return 'Nothing was checked.';
+  if (!report.inputComplete && report.profiles.some((p) => p.state === 'violates')) {
+    return 'The ontology was not read completely, so there may be more problems than the ones listed. The profiles marked Does not fit are final.';
+  }
   if (!report.inputComplete) {
     return 'This result is not final because the ontology was not read completely. Nothing is reported as fitting until it is.';
   }

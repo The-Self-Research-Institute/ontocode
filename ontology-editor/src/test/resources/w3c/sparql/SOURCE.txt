@@ -1,0 +1,19 @@
+W3C SPARQL 1.0 and 1.1 syntax tests
+
+Repository: https://github.com/w3c/rdf-tests
+Commit:     d50a26826f57e04c356d5c30f47fc03125d2a370
+Folders:    sparql/sparql10/syntax-sparql1 to syntax-sparql5, and the sparql/sparql11 folders that hold syntax tests
+Licence:    W3C Test Suite License or W3C 3-clause BSD License, full text in LICENSE-W3C-TEST-SUITE.txt;
+            LICENSE-NOTICE.txt is the repository's LICENSE.md; sparql10/LICENSE covers the SPARQL 1.0 files
+Copyright:  World Wide Web Consortium and others. All Rights Reserved.
+            http://www.w3.org/Consortium/Legal/2008/04-testsuite-copyright.html
+
+The test files are unchanged copies. The manifests are complete, but only the files of syntax tests are here;
+evaluation tests named in the same manifests are not run.
+
+known-failures-sparql-syntax.tsv    folder/name, a tab, the reason
+policy-refusals-sparql-syntax.tsv   tests the product refuses on purpose after reading them correctly, with its message
+
+To refresh: check out the new commit, copy each manifest.ttl and the mf:action files of its syntax tests,
+update the commit above and the expected number of tests in W3cSparqlSyntaxTest, run it and review the lists.
+Do not let git change line endings (see the root .gitattributes).

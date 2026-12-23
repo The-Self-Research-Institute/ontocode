@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.PriorityQueue;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Stream;
 
 public final class OwlProfileChecker {
 
@@ -79,6 +80,7 @@ public final class OwlProfileChecker {
             reasons.add("This ontology has " + axioms + " axioms, above the limit of " + limits.maxAxioms()
                     + " for a profile check");
         }
+        List<OWLProfileViolation> certain = tooLarge ? List.of() : OutsideOwl2Dl.in(ontology, reasons);
         if (axioms == 0 && ontology.getOntologyID().isAnonymous() && ontology.importsClosure().allMatch(OWLOntology::isEmpty)) {
             reasons.add("No ontology content was found. The project may be empty or its import may have failed");
         }
@@ -94,7 +96,7 @@ public final class OwlProfileChecker {
             }
             results.add(stopReason != null
                     ? skipped(key, stopReason)
-                    : checkOne(key, ontology, limits, !inputComplete));
+                    : checkOne(key, ontology, limits, !inputComplete, certain));
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("success", true);
@@ -175,20 +177,23 @@ public final class OwlProfileChecker {
         return m;
     }
 
-    private static Map<String, Object> checkOne(String key, OWLOntology ontology, OwlProfileLimits limits, boolean incomplete) {
+    private static Map<String, Object> checkOne(String key, OWLOntology ontology, OwlProfileLimits limits, boolean incomplete,
+                                                List<OWLProfileViolation> certain) {
         long started = System.currentTimeMillis();
         OWLProfileReport report = PROFILES.get(key).checkOntology(ontology);
         int total = 0;
         int cap = Math.max(limits.maxViolations(), 0);
         PriorityQueue<Map.Entry<String, OWLProfileViolation>> kept =
                 new PriorityQueue<>(Map.Entry.<String, OWLProfileViolation>comparingByKey().reversed());
-        for (OWLProfileViolation v : report.getViolations()) {
+        Iterable<OWLProfileViolation> found = () -> Stream.of(certain.stream(), report.getViolations().stream(),
+                UseOfUnsupportedBuiltInProperty.in(key, ontology)).flatMap(violations -> violations).iterator();
+        for (OWLProfileViolation v : found) {
             OWLAxiom violated = axiomOf(v);
             if (violated != null && DisabledRules.isExcluded(violated) || ProfileExceptions.applies(key, v)) {
                 continue;
             }
             total++;
-            String text = v.toString();
+            String text = (v instanceof OutsideOwl2Dl ? " " : "") + v;
             if (kept.size() < cap) {
                 kept.add(Map.entry(text, v));
             } else if (cap > 0 && text.compareTo(kept.peek().getKey()) < 0) {
@@ -200,8 +205,13 @@ public final class OwlProfileChecker {
         kept.stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> shown.add(describe(entry.getValue())));
         Map<String, Object> m = base(key);
         boolean inProfile = total == 0;
-        m.put("state", incomplete ? INDETERMINATE : inProfile ? CONFORMS : VIOLATES);
-        if (incomplete) {
+        boolean undecided = incomplete && certain.isEmpty();
+        m.put("state", undecided ? INDETERMINATE : inProfile ? CONFORMS : VIOLATES);
+        if (incomplete && !undecided) {
+            m.put("reason", "The ontology was not read completely, but it cannot fit " + NAMES.get(key)
+                    + " whatever the missing part contains. There may be more problems than the ones listed.");
+        }
+        if (undecided) {
             m.put("reason", "The ontology was not read completely, so this result is not final."
                     + (total == 0 ? "" : " The problems found in the part that was read are listed (" + total + ")."));
         }

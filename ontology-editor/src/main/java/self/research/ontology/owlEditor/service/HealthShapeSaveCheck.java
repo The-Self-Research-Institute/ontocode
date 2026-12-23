@@ -43,7 +43,7 @@ final class HealthShapeSaveCheck {
         if ("SHAPES_UNSUPPORTED".equals(e.getMessage())) {
             String feature = feature(e.detail());
             return new Problem("SHAPES_UNSUPPORTED", "Health does not support " + feature
-                    + " in shape rules. Remove it, or the rules cannot be checked.");
+                    + " in shape rules. Remove or simplify it, or the rules cannot be checked.");
         }
         return new Problem("SHAPES_LIMIT", "The shape rules have too many statements for the check. Split or shorten them.");
     }
@@ -54,6 +54,9 @@ final class HealthShapeSaveCheck {
         }
         if (List.of("sh:sparql", "sh:select", "sh:ask").contains(detail)) {
             return "SPARQL constraints (sh:sparql)";
+        }
+        if (detail.startsWith(HealthTextPatterns.FEATURE)) {
+            return "the text pattern " + detail.substring(HealthTextPatterns.FEATURE.length()) + " (sh:pattern)";
         }
         return detail.startsWith("sh:js") ? "JavaScript constraints (sh:js)" : detail;
     }

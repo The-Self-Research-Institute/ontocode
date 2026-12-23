@@ -1,6 +1,6 @@
 # Multi-stage build for OntoCode VS Code Extension with Web Server
 # Stage 1: Build the extension
-FROM node:26-alpine AS builder
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS builder
 
 WORKDIR /app
 
@@ -43,7 +43,7 @@ RUN rm -rf webview-src/node_modules \
               *.md .eslintrc* .prettierrc*
 
 # Stage 2: Runtime with VS Code Web Server
-FROM node:26-alpine
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
 
 WORKDIR /extension
 

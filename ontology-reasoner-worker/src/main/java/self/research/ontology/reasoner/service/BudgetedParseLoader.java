@@ -6,6 +6,7 @@ import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.OWLOntologyCreationException;
 import org.semanticweb.owlapi.model.OWLOntologyManager;
+import self.research.ontology.common.profile.OntologyHeaderWatch;
 import self.research.ontology.common.profile.TripleBudgetInputStream;
 
 final class BudgetedParseLoader {
@@ -17,12 +18,16 @@ final class BudgetedParseLoader {
                             long maxTriples) {
         return editorClient.loadOntologyStream(projectId, userId, in -> {
             try {
+                OntologyHeaderWatch watched = new OntologyHeaderWatch(
+                        maxTriples > 0 ? new TripleBudgetInputStream(in, maxTriples) : in);
                 StreamDocumentSource source = new StreamDocumentSource(
-                        maxTriples > 0 ? new TripleBudgetInputStream(in, maxTriples) : in,
+                        watched,
                         IRI.create("urn:ontocode:load:" + projectId),
                         new NTriplesDocumentFormat(),
                         "application/n-triples");
-                return manager.loadOntologyFromOntologyDocument(source);
+                OWLOntology ontology = manager.loadOntologyFromOntologyDocument(source);
+                watched.recordOn(ontology);
+                return ontology;
             } catch (OWLOntologyCreationException e) {
                 var exceeded = TripleBudgetInputStream.Exceeded.in(e);
                 if (exceeded != null) {
