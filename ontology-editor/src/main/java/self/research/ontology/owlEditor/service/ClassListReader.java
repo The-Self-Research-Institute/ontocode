@@ -46,12 +46,18 @@ final class ClassListReader {
     private final EntityTextLookup texts;
     private final RestrictionListReader restrictions;
     private final int maxScanRows;
+    private final int maxParentRows;
 
     ClassListReader(SparqlDatasetService datasetService) {
         this(datasetService, MAX_SCAN_ROWS);
     }
 
     ClassListReader(SparqlDatasetService datasetService, int maxScanRows) {
+        this(datasetService, maxScanRows, MAX_PARENT_ROWS);
+    }
+
+    ClassListReader(SparqlDatasetService datasetService, int maxScanRows, int maxParentRows) {
+        this.maxParentRows = maxParentRows;
         this.datasetService = datasetService;
         this.texts = new EntityTextLookup(datasetService);
         this.restrictions = new RestrictionListReader(datasetService);
@@ -84,7 +90,6 @@ final class ClassListReader {
     }
 
     ClassTree readTree(String projectId, Executor executor) {
-        Found found = find(projectId, executor);
         Map<String, Set<String>> parents = new HashMap<>();
         List<Object> both = together(executor, () -> {
             Map<String, Set<String>> direct = new HashMap<>();
@@ -98,12 +103,13 @@ final class ClassListReader {
         });
         for (Object part : both) {
             if (part == null) {
-                throw new IllegalStateException("This ontology has too many subclass links to open class by class");
+                throw new TreeTooLargeException();
             }
             @SuppressWarnings("unchecked")
             Map<String, Set<String>> links = (Map<String, Set<String>>) part;
             links.forEach((iri, above) -> parents.computeIfAbsent(iri, key -> new TreeSet<>()).addAll(above));
         }
+        Found found = find(projectId, executor);
         Set<String> deprecated = iris(projectId, "SELECT DISTINCT ?c WHERE { ?c owl:deprecated ?flag . "
                 + "FILTER(isIRI(?c) && LCASE(STR(?flag)) IN (\"true\", \"1\")) } LIMIT " + maxScanRows);
         return ClassTree.of(found.labels(), parents, deprecated, found.total());
@@ -111,7 +117,7 @@ final class ClassListReader {
 
     private boolean scanParents(String projectId, String pattern, Map<String, Set<String>> into) {
         TupleQueryResult rows = datasetService.execSelectInProjectGraph(projectId, PREFIXES + "SELECT DISTINCT ?c ?parent WHERE { "
-                + pattern + " FILTER(isIRI(?c) && isIRI(?parent)) } LIMIT " + MAX_PARENT_ROWS);
+                + pattern + " FILTER(isIRI(?c) && isIRI(?parent)) } LIMIT " + maxParentRows);
         int read = 0;
         while (rows.hasNext()) {
             BindingSet row = rows.next();
@@ -122,7 +128,7 @@ final class ClassListReader {
                 into.computeIfAbsent(iri, key -> new TreeSet<>()).add(parent);
             }
         }
-        return read < MAX_PARENT_ROWS;
+        return read < maxParentRows;
     }
 
     private record Found(Map<String, String> labels, long total) {

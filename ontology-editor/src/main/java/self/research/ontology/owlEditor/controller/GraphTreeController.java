@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import self.research.ontology.owlEditor.service.BusyException;
 import self.research.ontology.owlEditor.service.GraphMemoryRoute;
 import self.research.ontology.owlEditor.service.GraphTreeService;
+import self.research.ontology.owlEditor.service.TreeTooLargeException;
 
 import java.util.List;
 import java.util.Map;
@@ -67,6 +68,8 @@ public class GraphTreeController {
                 case WARMING -> ResponseEntity.status(HttpStatus.ACCEPTED)
                         .body(Map.of("success", true, "warming", true, "message", "The ontology is still opening"));
             };
+        } catch (TreeTooLargeException e) {
+            return ResponseEntity.ok(Map.of("tooLarge", true));
         } catch (BusyException busy) {
             throw busy;
         } catch (IllegalArgumentException e) {

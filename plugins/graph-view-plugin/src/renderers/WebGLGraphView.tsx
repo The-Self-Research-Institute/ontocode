@@ -256,7 +256,7 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
     sigmaRef.current?.refresh({ skipIndexation: true });
   }, [colorGroups]);
 
-  const { graph, attach, applyFrame, frameRef, fitAll, fitToNodes, moveTo, zoomBy, reset, getViewState } = useSteadyNetwork({
+  const { graph, attach, applyFrame, frameRef, fitAll, fitToNodes, moveTo, zoomBy, reset, getViewState, settle } = useSteadyNetwork({
     nodes, edges, dark, nodeSize, notes, positions, initialViewState, containerRef, sigmaRef, selectedRef
   });
 
@@ -403,6 +403,7 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
   }, []);
 
   const capturePng = useCallback((exportDark?: boolean): Promise<Blob | null> => {
+    settle();
     const live = sigmaRef.current;
     const host = containerRef.current;
     if (exportDark === undefined || exportDark === dark || !live || !host) {
@@ -440,7 +441,7 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
       renderer.kill();
       box.remove();
     });
-  }, [dark, graph, nodes, edges, nodeSize, snapshotPng]);
+  }, [dark, graph, nodes, edges, nodeSize, snapshotPng, settle]);
 
   const setCamera = useCallback((camera: NetworkViewState['camera']) => {
     sigmaRef.current?.getCamera().setState(camera);
@@ -909,7 +910,7 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
               title: isNodeExpanded?.(hoverInfo.id) ? 'Collapse children' : 'Expand children',
               onClick: () => onToggleNodeChildren?.(hoverInfo.id)
             },
-            !!onLoadMore && !!card && card.shown > 0 && card.shown < card.total && {
+            !!onLoadMore && !!card && (card.shown > 0 || !!isNodeExpanded?.(hoverInfo.id)) && card.shown < card.total && {
               testid: 'graph-webgl-load-more',
               label: `➕ Load ${Math.min(PER_CLICK, card.total - card.shown)} more (${card.shown.toLocaleString('en-US')} of ${card.total.toLocaleString('en-US')})`,
               title: 'Show more subclasses of this class',

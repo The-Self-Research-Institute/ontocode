@@ -219,5 +219,5 @@ export function useSteadyNetwork({ nodes, edges, dark, nodeSize, notes, position
     renderer.setCustomBBox({ x: [x, x + across], y: [y, y + across] });
   }, []);
 
-  return { graph, attach, applyFrame, frameRef, fitAll, fitToNodes, moveTo, zoomBy, reset, getViewState };
+  return { graph, attach, applyFrame, frameRef, fitAll, fitToNodes, moveTo, zoomBy, reset, getViewState, settle };
 }

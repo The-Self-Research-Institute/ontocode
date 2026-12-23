@@ -20,7 +20,8 @@ final class ClassListLoader {
 
     private static final Logger log = LoggerFactory.getLogger(ClassListLoader.class);
     private static final int ROWS_PER_CLASS = 8;
-    private static final long TREE_ROWS = 200_000;
+    private static final long TREE_ROWS = 400_000;
+    private static final int SMALL_FILL = 200;
 
     private final ClassListReader reader;
     private final ClassSetExpressionReader expressions;
@@ -29,7 +30,11 @@ final class ClassListLoader {
     private volatile MainGraphRevisionService revisions;
 
     ClassListLoader(SparqlDatasetService datasetService) {
-        this.reader = new ClassListReader(datasetService);
+        this(datasetService, new ClassListReader(datasetService));
+    }
+
+    ClassListLoader(SparqlDatasetService datasetService, ClassListReader reader) {
+        this.reader = reader;
         this.expressions = new ClassSetExpressionReader(datasetService);
     }
 
@@ -72,10 +77,14 @@ final class ClassListLoader {
     }
 
     void fill(String projectId, List<OntologyDto.TreeNode> nodes, Executor executor, Consumer<List<OntologyDto.TreeNode>> relations) {
-        reader.fill(projectId, nodes, executor, relations);
-        Map<String, OntologyDto.TreeNode> byId = new LinkedHashMap<>();
-        nodes.forEach(node -> byId.put(node.getId(), node));
-        expressions.addTo(projectId, byId);
+        try (HeavyWorkAdmission.Hold ignored = nodes.size() <= SMALL_FILL ? HeavyWorkAdmission.Hold.NONE
+                : heavyWork.admit(SparqlQueryContext.getUserId(), WorkKind.SPARQL_QUERY,
+                heavyWork.estimates().sparqlRows((long) nodes.size() * ROWS_PER_CLASS))) {
+            reader.fill(projectId, nodes, executor, relations);
+            Map<String, OntologyDto.TreeNode> byId = new LinkedHashMap<>();
+            nodes.forEach(node -> byId.put(node.getId(), node));
+            expressions.addTo(projectId, byId);
+        }
     }
 
     private static ClassListPage joined(CompletableFuture<ClassListPage> running, Supplier<ClassListPage> ownLoad) {

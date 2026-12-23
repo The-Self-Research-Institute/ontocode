@@ -57,7 +57,7 @@ import { computeGraphAnalytics, getClusterColor } from './services/GraphAnalytic
 import { createGraphDataFetchService } from './services/GraphDataFetchService';
 import { GraphLoadRunner, graphLoadNotice, isAbort, type GraphLoadSummary } from './services/graphLoad';
 import { BranchContext, useBranchLoading, type GraphData, type Reveal } from './services/useBranchLoading';
-import { MOST_AT_ONCE } from './services/graphBranches';
+import { GraphTooLargeError, MOST_AT_ONCE } from './services/graphBranches';
 import { GraphMessage, type GraphMessageContent } from './components/GraphMessage';
 import { LoadEverythingPrompt, type FullLoadReason } from './components/LoadEverythingPrompt';
 import { GraphLoadErrorPanel, GraphLoadNotice } from './components/GraphLoadStatus';
@@ -935,10 +935,19 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
   const persistSavedViews = useCallback((views: SavedGraphView[]) => {
     setSavedViews(views);
-    localStorage.setItem(savedViewsStorageKey, JSON.stringify(views));
+    try {
+      localStorage.setItem(savedViewsStorageKey, JSON.stringify(views));
+    } catch {
+      try {
+        localStorage.setItem(savedViewsStorageKey, JSON.stringify(views.map(({ networkPositions, ...view }) => view)));
+      } catch {
+        setClassActionFeedback({ type: 'error', message: 'This browser has no room left for saved views. Delete an old view and save again.' });
+      }
+    }
   }, [savedViewsStorageKey]);
 
   const classTotalRef = useRef(0);
+  const reloadRef = useRef<() => Promise<unknown>>(async () => null);
   const loadAroundRef = useRef<(id: string) => Promise<unknown>>(async () => null);
   const applyGraphForAssertionView = useCallback((
     mode: AssertionViewMode,
@@ -1771,7 +1780,10 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     applyGraphForAssertionView(assertionViewRef.current, asserted, inferredGraphRef.current, prev => {
       const keep = (ids: Iterable<string>, more: Iterable<string> = []) => new Set([...ids, ...more].filter(id => known.has(id)));
       return {
-        visible: keep(reveal.fresh ? [] : prev.visible, reveal.visible),
+        visible: keep(reveal.fresh ? [] : prev.visible, [
+          ...(reveal.visible ?? []),
+          ...(reveal.newcomers ?? []).filter(({ parent }) => prev.expanded.has(parent) && prev.visible.has(parent)).map(({ id }) => id)
+        ]),
         expanded: keep(reveal.fresh ? [] : prev.expanded, reveal.expanded)
       };
     });
@@ -1779,7 +1791,11 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   const lazy = useBranchLoading({
     publish: publishBranches,
     onSummary: setLoadSummary,
-    onMessage: (type, message) => setGraphMessage({ type, message })
+    onMessage: (type, message) => setGraphMessage({ type, message }),
+    onTooLarge: () => {
+      lazy.close();
+      void reloadRef.current();
+    }
   });
   loadAroundRef.current = lazy.around;
   classTotalRef.current = lazy.total;
@@ -1792,20 +1808,45 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   useEffect(() => {
     fullLoadRef.current = false;
     setAskFullLoad(null);
+    inferredGraphRef.current = null;
+    setInferredGraphStatus('idle');
     return () => {
       graphLoads.cancel();
       lazy.close();
     };
   }, [projectId, draftScope, graphLoads, lazy.close]);
 
+  const loadInferredLater = useCallback((signal: AbortSignal) => {
+    fetchInferredGraphData(graphApiBaseUrl(), localStorage.getItem('authToken'), signal).then(inferred => {
+      const asserted = assertedGraphRef.current;
+      const mode = assertionViewRef.current;
+      if (signal.aborted || !asserted || !lazy.isActive() || mode === 'asserted') return;
+      const known = new Set([...(mode === 'inferred' ? [] : asserted.nodes), ...inferred.nodes].map(node => node.id));
+      applyGraphForAssertionView(mode, asserted, inferred, prev => {
+        const visible = new Set([...prev.visible].filter(id => known.has(id)));
+        if (visible.size > 0) return { visible, expanded: new Set([...prev.expanded].filter(id => known.has(id))) };
+        const first = smartInitialGraphVisibility(inferred.nodes, inferred.edges);
+        return { visible: first.newVisibleIds, expanded: first.newExpandedIds };
+      });
+    }).catch(() => undefined);
+  }, [applyGraphForAssertionView, fetchInferredGraphData, lazy.isActive]);
+
   const loadGraphData = useCallback(async (signal: AbortSignal, opts?: { bypassCache?: boolean }) => {
     if (lazy.isActive() && !fullLoadRef.current) {
       try {
         await lazy.refresh();
+        if (!signal.aborted) {
+          setError(null);
+          loadInferredLater(signal);
+        }
+        return;
       } catch (refreshError) {
-        if (!isAbort(refreshError)) setError(refreshError instanceof Error ? refreshError.message : 'The graph could not be refreshed.');
+        if (!(refreshError instanceof GraphTooLargeError)) {
+          if (!isAbort(refreshError)) setError(refreshError instanceof Error ? refreshError.message : 'The graph could not be refreshed.');
+          return;
+        }
+        lazy.close();
       }
-      return;
     }
     if (!projectId) {
       console.warn('[AdvancedGraphView D3] ⚠️ No projectId provided, skipping data fetch');
@@ -1816,7 +1857,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     setLoading(true);
     setError(null);
-    setLoadSummary(null);
+    if (!lazy.isActive()) setLoadSummary(null);
 
     console.log('[AdvancedGraphView D3] 📡 Fetching graph data for project:', projectId);
 
@@ -1848,11 +1889,10 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
       if (!graphData && !fullLoadRef.current && await lazy.open(apiBaseUrl, projectId, authToken, draftScope, signal)) {
         setLoading(false);
-        fetchInferredGraphData(apiBaseUrl, authToken, signal).catch(() => undefined);
+        loadInferredLater(signal);
         return;
       }
       if (signal.aborted) return;
-      if (fullLoadRef.current) lazy.close();
 
       if (!graphData) {
         console.log('[AdvancedGraphView D3] 🔵 Cache miss — fetching from GraphDB...');
@@ -1900,6 +1940,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         );
 
         const assertedGraph = markAsserted(graphData);
+        lazy.close();
         assertedGraphRef.current = assertedGraph;
         setLoadSummary(graphData.summary ?? null);
 
@@ -1919,16 +1960,18 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         
         graphLog('[AdvancedGraphView] ✅ Initial hierarchy — visible subset, expand with toolbar or double-click');
     } catch (error) {
+      if (lazy.isActive()) fullLoadRef.current = false;
       if (signal.aborted) return;
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      setError(errorMessage);
+      setError(lazy.isActive() ? `${errorMessage} The classes you had open are still here. Use Expand All to try again.` : errorMessage);
       console.error('[AdvancedGraphView D3] ❌ Error fetching graph data:', errorMessage, error);
       setLoading(false);
     }
-  }, [projectId, draftScope, updateHierarchyState, assertionView, applyGraphForAssertionView, fetchInferredGraphData, lazy.isActive, lazy.refresh, lazy.open, lazy.close]);
+  }, [projectId, draftScope, updateHierarchyState, assertionView, applyGraphForAssertionView, fetchInferredGraphData, loadInferredLater, lazy.isActive, lazy.refresh, lazy.open, lazy.close]);
 
   const fetchGraphData = useCallback((opts?: { bypassCache?: boolean }) =>
     graphLoads.run(signal => loadGraphData(signal, opts)), [graphLoads, loadGraphData]);
+  reloadRef.current = () => fetchGraphData({ bypassCache: true });
 
   useEffect(() => {
     if (!assertedGraphRef.current) return;
@@ -6277,6 +6320,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
   const collectCurrentView = useCallback((name: string): SavedGraphView => {
     const transform = currentTransformRef.current;
+    const network = webglActive ? webglCamRef.current?.getViewState() ?? null : null;
     return {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       name,
@@ -6308,7 +6352,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       nodePositions: Array.from(nodePositionsRef.current.entries()),
       assertionView,
       renderer: settings.renderer,
-      networkCamera: webglActive ? webglCamRef.current?.getViewState()?.camera ?? null : null,
+      networkCamera: network?.camera ?? null,
+      networkPositions: network ? Array.from(network.positions, ([id, at]) => [id, { x: Math.round(at.x * 10) / 10, y: Math.round(at.y * 10) / 10 }]) : undefined,
       networkFocus: webglActive ? networkFocusRef.current : null,
       vowlOptions,
       focusDepth: {
@@ -6434,7 +6479,9 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     window.setTimeout(() => {
       if (view.renderer === 'webgl' && view.networkCamera) {
-        webglCamRef.current?.setCamera(view.networkCamera);
+        if (view.networkPositions?.length) webglCamRef.current?.setCamera(view.networkCamera);
+        else if (view.selectedNodeIds.length > 0) webglCamRef.current?.fitToNodes(view.selectedNodeIds);
+        else webglCamRef.current?.fitAll();
       } else {
         applySavedZoomTransform(view.zoomTransform);
       }
@@ -7723,7 +7770,9 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                       setHierarchyRootNode(found);
                     }
                   }
-                  if (lazy.active && !expandedNodeIds.has(id) && (lazy.state(id)?.total ?? 0) > 0) void handleToggleExpansion(id);
+                  const branch = assertionView === 'inferred' ? undefined : lazy.state(id);
+                  if (branch && branch.shown === 0 && branch.total > 0) void lazy.more(id);
+                  else if (branch && branch.total > 0 && !expandedNodeIds.has(id)) void handleToggleExpansion(id);
                 }}
                 notes={lazy.notes}
                 branchOf={lazy.state}

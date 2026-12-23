@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GraphBranches, MOST_AT_ONCE, THING, type ClassRow } from './graphBranches';
+import { GraphBranches, GraphTooLargeError, MOST_AT_ONCE, THING, type ClassRow } from './graphBranches';
 import { GraphDataFetchService, NO_OTHERS } from './GraphDataFetchService';
 
 const iri = (name: string) => `http://x/${name}`;
@@ -161,6 +161,43 @@ describe('GraphBranches', () => {
     expect(branches.ids()).not.toContain(iri('a101'));
     expect(branches.state(iri('a'))).toEqual({ shown: 20, total: 44 });
     expect(branches.state(iri('b'))!.total).toBe(1);
+  });
+
+  it('names a class that someone adds under an opened parent, but not one the user has not reached', async () => {
+    const branches = await open();
+    await branches.more(iri('a'));
+    branches.takeNewcomers();
+    server.add('a1005', 'a');
+    server.add('a900', 'a');
+
+    await branches.refresh();
+
+    expect(branches.takeNewcomers()).toEqual([{ parent: iri('a'), id: iri('a1005') }]);
+    expect(branches.takeNewcomers()).toEqual([]);
+  });
+
+  it('asks again for the classes a full reply had no room for', async () => {
+    const reply = server.reply.bind(server);
+    server.reply = (url, init) => {
+      if (!url.pathname.endsWith('/nodes')) return reply(url, init);
+      const { iris } = JSON.parse(String(init!.body)) as { iris: string[] };
+      return { revision: `v${server.version}`, classes: iris.slice(0, 1).map(server.row), missing: [], notReturned: iris.slice(1) };
+    };
+    const branches = await open();
+    await branches.find([iri('a101'), iri('a102'), iri('a103')], false);
+
+    expect(branches.ids()).toEqual(expect.arrayContaining([iri('a101'), iri('a102'), iri('a103')]));
+  });
+
+  it('says when an ontology is too large to open class by class', async () => {
+    server.reply = () => ({ tooLarge: true });
+    await expect(open()).rejects.toBeInstanceOf(GraphTooLargeError);
+  });
+
+  it('never treats a text value as a class', async () => {
+    server.extra.set(iri('b'), { restrictions: [{ propertyLabel: 'note', fillerIri: 'Note: see the manual' }] });
+    const branches = await open();
+    expect(branches.relations(iri('b'))).toEqual([]);
   });
 
   it('stops a very large opening and says so', async () => {

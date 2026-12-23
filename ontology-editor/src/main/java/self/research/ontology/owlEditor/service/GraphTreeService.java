@@ -15,13 +15,13 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
@@ -35,6 +35,9 @@ public class GraphTreeService {
     public static final int PER_CLICK = 20;
     public static final int MAX_PER_CLICK = 200;
     public static final int MAX_NAMED = 500;
+    static final int MAX_WITH_PATHS = 2_000;
+    private static final long QUIET_MILLIS = 1_500;
+    private static final long LONGEST_WAIT_MILLIS = 10_000;
 
     public record Start(long total, String revision, List<OntologyDto.TreeNode> classes, List<ClassTree.Branch> branches) {
     }
@@ -42,7 +45,8 @@ public class GraphTreeService {
     public record Page(String parent, int offset, int total, String revision, List<OntologyDto.TreeNode> classes) {
     }
 
-    public record Named(String revision, List<OntologyDto.TreeNode> classes, List<ClassTree.Branch> branches, List<String> missing) {
+    public record Named(String revision, List<OntologyDto.TreeNode> classes, List<ClassTree.Branch> branches, List<String> missing,
+                        List<String> notReturned) {
     }
 
     private record View(ClassTree tree, String revision, Function<List<OntologyDto.TreeNode>, List<OntologyDto.TreeNode>> fill) {
@@ -52,13 +56,13 @@ public class GraphTreeService {
     private final SparqlDatasetService datasets;
     private final InferenceSource revisions;
     private final DesktopClassTree desktop;
-    private final Set<String> waiting = ConcurrentHashMap.newKeySet();
-    private final ExecutorService refresher = new ThreadPoolExecutor(0, 1, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(50),
-            task -> {
-                Thread thread = new Thread(task, "graph-tree-refresh");
-                thread.setDaemon(true);
-                return thread;
-            });
+    private final Map<String, Planned> waiting = new ConcurrentHashMap<>();
+    private volatile long quietMillis = QUIET_MILLIS;
+    private final ScheduledExecutorService refresher = Executors.newSingleThreadScheduledExecutor(task -> {
+        Thread thread = new Thread(task, "graph-tree-refresh");
+        thread.setDaemon(true);
+        return thread;
+    });
     private final ClassTreeCache trees = new ClassTreeCache(ClassTreeCache.MAX_BYTES);
 
     @Autowired
@@ -90,23 +94,29 @@ public class GraphTreeService {
     }
 
     public Named named(String projectId, boolean inMemory, List<String> iris, boolean withPaths) {
-        iris.forEach(GraphTreeService::requireSafe);
         View view = view(projectId, inMemory);
         ClassTree tree = view.tree();
         LinkedHashSet<String> found = new LinkedHashSet<>();
         List<String> missing = new ArrayList<>();
+        List<String> notReturned = new ArrayList<>();
         for (String iri : new LinkedHashSet<>(iris)) {
-            if (!tree.contains(iri)) {
+            if (iri == null || !SparqlSafety.isSafeIri(iri) || !tree.contains(iri)) {
                 missing.add(iri);
-            } else if (withPaths) {
-                found.addAll(tree.pathFromTop(iri));
-            } else {
+                continue;
+            }
+            List<String> wanted = withPaths ? tree.pathFromTop(iri) : List.of(iri);
+            long added = wanted.stream().filter(step -> !found.contains(step)).count();
+            if (found.size() + added <= MAX_WITH_PATHS) {
+                found.addAll(wanted);
+            } else if (found.isEmpty()) {
                 found.add(iri);
+            } else {
+                notReturned.add(iri);
             }
         }
         List<ClassTree.Branch> branches = found.stream().filter(iri -> tree.childCount(iri) > 0)
                 .map(iri -> new ClassTree.Branch(iri, 0, tree.childCount(iri))).toList();
-        return new Named(view.revision(), details(view, found), branches, missing);
+        return new Named(view.revision(), details(view, found), branches, missing, notReturned);
     }
 
     private static void requireSafe(String iri) {
@@ -139,13 +149,29 @@ public class GraphTreeService {
     @EventListener
     public void onMainGraphChanged(MainGraphRevisionService.MainGraphChanged event) {
         String projectId = event.projectId();
-        if (trees.holds(new ClassTreeCache.Scope(projectId, PUBLIC)) && waiting.add(projectId)) {
-            try {
-                refresher.execute(() -> refresh(projectId));
-            } catch (RejectedExecutionException e) {
-                waiting.remove(projectId);
-            }
+        if (!trees.holds(new ClassTreeCache.Scope(projectId, PUBLIC))) {
+            return;
         }
+        waiting.compute(projectId, (id, planned) -> {
+            long now = System.currentTimeMillis();
+            long first = planned == null ? now : planned.firstEdit();
+            if (planned != null) {
+                planned.run().cancel(false);
+            }
+            long delay = Math.max(0, Math.min(quietMillis, first + LONGEST_WAIT_MILLIS - now));
+            try {
+                return new Planned(first, refresher.schedule(() -> refresh(projectId), delay, TimeUnit.MILLISECONDS));
+            } catch (RejectedExecutionException e) {
+                return null;
+            }
+        });
+    }
+
+    private record Planned(long firstEdit, ScheduledFuture<?> run) {
+    }
+
+    void setQuietMillis(long millis) {
+        quietMillis = millis;
     }
 
     private void refresh(String projectId) {
@@ -167,11 +193,23 @@ public class GraphTreeService {
     }
 
     private ClassTree load(String projectId, Source source) {
-        ClassTree tree = queries.classTree(projectId);
+        ClassTree tree = readOnlyFrom(source, projectId);
         if (source(projectId).equals(source)) {
             trees.put(source.scope(), source.revision(), tree);
         }
         return tree;
+    }
+
+    private ClassTree readOnlyFrom(Source source, String projectId) {
+        boolean wantsDraft = SparqlQueryContext.wantsDraft();
+        if (PUBLIC.equals(source.scope().owner())) {
+            SparqlQueryContext.setWantsDraft(false);
+        }
+        try {
+            return queries.classTree(projectId);
+        } finally {
+            SparqlQueryContext.setWantsDraft(wantsDraft);
+        }
     }
 
     private Source source(String projectId) {

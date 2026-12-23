@@ -45,7 +45,8 @@ class GraphTreeServiceTest {
     private final SailRepository repo = new SailRepository(new MemoryStore());
     private final Map<String, Long> versions = new ConcurrentHashMap<>();
     private final AtomicInteger reads = new AtomicInteger();
-    private Runnable whileReading = () -> { };
+    private volatile Runnable whileReading = () -> { };
+    private volatile boolean draftReady = true;
     private OntologyQueryService queries;
     private GraphTreeService graphs;
 
@@ -68,6 +69,7 @@ class GraphTreeServiceTest {
                 return List.of();
             }
         }, Optional.empty());
+        graphs.setQuietMillis(50);
     }
 
     @AfterEach
@@ -76,9 +78,9 @@ class GraphTreeServiceTest {
         repo.shutDown();
     }
 
-    private static String graph() {
+    private String graph() {
         String user = SparqlQueryContext.getUserId();
-        return SparqlQueryContext.wantsDraft() && "alice".equals(user) ? SparqlGraphUris.userDraftGraph(P, user)
+        return draftReady && SparqlQueryContext.wantsDraft() && "alice".equals(user) ? SparqlGraphUris.userDraftGraph(P, user)
                 : SparqlGraphUris.mainProjectGraph(P);
     }
 
@@ -265,6 +267,61 @@ class GraphTreeServiceTest {
     }
 
     @Test
+    void veryLongPathsAreCutIntoSeveralRepliesAndNothingIsLost() throws Exception {
+        StringBuilder chains = new StringBuilder();
+        for (int chain = 0; chain < 3; chain++) {
+            for (int i = 0; i < 1_500; i++) {
+                chains.append(" :k").append(chain).append('x').append(i).append(" a owl:Class .");
+                if (i > 0) {
+                    chains.append(" :k").append(chain).append('x').append(i).append(" rdfs:subClassOf :k").append(chain).append('x').append(i - 1).append(" .");
+                }
+            }
+        }
+        write(mainGraph(), chains.toString());
+        as("bob", false);
+        List<String> wanted = List.of(NS + "k0x1499", NS + "k1x1499", NS + "k2x1499");
+
+        GraphTreeService.Named first = graphs.named(P, false, wanted, true);
+
+        assertTrue(first.classes().size() <= GraphTreeService.MAX_WITH_PATHS);
+        assertEquals(wanted.subList(1, 3), first.notReturned());
+        assertEquals(List.of(), first.missing());
+        assertEquals(wanted.subList(2, 3), graphs.named(P, false, first.notReturned(), true).notReturned());
+    }
+
+    @Test
+    void aSharedPublicReadNeverPicksUpADraftThatBecomesReadyMeanwhile() throws Exception {
+        write(mainGraph(), ":Shared a owl:Class .");
+        write(SparqlGraphUris.userDraftGraph(P, "alice"), ":Shared a owl:Class . :Secret a owl:Class .");
+        draftReady = false;
+        whileReading = () -> draftReady = true;
+        as("alice", true);
+        graphs.start(P, false);
+        whileReading = () -> { };
+        as("bob", false);
+
+        assertEquals(new TreeSet<>(List.of("Shared")), names(graphs.start(P, false).classes()));
+        as("alice", true);
+        assertEquals(new TreeSet<>(List.of("Secret", "Shared")), names(graphs.start(P, false).classes()));
+    }
+
+    @Test
+    void manyEditsInARowCauseOneBackgroundRead() throws Exception {
+        write(mainGraph(), ":A a owl:Class .");
+        as("bob", false);
+        reads.set(0);
+        graphs.start(P, false);
+        int oneRead = reads.getAndSet(0);
+        for (int i = 0; i < 10; i++) {
+            write(mainGraph(), ":B" + i + " a owl:Class .");
+            graphs.onMainGraphChanged(new MainGraphRevisionService.MainGraphChanged(P));
+        }
+        Thread.sleep(600);
+
+        assertTrue(reads.get() > 0 && reads.get() <= oneRead, reads.get() + " queries, one read is " + oneRead);
+    }
+
+    @Test
     void oneClickNeverReturnsMoreThanTheLimit() throws Exception {
         StringBuilder many = new StringBuilder(":Top a owl:Class .");
         for (int i = 0; i < 450; i++) {
@@ -283,6 +340,6 @@ class GraphTreeServiceTest {
     @Test
     void anAddressThatCouldChangeTheQueryIsRefused() {
         assertThrows(IllegalArgumentException.class, () -> graphs.branch(P, false, "http://ex/a> } DROP ALL {", 0, 20));
-        assertThrows(IllegalArgumentException.class, () -> graphs.named(P, false, List.of("http://ex/a> x"), false));
+        assertEquals(List.of("http://ex/a> x"), graphs.named(P, false, List.of("http://ex/a> x"), false).missing());
     }
 }

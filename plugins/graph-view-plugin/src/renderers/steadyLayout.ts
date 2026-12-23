@@ -230,8 +230,11 @@ export function layoutKeeping(
   const neighbours = new Map<string, string[]>();
   for (const edge of edges) {
     if (edge.from === edge.to) continue;
-    neighbours.set(edge.from, [...(neighbours.get(edge.from) ?? []), edge.to]);
-    neighbours.set(edge.to, [...(neighbours.get(edge.to) ?? []), edge.from]);
+    for (const [one, other] of [[edge.from, edge.to], [edge.to, edge.from]]) {
+      const known = neighbours.get(one);
+      if (known) known.push(other);
+      else neighbours.set(one, [other]);
+    }
   }
   const anchors = new Map<string, string>();
   const take = (id: string, point: Point, anchor?: string) => {
@@ -240,17 +243,23 @@ export function layoutKeeping(
     if (anchor) anchors.set(id, anchor);
     depths.set(id, anchor ? (depths.get(anchor) ?? 0) + 1 : 1);
   };
+  const searches = new Map<string, { outward: number; ring: number; step: number }>();
   const near = (anchor: string): Point => {
     const center = positions.get(anchor)!;
-    const parent = forest.above.get(anchor);
-    const from = parent ? positions.get(parent) : undefined;
-    const outward = from ? Math.atan2(center.y - from.y, center.x - from.x) : Math.PI / 2;
-    for (let ring = 1; ; ring++) {
-      const distance = room * (ring + 0.15);
+    let search = searches.get(anchor);
+    if (!search) {
+      const parent = forest.above.get(anchor);
+      const from = parent ? positions.get(parent) : undefined;
+      search = { outward: from ? Math.atan2(center.y - from.y, center.x - from.x) : Math.PI / 2, ring: 1, step: 0 };
+      searches.set(anchor, search);
+    }
+    for (;; search.ring++, search.step = 0) {
+      const distance = room * (search.ring + 0.15);
       const steps = Math.floor((FULL_TURN * distance) / (room * 1.05));
-      for (let i = 0; i < steps; i++) {
+      while (search.step < steps) {
+        const i = search.step++;
         const turn = (Math.ceil(i / 2) * (i % 2 === 0 ? 1 : -1) * FULL_TURN) / steps;
-        const point = { x: center.x + Math.cos(outward + turn) * distance, y: center.y + Math.sin(outward + turn) * distance };
+        const point = { x: center.x + Math.cos(search.outward + turn) * distance, y: center.y + Math.sin(search.outward + turn) * distance };
         if (occupied.isFree(point)) return point;
       }
     }

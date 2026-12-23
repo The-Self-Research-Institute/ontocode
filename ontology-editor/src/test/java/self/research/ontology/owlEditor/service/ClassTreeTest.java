@@ -105,6 +105,17 @@ class ClassTreeTest {
     }
 
     @Test
+    void onlyTheTopLoopIsListedAtTheTop() {
+        ClassTree oneLoop = tree(Map.of("alpha", List.of("b"), "b", List.of("c"), "c", List.of("b")));
+        assertEquals(List.of("b"), oneLoop.children(ClassTree.THING, 0, 10));
+        assertEquals(List.of("b", "alpha"), oneLoop.pathFromTop("alpha"));
+
+        ClassTree twoLoops = tree(Map.of("a", List.of("b"), "b", List.of("a", "x"), "x", List.of("y"), "y", List.of("x")));
+        assertEquals(List.of("x"), twoLoops.children(ClassTree.THING, 0, 10));
+        assertEquals(Set.of("a", "b", "x", "y"), clickThroughEverything(twoLoops, 20));
+    }
+
+    @Test
     void sameNamesKeepAFixedOrder() {
         Map<String, String> labels = Map.of("http://x/2", "Same", "http://x/1", "same", "http://x/3", "");
         ClassTree tree = ClassTree.of(labels, Map.of(), Set.of(), 3);

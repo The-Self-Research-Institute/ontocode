@@ -46,6 +46,21 @@ class ClassTreeCacheTest {
     }
 
     @Test
+    void aTooLargeOntologyIsNotReadAgainUntilItChanges() {
+        ClassTreeCache cache = new ClassTreeCache(1_000_000);
+        AtomicInteger tries = new AtomicInteger();
+        for (int i = 0; i < 3; i++) {
+            assertThrows(TreeTooLargeException.class, () -> cache.get(PUBLIC, "1", () -> {
+                tries.incrementAndGet();
+                throw new TreeTooLargeException();
+            }));
+        }
+
+        assertEquals(1, tries.get());
+        assertEquals(2, cache.get(PUBLIC, "2", () -> tree(2)).size());
+    }
+
+    @Test
     void memoryStaysUnderTheLimit() {
         ClassTree one = tree(100);
         ClassTreeCache cache = new ClassTreeCache(one.bytes() * 3 + 10);

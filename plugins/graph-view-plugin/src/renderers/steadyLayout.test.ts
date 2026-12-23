@@ -115,6 +115,18 @@ describe('layoutKeeping', () => {
     expect(Object.fromEntries(layoutKeeping(nodes, edges, closed, opened).positions)).toEqual(Object.fromEntries(opened));
   });
 
+  it('adds thousands of items around one class quickly', () => {
+    const hub = tree(1000, i => (i % 5) + 1);
+    const at = layoutAll(hub.nodes, hub.edges).positions;
+    const added = more('n3', 2500);
+    const started = performance.now();
+    const next = layoutKeeping([...hub.nodes, ...added.nodes], [...hub.edges, ...added.edges], at);
+
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(next.positions.size).toBe(3500);
+    at.forEach((point, id) => expect(next.positions.get(id)).toEqual(point));
+  });
+
   it('starts afresh when almost everything is new', () => {
     const big = tree(2000, i => (i % 5) + 1);
     const next = layoutKeeping(big.nodes, big.edges, new Map([['n0', { x: 900, y: 900 }]]));

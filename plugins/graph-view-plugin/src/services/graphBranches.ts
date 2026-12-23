@@ -25,7 +25,7 @@ export interface RelationGroup { label: string; targets: string[] }
 export type GraphOf = (rows: ClassRow[], topClasses: Set<string>) => { nodes: OntologyNode[]; edges: OntologyEdge[] };
 
 interface Page { parent: string; offset: number; total: number; revision: string; classes: ClassRow[] }
-interface Named { revision: string; classes: ClassRow[]; missing: string[] }
+interface Named { revision: string; classes: ClassRow[]; missing: string[]; notReturned?: string[] }
 
 const chunks = <T>(items: T[], size: number): T[][] =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
@@ -42,8 +42,13 @@ async function inTurns<T, R>(items: T[], run: (item: T) => Promise<R>, together 
   return results;
 }
 
+export class GraphTooLargeError extends Error {}
+
+export interface Newcomer { parent: string; id: string }
+
 export class GraphBranches {
   total = 0;
+  private newcomers: Newcomer[] = [];
   private revision = '';
   private rows = new Map<string, ClassRow>();
   private branches = new Map<string, BranchState>();
@@ -63,8 +68,14 @@ export class GraphBranches {
     return `${this.apiBaseUrl}/api/ontology/${path}${query ? `?${query}` : ''}`;
   }
 
+  private async ask<T>(url: string, init: RequestInit): Promise<T> {
+    const body = await fetchGraphBody(url, init, this.signal);
+    if (body.tooLarge === true) throw new GraphTooLargeError('This ontology is too large to open class by class.');
+    return body as T;
+  }
+
   private get<T>(path: string, params?: Record<string, string>): Promise<T> {
-    return fetchGraphBody(this.url(path, params), { headers: authHeaders(this.token) }, this.signal);
+    return this.ask(this.url(path, params), { headers: authHeaders(this.token) });
   }
 
   private inOrder<T>(work: () => Promise<T>): Promise<T> {
@@ -78,11 +89,11 @@ export class GraphBranches {
   }
 
   private named(iris: string[], withPaths: boolean): Promise<Named> {
-    return fetchGraphBody(this.url(`graph/${encodeURIComponent(this.projectId)}/nodes`), {
+    return this.ask(this.url(`graph/${encodeURIComponent(this.projectId)}/nodes`), {
       method: 'POST',
       headers: { ...authHeaders(this.token), 'Content-Type': 'application/json' },
       body: JSON.stringify({ iris, withPaths })
-    }, this.signal);
+    });
   }
 
   private keep(classes: ClassRow[]): string[] {
@@ -182,10 +193,30 @@ export class GraphBranches {
     return [...paths];
   }
 
+  private async allNamed(iris: string[], withPaths: boolean): Promise<Named[]> {
+    return (await inTurns(chunks(iris, MOST_AT_ONCE), async part => {
+      const replies: Named[] = [];
+      for (let left = part; left.length > 0;) {
+        const reply = await this.named(left, withPaths);
+        replies.push(reply);
+        const next = reply.notReturned ?? [];
+        if (next.length >= left.length) break;
+        left = next;
+      }
+      return replies;
+    }, 2)).flat();
+  }
+
+  takeNewcomers(): Newcomer[] {
+    const taken = this.newcomers;
+    this.newcomers = [];
+    return taken;
+  }
+
   find(iris: string[], withPaths: boolean): Promise<{ missing: string[] }> {
     return this.inOrder(async () => {
       const wanted = [...new Set(iris)].filter(iri => iri !== THING && (withPaths || !this.rows.has(iri)));
-      const replies = await inTurns(chunks(wanted, MOST_AT_ONCE), part => this.named(part, withPaths));
+      const replies = await this.allNamed(wanted, withPaths);
       replies.forEach(reply => this.keep(reply.classes));
       if (replies.some(reply => reply.revision !== this.revision)) await this.readAgain();
       return { missing: replies.flatMap(reply => reply.missing) };
@@ -207,7 +238,7 @@ export class GraphBranches {
     if (!row) return [];
     const groups = new Map<string, Set<string>>();
     const add = (label: string, target?: string) => {
-      if (!target || target === id || !/^[a-z][a-z0-9+.-]*:/i.test(target)) return;
+      if (!target || target === id || !/^[a-z][a-z0-9+.-]*:[^\s<>"{}|^`\\]+$/i.test(target)) return;
       const known = groups.get(label);
       if (known) known.add(target);
       else groups.set(label, new Set([target]));
@@ -231,9 +262,10 @@ export class GraphBranches {
   private async readAgain(also: string[] = []): Promise<void> {
     const wanted = [...new Set([...this.rows.keys(), ...also])];
     const opened = [...this.branches].filter(([, branch]) => branch.shown > 0);
+    const before = new Map(opened.map(([parent]) => [parent, new Set(this.childrenOf(parent))] as const));
     const tries = 2;
     for (let attempt = 1; ; attempt++) {
-      const named = await inTurns(chunks(wanted, MOST_AT_ONCE), part => this.named(part, false));
+      const named = await this.allNamed(wanted, false);
       const pages = (await inTurns(opened.flatMap(([parent, { shown }]) =>
         Array.from({ length: Math.ceil(shown / LARGEST_PAGE) }, (_, i) => ({ parent, offset: i * LARGEST_PAGE, limit: Math.min(LARGEST_PAGE, shown - i * LARGEST_PAGE) }))),
       ({ parent, offset, limit }) => this.page(parent, offset, limit)));
@@ -248,6 +280,7 @@ export class GraphBranches {
       for (const page of pages) {
         this.keep(page.classes);
         if (page.parent === THING) page.classes.forEach(row => this.topClasses.add(row.id));
+        page.classes.filter(row => !before.get(page.parent)?.has(row.id)).forEach(row => this.newcomers.push({ parent: page.parent, id: row.id }));
       }
       for (const page of pages) {
         if (page.parent !== THING && !this.rows.has(page.parent)) continue;

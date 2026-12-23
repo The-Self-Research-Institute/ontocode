@@ -100,9 +100,18 @@ public final class ClassTree {
                 reach(i, children, reached);
             }
         }
-        for (int i = reached.nextClearBit(0); i < parents.length; i = reached.nextClearBit(i)) {
-            roots.add(i);
-            reach(i, children, reached);
+        List<Integer> insideLoops = new ArrayList<>();
+        BitSet covered = (BitSet) reached.clone();
+        for (int i = covered.nextClearBit(0); i < parents.length; i = covered.nextClearBit(i)) {
+            insideLoops.add(i);
+            reach(i, children, covered);
+        }
+        for (int i = insideLoops.size() - 1; i >= 0; i--) {
+            int candidate = insideLoops.get(i);
+            if (!reached.get(candidate)) {
+                roots.add(candidate);
+                reach(candidate, children, reached);
+            }
         }
         roots.sort(Comparator.comparing((Integer i) -> deprecated.get(i)).thenComparing(i -> children[i].length == 0)
                 .thenComparing(Comparator.naturalOrder()));

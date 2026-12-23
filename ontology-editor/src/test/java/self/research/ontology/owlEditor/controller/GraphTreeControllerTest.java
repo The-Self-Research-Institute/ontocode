@@ -14,6 +14,7 @@ import self.research.ontology.common.admission.RefusalReason;
 import self.research.ontology.owlEditor.service.BusyException;
 import self.research.ontology.owlEditor.service.GraphMemoryRoute;
 import self.research.ontology.owlEditor.service.GraphTreeService;
+import self.research.ontology.owlEditor.service.TreeTooLargeException;
 
 import java.util.List;
 import java.util.Map;
@@ -68,7 +69,7 @@ class GraphTreeControllerTest {
     @Test
     void everyAddressNamesTheProjectForTheAccessCheck() throws Exception {
         when(graphs.start(anyString(), anyBoolean())).thenReturn(new GraphTreeService.Start(0, "1", List.of(), List.of()));
-        when(graphs.named(anyString(), anyBoolean(), any(), anyBoolean())).thenReturn(new GraphTreeService.Named("1", List.of(), List.of(), List.of()));
+        when(graphs.named(anyString(), anyBoolean(), any(), anyBoolean())).thenReturn(new GraphTreeService.Named("1", List.of(), List.of(), List.of(), List.of()));
         for (var request : List.of(get(BASE + "/start"), get(BASE + "/branch").param("classIri", "http://x/1"),
                 post(BASE + "/nodes").contentType(MediaType.APPLICATION_JSON).content(body(1)))) {
             projectSeenByTheAccessCheck = null;
@@ -97,6 +98,13 @@ class GraphTreeControllerTest {
         when(graphs.start(anyString(), anyBoolean())).thenThrow(new BusyException(RefusalReason.values()[0], "busy", 3_000));
 
         mvc.perform(get(BASE + "/start")).andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.retryAfterSeconds").value(3));
+    }
+
+    @Test
+    void anOntologyThatIsTooLargeSaysSoInsteadOfFailing() throws Exception {
+        when(graphs.start(anyString(), anyBoolean())).thenThrow(new TreeTooLargeException());
+
+        mvc.perform(get(BASE + "/start")).andExpect(status().isOk()).andExpect(jsonPath("$.tooLarge").value(true));
     }
 
     @Test

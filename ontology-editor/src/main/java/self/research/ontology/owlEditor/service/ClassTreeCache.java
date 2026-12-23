@@ -41,7 +41,26 @@ final class ClassTreeCache {
         account.add(bytes);
     }
 
+    private static final int REMEMBERED_REFUSALS = 200;
+    private final Map<Scope, String> tooLarge = new LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Scope, String> eldest) {
+            return size() > REMEMBERED_REFUSALS;
+        }
+    };
+
+    private synchronized void refuseIfTooLarge(Scope scope, String revision) {
+        if (revision.equals(tooLarge.get(scope))) {
+            throw new TreeTooLargeException();
+        }
+    }
+
+    private synchronized void rememberTooLarge(Scope scope, String revision) {
+        tooLarge.put(scope, revision);
+    }
+
     ClassTree get(Scope scope, String revision, Supplier<ClassTree> load) {
+        refuseIfTooLarge(scope, revision);
         ClassTree cached = cached(scope, revision);
         if (cached != null) {
             return cached;
@@ -64,6 +83,9 @@ final class ClassTreeCache {
             mine.complete(tree);
             return tree;
         } catch (RuntimeException | Error e) {
+            if (e instanceof TreeTooLargeException) {
+                rememberTooLarge(scope, revision);
+            }
             mine.completeExceptionally(e);
             throw e;
         } finally {
