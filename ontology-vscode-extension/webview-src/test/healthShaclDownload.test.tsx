@@ -11,7 +11,7 @@ import type { HealthView } from "../utils/healthReportState";
 import { page } from "./healthReportFixtures";
 
 const view = (status = "COMPLETE", stale = false) =>
-  ({ kind: "report", stale, report: page({ checks: [{ code: "SHACL_SHAPES", status, reason: null }] as any }) }) as unknown as HealthView;
+  ({ kind: "report", stale, report: page({ reportId: "report-1", checks: [{ code: "SHACL_SHAPES", status, reason: null }] as any }) }) as unknown as HealthView;
 
 let host: HTMLDivElement;
 let root: Root;
@@ -47,11 +47,18 @@ describe("SHACL report download", () => {
   });
 
   it("saves the report of the version on screen", async () => {
-    get.mockResolvedValue({ filename: "shacl-report.ttl", turtle: "[] a <urn:r> ." });
+    get.mockResolvedValue({ filename: "shacl-report-report-1.ttl", turtle: "[] a <urn:r> ." });
     await show({ scope: "PR", prId: "pr1" });
     await press();
-    expect(get).toHaveBeenCalledWith("/api/ontology/p%201/health-report/shacl?scope=PR&prId=pr1");
-    expect(postMessage).toHaveBeenCalledWith({ type: "downloadFile", content: "[] a <urn:r> .", filename: "shacl-report.ttl", format: "turtle" });
+    expect(get).toHaveBeenCalledWith("/api/ontology/p%201/health-report/report-1/shacl?scope=PR&prId=pr1");
+    expect(postMessage).toHaveBeenCalledWith({ type: "downloadFile", content: "[] a <urn:r> .", filename: "shacl-report-report-1.ttl", format: "turtle" });
+  });
+
+  it.each(["DRAFT", "EDITS", "SAVED_EDIT_RULES"] as const)("binds %s downloads to the displayed report", async (scope) => {
+    get.mockResolvedValue({ filename: "shacl-report-report-1.ttl", turtle: "[] a <urn:r> ." });
+    await show(scope);
+    await press();
+    expect(get).toHaveBeenCalledWith(`/api/ontology/p%201/health-report/report-1/shacl?scope=${scope}`);
   });
 
   it("explains a refusal and keeps unexpected errors short", async () => {

@@ -93,13 +93,14 @@ public class HealthReportController {
                 .body(reports.ids(projectId, caller.userId(), scope, prId, reportId));
     }
 
-    @GetMapping("/shacl")
-    public ResponseEntity<?> shacl(@PathVariable String projectId,
+    @GetMapping("/{reportId}/shacl")
+    public ResponseEntity<?> shacl(@PathVariable String projectId, @PathVariable String reportId,
                                    @RequestParam(defaultValue = "SAVED") HealthReportService.Scope scope,
                                    @RequestParam(required = false) String prId, HttpServletRequest request) {
         var caller = authorize(request, projectId);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(new ShaclReport("shacl-report.ttl", shaclReports.turtle(projectId, caller.userId(), scope, prId)));
+                .body(new ShaclReport("shacl-report-" + reportId + ".ttl",
+                        shaclReports.turtle(projectId, caller.userId(), scope, prId, reportId)));
     }
 
     @GetMapping("/working-copy")
