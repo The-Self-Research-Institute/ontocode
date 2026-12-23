@@ -1453,7 +1453,7 @@ public class OntologyQueryService {
               {
                 ?annProp a owl:AnnotationProperty .
               } UNION {
-                VALUES ?annProp { rdfs:label rdfs:comment rdfs:seeAlso rdfs:isDefinedBy }
+                VALUES ?annProp { rdfs:label rdfs:comment rdfs:seeAlso rdfs:isDefinedBy owl:deprecated owl:versionInfo owl:priorVersion owl:backwardCompatibleWith owl:incompatibleWith }
               }
             }
             """.formatted(propertyIri);
@@ -1558,6 +1558,7 @@ public class OntologyQueryService {
             }
         }
 
+        addOwnAnnotationUsages(projectId, datatypeIri, usages);
         return usages;
     }
 
@@ -1567,11 +1568,13 @@ public class OntologyQueryService {
 
         // 1. Find object property assertions where this is the object
         String assertionQuery = PREFIXES + """
-            SELECT DISTINCT ?subject ?prop ?label WHERE {
+            SELECT ?subject ?prop (SAMPLE(?l) AS ?label) (SAMPLE(?pl) AS ?propLabel) WHERE {
               ?subject ?prop <%s> .
               ?prop a owl:ObjectProperty .
-              OPTIONAL { ?subject rdfs:label ?label }
+              OPTIONAL { ?subject rdfs:label ?l }
+              OPTIONAL { ?prop rdfs:label ?pl }
             }
+            GROUP BY ?subject ?prop
             """.formatted(individualIri);
         TupleQueryResult assertions = datasetService.execSelect(projectId, assertionQuery);
         while (assertions.hasNext()) {
@@ -1584,7 +1587,7 @@ public class OntologyQueryService {
                 usage.put("subject", subjectIri);
                 usage.put("subjectLabel", sol.hasBinding("label") ? literal(sol, "label") : localName(subjectIri));
                 usage.put("predicate", propIri);
-                usage.put("context", "Object of " + localName(propIri));
+                usage.put("context", "Object of " + (sol.hasBinding("propLabel") ? literal(sol, "propLabel") : localName(propIri)));
                 usages.add(usage);
             }
         }
@@ -1623,6 +1626,7 @@ public class OntologyQueryService {
             }
         }
 
+        addOwnAnnotationUsages(projectId, individualIri, usages);
         return usages;
     }
 
@@ -2671,7 +2675,7 @@ public class OntologyQueryService {
               {
                 ?prop a owl:AnnotationProperty .
               } UNION {
-                VALUES ?prop { rdfs:label rdfs:comment rdfs:seeAlso rdfs:isDefinedBy }
+                VALUES ?prop { rdfs:label rdfs:comment rdfs:seeAlso rdfs:isDefinedBy owl:deprecated owl:versionInfo owl:priorVersion owl:backwardCompatibleWith owl:incompatibleWith }
               }
               OPTIONAL { ?prop rdfs:label ?propLabel }
             }
@@ -2845,7 +2849,48 @@ public class OntologyQueryService {
             }
         }
         
+        addOwnAnnotationUsages(projectId, propertyIri, usages);
         return usages;
+    }
+
+    private void addOwnAnnotationUsages(String projectId, String entityIri, List<Map<String, String>> usages) {
+        String query = PREFIXES + """
+            SELECT ?annProp ?value (SAMPLE(?apl) AS ?annPropLabel) (SAMPLE(?el) AS ?entityLabel) WHERE {
+              <%s> ?annProp ?value .
+              FILTER(isLiteral(?value) || isIRI(?value))
+              OPTIONAL { ?annProp rdfs:label ?apl }
+              OPTIONAL { <%s> rdfs:label ?el }
+              {
+                ?annProp a owl:AnnotationProperty .
+              } UNION {
+                VALUES ?annProp { rdfs:label rdfs:comment rdfs:seeAlso rdfs:isDefinedBy owl:deprecated owl:versionInfo owl:priorVersion owl:backwardCompatibleWith owl:incompatibleWith }
+              }
+            }
+            GROUP BY ?annProp ?value
+            """.formatted(entityIri, entityIri);
+        String entityLabel = null;
+        TupleQueryResult rs = datasetService.execSelect(projectId, query);
+        while (rs.hasNext()) {
+            BindingSet sol = rs.next();
+            String annProp = resource(sol, "annProp");
+            String value = sol.hasBinding("value") ? sol.getValue("value").stringValue() : "";
+            if (annProp == null || value.isBlank()) {
+                continue;
+            }
+            if (entityLabel == null) {
+                entityLabel = sol.hasBinding("entityLabel") ? literal(sol, "entityLabel") : localName(entityIri);
+            }
+            Map<String, String> usage = new LinkedHashMap<>();
+            usage.put("type", "annotation");
+            usage.put("subject", entityIri);
+            usage.put("subjectLabel", entityLabel);
+            String predicateLabel = sol.hasBinding("annPropLabel") ? literal(sol, "annPropLabel") : localName(annProp);
+            usage.put("predicate", annProp);
+            usage.put("predicateLabel", predicateLabel);
+            usage.put("value", value);
+            usage.put("context", "'" + entityLabel + "' " + predicateLabel + " \"" + value + "\"");
+            usages.add(usage);
+        }
     }
 
     /**

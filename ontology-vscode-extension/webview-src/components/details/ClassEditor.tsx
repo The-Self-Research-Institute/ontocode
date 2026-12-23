@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import ClassUsageTab from './ClassUsageTab';
 import { Plus, Trash2, ExternalLink, AlertCircle, Edit3, User } from 'lucide-react';
-import { AnnotationsDisplay, AxiomSubsection, CollaboratorPresenceBar } from './common';
+import { AnnotationsDisplay, AxiomSubsection, CollaboratorPresenceBar, useStrikeDeprecated } from './common';
 import { annotationLiteralsOf } from '../../utils/annotationLiterals';
 import { ClassExpressionDialog, MultiClassSelectorDialog, MultiPropertySelectorDialog, IRIEditorDialog, IndividualSelectorDialog, RestrictionData } from '../dialogs';
 import GCIEditorDialog from '../dialogs/GCIEditorDialog';
@@ -67,6 +67,7 @@ const ClassEditor: React.FC<{
   selectedReasoner?: string;
   syncMode?: 'private' | 'public';
 }> = ({ item, projectId, onUpdate, onAddAnnotation, onEditAnnotation, onDeleteAnnotation, activeTheme, classHierarchy = [], onToggleNode, expandedNodes = [], onAddClass, onAddClassInline, onDeleteClass, onRefreshClasses, onAddObjectProperty, onAddDataProperty, onDeleteProperty, metadata, objectPropertyHierarchy: propObjectPropertyHierarchy, dataPropertyHierarchy: propDataPropertyHierarchy, objectProperties: propObjectProperties, dataProperties: propDataProperties, viewMode = 'asserted', individuals: propIndividuals = [], onAddIndividual, onDeleteIndividual, onRefreshIndividuals, isViewOnly = false, onViewOnlyAction, existingIris = [], selectedReasoner = 'HERMIT', syncMode = 'public' }) => {
+  const strike = useStrikeDeprecated();
   const { user } = useAuth();
   const collaboration = useCollaboration();
 
@@ -1947,7 +1948,7 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
                     {directParents.map(parent => (
                       <li key={parent.iri}>
                         <button type="button" onClick={() => handleNavigate(parent.iri, 'class')}
-                          className="text-left text-xs text-purple-700 hover:underline" title={parent.iri}>
+                          className={"text-left text-xs text-purple-700 hover:underline" + strike(parent.iri)} title={parent.iri}>
                           {parent.label}
                         </button>
                       </li>
@@ -2151,7 +2152,7 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
                             style={{ color: 'var(--accent)' }}
                             onClick={() => info.fromIri && handleNavigate(info.fromIri, 'class')}
                           >
-                            {info.fromLabel}
+                            <span className={strike(info.fromIri).trim() || undefined}>{info.fromLabel}</span>
                           </button>
                           {info.note ? <span className="block">{info.note}</span> : null}
                         </span>

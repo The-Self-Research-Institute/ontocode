@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Check, GitBranch, Database } from 'lucide-react';
 import type { TreeNode } from '../../types';
 import EntityHierarchy from '../EntityHierarchy';
+import { useDeprecatedView } from '../details/common';
 
 interface MultiPropertySelectorDialogProps {
   isOpen: boolean;
@@ -44,6 +45,7 @@ const MultiPropertySelectorDialog: React.FC<MultiPropertySelectorDialogProps> = 
   onRefreshProperties,
   currentPropertyIri
 }) => {
+  const deprecatedView = useDeprecatedView();
   const [selectedProperties, setSelectedProperties] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<'object' | 'data'>('object');
@@ -378,6 +380,7 @@ const MultiPropertySelectorDialog: React.FC<MultiPropertySelectorDialogProps> = 
             {activeTab === 'object' && (
               <div className="flex-1 overflow-hidden">
                 <EntityHierarchy
+                  {...deprecatedView}
                   entitiesTab="ObjectProperties"
                   filteredData={filteredObjectProperties}
                   selectedItem={selectedProperty}
@@ -397,6 +400,7 @@ const MultiPropertySelectorDialog: React.FC<MultiPropertySelectorDialogProps> = 
             {activeTab === 'data' && (
               <div className="flex-1 overflow-hidden">
                 <EntityHierarchy
+                  {...deprecatedView}
                   entitiesTab="DataProperties"
                   filteredData={filteredDataProperties}
                   selectedItem={selectedProperty}

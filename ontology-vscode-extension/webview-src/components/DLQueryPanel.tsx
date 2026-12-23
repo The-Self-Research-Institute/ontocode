@@ -155,6 +155,8 @@ interface DLQueryPanelProps {
   };
   onAddToOntology?: (expression: string, className: string) => void;
   showNotification?: (message: string, type: 'success' | 'error' | 'info') => void;
+  deprecatedIds?: Set<string>;
+  showDeprecated?: boolean;
 }
 
 // Manchester OWL Syntax Keywords
@@ -264,7 +266,9 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
   metrics,
   apiClient,
   onAddToOntology,
-  showNotification
+  showNotification,
+  deprecatedIds,
+  showDeprecated = false
 }) => {
   // Generate dynamic example queries based on actual ontology entities
   const exampleQueries = useMemo(
@@ -472,6 +476,8 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
   }, [classHierarchy, classTreeSearch]);
 
   const renderClassNode = (node: TreeNode, level = 0): React.ReactNode => {
+    const isDeprecated = !!deprecatedIds?.has(node.id);
+    if (isDeprecated && !showDeprecated) return null;
     const hasChildren = Boolean(node.hasChildren || node.children?.length);
     const activeExpandedNodes = expandedClassNodeIds || expandedClassNodes;
     const isExpanded = activeExpandedNodes.includes(node.id) || Boolean(classTreeSearch.trim());
@@ -504,7 +510,7 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
           }`}>
             {isDefined ? <span className="text-white text-[8px] leading-none font-bold">≡</span> : null}
           </span>
-          <span className={`truncate ${isBuiltinThing ? 'text-gray-500' : 'text-gray-800 group-hover:text-purple-700'}`}>
+          <span className={`truncate ${isBuiltinThing ? 'text-gray-500' : 'text-gray-800 group-hover:text-purple-700'} ${isDeprecated ? 'line-through opacity-60' : ''}`}>
             {node.label || node.id}
           </span>
           {typeof node.totalInstanceCount === 'number' && node.totalInstanceCount > 0 && (
@@ -830,7 +836,7 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
                             ) : (
                               <div className="w-3 h-3 rounded-xs bg-purple-400 border border-purple-500" />
                             )}
-                            <span className="text-gray-800">{item.label}</span>
+                            <span className={`text-gray-800 ${deprecatedIds?.has(item.iri) ? 'line-through opacity-60' : ''}`}>{item.label}</span>
                           </div>
                         ))}
                       </div>

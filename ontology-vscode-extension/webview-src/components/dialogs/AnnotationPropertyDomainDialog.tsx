@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { X, Search, ChevronDown, ChevronRight, Plus, Trash2, ListTree } from 'lucide-react';
 import type { TreeNode } from '../../types';
 import apiClient from '../../services/apiClient';
+import { usePruneDeprecated, useStrikeDeprecated } from '../details/common';
 
 /**
  * AnnotationPropertyDomainDialog - dialog for selecting annotation property domains
@@ -47,6 +48,8 @@ const AnnotationPropertyDomainDialog: React.FC<AnnotationPropertyDomainDialogPro
   onAddSiblingClass,
   onDeleteClass
 }) => {
+  const pruneDeprecated = usePruneDeprecated();
+  const strike = useStrikeDeprecated();
   const [activeTab, setActiveTab] = useState<'select-class' | 'edit-iri'>('select-class');
   const [selectedClass, setSelectedClass] = useState<TreeNode | null>(null);
   const [expandedNodes, setExpandedNodes] = useState<string[]>([]);
@@ -215,7 +218,7 @@ const AnnotationPropertyDomainDialog: React.FC<AnnotationPropertyDomainDialogPro
             }`} />
 
             {/* Class Label */}
-            <span className={`text-sm truncate ${isSelected ? 'font-medium' : ''}`}>
+            <span className={`text-sm truncate ${isSelected ? 'font-medium' : ''}${strike(node.id)}`}>
               {displayLabel}
               {isAlreadySelected && <span className="ml-1 text-xs">(already selected)</span>}
             </span>
@@ -369,7 +372,7 @@ const AnnotationPropertyDomainDialog: React.FC<AnnotationPropertyDomainDialogPro
               {/* Class Hierarchy */}
               <div className="flex-1 overflow-y-auto p-2 bg-white">
                 {filteredTreeData.length > 0 ? (
-                  renderClassTree(filteredTreeData)
+                  renderClassTree(pruneDeprecated(filteredTreeData))
                 ) : (
                   <div className="text-sm text-gray-500 text-center py-4">
                     {searchQuery ? 'No classes match your search' : 'No classes available'}
