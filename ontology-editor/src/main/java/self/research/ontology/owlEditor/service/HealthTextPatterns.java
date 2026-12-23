@@ -13,6 +13,7 @@ import org.apache.jena.shacl.validation.ReportItem;
 import org.apache.jena.sparql.expr.nodevalue.NodeFunctions;
 import self.research.ontology.owlEditor.service.HealthShaclTrial.TrialLimit;
 import self.research.ontology.owlEditor.util.DeadlineCharSequence;
+import self.research.ontology.owlEditor.util.SafePatternReader;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -23,7 +24,6 @@ final class HealthTextPatterns {
     static final int MAX_CHARS = 1_000;
     static final int MAX_STEPS = 2_000;
     static final int MAX_TOTAL_STEPS = 10_000;
-    static final long MAX_FOLDED = 1_000_000;
     private static final int VALUE_SHOWN = 200;
     private static final int SHOWN = 80;
     private static final Node PATTERN = NodeFactory.createURI(HealthShaclTrial.SH + "pattern");
@@ -46,8 +46,8 @@ final class HealthTextPatterns {
             if (!readable(text, flag)) continue;
             var safe = read(text, flag);
             total += safe.steps() + safe.members();
-            folded += ignoresCase(safe, flag) ? safe.folded() : 0;
-            if (folded > MAX_FOLDED || total > MAX_TOTAL_STEPS) throw unsupported(text);
+            folded += safe.foldedWhen(ignoresCase(flag));
+            if (folded > SafePatternReader.MAX_FOLDED || total > MAX_TOTAL_STEPS) throw unsupported(text);
             compile(text, flag);
         }
     }
@@ -77,20 +77,20 @@ final class HealthTextPatterns {
         }
     }
 
-    private static HealthPatternReader.Safe read(String text, String flags) {
+    private static SafePatternReader.Safe read(String text, String flags) {
         if (text.length() > MAX_CHARS) throw unsupported(text);
         try {
-            var safe = literal(flags) ? HealthPatternReader.literal(text, MAX_STEPS)
-                    : HealthPatternReader.read(text, MAX_STEPS);
-            if (ignoresCase(safe, flags) && (safe.foldLoops() || safe.folded() > MAX_FOLDED)) throw unsupported(text);
+            var safe = literal(flags) ? SafePatternReader.literal(text, MAX_STEPS)
+                    : SafePatternReader.read(text, MAX_STEPS);
+            if (safe.canStall(ignoresCase(flags))) throw unsupported(text);
             return safe;
-        } catch (HealthPatternReader.Refused e) {
+        } catch (SafePatternReader.Refused e) {
             throw unsupported(text);
         }
     }
 
-    private static boolean ignoresCase(HealthPatternReader.Safe safe, String flags) {
-        return safe.ignoresCase() || flags != null && flags.contains("i");
+    private static boolean ignoresCase(String flags) {
+        return flags != null && flags.contains("i");
     }
 
     private static Pattern compile(String text, String flags) {

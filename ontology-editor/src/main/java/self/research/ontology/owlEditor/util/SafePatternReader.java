@@ -1,13 +1,23 @@
-package self.research.ontology.owlEditor.service;
+package self.research.ontology.owlEditor.util;
 
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-final class HealthPatternReader {
-    record Safe(String text, long steps, boolean ignoresCase, boolean foldLoops, long folded, int members) {}
+public final class SafePatternReader {
+    public static final long MAX_FOLDED = 1_000_000;
 
-    static final class Refused extends RuntimeException {
+    public record Safe(String text, long steps, boolean ignoresCase, boolean foldLoops, long folded, int members) {
+        public long foldedWhen(boolean ignoringCase) {
+            return ignoringCase || ignoresCase ? folded : 0;
+        }
+
+        public boolean canStall(boolean ignoringCase) {
+            return (ignoringCase || ignoresCase) && (foldLoops || folded > MAX_FOLDED);
+        }
+    }
+
+    public static final class Refused extends RuntimeException {
         Refused() {
             super(null, null, false, false);
         }
@@ -38,20 +48,20 @@ final class HealthPatternReader {
     private long folded;
     private int members;
 
-    private HealthPatternReader(String source, long maxSteps) {
+    private SafePatternReader(String source, long maxSteps) {
         this.source = source;
         this.maxSteps = maxSteps;
     }
 
-    static Safe read(String source, long maxSteps) {
-        var reader = new HealthPatternReader(source, maxSteps);
+    public static Safe read(String source, long maxSteps) {
+        var reader = new SafePatternReader(source, maxSteps);
         long steps = reader.alternatives(0);
         if (reader.at < source.length()) throw new Refused();
         return reader.result(steps);
     }
 
-    static Safe literal(String source, long maxSteps) {
-        var reader = new HealthPatternReader(source, maxSteps);
+    public static Safe literal(String source, long maxSteps) {
+        var reader = new SafePatternReader(source, maxSteps);
         source.codePoints().forEach(reader::character);
         return reader.result(reader.bounded(source.length()));
     }
@@ -176,24 +186,31 @@ final class HealthPatternReader {
             at++;
             out.append('^');
         }
-        if (source.startsWith("]", at) || source.startsWith("--", at)) throw new Refused();
+        if (source.startsWith("--", at)) throw new Refused();
         boolean first = true;
-        while (!source.startsWith("]", at)) {
+        boolean afterDash = false;
+        while (first || !source.startsWith("]", at)) {
             members++;
             int low = member(first);
             first = false;
             boolean dash = source.startsWith("-", at) && !source.startsWith("-]", at);
-            if (low == SET) {
-                if (dash) throw new Refused();
-                continue;
+            if (afterDash && dash) throw new Refused();
+            afterDash = false;
+            if (low != SET) {
+                int high = low;
+                if (dash) {
+                    at++;
+                    high = member(false);
+                    if (high < low) throw new Refused();
+                    dash = source.startsWith("-", at) && !source.startsWith("-]", at);
+                }
+                range(low, high);
             }
-            int high = low;
             if (dash) {
                 at++;
-                high = member(false);
-                if (high < low || source.startsWith("-", at) && !source.startsWith("-]", at)) throw new Refused();
+                range('-', '-');
+                afterDash = true;
             }
-            range(low, high);
         }
         at++;
         out.append(']');

@@ -1,5 +1,6 @@
 package self.research.ontology.owlEditor.service.search;
 
+import self.research.ontology.owlEditor.util.SafePatternReader;
 import self.research.ontology.owlEditor.util.DeadlineCharSequence;
 import java.util.ArrayList;
 import java.util.List;
@@ -13,6 +14,7 @@ public final class SearchMatcher {
 
     public static final int MAX_REGEX_LENGTH = 200;
     public static final int MAX_RANGES_PER_VALUE = 20;
+    private static final long MAX_REGEX_STEPS = 5_000;
     private static final long REGEX_BUDGET_NANOS = 200_000_000L;
     private static final long REQUEST_BUDGET_NANOS = 2_000_000_000L;
     private static final String NOT_WORD = "[^\\p{L}\\p{N}_]";
@@ -77,7 +79,7 @@ public final class SearchMatcher {
         String before = "";
         if (regex) {
             before = SearchRegex.prefix(trimmed);
-            body = SearchRegex.linear(trimmed);
+            body = safe(SearchRegex.linear(trimmed), before, caseSensitive);
             prefilter = trimmed;
         } else if (ignoreWhitespace) {
             StringBuilder quoted = new StringBuilder();
@@ -100,7 +102,8 @@ public final class SearchMatcher {
             body = Pattern.quote(trimmed);
             prefilter = null;
         }
-        int flags = caseSensitive ? 0 : Pattern.CASE_INSENSITIVE;
+        boolean exact = caseSensitive || !regex && SafePatternReader.literal(trimmed, MAX_REGEX_STEPS).canStall(true);
+        int flags = exact ? 0 : Pattern.CASE_INSENSITIVE;
         try {
             Pattern.compile(body, flags);
             String tail = "(" + body + ")" + (wholeWords ? "(?:$|" + NOT_WORD + ")" : "");
@@ -113,6 +116,19 @@ public final class SearchMatcher {
         } catch (PatternSyntaxException e) {
             throw new IllegalArgumentException("Invalid or unsupported regular expression: " + e.getDescription());
         }
+    }
+
+    private static String safe(String source, String before, boolean caseSensitive) {
+        try {
+            var safe = SafePatternReader.read(source, MAX_REGEX_STEPS);
+            if (!safe.canStall(!caseSensitive)
+                    && !SafePatternReader.literal(before, MAX_REGEX_STEPS).canStall(!caseSensitive)) {
+                return safe.text();
+            }
+        } catch (SafePatternReader.Refused e) {
+            throw new IllegalArgumentException("Invalid or unsupported regular expression. Use a simpler pattern.", e);
+        }
+        throw new IllegalArgumentException("This regular expression is too broad to ignore case. Turn on Case sensitive or use a smaller range.");
     }
 
     void limitRequestBudget(long nanos) {
