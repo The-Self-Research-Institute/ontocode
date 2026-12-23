@@ -94,6 +94,7 @@ public class OntologyQueryService {
 
     private final ClassListLoader classListLoader;
     private final RestrictionListReader restrictionList;
+    private final DisjointListReader disjointList;
 
     public OntologyQueryService(SparqlDatasetService datasetService,
                                 TopLevelClassCacheService topLevelCacheService) {
@@ -101,6 +102,7 @@ public class OntologyQueryService {
         this.topLevelCacheService = topLevelCacheService;
         this.classListLoader = new ClassListLoader(datasetService);
         this.restrictionList = new RestrictionListReader(datasetService);
+        this.disjointList = new DisjointListReader(datasetService);
     }
 
     @Autowired(required = false)
@@ -475,7 +477,7 @@ public class OntologyQueryService {
     public ClassListPage allClasses(String projectId, int limit) {
         return classListLoader.load(projectId, limit, queryExecutorFor(projectId), nodes -> {
             enrichWithEquivalentClassAxiom(projectId, nodes);
-            enrichWithDisjointClasses(projectId, nodes);
+            disjointList.addTo(projectId, nodes);
         });
     }
 
@@ -1535,7 +1537,7 @@ public class OntologyQueryService {
      */
     private void enrichWithEquivalentClasses(String projectId, List<OntologyDto.TreeNode> nodes) {
         enrichWithEquivalentClassAxiom(projectId, nodes);
-        enrichWithDisjointClasses(projectId, nodes);
+        disjointList.addTo(projectId, nodes);
         restrictionList.addTo(projectId, nodes);
     }
 
@@ -1609,59 +1611,6 @@ public class OntologyQueryService {
         byClass.forEach((cls, equivList) -> {
             OntologyDto.TreeNode node = nodeMap.get(cls);
             if (node != null) node.setEquivalentClasses(equivList);
-        });
-    }
-
-    /**
-     * Enrich a list of tree nodes with their owl:disjointWith and owl:AllDisjointClasses partners.
-     * Runs one SPARQL query for the entire batch using a VALUES clause, mirroring
-     * enrichWithEquivalentClasses().
-     */
-    private void enrichWithDisjointClasses(String projectId, List<OntologyDto.TreeNode> nodes) {
-        if (nodes.isEmpty()) return;
-
-        String values = nodes.stream()
-                .map(n -> "(<" + n.getId() + ">)")
-                .collect(java.util.stream.Collectors.joining(" "));
-
-        String q = PREFIXES + """
-            SELECT DISTINCT ?cls ?disjoint ?disjointLabel WHERE {
-              VALUES (?cls) { %s }
-              {
-                ?cls owl:disjointWith ?disjoint .
-              } UNION {
-                ?disjoint owl:disjointWith ?cls .
-              } UNION {
-                ?group a owl:AllDisjointClasses ;
-                       owl:members ?members .
-                ?members rdf:rest*/rdf:first ?cls .
-                ?members rdf:rest*/rdf:first ?disjoint .
-              }
-              FILTER(?disjoint != ?cls && isIRI(?disjoint))
-              OPTIONAL { ?disjoint rdfs:label ?disjointLabel }
-            }
-            """.formatted(values);
-
-        TupleQueryResult rs = datasetService.execSelect(projectId, q);
-        Map<String, List<Map<String, String>>> byClass = new java.util.LinkedHashMap<>();
-        while (rs.hasNext()) {
-            BindingSet sol = rs.next();
-            String cls = resource(sol, "cls");
-            String disjoint = resource(sol, "disjoint");
-            if (cls == null || disjoint == null) continue;
-            String disjointLabel = literal(sol, "disjointLabel");
-            if (disjointLabel.isBlank()) disjointLabel = localName(disjoint);
-            Map<String, String> entry = new java.util.LinkedHashMap<>();
-            entry.put("iri", disjoint);
-            entry.put("label", disjointLabel);
-            byClass.computeIfAbsent(cls, k -> new ArrayList<>()).add(entry);
-        }
-
-        Map<String, OntologyDto.TreeNode> nodeMap = nodes.stream()
-                .collect(java.util.stream.Collectors.toMap(OntologyDto.TreeNode::getId, n -> n, (a, b) -> a));
-        byClass.forEach((cls, disjointList) -> {
-            OntologyDto.TreeNode node = nodeMap.get(cls);
-            if (node != null) node.setDisjointWith(disjointList);
         });
     }
 
