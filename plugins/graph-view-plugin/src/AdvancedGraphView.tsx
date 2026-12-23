@@ -13,7 +13,6 @@ import {
   Settings,
   FileText,
   Download,
-  AlertTriangle,
   Edit3,
   Zap,
   Grid,
@@ -56,6 +55,8 @@ import { GraphViewSidebar } from './components/GraphViewSidebar';
 import { AnalyticsPanel } from './components/AnalyticsPanel';
 import { computeGraphAnalytics, getClusterColor } from './services/GraphAnalyticsService';
 import { createGraphDataFetchService } from './services/GraphDataFetchService';
+import { GraphLoadRunner, graphLoadNotice, isAbort, type GraphLoadSummary } from './services/graphLoad';
+import { GraphLoadErrorPanel, GraphLoadNotice } from './components/GraphLoadStatus';
 import { buildWebVowlJson, fetchWebVowlHeader } from './services/WebVowlExportService';
 import { buildTurtle } from './services/TurtleExportService';
 import { buildShareLink, loadSharedView, saveSharedView } from './services/ShareLinkService';
@@ -1038,11 +1039,12 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     return { nodes: Array.from(nodeMap.values()), edges: Array.from(edgeMap.values()) };
   }, []);
 
-  const fetchInferredGraphData = useCallback(async (apiBaseUrl: string, authToken: string | null) => {
+  const fetchInferredGraphData = useCallback(async (apiBaseUrl: string, authToken: string | null, signal?: AbortSignal) => {
     setInferredGraphStatus('loading');
     try {
       const response = await fetch(`${apiBaseUrl}/api/ontology/${encodeURIComponent(projectId)}/reasoner/inferred-class-hierarchy?reasonerType=HERMIT`, {
-        headers: authHeaders(authToken)
+        headers: authHeaders(authToken),
+        signal
       });
       if (!response.ok) {
         throw new Error(`Reasoner hierarchy request failed: ${response.status}`);
@@ -1053,6 +1055,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       setInferredGraphStatus(inferred.nodes.length > 0 ? 'ready' : 'unavailable');
       return inferred;
     } catch (error) {
+      if (isAbort(error)) throw error;
       console.warn('[GraphView] Inferred graph data unavailable', error);
       inferredGraphRef.current = { nodes: [], edges: [] };
       setInferredGraphStatus('unavailable');
@@ -1734,7 +1737,13 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
   const draftScope = context?.draftMode === true;
 
-  const fetchGraphData = useCallback(async (opts?: { bypassCache?: boolean }) => {
+  const graphLoads = useRef(new GraphLoadRunner()).current;
+  const [loadSummary, setLoadSummary] = useState<GraphLoadSummary | null>(null);
+  const loadNotice = graphLoadNotice(loadSummary);
+
+  useEffect(() => () => graphLoads.cancel(), [projectId, draftScope, graphLoads]);
+
+  const loadGraphData = useCallback(async (signal: AbortSignal, opts?: { bypassCache?: boolean }) => {
     if (!projectId) {
       console.warn('[AdvancedGraphView D3] ⚠️ No projectId provided, skipping data fetch');
       setError('No project selected. Please select a project to view its ontology graph.');
@@ -1744,6 +1753,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     setLoading(true);
     setError(null);
+    setLoadSummary(null);
 
     console.log('[AdvancedGraphView D3] 📡 Fetching graph data for project:', projectId);
 
@@ -1775,15 +1785,16 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
       if (!graphData) {
         console.log('[AdvancedGraphView D3] 🔵 Cache miss — fetching from GraphDB...');
-        const fetchService = createGraphDataFetchService(apiBaseUrl, projectId, authToken, draftScope);
+        const fetchService = createGraphDataFetchService(apiBaseUrl, projectId, authToken, draftScope, signal);
         graphData = await fetchService.fetchGraphData();
+        if (signal.aborted) return;
 
         try {
           const serialized = JSON.stringify({ timestamp: Date.now(), data: graphData });
-          if (serialized.length <= CACHE_MAX_BYTES) {
+          if (graphData.summary.failed.length === 0 && serialized.length <= CACHE_MAX_BYTES) {
             sessionStorage.setItem(cacheKey, serialized);
           } else {
-            console.log('[AdvancedGraphView D3] Skipping cache — payload exceeds', CACHE_MAX_BYTES, 'bytes');
+            console.log('[AdvancedGraphView D3] Skipping cache — incomplete, or larger than', CACHE_MAX_BYTES, 'bytes');
           }
         } catch (cacheErr) {
           console.warn('[AdvancedGraphView D3] Cache write failed (non-fatal):', cacheErr);
@@ -1828,28 +1839,34 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
           }))
         };
         assertedGraphRef.current = assertedGraph;
+        setLoadSummary(graphData.summary ?? null);
 
         applyGraphForAssertionView(assertionView, assertedGraph, inferredGraphRef.current);
         setLoading(false);
 
-        fetchInferredGraphData(apiBaseUrl, authToken)
+        fetchInferredGraphData(apiBaseUrl, authToken, signal)
           .then((inferredGraph) => {
-            if (assertedGraphRef.current && assertionView !== 'asserted') {
+            if (!signal.aborted && assertedGraphRef.current && assertionView !== 'asserted') {
               applyGraphForAssertionView(assertionView, assertedGraphRef.current, inferredGraph);
             }
           })
           .catch((err) => {
+            if (isAbort(err)) return;
             console.warn('[AdvancedGraphView] Inferred graph prefetch failed (non-fatal):', err);
           });
         
         graphLog('[AdvancedGraphView] ✅ Initial hierarchy — visible subset, expand with toolbar or double-click');
     } catch (error) {
+      if (signal.aborted) return;
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       setError(errorMessage);
       console.error('[AdvancedGraphView D3] ❌ Error fetching graph data:', errorMessage, error);
       setLoading(false);
     }
   }, [projectId, draftScope, updateHierarchyState, assertionView, applyGraphForAssertionView, fetchInferredGraphData]);
+
+  const fetchGraphData = useCallback((opts?: { bypassCache?: boolean }) =>
+    graphLoads.run(signal => loadGraphData(signal, opts)), [graphLoads, loadGraphData]);
 
   useEffect(() => {
     if (!assertedGraphRef.current) return;
@@ -7268,6 +7285,13 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         );
       })()}
 
+      {loadNotice && (
+        <GraphLoadNotice
+          text={loadNotice}
+          onRetry={loadSummary?.failed.length ? () => fetchGraphData({ bypassCache: true }) : undefined}
+        />
+      )}
+
       <div style={styles.mainRow}>
         <div style={styles.firstColumn}>
           <GraphToolbar
@@ -7758,7 +7782,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
               </div>
             )}
 
-            {!loading && filteredNodes.length === 0 && (
+            {!loading && !error && filteredNodes.length === 0 && (
               <div style={{
                 position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
                 display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
@@ -8504,10 +8528,12 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         )}
 
         {error && (
-          <div style={styles.errorPanel}>
-            <AlertTriangle size={20} color="#ef4444" />
-            <div>{error}</div>
-          </div>
+          <GraphLoadErrorPanel
+            message={error}
+            style={styles.errorPanel}
+            onRetry={projectId ? () => fetchGraphData({ bypassCache: true }) : undefined}
+            onClose={allNodes.length > 0 ? () => setError(null) : undefined}
+          />
         )}
 
         {contextMenu.visible && contextMenu.nodeId && (

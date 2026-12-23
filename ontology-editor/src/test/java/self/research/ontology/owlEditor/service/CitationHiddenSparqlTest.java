@@ -89,7 +89,7 @@ class CitationHiddenSparqlTest {
         assertEquals(List.of("http://example.org/Real"),
                 service.topLevelClasses(P, 100).stream().map(OntologyDto.TreeNode::getId).toList());
         assertEquals(List.of("http://example.org/Real"),
-                service.allClasses(P, 100).stream().map(OntologyDto.TreeNode::getId).toList());
+                service.allClasses(P, 100).classes().stream().map(OntologyDto.TreeNode::getId).toList());
         assertEquals(List.of("http://example.org/Real"), service.getOntologySchema(P).get("classes"));
     }
 
@@ -123,7 +123,7 @@ class CitationHiddenSparqlTest {
     void aLabelledCitationClassStaysVisible() throws Exception {
         OntologyQueryService service = service(REAL + CITATION + "bibo:Document rdfs:label \"Document\" .\n");
 
-        List<String> ids = service.allClasses(P, 100).stream().map(OntologyDto.TreeNode::getId).sorted().toList();
+        List<String> ids = service.allClasses(P, 100).classes().stream().map(OntologyDto.TreeNode::getId).sorted().toList();
 
         assertEquals(List.of("http://example.org/Real", "http://purl.org/ontology/bibo/Document"), ids);
         assertFalse(service.individuals(P, 100, 0).stream().anyMatch(i -> i.getIri().startsWith("urn:citation:")));

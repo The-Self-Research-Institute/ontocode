@@ -6,7 +6,7 @@ import { GraphDataFetchService } from '../../../plugins/graph-view-plugin/src/se
 vi.mock('../config/deploymentConfig', () => ({ getApiBaseUrl: () => 'https://api.example.test', getGatewayUrl: () => 'https://api.example.test' }));
 
 it('uses the live session for all graph data requests after rotation and logout', async () => {
-  const request = vi.fn(async (_url: string, _options: RequestInit) => new Response('[]', { headers: { 'Content-Type': 'application/json' } }));
+  const request = vi.fn(async (_url: string, _options: RequestInit) => new Response('{"success":true,"classes":[],"data":[]}', { headers: { 'Content-Type': 'application/json' } }));
   vi.stubGlobal('fetch', request);
   vi.stubGlobal('WebGL2RenderingContext', { FLOAT: 5126, UNSIGNED_BYTE: 5121, UNSIGNED_INT: 5125 });
   try {

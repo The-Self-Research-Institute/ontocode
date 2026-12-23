@@ -5,6 +5,7 @@ import org.semanticweb.owlapi.model.parameters.Imports;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 import org.springframework.stereotype.Component;
 import self.research.ontology.common.owl.ManchesterNames;
+import self.research.ontology.owlEditor.dto.ClassListPage;
 import self.research.ontology.owlEditor.dto.OntologyDto;
 import self.research.ontology.owlEditor.service.CitationVisibility;
 
@@ -98,15 +99,22 @@ public class HierarchySnapshotBuilder {
      * SPARQL allClasses query used by the graph view. Reads the live in-memory model, so on
      * desktop it reflects mutations immediately instead of waiting for the deferred Fuseki sync.
      */
-    public List<OntologyDto.TreeNode> buildAllClasses(OWLOntology ont, int limit, Imports importsScope) {
+    public ClassListPage buildAllClasses(OWLOntology ont, int limit, Imports importsScope) {
         List<OntologyDto.TreeNode> result = new ArrayList<>();
+        Map<OWLClass, String> labels = new HashMap<>();
         for (OWLClass cls : ont.getClassesInSignature(importsScope)) {
             if (cls.isBuiltIn() || cls.isOWLNothing() || cls.isOWLThing() || isBuiltInOrPlaceholder(cls) || CitationVisibility.isHiddenClass(ont, cls)) {
                 continue;
             }
+            labels.put(cls, getLabel(ont, cls, importsScope));
+        }
+        List<OWLClass> first = labels.keySet().stream()
+                .sorted(Comparator.comparing((OWLClass cls) -> labels.get(cls).toLowerCase(Locale.ROOT)).thenComparing(cls -> cls.getIRI().toString()))
+                .limit(Math.max(1, limit)).toList();
+        for (OWLClass cls : first) {
             OntologyDto.TreeNode node = new OntologyDto.TreeNode();
             node.setId(cls.getIRI().toString());
-            node.setLabel(getLabel(ont, cls, importsScope));
+            node.setLabel(labels.get(cls));
             String description = getAnnotation(ont, cls, "http://www.w3.org/2000/01/rdf-schema#comment", importsScope);
             node.setDescription(description == null ? "" : description);
             node.setHasChildren(true);
@@ -139,12 +147,8 @@ public class HierarchySnapshotBuilder {
                 node.setRestrictions(restrictions);
             }
             result.add(node);
-            if (result.size() >= Math.max(1, limit)) {
-                break;
-            }
         }
-        result.sort(Comparator.comparing(n -> (n.getLabel() == null ? n.getId() : n.getLabel()).toLowerCase(Locale.ROOT)));
-        return result;
+        return new ClassListPage(result, labels.size());
     }
 
     /**
