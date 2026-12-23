@@ -1759,7 +1759,6 @@ const Dashboard: React.FC<DashboardProps> = ({
     fetchData(projectId, false);
     announceMutationApplied(projectId, [{ type: "draftPull" }], undefined, true);
     pullPending.refresh();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchData is declared further
   }, [projectId, pullPending.refresh]);
 
   useEffect(() => {
@@ -3083,7 +3082,6 @@ const Dashboard: React.FC<DashboardProps> = ({
     if (mainTab === "IndividualsByClass" && selectedClassForIndividuals) {
       loadClassInstances();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mainTab]);
   function buildInferredTreeFromFlatList(
     flat: any[],
@@ -6307,7 +6305,6 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
         });
     }
 
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.email, user?.workspaceId, resolveUserEmail]);
 
   useEffect(() => {
@@ -6354,7 +6351,6 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
         }
       }
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialProjectId]);
 
   const projectIdRef = useRef(projectId);
@@ -6410,7 +6406,6 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
     if (collaboration?.setCurrentProject) {
       collaboration.setCurrentProject(projectId);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
 
   const isMountedRef = useRef(false);
@@ -7778,7 +7773,6 @@ const updateItemInState = useCallback(
     if (!projectId || mainTab !== "Entities" || entitiesTab !== "Classes") return;
     lastClassHierarchyRefreshAt.current = 0;
     refreshClassHierarchy();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hierarchyImportsScope]);
 
   useEffect(() => {
@@ -7799,7 +7793,6 @@ const updateItemInState = useCallback(
       console.log("[Dashboard] Refreshing asserted hierarchy...");
       refreshClassHierarchy();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, mainTab, entitiesTab, currentHierarchyViewMode]);
 
   const [desktopFusekiPrep, setDesktopFusekiPrep] = useState<{
@@ -7836,7 +7829,6 @@ const updateItemInState = useCallback(
         });
       }
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -7999,7 +7991,6 @@ const updateItemInState = useCallback(
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
 
   useEffect(() => {
@@ -8013,7 +8004,6 @@ const updateItemInState = useCallback(
         loadInferredObjectPropertyHierarchy();
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, mainTab, entitiesTab, hierarchyViewModes.ObjectProperties]);
 
   useEffect(() => {
@@ -8027,7 +8017,6 @@ const updateItemInState = useCallback(
         loadInferredDataPropertyHierarchy();
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, mainTab, entitiesTab, hierarchyViewModes.DataProperties]);
 
   useEffect(() => {
@@ -8059,7 +8048,6 @@ const updateItemInState = useCallback(
         }
       })
       .catch((e: any) => console.warn("[Dashboard] Property detail fetch failed (non-critical):", e?.message));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, selectedItem?.id]);
 
   useEffect(() => {

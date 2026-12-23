@@ -58,7 +58,6 @@ const DescriptionTab: React.FC<{
     };
     window.addEventListener("remoteEditReceived", handleRemoteEdit);
     return () => window.removeEventListener("remoteEditReceived", handleRemoteEdit);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item?.id, projectId]);
 
   const [editingDef, setEditingDef] = useState<DatatypeDefinition | null>(null);

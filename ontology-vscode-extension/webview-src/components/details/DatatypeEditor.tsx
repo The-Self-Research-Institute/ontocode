@@ -165,7 +165,6 @@ const [isIRIEditorOpen, setIsIRIEditorOpen] = useState(false);
       clearInterval(refreshInterval);
       collaboration.releaseLock(item.id);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isIRIEditorOpen, item.id]);
 
   const openIRIEditor = () => {
