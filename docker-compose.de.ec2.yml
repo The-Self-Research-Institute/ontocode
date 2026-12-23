@@ -5,7 +5,7 @@
 # A 4 GiB swap file is recommended on this host; see local-docs/ops-memory-settings.html.
 #
 # This is docker-compose.production.yml with four memory fixes applied:
-#   - fuseki: 6g → 3g (JVM_ARGS -Xmx5g → -Xmx2560m)
+#   - fuseki: 6g → 3584m (JVM_ARGS -Xmx5g → -Xmx2560m)
 #   - reasoner-worker: 9g → 3g (JAVA_OPTS -Xmx8g → -Xmx2g)
 #   - auth: 640m → 1024m (its own -Xmx768m heap ceiling exceeded the old 640m cgroup
 #     limit — a separate, pre-existing bug that could OOM-kill the container on any
@@ -115,7 +115,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 3g
+          memory: 3584m
     healthcheck:
       test: ["CMD-SHELL", "curl -sf -u admin:${FUSEKI_ADMIN_PASSWORD:-admin} http://localhost:3030/$/ping || exit 1"]
       interval: 15s
