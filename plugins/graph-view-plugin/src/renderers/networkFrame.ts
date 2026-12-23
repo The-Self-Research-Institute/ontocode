@@ -59,6 +59,20 @@ export function pinnedCamera(camera: CameraState, before: Size, after: Size): Ca
   };
 }
 
+const EDGE = { left: 50, right: 90, top: 70, bottom: 60 };
+
+export const isInView = (at: Point, { width, height }: Size): boolean =>
+  at.x >= EDGE.left && at.x <= width - EDGE.right && at.y >= EDGE.top && at.y <= height - EDGE.bottom;
+
+export function nudge(at: Point, { width, height }: Size): Point {
+  const near = at.x > -width && at.x < 2 * width && at.y > -height && at.y < 2 * height;
+  if (!near) return { x: width / 2, y: height / 2 };
+  return {
+    x: Math.max(EDGE.left, Math.min(width - EDGE.right, at.x)),
+    y: Math.max(EDGE.top, Math.min(height - EDGE.bottom, at.y))
+  };
+}
+
 export function openingCamera(frame: Frame, points: Iterable<Point>, width: number, height: number): CameraState {
   const ratio = readableRatio(width, height);
   const box = boxOf(points);

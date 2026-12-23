@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fittingCamera, frameAround, openingCamera, pinnedCamera, readableRatio, STEADY_FRAME, toCamera } from './networkFrame';
+import { fittingCamera, frameAround, isInView, nudge, openingCamera, pinnedCamera, readableRatio, STEADY_FRAME, toCamera } from './networkFrame';
 
 describe('networkFrame', () => {
   it('opens a large graph at a readable size in the middle, not shrunk to fit', () => {
@@ -31,6 +31,14 @@ describe('networkFrame', () => {
       return [size.width / 2 + (0.5 - state.x) * scale, size.height / 2 - (0.5 - state.y) * scale];
     };
     onScreen(pinned, after).forEach((at, i) => expect(at).toBeCloseTo(onScreen(camera, before)[i], 6));
+  });
+
+  it('moves only as far as needed to uncover a class, and centres one that is far away', () => {
+    const size = { width: 940, height: 650 };
+    expect(isInView({ x: 400, y: 300 }, size)).toBe(true);
+    expect(isInView({ x: 1000, y: 300 }, size)).toBe(false);
+    expect(nudge({ x: 1000, y: 300 }, size)).toEqual({ x: 850, y: 300 });
+    expect(nudge({ x: 9000, y: 300 }, size)).toEqual({ x: 470, y: 325 });
   });
 
   it('keeps an older saved picture where it was', () => {

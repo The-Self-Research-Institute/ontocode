@@ -75,6 +75,33 @@ describe('growIn', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('carries on from where it was when the graph is rebuilt halfway', () => {
+    const p = placement();
+    const first = growIn(graphOf(p), p, new Set())!;
+    run(OPENING_MS / 2);
+    const reached = first.elapsed();
+    first.finish();
+    const graph = graphOf(p);
+    growIn(graph, p, first.kept, () => {}, reached);
+
+    expect(reached).toBeGreaterThan(OPENING_MS / 3);
+    expect(graph.getNodeAttribute('b', 'size')).toBeGreaterThan(0);
+    run(OPENING_MS * 0.7);
+    expect(graph.getNodeAttributes('c')).toMatchObject({ x: 200, size: 10 });
+  });
+
+  it('waits instead of skipping ahead when the browser stalls', () => {
+    const p = placement();
+    const graph = graphOf(p);
+    growIn(graph, p, new Set());
+    run(100);
+    now += 3000;
+    run(16);
+    expect(graph.getNodeAttribute('c', 'x')).toBeLessThan(200);
+    run(OPENING_MS);
+    expect(graph.getNodeAttribute('c', 'x')).toBe(200);
+  });
+
   it('does nothing when no class is new or there are too many', () => {
     const p = placement();
     expect(growIn(graphOf(p), p, new Set(['a', 'b', 'c']))).toBeNull();

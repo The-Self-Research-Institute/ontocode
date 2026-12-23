@@ -9,6 +9,7 @@ export interface GraphLoadSummary {
   classesTotal: number;
   cutShort: Array<{ part: GraphPart; shown: number; total: number | null }>;
   failed: GraphPart[];
+  onDemand?: boolean;
 }
 
 export class GraphLoadError extends Error {}
@@ -36,9 +37,9 @@ function failureMessage(status: number): string {
   return 'The graph could not be loaded.';
 }
 
-export async function fetchGraphJson(url: string, headers: Record<string, string>, signal?: AbortSignal): Promise<any> {
+export async function fetchGraphBody<T = any>(url: string, init: RequestInit, signal?: AbortSignal): Promise<T> {
   for (let attempt = 0; ; attempt++) {
-    const response = await fetch(url, { headers, signal });
+    const response = await fetch(url, { ...init, signal });
     if (response.status === 429 && attempt < MAX_BUSY_RETRIES) {
       const asked = Number(response.headers.get('Retry-After')) || 1;
       await pause(Math.min(MAX_BUSY_WAIT_SECONDS, Math.max(1, asked)) * 1000, signal);
@@ -47,9 +48,15 @@ export async function fetchGraphJson(url: string, headers: Record<string, string
     if (!response.ok) throw new GraphLoadError(failureMessage(response.status));
     const body = await response.json();
     if (body?.warming) throw new GraphLoadError('The ontology is still being prepared. Try again in a moment.');
-    if (!body || body.success !== true) throw new GraphLoadError(failureMessage(500));
+    if (!body || body.success === false) throw new GraphLoadError(failureMessage(500));
     return body;
   }
+}
+
+export async function fetchGraphJson(url: string, headers: Record<string, string>, signal?: AbortSignal): Promise<any> {
+  const body = await fetchGraphBody(url, { headers }, signal);
+  if (body.success !== true) throw new GraphLoadError(failureMessage(500));
+  return body;
 }
 
 const count = (value: number) => value.toLocaleString('en-US');
@@ -58,7 +65,9 @@ export function graphLoadNotice(summary: GraphLoadSummary | null | undefined): s
   if (!summary) return null;
   const lines: string[] = [];
   if (summary.classesTotal > summary.classesShown) {
-    lines.push(`Loaded ${count(summary.classesShown)} of ${count(summary.classesTotal)} classes.`);
+    lines.push(summary.onDemand
+      ? `Showing ${count(summary.classesShown)} of ${count(summary.classesTotal)} classes. Click a class to see more, or search for one.`
+      : `Loaded ${count(summary.classesShown)} of ${count(summary.classesTotal)} classes.`);
   }
   for (const { part, shown, total } of summary.cutShort) {
     lines.push(total === null

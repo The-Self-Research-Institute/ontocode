@@ -5,14 +5,17 @@ export const OPENING_MS = 2500;
 export const CLICK_MS = 450;
 export const MAX_ANIMATED = 1500;
 const ONE_LEVEL_MS = 700;
+const LONGEST_STEP_MS = 50;
 
 export interface Growth {
   finish: () => void;
+  elapsed: () => number;
+  kept: Set<string>;
 }
 
 const ease = (t: number): number => 1 - (1 - t) ** 3;
 
-export function growIn(graph: Graph, placement: Placement, kept: Set<string>, onEnd: () => void = () => {}): Growth | null {
+export function growIn(graph: Graph, placement: Placement, kept: Set<string>, onEnd: () => void = () => {}, resumeAt = 0): Growth | null {
   const fresh = graph.nodes().filter(id => !kept.has(id) && placement.positions.has(id));
   if (fresh.length === 0 || graph.order > MAX_ANIMATED) return null;
 
@@ -49,8 +52,9 @@ export function growIn(graph: Graph, placement: Placement, kept: Set<string>, on
   };
 
   let frame: number | null = null;
-  let start: number | null = null;
+  let last: number | null = null;
   let ended = false;
+  let shown = resumeAt;
   const finish = () => {
     if (ended) return;
     ended = true;
@@ -59,15 +63,16 @@ export function growIn(graph: Graph, placement: Placement, kept: Set<string>, on
     onEnd();
   };
   const step = (now: number) => {
-    start ??= now;
-    if (now - start >= total) {
+    shown += Math.min(LONGEST_STEP_MS, last === null ? 0 : Math.max(0, now - last));
+    last = now;
+    if (shown >= total) {
       finish();
       return;
     }
-    show(now - start);
+    show(shown);
     frame = requestAnimationFrame(step);
   };
-  show(0);
+  show(resumeAt);
   frame = requestAnimationFrame(step);
-  return { finish };
+  return { finish, elapsed: () => shown, kept };
 }

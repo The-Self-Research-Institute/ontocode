@@ -17,6 +17,7 @@ import { buildGraphologyGraph } from './graphAdapter';
 import { useSteadyNetwork, type NetworkViewState } from './useSteadyNetwork';
 import { NetworkHoverCard } from './NetworkHoverCard';
 import { OverviewMap } from './OverviewMap';
+import { PER_CLICK } from '../services/graphBranches';
 import { analyzeGraph } from './graphAnalysis';
 import { InsightChips, InsightKind } from './InsightChips';
 import { askGraph, AskResult, getUnmatchedTerms } from './askGraph';
@@ -90,6 +91,12 @@ export interface WebGLGraphViewProps {
   hasNodeChildren?: (nodeId: string) => boolean;
   isNodeExpanded?: (nodeId: string) => boolean;
   onToggleNodeChildren?: (nodeId: string) => void;
+  notes?: ReadonlyMap<string, string>;
+  branchOf?: (nodeId: string) => { shown: number; total: number } | undefined;
+  onLoadMore?: (nodeId: string) => void;
+  relationsOf?: (nodeId: string) => Array<{ label: string; targets: string[] }>;
+  onShowRelated?: (nodeIds: string[]) => void;
+  onSearchEverything?: (text: string) => void;
   /** Navigate to the entity in the host app (Entities tab). */
   onGoToEntity?: (nodeId: string) => void;
   /** Class edit actions for the hover card (rename = rdfs:label only). */
@@ -150,6 +157,8 @@ export function buildBenchmarkData(count: number): { nodes: OntologyNode[]; edge
   return { nodes, edges };
 }
 
+const hoverCardBranch = (branchOf: WebGLGraphViewProps['branchOf'], id?: string) => (id ? branchOf?.(id) : undefined);
+
 export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>(function WebGLGraphView({
   nodes,
   edges,
@@ -168,6 +177,12 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
   hasNodeChildren,
   isNodeExpanded,
   onToggleNodeChildren,
+  notes,
+  branchOf,
+  onLoadMore,
+  relationsOf,
+  onShowRelated,
+  onSearchEverything,
   onGoToEntity,
   canEdit,
   onRenameNode,
@@ -242,7 +257,7 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
   }, [colorGroups]);
 
   const { graph, attach, applyFrame, frameRef, fitAll, fitToNodes, moveTo, zoomBy, reset, getViewState } = useSteadyNetwork({
-    nodes, edges, dark, nodeSize, positions, initialViewState, containerRef, sigmaRef, selectedRef
+    nodes, edges, dark, nodeSize, notes, positions, initialViewState, containerRef, sigmaRef, selectedRef
   });
 
   const insights = useMemo(() => analyzeGraph(graph), [graph]);
@@ -581,6 +596,8 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
   // Visual search: matches are emphasized in place — the graph reshapes around the query.
   // Questions ("which qualities are measured by sensors?") route to ask-the-graph.
   // SPARQL ("SELECT ?q WHERE {…}") runs on Enter against the editor backend.
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const askedRef = useRef('');
   const handleSearch = useCallback((query: string) => {
     setSearchQuery(query);
     setActiveInsight(null);
@@ -611,7 +628,20 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
     emphasizedIdsRef.current = new Set(matches);
     sigmaRef.current?.refresh({ skipIndexation: true });
     moveTo(matches);
-  }, [graph, moveTo, projectId, applyAskResult]);
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    if (onSearchEverything && q.length > 1 && askedRef.current !== q) {
+      searchTimerRef.current = setTimeout(() => { askedRef.current = q; onSearchEverything(query.trim()); }, 400);
+    }
+  }, [graph, moveTo, projectId, applyAskResult, onSearchEverything]);
+  const searchAgainRef = useRef(handleSearch);
+  searchAgainRef.current = handleSearch;
+  const searchTextRef = useRef(searchQuery);
+  searchTextRef.current = searchQuery;
+  useEffect(() => {
+    if (onSearchEverything && askedRef.current && askedRef.current === searchTextRef.current.trim().toLowerCase()) searchAgainRef.current(searchTextRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [graph]);
+  useEffect(() => () => { if (searchTimerRef.current) clearTimeout(searchTimerRef.current); }, []);
 
   // Invariant: an external selection always ends up centered on screen.
   // In focus mode it retargets the neighborhood instead (follow-selection).
@@ -631,6 +661,8 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
       moveTo([id]);
     }
   }, [selectedNodeIds, moveTo, graph]);
+
+  const card = hoverCardBranch(branchOf, hoveredNode ?? (selectedNodeIds?.size === 1 ? [...selectedNodeIds][0] : focus?.id));
 
   const persistGroups = useCallback((groups: ColorGroup[]) => {
     setColorGroups(groups);
@@ -661,7 +693,7 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
     const attrs = graph.getNodeAttributes(cardNode);
     return {
       id: cardNode,
-      label: String(attrs.label ?? cardNode),
+      label: String(attrs.name ?? cardNode),
       type: String(attrs.nodeType ?? ''),
       degree: graph.degree(cardNode),
       module: insights.communities[cardNode]
@@ -877,6 +909,18 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
               title: isNodeExpanded?.(hoverInfo.id) ? 'Collapse children' : 'Expand children',
               onClick: () => onToggleNodeChildren?.(hoverInfo.id)
             },
+            !!onLoadMore && !!card && card.shown > 0 && card.shown < card.total && {
+              testid: 'graph-webgl-load-more',
+              label: `➕ Load ${Math.min(PER_CLICK, card.total - card.shown)} more (${card.shown.toLocaleString('en-US')} of ${card.total.toLocaleString('en-US')})`,
+              title: 'Show more subclasses of this class',
+              onClick: () => onLoadMore(hoverInfo.id)
+            },
+            ...(relationsOf?.(hoverInfo.id) ?? []).slice(0, 4).map(group => ({
+              testid: 'graph-webgl-show-related',
+              label: `🔗 ${group.label} (${group.targets.length.toLocaleString('en-US')})`,
+              title: `Show the classes linked by “${group.label}” that are not in the graph yet`,
+              onClick: () => onShowRelated?.(group.targets)
+            })),
             !!onGoToEntity && {
               testid: 'graph-webgl-hover-entity', label: '📄 Entity', title: 'Go to this entity in the Entities tab',
               onClick: () => onGoToEntity?.(hoverInfo.id)
