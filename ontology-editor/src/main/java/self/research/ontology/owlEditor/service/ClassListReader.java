@@ -33,8 +33,9 @@ final class ClassListReader {
     private static final String PREFIXES = "PREFIX owl: <" + OWL + "> PREFIX rdf: <" + RDF + "> PREFIX rdfs: <"
             + EntityTextLookup.RDFS + "> ";
     private static final List<String> BUILT_IN = List.of("http://www.w3.org/2001/XMLSchema#", EntityTextLookup.RDFS, RDF);
-    private static final List<String> USED_AS_PARENT_OR_FILLER = List.of(
-            "?any rdfs:subClassOf ?c .",
+    private static final String USED_AS_PARENT = "?any rdfs:subClassOf ?c .";
+    private static final List<String> ABOVE_AN_EXPRESSION = List.of("?any rdfs:subClassOf ?c . FILTER(isBlank(?any))");
+    private static final List<String> USED_AS_FILLER = List.of(
             "?any owl:someValuesFrom ?c .",
             "?any owl:allValuesFrom ?c .",
             "?any owl:onClass ?c .",
@@ -90,33 +91,40 @@ final class ClassListReader {
     }
 
     ClassTree readTree(String projectId, Executor executor) {
-        Map<String, Set<String>> parents = new HashMap<>();
+        Map<String, Set<String>> direct = new HashMap<>();
+        Map<String, Set<String>> defined = new HashMap<>();
+        Set<String> usedAsParent = new HashSet<>();
         List<Object> both = together(executor, () -> {
-            Map<String, Set<String>> direct = new HashMap<>();
-            boolean whole = scanParents(projectId, "?c rdfs:subClassOf ?parent .", direct);
-            return whole ? direct : null;
+            requireWhole(scanParents(projectId, "?c rdfs:subClassOf ?parent .", direct, usedAsParent));
+            return null;
         }, () -> {
-            Map<String, Set<String>> defined = new HashMap<>();
-            boolean whole = scanParents(projectId, "VALUES ?rel { rdfs:subClassOf owl:equivalentClass } ?expr owl:intersectionOf ?list . "
-                    + "?c ?rel ?expr . FILTER(isIRI(?c)) ?list rdf:rest*/rdf:first ?parent .", defined);
-            return whole ? defined : null;
+            requireWhole(scanParents(projectId, "VALUES ?rel { rdfs:subClassOf owl:equivalentClass } ?expr owl:intersectionOf ?list . "
+                    + "?c ?rel ?expr . FILTER(isIRI(?c)) ?list rdf:rest*/rdf:first ?parent .", defined, new HashSet<>()));
+            Declared declared = declared(projectId);
+            Set<String> used = used(projectId, USED_AS_FILLER);
+            used.addAll(used(projectId, ABOVE_AN_EXPRESSION));
+            return new Object[]{declared, used};
         });
-        for (Object part : both) {
-            if (part == null) {
-                throw new TreeTooLargeException();
-            }
-            @SuppressWarnings("unchecked")
-            Map<String, Set<String>> links = (Map<String, Set<String>>) part;
-            links.forEach((iri, above) -> parents.computeIfAbsent(iri, key -> new TreeSet<>()).addAll(above));
-        }
-        Found found = find(projectId, executor);
+        Object[] second = (Object[]) both.get(1);
+        @SuppressWarnings("unchecked")
+        Set<String> used = (Set<String>) second[1];
+        used.addAll(usedAsParent);
+        Found found = named(projectId, (Declared) second[0], used);
+        Map<String, Set<String>> parents = direct;
+        defined.forEach((iri, above) -> parents.computeIfAbsent(iri, key -> new TreeSet<>()).addAll(above));
         Set<String> deprecated = iris(projectId, "SELECT DISTINCT ?c WHERE { ?c owl:deprecated ?flag . "
                 + "FILTER(isIRI(?c) && LCASE(STR(?flag)) IN (\"true\", \"1\")) } LIMIT " + maxScanRows);
         return ClassTree.of(found.labels(), parents, deprecated, found.total());
     }
 
-    private boolean scanParents(String projectId, String pattern, Map<String, Set<String>> into) {
-        TupleQueryResult rows = datasetService.execSelectInProjectGraph(projectId, PREFIXES + "SELECT DISTINCT ?c ?parent WHERE { "
+    private static void requireWhole(boolean whole) {
+        if (!whole) {
+            throw new TreeTooLargeException();
+        }
+    }
+
+    private boolean scanParents(String projectId, String pattern, Map<String, Set<String>> into, Set<String> above) {
+        TupleQueryResult rows = datasetService.execSelectInProjectGraph(projectId, PREFIXES + "SELECT ?c ?parent WHERE { "
                 + pattern + " FILTER(isIRI(?c) && isIRI(?parent)) } LIMIT " + maxParentRows);
         int read = 0;
         while (rows.hasNext()) {
@@ -124,6 +132,9 @@ final class ClassListReader {
             read++;
             String iri = SparqlRows.resource(row, "c");
             String parent = SparqlRows.resource(row, "parent");
+            if (parent != null) {
+                above.add(parent);
+            }
             if (iri != null && parent != null && !iri.equals(parent)) {
                 into.computeIfAbsent(iri, key -> new TreeSet<>()).add(parent);
             }
@@ -138,11 +149,18 @@ final class ClassListReader {
     }
 
     private Found find(String projectId, Executor executor) {
-        List<Object> both = together(executor, () -> declared(projectId), () -> used(projectId, USED_AS_PARENT_OR_FILLER));
+        List<Object> both = together(executor, () -> declared(projectId), () -> {
+            Set<String> found = used(projectId, List.of(USED_AS_PARENT));
+            found.addAll(used(projectId, USED_AS_FILLER));
+            return found;
+        });
         Declared declared = (Declared) both.get(0);
         @SuppressWarnings("unchecked")
         Set<String> undeclared = (Set<String>) both.get(1);
+        return named(projectId, declared, undeclared);
+    }
 
+    private Found named(String projectId, Declared declared, Set<String> undeclared) {
         Map<String, String> labels = declared.labels();
         undeclared.addAll(declared.withParents());
         undeclared.removeAll(labels.keySet());

@@ -181,6 +181,15 @@ class GraphTreeServiceTest {
     }
 
     @Test
+    void aClassNamedOnlyAboveAnExpressionIsInTheTree() throws Exception {
+        write(mainGraph(), ":A a owl:Class . [ a owl:Class ; owl:intersectionOf ( :A :A ) ] rdfs:subClassOf :OnlyHere .");
+        as("bob", false);
+
+        assertEquals(new TreeSet<>(List.of("A", "OnlyHere")), names(graphs.start(P, false).classes()));
+        assertEquals(new TreeSet<>(List.of("A", "OnlyHere")), names(queries.allClasses(P, 100).classes()));
+    }
+
+    @Test
     void aDraftIsSeenOnlyByItsOwner() throws Exception {
         write(mainGraph(), ":Shared a owl:Class .");
         write(SparqlGraphUris.userDraftGraph(P, "alice"), ":Shared a owl:Class . :Secret a owl:Class ; rdfs:subClassOf :Shared .");
