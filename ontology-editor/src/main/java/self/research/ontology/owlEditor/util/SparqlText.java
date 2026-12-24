@@ -71,6 +71,38 @@ public final class SparqlText {
         return out.append(sparql, copied, sparql.length()).toString();
     }
 
+    public static String withinGraph(String sparql, String graph) {
+        int where = indexOfKeyword(sparql, "WHERE");
+        int open = where < 0 ? -1 : indexOfOpenBrace(sparql, where);
+        int close = open < 0 ? -1 : matchingBrace(sparql, open);
+        if (close < 0 || hasKeyword(sparql, "GRAPH") || hasKeyword(sparql, "SERVICE") || hasFromClause(sparql)
+                || indexOfKeyword(sparql, "EXISTS", close) >= 0 || hasKeyword(sparql.substring(0, open), "EXISTS")) {
+            return null;
+        }
+        return sparql.substring(0, open) + "{ GRAPH <" + graph + "> " + sparql.substring(open, close + 1) + " }"
+                + sparql.substring(close + 1);
+    }
+
+    private static int matchingBrace(String sparql, int open) {
+        int depth = 0;
+        int i = open;
+        while (i < sparql.length()) {
+            int skipped = skipNonCode(sparql, i);
+            if (skipped != i) {
+                i = skipped;
+                continue;
+            }
+            char c = sparql.charAt(i);
+            if (c == '{') {
+                depth++;
+            } else if (c == '}' && --depth == 0) {
+                return i;
+            }
+            i++;
+        }
+        return -1;
+    }
+
     public static int indexOfOpenBrace(String sparql, int from) {
         int i = from;
         while (i < sparql.length()) {

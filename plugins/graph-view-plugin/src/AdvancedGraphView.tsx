@@ -13,7 +13,6 @@ import {
   Settings,
   FileText,
   Download,
-  AlertTriangle,
   Edit3,
   Zap,
   Grid,
@@ -56,6 +55,12 @@ import { GraphViewSidebar } from './components/GraphViewSidebar';
 import { AnalyticsPanel } from './components/AnalyticsPanel';
 import { computeGraphAnalytics, getClusterColor } from './services/GraphAnalyticsService';
 import { createGraphDataFetchService } from './services/GraphDataFetchService';
+import { GraphLoadRunner, graphLoadNotice, isAbort, type GraphLoadSummary } from './services/graphLoad';
+import { BranchContext, useBranchLoading, type GraphData, type Reveal } from './services/useBranchLoading';
+import { GraphTooLargeError, MOST_AT_ONCE } from './services/graphBranches';
+import { GraphMessage, type GraphMessageContent } from './components/GraphMessage';
+import { LoadEverythingPrompt, type FullLoadReason } from './components/LoadEverythingPrompt';
+import { GraphLoadErrorPanel, GraphLoadNotice } from './components/GraphLoadStatus';
 import { buildWebVowlJson, fetchWebVowlHeader } from './services/WebVowlExportService';
 import { buildTurtle } from './services/TurtleExportService';
 import { buildShareLink, loadSharedView, saveSharedView } from './services/ShareLinkService';
@@ -127,6 +132,9 @@ interface AdvancedGraphViewProps {
 type AssertionViewMode = 'asserted' | 'inferred' | 'all';
 
 const LARGE_GRAPH_THRESHOLD = 800;
+const OWL_THING = 'http://www.w3.org/2002/07/owl#Thing';
+const SEARCH_PAUSE_MS = 350;
+const MIN_WIDTH_FOR_PANEL = 720;
 const BLOOM_MAX_VISIBLE = 300;
 const CALM_MAX_VISIBLE = 1500;
 const CAMERA_MS = 650;
@@ -352,6 +360,11 @@ const graphLog = (...args: unknown[]) => {
 const isInferredEntity = (item: { metadata?: Record<string, any>; [key: string]: any }) => {
   return item?.metadata?.inferred === true || item?.metadata?.assertion === 'inferred' || item?.inferred === true || item?.isInferred === true;
 };
+
+const markAsserted = (graph: GraphData): GraphData => ({
+  nodes: graph.nodes.map(node => ({ ...node, metadata: { ...node.metadata, assertion: isInferredEntity(node) ? 'inferred' : 'asserted' } })),
+  edges: graph.edges.map(edge => ({ ...edge, metadata: { ...edge.metadata, assertion: isInferredEntity(edge) ? 'inferred' : 'asserted' } }))
+});
 
 const resolveNodeIri = (node?: OntologyNode | null): string | null => {
   if (!node) return null;
@@ -922,13 +935,25 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
   const persistSavedViews = useCallback((views: SavedGraphView[]) => {
     setSavedViews(views);
-    localStorage.setItem(savedViewsStorageKey, JSON.stringify(views));
+    try {
+      localStorage.setItem(savedViewsStorageKey, JSON.stringify(views));
+    } catch {
+      try {
+        localStorage.setItem(savedViewsStorageKey, JSON.stringify(views.map(({ networkPositions, ...view }) => view)));
+      } catch {
+        setClassActionFeedback({ type: 'error', message: 'This browser has no room left for saved views. Delete an old view and save again.' });
+      }
+    }
   }, [savedViewsStorageKey]);
 
+  const classTotalRef = useRef(0);
+  const reloadRef = useRef<() => Promise<unknown>>(async () => null);
+  const loadAroundRef = useRef<(id: string) => Promise<unknown>>(async () => null);
   const applyGraphForAssertionView = useCallback((
     mode: AssertionViewMode,
     assertedGraph: { nodes: OntologyNode[]; edges: OntologyEdge[] } | null,
-    inferredGraph: { nodes: OntologyNode[]; edges: OntologyEdge[] } | null
+    inferredGraph: { nodes: OntologyNode[]; edges: OntologyEdge[] } | null,
+    nextHierarchy?: (prev: HierarchyState) => HierarchyState
   ) => {
     const asserted = assertedGraph || { nodes: [], edges: [] };
     const inferred = inferredGraph || { nodes: [], edges: [] };
@@ -971,6 +996,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     setAllEdges(nextEdges);
 
     setHierarchyState(prev => {
+      if (nextHierarchy) return nextHierarchy(prev);
       const kept = appliedHierarchyRef.current;
       if (kept && prev.visible === kept.visible && prev.expanded === kept.expanded) return prev;
       const { newExpandedIds, newVisibleIds } = smartInitialGraphVisibility(nextNodes, nextEdges);
@@ -1038,11 +1064,12 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     return { nodes: Array.from(nodeMap.values()), edges: Array.from(edgeMap.values()) };
   }, []);
 
-  const fetchInferredGraphData = useCallback(async (apiBaseUrl: string, authToken: string | null) => {
+  const fetchInferredGraphData = useCallback(async (apiBaseUrl: string, authToken: string | null, signal?: AbortSignal) => {
     setInferredGraphStatus('loading');
     try {
       const response = await fetch(`${apiBaseUrl}/api/ontology/${encodeURIComponent(projectId)}/reasoner/inferred-class-hierarchy?reasonerType=HERMIT`, {
-        headers: authHeaders(authToken)
+        headers: authHeaders(authToken),
+        signal
       });
       if (!response.ok) {
         throw new Error(`Reasoner hierarchy request failed: ${response.status}`);
@@ -1053,6 +1080,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       setInferredGraphStatus(inferred.nodes.length > 0 ? 'ready' : 'unavailable');
       return inferred;
     } catch (error) {
+      if (isAbort(error)) throw error;
       console.warn('[GraphView] Inferred graph data unavailable', error);
       inferredGraphRef.current = { nodes: [], edges: [] };
       setInferredGraphStatus('unavailable');
@@ -1124,6 +1152,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
   const enterFocusMode = useCallback((nodeId: string) => {
     setFocusedNodeId(nodeId);
+    void loadAroundRef.current(nodeId);
   }, []);
   const exitFocusMode = useCallback(() => {
     setFocusedNodeId(null);
@@ -1184,7 +1213,9 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     [sharedIdInfo, visibleNodeIds]
   );
 
-  const headerTotal = webglActive ? sharedIdInfo.uniqueIds.length : allNodes.length;
+  const loadedClassCount = useMemo(() => allNodes.filter(n => n.type === 'class' && n.id !== OWL_THING).length, [allNodes]);
+  const notLoadedCount = Math.max(0, classTotalRef.current - loadedClassCount);
+  const headerTotal = (webglActive ? sharedIdInfo.uniqueIds.length : allNodes.length) + notLoadedCount;
   const headerVisible = webglActive ? visibleUniqueCount : visibleEntryCount;
   const sharedIdWarning = webglActive && sharedIdInfo.sharedIds > 0
     ? `${sharedIdInfo.sharedIds} IRIs are used by more than one entity (punning: ${Array.from(sharedIdInfo.groups.entries()).map(([key, count]) => `${count} ${key}`).join(', ')}) — each is shown as one node`
@@ -1734,7 +1765,89 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
   const draftScope = context?.draftMode === true;
 
-  const fetchGraphData = useCallback(async (opts?: { bypassCache?: boolean }) => {
+  const graphLoads = useRef(new GraphLoadRunner()).current;
+  const [loadSummary, setLoadSummary] = useState<GraphLoadSummary | null>(null);
+  const [askFullLoad, setAskFullLoad] = useState<FullLoadReason | null>(null);
+  const [graphMessage, setGraphMessage] = useState<GraphMessageContent | null>(null);
+  const closeGraphMessage = useCallback(() => setGraphMessage(null), []);
+  const fullLoadRef = useRef(false);
+  const assertionViewRef = useRef(assertionView);
+  assertionViewRef.current = assertionView;
+  const publishBranches = useCallback((graph: GraphData, reveal: Reveal) => {
+    const asserted = markAsserted(graph);
+    assertedGraphRef.current = asserted;
+    const known = new Set([...asserted.nodes, ...(inferredGraphRef.current?.nodes ?? [])].map(node => node.id));
+    applyGraphForAssertionView(assertionViewRef.current, asserted, inferredGraphRef.current, prev => {
+      const keep = (ids: Iterable<string>, more: Iterable<string> = []) => new Set([...ids, ...more].filter(id => known.has(id)));
+      return {
+        visible: keep(reveal.fresh ? [] : prev.visible, [
+          ...(reveal.visible ?? []),
+          ...(reveal.newcomers ?? []).filter(({ parent }) => prev.expanded.has(parent) && prev.visible.has(parent)).map(({ id }) => id)
+        ]),
+        expanded: keep(reveal.fresh ? [] : prev.expanded, reveal.expanded)
+      };
+    });
+  }, [applyGraphForAssertionView]);
+  const lazy = useBranchLoading({
+    publish: publishBranches,
+    onSummary: setLoadSummary,
+    onMessage: (type, message) => setGraphMessage({ type, message }),
+    onTooLarge: () => {
+      lazy.close();
+      void reloadRef.current();
+    }
+  });
+  loadAroundRef.current = lazy.around;
+  classTotalRef.current = lazy.total;
+  const shownClassCount = useMemo(
+    () => (loadSummary?.onDemand ? allNodes.filter(n => n.type === 'class' && n.id !== OWL_THING && visibleNodeIds.has(n.id)).length : 0),
+    [loadSummary, allNodes, visibleNodeIds]
+  );
+  const loadNotice = graphLoadNotice(loadSummary?.onDemand ? { ...loadSummary, classesShown: shownClassCount } : loadSummary);
+
+  useEffect(() => {
+    fullLoadRef.current = false;
+    setAskFullLoad(null);
+    inferredGraphRef.current = null;
+    setInferredGraphStatus('idle');
+    return () => {
+      graphLoads.cancel();
+      lazy.close();
+    };
+  }, [projectId, draftScope, graphLoads, lazy.close]);
+
+  const loadInferredLater = useCallback((signal: AbortSignal) => {
+    fetchInferredGraphData(graphApiBaseUrl(), localStorage.getItem('authToken'), signal).then(inferred => {
+      const asserted = assertedGraphRef.current;
+      const mode = assertionViewRef.current;
+      if (signal.aborted || !asserted || !lazy.isActive() || mode === 'asserted') return;
+      const known = new Set([...(mode === 'inferred' ? [] : asserted.nodes), ...inferred.nodes].map(node => node.id));
+      applyGraphForAssertionView(mode, asserted, inferred, prev => {
+        const visible = new Set([...prev.visible].filter(id => known.has(id)));
+        if (visible.size > 0) return { visible, expanded: new Set([...prev.expanded].filter(id => known.has(id))) };
+        const first = smartInitialGraphVisibility(inferred.nodes, inferred.edges);
+        return { visible: first.newVisibleIds, expanded: first.newExpandedIds };
+      });
+    }).catch(() => undefined);
+  }, [applyGraphForAssertionView, fetchInferredGraphData, lazy.isActive]);
+
+  const loadGraphData = useCallback(async (signal: AbortSignal, opts?: { bypassCache?: boolean }) => {
+    if (lazy.isActive() && !fullLoadRef.current) {
+      try {
+        await lazy.refresh();
+        if (!signal.aborted) {
+          setError(null);
+          loadInferredLater(signal);
+        }
+        return;
+      } catch (refreshError) {
+        if (!(refreshError instanceof GraphTooLargeError)) {
+          if (!isAbort(refreshError)) setError(refreshError instanceof Error ? refreshError.message : 'The graph could not be refreshed.');
+          return;
+        }
+        lazy.close();
+      }
+    }
     if (!projectId) {
       console.warn('[AdvancedGraphView D3] ⚠️ No projectId provided, skipping data fetch');
       setError('No project selected. Please select a project to view its ontology graph.');
@@ -1744,6 +1857,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     setLoading(true);
     setError(null);
+    if (!lazy.isActive()) setLoadSummary(null);
 
     console.log('[AdvancedGraphView D3] 📡 Fetching graph data for project:', projectId);
 
@@ -1773,17 +1887,25 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       const apiBaseUrl = graphApiBaseUrl();
       const authToken = localStorage.getItem('authToken');
 
+      if (!graphData && !fullLoadRef.current && await lazy.open(apiBaseUrl, projectId, authToken, draftScope, signal)) {
+        setLoading(false);
+        loadInferredLater(signal);
+        return;
+      }
+      if (signal.aborted) return;
+
       if (!graphData) {
         console.log('[AdvancedGraphView D3] 🔵 Cache miss — fetching from GraphDB...');
-        const fetchService = createGraphDataFetchService(apiBaseUrl, projectId, authToken, draftScope);
+        const fetchService = createGraphDataFetchService(apiBaseUrl, projectId, authToken, draftScope, signal);
         graphData = await fetchService.fetchGraphData();
+        if (signal.aborted) return;
 
         try {
           const serialized = JSON.stringify({ timestamp: Date.now(), data: graphData });
-          if (serialized.length <= CACHE_MAX_BYTES) {
+          if (!fullLoadRef.current && graphData.summary.failed.length === 0 && serialized.length <= CACHE_MAX_BYTES) {
             sessionStorage.setItem(cacheKey, serialized);
           } else {
-            console.log('[AdvancedGraphView D3] Skipping cache — payload exceeds', CACHE_MAX_BYTES, 'bytes');
+            console.log('[AdvancedGraphView D3] Skipping cache — incomplete, or larger than', CACHE_MAX_BYTES, 'bytes');
           }
         } catch (cacheErr) {
           console.warn('[AdvancedGraphView D3] Cache write failed (non-fatal):', cacheErr);
@@ -1817,44 +1939,44 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
           graphData.edges.filter((e: OntologyEdge) => e.type === 'propertyRelation').slice(0, 5)
         );
 
-        const assertedGraph = {
-          nodes: graphData.nodes.map((node: OntologyNode) => ({
-            ...node,
-            metadata: { ...node.metadata, assertion: isInferredEntity(node) ? 'inferred' : 'asserted' }
-          })),
-          edges: graphData.edges.map((edge: OntologyEdge) => ({
-            ...edge,
-            metadata: { ...edge.metadata, assertion: isInferredEntity(edge) ? 'inferred' : 'asserted' }
-          }))
-        };
+        const assertedGraph = markAsserted(graphData);
+        lazy.close();
         assertedGraphRef.current = assertedGraph;
+        setLoadSummary(graphData.summary ?? null);
 
         applyGraphForAssertionView(assertionView, assertedGraph, inferredGraphRef.current);
         setLoading(false);
 
-        fetchInferredGraphData(apiBaseUrl, authToken)
+        fetchInferredGraphData(apiBaseUrl, authToken, signal)
           .then((inferredGraph) => {
-            if (assertedGraphRef.current && assertionView !== 'asserted') {
+            if (!signal.aborted && assertedGraphRef.current && assertionView !== 'asserted') {
               applyGraphForAssertionView(assertionView, assertedGraphRef.current, inferredGraph);
             }
           })
           .catch((err) => {
+            if (isAbort(err)) return;
             console.warn('[AdvancedGraphView] Inferred graph prefetch failed (non-fatal):', err);
           });
         
         graphLog('[AdvancedGraphView] ✅ Initial hierarchy — visible subset, expand with toolbar or double-click');
     } catch (error) {
+      if (lazy.isActive()) fullLoadRef.current = false;
+      if (signal.aborted) return;
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      setError(errorMessage);
+      setError(lazy.isActive() ? `${errorMessage} The classes you had open are still here. Use Expand All to try again.` : errorMessage);
       console.error('[AdvancedGraphView D3] ❌ Error fetching graph data:', errorMessage, error);
       setLoading(false);
     }
-  }, [projectId, draftScope, updateHierarchyState, assertionView, applyGraphForAssertionView, fetchInferredGraphData]);
+  }, [projectId, draftScope, updateHierarchyState, assertionView, applyGraphForAssertionView, fetchInferredGraphData, loadInferredLater, lazy.isActive, lazy.refresh, lazy.open, lazy.close]);
+
+  const fetchGraphData = useCallback((opts?: { bypassCache?: boolean }) =>
+    graphLoads.run(signal => loadGraphData(signal, opts)), [graphLoads, loadGraphData]);
+  reloadRef.current = () => fetchGraphData({ bypassCache: true });
 
   useEffect(() => {
     if (!assertedGraphRef.current) return;
-    applyGraphForAssertionView(assertionView, assertedGraphRef.current, inferredGraphRef.current);
-  }, [assertionView, applyGraphForAssertionView]);
+    applyGraphForAssertionView(assertionView, assertedGraphRef.current, inferredGraphRef.current, lazy.isActive() ? prev => prev : undefined);
+  }, [assertionView, applyGraphForAssertionView, lazy.isActive]);
 
   useEffect(() => {
     if (!svgRef.current || filteredNodes.length === 0) return;
@@ -5347,6 +5469,12 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     let effectiveEdges = allEdges;
 
     const isExpanding = !expandedNodeIds.has(nodeId);
+    const branch = lazy.state(nodeId);
+    if (isExpanding && branch && branch.shown === 0 && branch.total > 0 && assertionView !== 'inferred') {
+      await lazy.more(nodeId);
+      if (visualizationType === 'vowl' || visualizationType === 'ontograph') pendingToggleFrameRef.current = nodeId;
+      return;
+    }
     if (isExpanding
         && hasChildren(nodeId, allEdges, allNodes)
         && getChildren(nodeId, allEdges, allNodes).length === 0) {
@@ -5386,7 +5514,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     if (visualizationType === 'vowl' || (visualizationType === 'ontograph' && (ontographLayoutType === 'tree' || ontographLayoutType === 'horizontal'))) {
       pendingToggleFrameRef.current = nodeId;
     }
-  }, [allNodes, allEdges, expandedNodeIds, visibleNodeIds, updateHierarchyState, fetchMissingChildren, visualizationType, ontographLayoutType]);
+  }, [allNodes, allEdges, expandedNodeIds, visibleNodeIds, updateHierarchyState, fetchMissingChildren, visualizationType, ontographLayoutType, assertionView, lazy.state, lazy.more]);
 
   const handleExpandParents = useCallback((nodeId: string) => {
     const node = allNodes.find(n => n.id === nodeId);
@@ -5431,7 +5559,9 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     }
   }, [allNodes, allEdges, updateHierarchyState]);
 
-  const handleSearch = useCallback((query: string, depth: number = searchFilterDepth, mode: 'dim' | 'hide' = searchFilterMode) => {
+  const searchTurnRef = useRef(0);
+  const handleSearch = useCallback(async (query: string, depth: number = searchFilterDepth, mode: 'dim' | 'hide' = searchFilterMode) => {
+    const turn = ++searchTurnRef.current;
     if (!query.trim()) {
       const restored = preFilterVisibilityRef.current;
       preFilterVisibilityRef.current = null;
@@ -5441,7 +5571,9 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
           expanded: new Set(restored.expanded)
         }));
       } else {
-        const { newExpandedIds, newVisibleIds } = smartInitialGraphVisibility(allNodes, allEdges);
+        const { newExpandedIds, newVisibleIds } = lazy.isActive()
+          ? { newExpandedIds: expandedNodeIds, newVisibleIds: visibleNodeIds }
+          : smartInitialGraphVisibility(allNodes, allEdges);
         updateHierarchyState(() => ({
           visible: newVisibleIds,
           expanded: newExpandedIds
@@ -5452,12 +5584,30 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       return;
     }
 
+    let searched: GraphData = { nodes: allNodes, edges: allEdges };
+    let found: string[] = [];
+    if (lazy.isActive()) {
+      setSearchQuery(query);
+      await new Promise(resolve => setTimeout(resolve, SEARCH_PAUSE_MS));
+      if (turn !== searchTurnRef.current) return;
+      const reply = await lazy.search(query.trim(), false);
+      if (turn !== searchTurnRef.current) return;
+      if (reply) {
+        searched = reply.graph;
+        found = reply.matches;
+      }
+    }
     const { matchingNodes, nodesToShow, nodesToExpand } = searchNodesWithPaths(
       query,
-      allNodes,
-      allEdges,
+      searched.nodes,
+      searched.edges,
       { includeAncestors: true, childDepth: depth }
     );
+    for (const id of found) {
+      const path = findPathToNode(id, searched.edges, searched.nodes);
+      path.forEach(step => nodesToShow.add(step));
+      path.slice(0, -1).forEach(step => nodesToExpand.add(step));
+    }
 
     setSearchFocusIds(new Set(nodesToShow));
     setSearchQuery(query);
@@ -5487,7 +5637,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       `[Search] mode=${mode} matches=${matchingNodes.length} focus=${nodesToShow.size} depth=${depth}`
     );
     requestViewportFitAfterBulkExpand();
-  }, [allNodes, allEdges, updateHierarchyState, searchFilterDepth, searchFilterMode, visibleNodeIds, expandedNodeIds, requestViewportFitAfterBulkExpand]);
+  }, [allNodes, allEdges, updateHierarchyState, searchFilterDepth, searchFilterMode, visibleNodeIds, expandedNodeIds, requestViewportFitAfterBulkExpand, lazy.isActive, lazy.search]);
 
   const getDepthSeeds = useCallback((): string[] => {
     if (selectedNodes.size > 0) return Array.from(selectedNodes);
@@ -5506,11 +5656,12 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     return [];
   }, [selectedNodes, searchFocusIds, searchQuery, allNodes]);
 
-  const handleExpandOneDepth = useCallback(() => {
+  const handleExpandOneDepth = useCallback(async () => {
     const seeds = getDepthSeeds();
     if (seeds.length === 0) return;
+    const { nodes, edges } = await lazy.below(seeds, 1) ?? { nodes: allNodes, edges: allEdges };
     const { newExpandedIds, newVisibleIds } = expandSeedsOneLevel(
-      seeds, expandedNodeIds, visibleNodeIds, allEdges, allNodes
+      seeds, expandedNodeIds, visibleNodeIds, edges, nodes
     );
     updateHierarchyState(() => ({ visible: newVisibleIds, expanded: newExpandedIds }));
     setSearchFocusIds((prev) => {
@@ -5547,11 +5698,12 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     requestViewportFitAfterBulkExpand();
   }, [getDepthSeeds, expandedNodeIds, visibleNodeIds, allEdges, allNodes, updateHierarchyState, searchFilterMode, requestViewportFitAfterBulkExpand]);
 
-  const handleDeepDive = useCallback((depth: number = searchFilterDepth) => {
+  const handleDeepDive = useCallback(async (depth: number = searchFilterDepth) => {
     const seeds = getDepthSeeds();
     if (seeds.length === 0) return;
+    const { nodes, edges } = await lazy.below(seeds, depth) ?? { nodes: allNodes, edges: allEdges };
     const { newExpandedIds, newVisibleIds } = expandSeedsToDepth(
-      seeds, depth, expandedNodeIds, visibleNodeIds, allEdges, allNodes
+      seeds, depth, expandedNodeIds, visibleNodeIds, edges, nodes
     );
     updateHierarchyState(() => ({ visible: newVisibleIds, expanded: newExpandedIds }));
     setSearchFocusIds((prev) => {
@@ -5779,6 +5931,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       console.log('[Graph Dialog] Backend response:', result);
       announceGraphMutation(projectId, [{ type: 'createClass', iri: newIri }], result?.changeSetId, draftMode);
 
+      lazy.created(newIri);
       const newNode: OntologyNode = {
         id: newIri,
         label: newLabel,
@@ -5877,7 +6030,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       return;
     }
 
-    const childCount = getChildren(nodeId, allEdges, allNodes).length;
+    const childCount = lazy.state(nodeId)?.total ?? getChildren(nodeId, allEdges, allNodes).length;
     setPendingClassAction({ kind: 'delete', targetNode: node, childCount });
   }, [allNodes, allEdges, announceViewOnly, canEdit, classActionLoading, projectId, readonly, viewOnly]);
 
@@ -6167,6 +6320,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
   const collectCurrentView = useCallback((name: string): SavedGraphView => {
     const transform = currentTransformRef.current;
+    const network = webglActive ? webglCamRef.current?.getViewState() ?? null : null;
     return {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       name,
@@ -6198,7 +6352,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       nodePositions: Array.from(nodePositionsRef.current.entries()),
       assertionView,
       renderer: settings.renderer,
-      networkCamera: webglActive ? webglCamRef.current?.getViewState()?.camera ?? null : null,
+      networkCamera: network?.camera ?? null,
+      networkPositions: network ? Array.from(network.positions, ([id, at]) => [id, { x: Math.round(at.x * 10) / 10, y: Math.round(at.y * 10) / 10 }]) : undefined,
       networkFocus: webglActive ? networkFocusRef.current : null,
       vowlOptions,
       focusDepth: {
@@ -6249,6 +6404,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   }, [collectCurrentView, persistSavedViews, savedViews]);
 
   const pendingViewRef = useRef<SavedGraphView | null>(null);
+  const viewWithClassesRef = useRef<SavedGraphView | null>(null);
+  const viewLoadingRef = useRef<SavedGraphView | null>(null);
   const [pendingViewToken, setPendingViewToken] = useState(0);
 
   const linkDetailsIdRef = useRef<string | null>(null);
@@ -6312,7 +6469,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         setNetworkLinkViewToken(token => token + 1);
       }
     }
-    restoreFetchIdsRef.current = new Set(view.lazyParents || []);
+    restoreFetchIdsRef.current = new Set(lazy.isActive() ? [] : view.lazyParents || []);
     const appliedHierarchy: HierarchyState = {
       visible: new Set(view.hierarchy.visible),
       expanded: new Set(view.hierarchy.expanded)
@@ -6322,7 +6479,9 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     window.setTimeout(() => {
       if (view.renderer === 'webgl' && view.networkCamera) {
-        webglCamRef.current?.setCamera(view.networkCamera);
+        if (view.networkPositions?.length) webglCamRef.current?.setCamera(view.networkCamera);
+        else if (view.selectedNodeIds.length > 0) webglCamRef.current?.fitToNodes(view.selectedNodeIds);
+        else webglCamRef.current?.fitAll();
       } else {
         applySavedZoomTransform(view.zoomTransform);
       }
@@ -6350,10 +6509,28 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     if (!view || loading || !assertedGraphRef.current) return;
     if (view.assertionView && view.assertionView !== assertionView) return;
     if (assertionView !== 'asserted' && (inferredGraphStatus === 'idle' || inferredGraphStatus === 'loading')) return;
+    if (lazy.isActive() && viewWithClassesRef.current !== view) {
+      if (viewLoadingRef.current === view) return;
+      viewLoadingRef.current = view;
+      const wanted = [...view.hierarchy.visible, ...view.hierarchy.expanded, ...view.selectedNodeIds, ...(view.focusedNodeId ? [view.focusedNodeId] : [])];
+      void lazy.find(wanted, false).then(reply => {
+        viewLoadingRef.current = null;
+        if (!reply) {
+          pendingViewRef.current = null;
+          return;
+        }
+        const known = new Set(reply.graph.nodes.map(node => node.id));
+        const gone = new Set(wanted.filter(id => !known.has(id))).size;
+        if (gone > 0) setGraphMessage({ type: 'success', message: `${gone} item${gone === 1 ? '' : 's'} in this view no longer exist${gone === 1 ? 's' : ''}. The rest is shown.` });
+        viewWithClassesRef.current = view;
+        setPendingViewToken(token => token + 1);
+      });
+      return;
+    }
     pendingViewRef.current = null;
-    applyGraphForAssertionView(assertionView, assertedGraphRef.current, inferredGraphRef.current);
+    if (!lazy.isActive()) applyGraphForAssertionView(assertionView, assertedGraphRef.current, inferredGraphRef.current);
     applyViewState(view);
-  }, [allNodes, applyGraphForAssertionView, applyViewState, assertionView, inferredGraphStatus, loading, pendingViewToken]);
+  }, [allNodes, applyGraphForAssertionView, applyViewState, assertionView, inferredGraphStatus, loading, pendingViewToken, lazy.isActive, lazy.find]);
 
   useEffect(() => {
     const pending = restoreFetchIdsRef.current;
@@ -6449,15 +6626,19 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     setSelectedSavedViewId('');
   }, [persistSavedViews, savedViews]);
 
-  const handleExport = async (format: ExportFormat, dark?: boolean) => {
+  const handleExport = async (format: ExportFormat, dark?: boolean, whole?: GraphData) => {
     const exportChoiceDark = dark ?? isDarkTheme;
     if (format === 'webvowl-json') {
+      if (lazy.isActive() && !whole) {
+        setAskFullLoad('webvowl');
+        return;
+      }
       const apiBaseUrl = graphApiBaseUrl();
       const authToken = localStorage.getItem('authToken');
       const draftMode = context?.draftMode === true;
       const header = await fetchWebVowlHeader(apiBaseUrl, projectId, authToken, draftMode);
-      const nodes = allNodes.filter(n => !isInferredEntity(n));
-      const edges = allEdges.filter(e => !isInferredEntity(e));
+      const nodes = (whole?.nodes ?? allNodes).filter(n => !isInferredEntity(n));
+      const edges = (whole?.edges ?? allEdges).filter(e => !isInferredEntity(e));
       const doc = buildWebVowlJson(nodes, edges, header);
       const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -6479,11 +6660,13 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       const viewMode = webglActive ? 'force' : visualizationType;
       const isVowl = viewMode === 'vowl';
       const isTree = viewMode === 'ontograph';
+      const detailed = await lazy.withDetails();
+      if (lazy.isActive() && !detailed) return;
       const text = await buildTurtle({
         shownNodes: filteredNodes,
         shownEdges: filteredEdges,
-        allNodes: allNodes.filter(matchesAssertion),
-        allEdges: allEdges.filter(matchesAssertion),
+        allNodes: (detailed?.nodes ?? allNodes).filter(matchesAssertion),
+        allEdges: (detailed?.edges ?? allEdges).filter(matchesAssertion),
         header
       });
       const blob = new Blob([text], { type: 'text/turtle' });
@@ -6619,6 +6802,31 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     applyViewportCullingRef.current();
   };
 
+  const loadEverything = async (reason: FullLoadReason) => {
+    setAskFullLoad(null);
+    if (reason === 'webvowl') {
+      setLoading(true);
+      try {
+        const service = createGraphDataFetchService(graphApiBaseUrl(), projectId, localStorage.getItem('authToken'), draftScope);
+        const whole = await service.fetchGraphData();
+        await handleExport('webvowl-json', undefined, whole);
+        const missing = graphLoadNotice(whole.summary);
+        if (missing) setGraphMessage({ type: 'success', message: `Exported. ${missing}` });
+      } catch (exportError) {
+        setGraphMessage({ type: 'error', message: exportError instanceof Error ? exportError.message : 'The export failed.' });
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+    fullLoadRef.current = true;
+    await fetchGraphData({ bypassCache: true });
+    const nodes = assertedGraphRef.current?.nodes ?? [];
+    if (lazy.isActive() || nodes.length === 0) return;
+    const { newExpandedIds, newVisibleIds } = expandAllNodes(nodes);
+    updateHierarchyState(() => ({ visible: newVisibleIds, expanded: newExpandedIds }));
+  };
+
   const togglePhysics = () => {
     setSettings(prev => ({ ...prev, physics: !prev.physics }));
     if (simulationRef.current) {
@@ -6706,6 +6914,11 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   }, [contextMenu]);
 
   const handleDialogExpand = useCallback((nodeId: string) => {
+    const branch = lazy.state(nodeId);
+    if (branch && branch.shown === 0 && branch.total > 0) {
+      void lazy.more(nodeId);
+      return;
+    }
     const label = allNodes.find(n => n.id === nodeId)?.label || nodeId;
     console.log(`[Dialog] User clicked to expand/collapse node:`, label);
     console.log(`[Dialog] Node currently visible in graph?`, visibleNodeIds.has(nodeId));
@@ -6784,13 +6997,13 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       relations.set(node.id, {
         children: entry.children,
         parents: entry.parents,
-        hasChildren: entry.children.length > 0,
+        hasChildren: entry.children.length > 0 || (lazy.state(node.id)?.total ?? 0) > 0,
         hasParents: entry.parents.length > 0
       });
     });
 
     return relations;
-  }, [allNodes, allEdges]);
+  }, [allNodes, allEdges, lazy.state]);
 
   const renderHierarchyTree = useCallback((node: OntologyNode, level: number = 0): React.JSX.Element => {
     const relations = nodeRelationsMap.get(node.id) || { children: [], parents: [], hasChildren: false, hasParents: false };
@@ -7268,6 +7481,17 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         );
       })()}
 
+      {loadNotice && (
+        <GraphLoadNotice
+          text={loadNotice}
+          onRetry={loadSummary?.failed.length ? () => fetchGraphData({ bypassCache: true }) : undefined}
+        />
+      )}
+
+      {askFullLoad && (
+        <LoadEverythingPrompt total={lazy.total} reason={askFullLoad} onConfirm={() => { void loadEverything(askFullLoad); }} onCancel={() => setAskFullLoad(null)} />
+      )}
+
       <div style={styles.mainRow}>
         <div style={styles.firstColumn}>
           <GraphToolbar
@@ -7298,7 +7522,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             statsData={{ visible: headerVisible, total: headerTotal, expanded: expandedNodeIds.size }}
             statsWarning={sharedIdWarning}
             onOptionsOpenChange={handleToolbarOptionsOpenChange}
-            lazyLoadingActive={allNodes.length > 1000}
+            lazyLoadingActive={lazy.active}
             webglRenderer={webglActive}
             webglSupported={webglSupported}
             vowlDisplayOptions={vowlOptions}
@@ -7309,6 +7533,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             }}
             showOverflowHint={showToolbarHint}
             onRefresh={() => {
+              fullLoadRef.current = false;
               setSelectedNodes(new Set());
               setSelectedEdgeId(null);
               setSelectedNodeInfo(null);
@@ -7358,6 +7583,10 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
               }
             }}
             onExpandAll={() => {
+              if (lazy.active) {
+                setAskFullLoad('expand');
+                return;
+              }
               const { newExpandedIds, newVisibleIds } = expandAllNodes(allNodes);
               updateHierarchyState(() => ({ visible: newVisibleIds, expanded: newExpandedIds }));
               requestViewportFitAfterBulkExpand();
@@ -7515,6 +7744,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                 <ChevronRight size={14} style={{ transform: 'rotate(180deg)' }} />
               </button>
             )}
+            <GraphMessage content={graphMessage} onClose={closeGraphMessage} />
             {webglActive && (
               <WebGLGraphView
                 key={`network-${networkLinkViewToken}`}
@@ -7529,19 +7759,27 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                 projectId={projectId}
                 draftMode={draftScope}
                 showGrid={showGrid}
-                physicsEnabled={settings.physics}
                 onZoomChange={setZoomLevel}
                 onNodeClick={(id) => {
                   const found = allNodes.find(n => n.id === id);
                   setSelectedNodes(new Set([id]));
                   if (found) {
                     setSelectedNodeInfo(found);
-                    setShowPropertyPanel(true);
+                    if (window.innerWidth >= MIN_WIDTH_FOR_PANEL) setShowPropertyPanel(true);
                     if (found.type === 'class') {
                       setHierarchyRootNode(found);
                     }
                   }
+                  const branch = assertionView === 'inferred' ? undefined : lazy.state(id);
+                  if (branch && branch.shown === 0 && branch.total > 0) void lazy.more(id);
+                  else if (branch && branch.total > 0 && !expandedNodeIds.has(id)) void handleToggleExpansion(id);
                 }}
+                notes={lazy.notes}
+                branchOf={lazy.state}
+                onLoadMore={(id) => { void lazy.more(id); }}
+                relationsOf={lazy.relations}
+                onShowRelated={(ids) => { void lazy.find(ids.slice(0, MOST_AT_ONCE), true); }}
+                onSearchEverything={lazy.active ? (text) => { void lazy.search(text, true); } : undefined}
                 onEdgeClick={(edgeId) => {
                   setSelectedEdgeId(edgeId);
                   selectEdgePropertyRef.current({ id: edgeId });
@@ -7758,7 +7996,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
               </div>
             )}
 
-            {!loading && filteredNodes.length === 0 && (
+            {!loading && !error && filteredNodes.length === 0 && (
               <div style={{
                 position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
                 display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
@@ -8110,6 +8348,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
           >
             <ChevronRight size={14} />
           </button>
+          <BranchContext.Provider value={lazy.access}>
           <GraphViewSidebar
             nodes={allNodes}
             edges={allEdges}
@@ -8236,6 +8475,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             onClearFocus={exitFocusMode}
             ontologyMetadata={ontologyMetadata}
           />
+          </BranchContext.Provider>
           </div>
         )}
       </div>
@@ -8504,10 +8744,12 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         )}
 
         {error && (
-          <div style={styles.errorPanel}>
-            <AlertTriangle size={20} color="#ef4444" />
-            <div>{error}</div>
-          </div>
+          <GraphLoadErrorPanel
+            message={error}
+            style={styles.errorPanel}
+            onRetry={projectId ? () => fetchGraphData({ bypassCache: true }) : undefined}
+            onClose={allNodes.length > 0 ? () => setError(null) : undefined}
+          />
         )}
 
         {contextMenu.visible && contextMenu.nodeId && (

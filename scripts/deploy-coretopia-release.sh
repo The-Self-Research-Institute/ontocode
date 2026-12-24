@@ -1021,7 +1021,11 @@ upload_latest() {
 FAIL=0
 if [[ "$UPLOAD_ONLY" -eq 0 ]]; then
   cd "$REMOTE_DIR" || exit 1
-  export JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64
+  export JAVA_HOME=/usr/lib/jvm/temurin-27-jdk-amd64
+  if [[ ! -x "$JAVA_HOME/bin/java" ]]; then
+    echo "ERROR: Java 27 is not installed on this server ($JAVA_HOME)" >&2
+    exit 1
+  fi
   export PATH="$JAVA_HOME/bin:$PATH"
   echo "[progress] building shared backend (commit $GIT_COMMIT)"
   if ! mvn -pl ontology-editor,ontology-auth,ontology-plugin-service -am clean install -DskipTests -q -Dgit.commit="$GIT_COMMIT"; then
@@ -1271,9 +1275,9 @@ rebuild_desktop_backend() {
   done
   [[ $needs_desktop -eq 1 ]] || return 0
 
-  local java_home="${JDK25_HOME:-${JAVA_HOME:-}}"
+  local java_home="${JDK27_HOME:-${JAVA_HOME:-}}"
   if [[ -z "$java_home" || ! -x "$java_home/bin/java" ]]; then
-    echo "ERROR: JDK 25 not found (checked \$JDK25_HOME/\$JAVA_HOME) — can't rebuild the desktop backend jar" >&2
+    echo "ERROR: JDK 27 not found (checked \$JDK27_HOME/\$JAVA_HOME) — can't rebuild the desktop backend jar" >&2
     return 1
   fi
   local git_commit

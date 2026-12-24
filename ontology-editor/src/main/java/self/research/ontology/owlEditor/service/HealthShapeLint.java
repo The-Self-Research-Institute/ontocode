@@ -21,7 +21,7 @@ final class HealthShapeLint {
     private static final Set<String> CONSTRAINTS = Set.of("class", "datatype", "nodeKind", "minCount", "maxCount",
             "minExclusive", "minInclusive", "maxExclusive", "maxInclusive", "minLength", "maxLength", "languageIn",
             "uniqueLang", "equals", "disjoint", "lessThan", "lessThanOrEquals", "not", "and", "or", "xone", "node",
-            "property", "qualifiedValueShape", "closed", "hasValue", "in");
+            "property", "qualifiedValueShape", "closed", "hasValue", "in", "pattern");
     private static final List<String> NUMBERS = List.of("minCount", "maxCount", "minLength", "maxLength",
             "minInclusive", "maxInclusive", "minExclusive", "maxExclusive");
 

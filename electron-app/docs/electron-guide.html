@@ -395,7 +395,7 @@ node scripts/prepare-resources.js</pre>
       </tr>
       <tr>
         <td><strong>JRE</strong></td>
-        <td>jlink (if JDK available) or Temurin download</td>
+        <td>jlink (if JDK 27 available) or a checked Java 27 download</td>
         <td><code>jre/</code></td>
         <td><span class="badge badge-green">Auto-handled by script</span></td>
       </tr>
@@ -430,8 +430,8 @@ jlink --add-modules java.base,java.desktop,java.management,java.naming,\
     <li>
       <div class="step-num">2</div>
       <div class="step-body">
-        <strong>Temurin 17 download (auto-fallback)</strong>
-        If no JDK / jlink is available, downloads the pre-built Eclipse Temurin 17 JRE
+        <strong>Java 27 download (auto-fallback)</strong>
+        If no JDK / jlink is available, downloads the pre-built Java 27 JRE listed in <code>scripts/bundled-java.json</code> and checks its checksum
         (~200 MB) from Adoptium's API, extracts it, and places it in <code>resources/backend/jre/</code>.
       </div>
     </li>
@@ -440,7 +440,7 @@ jlink --add-modules java.base,java.desktop,java.management,java.naming,\
   <table>
     <thead><tr><th>JRE type</th><th>Size on disk</th><th>In installer (compressed)</th></tr></thead>
     <tbody>
-      <tr><td>Full Temurin 17 JRE</td><td>~200 MB</td><td>~80 MB</td></tr>
+      <tr><td>Full Java 27 JRE</td><td>~200 MB</td><td>~80 MB</td></tr>
       <tr><td>jlink minimal</td><td>~65 MB</td><td>~30 MB</td></tr>
     </tbody>
   </table>
@@ -477,7 +477,7 @@ npm run dist:linux  <span class="comment"># → dist-electron/OntoCode-x.x.x.App
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: { java-version: '21', distribution: 'temurin' }
+        with: { java-version: '27', distribution: 'temurin' }
       - run: mvn -pl ontology-editor package -DskipTests
       - run: npm ci &amp;&amp; node scripts/prepare-resources.js &amp;&amp; npm run dist:win
         working-directory: electron-app

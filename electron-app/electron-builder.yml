@@ -149,14 +149,8 @@ dmg:
 # ── Linux ─────────────────────────────────────────────────────────────────────
 linux:
   target:
-    - target: AppImage
-      arch:
-        - x64
-        - arm64
-    - target: deb
-      arch:
-        - x64
-        - arm64
+    - AppImage
+    - deb
   icon: build-assets/icon-512.png
   category: Development
   maintainer: "OntoCode Studio <pranesh@coretopia.com>"

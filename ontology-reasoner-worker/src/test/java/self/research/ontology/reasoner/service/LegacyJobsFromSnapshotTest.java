@@ -295,7 +295,7 @@ class LegacyJobsFromSnapshotTest {
             started.countDown();
             release.await();
             return invocation.callRealMethod();
-        }).when(sessions).openSnapshotSession(any(), any(), any());
+        }).when(sessions).openSnapshotSession(any(), any(), any(), any());
         ReasoningJobExecutor executor = executor(sessions);
 
         Future<Map<String, Object>> snapshot = pool.submit(() ->

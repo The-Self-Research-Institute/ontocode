@@ -38,9 +38,9 @@
     </licenses>
 
     <properties>
-        <java.version>25</java.version>
-        <maven.compiler.source>25</maven.compiler.source>
-        <maven.compiler.target>25</maven.compiler.target>
+        <java.version>27</java.version>
+        <maven.compiler.source>27</maven.compiler.source>
+        <maven.compiler.target>27</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.build.outputTimestamp>2026-12-22T00:00:00Z</project.build.outputTimestamp>
         <git.commit>unknown</git.commit>
@@ -74,6 +74,11 @@
                 <groupId>net.sourceforge.owlapi</groupId>
                 <artifactId>owlapi-impl</artifactId>
                 <version>${owlapi.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.guava</groupId>
+                <artifactId>guava</artifactId>
+                <version>33.8.0-jre</version>
             </dependency>
             <dependency>
                 <groupId>commons-io</groupId>

@@ -11,6 +11,7 @@ import org.springframework.context.annotation.Conditional;
 import org.springframework.stereotype.Service;
 import self.research.ontology.owlEditor.cache.ProjectOntologyCache;
 import self.research.ontology.owlEditor.config.FastOpenCondition;
+import self.research.ontology.owlEditor.dto.ClassListPage;
 import self.research.ontology.owlEditor.dto.OntologyDto;
 import self.research.ontology.owlEditor.hierarchy.HierarchySnapshotBuilder;
 import self.research.ontology.owlEditor.hierarchy.OntologyMetricsComputer;
@@ -87,10 +88,9 @@ public class DesktopHierarchyService {
     }
 
     /** Flat all-classes list for the graph view — served from the live in-memory model. */
-    public List<OntologyDto.TreeNode> allClasses(String projectId, int limit) {
-        return ontologyCache.get(projectId)
-            .map(c -> snapshotBuilder.buildAllClasses(c.ontology(), limit, Imports.EXCLUDED))
-            .orElse(Collections.emptyList());
+    public ClassListPage allClasses(String projectId, int limit) {
+        return ontologyCache.get(projectId).map(c -> snapshotBuilder.buildAllClasses(c.ontology(), limit, Imports.EXCLUDED))
+            .orElseGet(() -> new ClassListPage(List.of(), 0));
     }
 
     public List<OntologyDto.TreeNode> children(String projectId, String parentIri, int limit, int offset) {

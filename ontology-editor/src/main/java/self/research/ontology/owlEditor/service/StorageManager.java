@@ -51,7 +51,10 @@ public class StorageManager {
     }
 
     public Path resolveProjectFile(String projectId, String filename) {
-        return ProjectPaths.within(projectDir(projectId), filename);
+        Path dir = projectDir(projectId);
+        Path file = ProjectPaths.within(dir, filename);
+        ProjectPaths.within(dir, filename.replace('\\', '/'));
+        return file;
     }
 
     /** Scratch directory for in-progress chunked uploads, keyed by client-generated upload session id. */

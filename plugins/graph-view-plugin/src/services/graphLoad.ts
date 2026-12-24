@@ -1,0 +1,116 @@
+export const GRAPH_LIST_LIMIT = 10000;
+const MAX_BUSY_RETRIES = 2;
+const MAX_BUSY_WAIT_SECONDS = 10;
+
+export type GraphPart = 'individuals' | 'object properties' | 'data properties' | 'annotation properties' | 'datatypes';
+
+export interface GraphLoadSummary {
+  classesShown: number;
+  classesTotal: number;
+  cutShort: Array<{ part: GraphPart; shown: number; total: number | null }>;
+  failed: GraphPart[];
+  onDemand?: boolean;
+}
+
+export class GraphLoadError extends Error {}
+
+export const isAbort = (error: unknown): boolean =>
+  error instanceof Error && error.name === 'AbortError';
+
+const pause = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
+  const stop = () => {
+    clearTimeout(timer);
+    reject(new DOMException('The load was cancelled', 'AbortError'));
+  };
+  const timer = setTimeout(() => {
+    signal?.removeEventListener('abort', stop);
+    resolve();
+  }, ms);
+  if (signal?.aborted) stop();
+  else signal?.addEventListener('abort', stop, { once: true });
+});
+
+function failureMessage(status: number): string {
+  if (status === 401) return 'Your session has ended. Sign in again to see the graph.';
+  if (status === 403) return 'You do not have access to this ontology.';
+  if (status === 429) return 'The server is busy. Try again in a moment.';
+  return 'The graph could not be loaded.';
+}
+
+export async function fetchGraphBody<T = any>(url: string, init: RequestInit, signal?: AbortSignal): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetch(url, { ...init, signal });
+    if (response.status === 429 && attempt < MAX_BUSY_RETRIES) {
+      const asked = Number(response.headers.get('Retry-After')) || 1;
+      await pause(Math.min(MAX_BUSY_WAIT_SECONDS, Math.max(1, asked)) * 1000, signal);
+      continue;
+    }
+    if (!response.ok) throw new GraphLoadError(failureMessage(response.status));
+    const body = await response.json();
+    if (body?.warming) throw new GraphLoadError('The ontology is still being prepared. Try again in a moment.');
+    if (!body || body.success === false) throw new GraphLoadError(failureMessage(500));
+    return body;
+  }
+}
+
+export async function fetchGraphJson(url: string, headers: Record<string, string>, signal?: AbortSignal): Promise<any> {
+  const body = await fetchGraphBody(url, { headers }, signal);
+  if (body.success !== true) throw new GraphLoadError(failureMessage(500));
+  return body;
+}
+
+const count = (value: number) => value.toLocaleString('en-US');
+
+export function graphLoadNotice(summary: GraphLoadSummary | null | undefined): string | null {
+  if (!summary) return null;
+  const lines: string[] = [];
+  if (summary.classesTotal > summary.classesShown) {
+    lines.push(summary.onDemand
+      ? `Showing ${count(summary.classesShown)} of ${count(summary.classesTotal)} classes. Click a class to see more, or search for one.`
+      : `Loaded ${count(summary.classesShown)} of ${count(summary.classesTotal)} classes.`);
+  }
+  for (const { part, shown, total } of summary.cutShort) {
+    lines.push(total === null
+      ? `Loaded only the first ${count(shown)} ${part}.`
+      : `Loaded ${count(shown)} of ${count(total)} ${part}.`);
+  }
+  if (summary.failed.length > 0) lines.push(`Could not load: ${summary.failed.join(', ')}.`);
+  return lines.length > 0 ? lines.join(' ') : null;
+}
+
+type GraphLoad = (signal: AbortSignal) => Promise<void>;
+
+export class GraphLoadRunner {
+  private controller: AbortController | null = null;
+  private busy = false;
+  private next: GraphLoad | null = null;
+
+  async run(load: GraphLoad): Promise<void> {
+    if (this.busy) {
+      this.next = load;
+      return;
+    }
+    let current: GraphLoad | null = load;
+    while (current) {
+      this.controller?.abort();
+      const controller = new AbortController();
+      this.controller = controller;
+      this.busy = true;
+      this.next = null;
+      try {
+        await current(controller.signal);
+      } finally {
+        if (this.controller === controller) this.busy = false;
+      }
+      if (this.controller !== controller) return;
+      current = this.next;
+    }
+  }
+
+  cancel(): void {
+    this.controller?.abort();
+    this.controller = null;
+    this.busy = false;
+    this.next = null;
+  }
+}

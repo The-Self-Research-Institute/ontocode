@@ -55,6 +55,7 @@ class CitationHiddenSparqlTest {
         }
         SparqlDatasetService data = Mockito.mock(SparqlDatasetService.class);
         when(data.execSelect(Mockito.eq(P), anyString())).thenAnswer(inv -> select(inv.getArgument(1)));
+        when(data.execSelectInProjectGraph(Mockito.eq(P), anyString())).thenAnswer(inv -> select(inv.getArgument(1)));
         when(data.execSelect(Mockito.eq(P), anyString(), Mockito.anyBoolean())).thenAnswer(inv -> select(inv.getArgument(1)));
         when(data.execAsk(Mockito.eq(P), anyString())).thenAnswer(inv -> ask(inv.getArgument(1)));
         return new OntologyQueryService(data, Mockito.mock(TopLevelClassCacheService.class));
@@ -89,7 +90,7 @@ class CitationHiddenSparqlTest {
         assertEquals(List.of("http://example.org/Real"),
                 service.topLevelClasses(P, 100).stream().map(OntologyDto.TreeNode::getId).toList());
         assertEquals(List.of("http://example.org/Real"),
-                service.allClasses(P, 100).stream().map(OntologyDto.TreeNode::getId).toList());
+                service.allClasses(P, 100).classes().stream().map(OntologyDto.TreeNode::getId).toList());
         assertEquals(List.of("http://example.org/Real"), service.getOntologySchema(P).get("classes"));
     }
 
@@ -123,7 +124,7 @@ class CitationHiddenSparqlTest {
     void aLabelledCitationClassStaysVisible() throws Exception {
         OntologyQueryService service = service(REAL + CITATION + "bibo:Document rdfs:label \"Document\" .\n");
 
-        List<String> ids = service.allClasses(P, 100).stream().map(OntologyDto.TreeNode::getId).sorted().toList();
+        List<String> ids = service.allClasses(P, 100).classes().stream().map(OntologyDto.TreeNode::getId).sorted().toList();
 
         assertEquals(List.of("http://example.org/Real", "http://purl.org/ontology/bibo/Document"), ids);
         assertFalse(service.individuals(P, 100, 0).stream().anyMatch(i -> i.getIri().startsWith("urn:citation:")));

@@ -1,0 +1,126 @@
+package self.research.ontology.owlEditor.controller;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.HandlerMapping;
+import self.research.ontology.common.admission.RefusalReason;
+import self.research.ontology.owlEditor.service.BusyException;
+import self.research.ontology.owlEditor.service.GraphMemoryRoute;
+import self.research.ontology.owlEditor.service.GraphTreeService;
+import self.research.ontology.owlEditor.service.TreeTooLargeException;
+
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@ExtendWith(MockitoExtension.class)
+class GraphTreeControllerTest {
+
+    private static final String BASE = "/api/ontology/graph/proj-1--file.v2";
+
+    @Mock
+    private GraphTreeService graphs;
+    @Mock
+    private GraphMemoryRoute memory;
+    private Object projectSeenByTheAccessCheck;
+    private MockMvc mvc;
+
+    @BeforeEach
+    void open() {
+        lenient().when(memory.route(anyString())).thenReturn(GraphMemoryRoute.Route.DATABASE);
+        mvc = MockMvcBuilders.standaloneSetup(new GraphTreeController(graphs, memory)).setControllerAdvice(new BusyExceptionAdvice())
+                .addInterceptors(new HandlerInterceptor() {
+                    @Override
+                    public boolean preHandle(jakarta.servlet.http.HttpServletRequest request,
+                                             jakarta.servlet.http.HttpServletResponse response, Object handler) {
+                        projectSeenByTheAccessCheck = ((Map<?, ?>) request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE))
+                                .get("projectId");
+                        return true;
+                    }
+                }).build();
+    }
+
+    private static String body(int count) {
+        return "{\"iris\":[" + IntStream.range(0, count).mapToObj(i -> "\"http://x/" + i + "\"").collect(Collectors.joining(",")) + "]}";
+    }
+
+    @Test
+    void everyAddressNamesTheProjectForTheAccessCheck() throws Exception {
+        when(graphs.start(anyString(), anyBoolean())).thenReturn(new GraphTreeService.Start(0, "1", List.of(), List.of()));
+        when(graphs.named(anyString(), anyBoolean(), any(), anyBoolean())).thenReturn(new GraphTreeService.Named("1", List.of(), List.of(), List.of(), List.of()));
+        for (var request : List.of(get(BASE + "/start"), get(BASE + "/branch").param("classIri", "http://x/1"),
+                post(BASE + "/nodes").contentType(MediaType.APPLICATION_JSON).content(body(1)))) {
+            projectSeenByTheAccessCheck = null;
+            mvc.perform(request).andExpect(status().isOk());
+            assertEquals("proj-1--file.v2", projectSeenByTheAccessCheck);
+        }
+    }
+
+    @Test
+    void aClickAsksForTwentyByDefault() throws Exception {
+        mvc.perform(get(BASE + "/branch").param("classIri", "http://x/1#a")).andExpect(status().isOk());
+
+        verify(graphs).branch("proj-1--file.v2", false, "http://x/1#a", 0, 20);
+    }
+
+    @Test
+    void tooManyNamedClassesAreRefused() throws Exception {
+        for (String body : List.of(body(501), body(0), "{}")) {
+            mvc.perform(post(BASE + "/nodes").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(graphs);
+    }
+
+    @Test
+    void aBusyServerAsksTheBrowserToWait() throws Exception {
+        when(graphs.start(anyString(), anyBoolean())).thenThrow(new BusyException(RefusalReason.values()[0], "busy", 3_000));
+
+        mvc.perform(get(BASE + "/start")).andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.retryAfterSeconds").value(3));
+    }
+
+    @Test
+    void anOntologyThatIsTooLargeSaysSoInsteadOfFailing() throws Exception {
+        when(graphs.start(anyString(), anyBoolean())).thenThrow(new TreeTooLargeException());
+
+        mvc.perform(get(BASE + "/start")).andExpect(status().isOk()).andExpect(jsonPath("$.tooLarge").value(true));
+    }
+
+    @Test
+    void aFailureIsNeverShownAsAnEmptyBranch() throws Exception {
+        when(graphs.branch(anyString(), anyBoolean(), anyString(), anyInt(), anyInt())).thenThrow(new IllegalStateException("secret detail"));
+
+        mvc.perform(get(BASE + "/branch").param("classIri", "http://x/1")).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.error").value("The graph could not be read. Please try again."))
+                .andExpect(jsonPath("$.classes").doesNotExist());
+    }
+
+    @Test
+    void anOntologyStillOpeningOnDesktopSaysSo() throws Exception {
+        when(memory.route(anyString())).thenReturn(GraphMemoryRoute.Route.WARMING);
+
+        mvc.perform(get(BASE + "/start")).andExpect(status().isAccepted()).andExpect(jsonPath("$.warming").value(true));
+        verifyNoInteractions(graphs);
+    }
+}

@@ -67,6 +67,8 @@ final class HealthShapeSummary {
         }
         try {
             return new Summary("COMPLETE", null, rules(graph), HealthShapeWarnings.of(graph));
+        } catch (HealthShaclTrial.TrialLimit e) {
+            return new Summary("FAILED", e.getMessage(), List.of());
         } finally {
             graph.close();
         }
@@ -87,7 +89,7 @@ final class HealthShapeSummary {
         Set<Node> referenced = new HashSet<>();
         g.find(ANY, sh("property"), ANY).forEachRemaining(t -> referenced.add(t.getObject()));
 
-        List<Rule> out = new ArrayList<>();
+        List<Rule> out = new HealthRuleList();
         for (Node shape : targeted) {
             String applies = appliesTo(g, shape);
             boolean off = deactivated(g, shape);

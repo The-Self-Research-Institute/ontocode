@@ -201,10 +201,31 @@ class HealthShaclUnitRulesTest {
     void brokenOversizedAndOverlargeShapesFailWithAReason() {
         var data = load(owl).getGraph();
         assertEquals("SHAPES_INVALID", HealthShaclTrial.validate("this is not turtle", data, deadline(), 1_000).check().reason());
-        assertEquals("SHAPES_LIMIT", HealthShaclTrial.validate("# " + "x".repeat(40_000), data, deadline(), 1_000).check().reason());
-        String many = "@prefix sh: <http://www.w3.org/ns/shacl#> .\n" + IntStream.range(0, 600)
-                .mapToObj(i -> "<urn:s:S" + i + "> a sh:NodeShape .").collect(Collectors.joining("\n"));
+        assertEquals("SHAPES_LIMIT", HealthShaclTrial.validate("# " + "x".repeat(HealthShaclTrial.SHAPE_CHARS), data, deadline(), 1_000).check().reason());
+        String many = "@prefix sh: <http://www.w3.org/ns/shacl#> .\n" + IntStream.range(0, 5_001)
+                .mapToObj(i -> "<a:" + i + "> a sh:NodeShape .").collect(Collectors.joining("\n"));
         assertEquals("SHAPES_LIMIT", HealthShaclTrial.validate(many, data, deadline(), 1_000).check().reason());
+    }
+
+    @Test
+    void rulesWithExactlyTheMostStatementsAreChecked() {
+        var data = load(owl).getGraph();
+        String most = "@prefix sh: <http://www.w3.org/ns/shacl#> .\n" + IntStream.range(0, 5_000)
+                .mapToObj(i -> "<a:" + i + "> a sh:NodeShape .").collect(Collectors.joining("\n"));
+        assertEquals("COMPLETE", HealthShaclTrial.validate(most, data, deadline(), 1_000).check().status());
+    }
+
+    @Test
+    void aSmallerServerKeepsASmallerLimit() {
+        String rules = "@prefix sh: <http://www.w3.org/ns/shacl#> .\n" + IntStream.range(0, 2_001)
+                .mapToObj(i -> "<urn:s:S" + i + "> a sh:NodeShape .").collect(Collectors.joining("\n"));
+        Limit.install(Limit.resolve(Limit.Profile.SMALL, java.util.Map.of()));
+        try {
+            assertEquals("SHAPES_LIMIT", HealthShapeSaveCheck.inspect(rules).reason());
+        } finally {
+            Limit.install(Limit.resolve(Limit.Profile.STANDARD, java.util.Map.of()));
+        }
+        assertEquals(null, HealthShapeSaveCheck.inspect(rules));
     }
 
     @Test

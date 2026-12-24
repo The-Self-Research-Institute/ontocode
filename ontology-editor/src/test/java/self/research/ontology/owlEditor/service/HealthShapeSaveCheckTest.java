@@ -104,13 +104,22 @@ class HealthShapeSaveCheckTest {
     void sizeLimitsAreRefused() {
         Problem tooLong = HealthShapeSaveCheck.inspect(GOOD + "\n# " + "x".repeat(HealthShaclTrial.SHAPE_CHARS));
         assertEquals("SHAPES_LIMIT", tooLong.reason());
-        assertTrue(tooLong.message().contains("32,768"), tooLong.message());
+        assertTrue(tooLong.message().contains("131,072"), tooLong.message());
 
         StringBuilder many = new StringBuilder(HEAD);
-        for (int i = 0; i < 700; i++) {
+        for (int i = 0; i < 2_600; i++) {
             many.append("ex:S").append(i).append(" a sh:NodeShape ; sh:targetClass ex:P .\n");
         }
         assertEquals("SHAPES_LIMIT", HealthShapeSaveCheck.inspect(many.toString()).reason());
+    }
+
+    @Test
+    void aRuleSetAsLargeAsTheEuropeanOpenDataRulesCanBeSaved() {
+        StringBuilder rules = new StringBuilder(HEAD);
+        for (int i = 0; i < 200; i++) {
+            rules.append("ex:S").append(i).append(" a sh:NodeShape ; sh:targetClass ex:P ; sh:property [ sh:path ex:n ; sh:minCount 1 ] .\n");
+        }
+        assertEquals(null, HealthShapeSaveCheck.inspect(rules.toString()));
     }
 
     @Test

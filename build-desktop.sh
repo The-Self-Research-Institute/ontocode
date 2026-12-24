@@ -12,7 +12,7 @@ SWRL_VERSION="1.0.0"
 
 # shellcheck disable=SC1091
 source "$SCRIPT_DIR/scripts/check-jdk-prereqs.sh"
-require_jdk_prereqs   # sets JDK25_HOME, or exits with a clear message
+require_jdk_prereqs   # sets JDK27_HOME, or exits with a clear message
 
 use_jdk() {
     export JAVA_HOME="$1"
@@ -98,7 +98,7 @@ echo ""
 mkdir -p "$JARS_DIR"
 
 if $run_desktop; then
-    use_jdk "$JDK25_HOME"
+    use_jdk "$JDK27_HOME"
     step "Maven — install shared modules"
     cd "$SCRIPT_DIR"
     mvn install -pl shared/common-models,shared/common-utils -DskipTests -q
@@ -125,7 +125,7 @@ if $run_desktop; then
 fi
 
 if $run_swrl; then
-    use_jdk "$JDK25_HOME"
+    use_jdk "$JDK27_HOME"
     step "Maven — ontology-swrl (separate JVM, owlapi 4.x)"
     cd "$SCRIPT_DIR"
     mvn package -pl shared/swrlapi-clean,ontology-swrl -DskipTests -q

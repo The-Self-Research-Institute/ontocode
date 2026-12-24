@@ -6,6 +6,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SparqlTextTest {
@@ -20,6 +21,21 @@ class SparqlTextTest {
         assertEquals("ASK FROM <urn:g> WHERE { { SELECT (COUNT(*) AS ?n) WHERE { SELECT DISTINCT ?s ?p ?o WHERE { ?s ?p ?o } } } FILTER(?n > 2) }", scoped);
         assertEquals("ASK FROM <urn:g> WHERE { ?s ?p ?o }", SparqlText.withAskDataset("ASK WHERE { ?s ?p ?o }", from));
         assertEquals("PREFIX a: <urn:a#> ASK FROM <urn:g> WHERE { ?s ?p ?o }", SparqlText.withAskDataset("PREFIX a: <urn:a#> ASK { ?s ?p ?o }", from));
+    }
+
+    @Test
+    void theWholeBodyGoesInsideTheGraph() {
+        assertEquals("SELECT ?s WHERE { GRAPH <urn:g> { ?s ?p \"}\" . { ?s ?q <urn:a}> } } } LIMIT 5",
+                SparqlText.withinGraph("SELECT ?s WHERE { ?s ?p \"}\" . { ?s ?q <urn:a}> } } LIMIT 5", "urn:g"));
+    }
+
+    @Test
+    void aQueryThatPicksItsOwnGraphIsLeftAlone() {
+        assertNull(SparqlText.withinGraph("SELECT ?s WHERE { GRAPH ?g { ?s ?p ?o } }", "urn:g"));
+        assertNull(SparqlText.withinGraph("SELECT ?s FROM <urn:x> WHERE { ?s ?p ?o }", "urn:g"));
+        assertNull(SparqlText.withinGraph("SELECT (EXISTS { ?s ?p ?o } AS ?e) WHERE { ?s ?p ?o }", "urn:g"));
+        assertNull(SparqlText.withinGraph("SELECT ?s WHERE { ?s ?p ?o } ORDER BY EXISTS { ?s a ?o }", "urn:g"));
+        assertNull(SparqlText.withinGraph("SELECT ?s WHERE { ?s ?p ?o", "urn:g"));
     }
 
     @Test

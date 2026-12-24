@@ -31,6 +31,8 @@ public class OntologyDto {
         private List<Map<String, String>> restrictions;
         /** IRI of the ontology that declares this class (null = active ontology). Populated when scope=closure. */
         private String sourceOntology;
+        private Integer childCount;
+        private Boolean deprecated;
         /**
          * Anonymous class expressions (set operators) this class participates in via
          * owl:equivalentClass or rdfs:subClassOf. Consumed by the graph view to render
@@ -62,6 +64,10 @@ public class OntologyDto {
         public List<Map<String, String>> getRestrictions() { return restrictions; }
         public void setRestrictions(List<Map<String, String>> restrictions) { this.restrictions = restrictions; }
         public String getSourceOntology() { return sourceOntology; }
+        public Integer getChildCount() { return childCount; }
+        public void setChildCount(Integer childCount) { this.childCount = childCount; }
+        public Boolean getDeprecated() { return deprecated; }
+        public void setDeprecated(Boolean deprecated) { this.deprecated = deprecated; }
         public void setSourceOntology(String sourceOntology) { this.sourceOntology = sourceOntology; }
         public List<ClassExpressionDto> getClassExpressions() { return classExpressions; }
         public void setClassExpressions(List<ClassExpressionDto> classExpressions) { this.classExpressions = classExpressions; }

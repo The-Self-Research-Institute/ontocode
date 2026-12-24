@@ -119,7 +119,6 @@ export function useCodeAssistantModelSwitcher(onChange: () => void) {
     } else {
       setModels(getProviderModels(provider));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, provider]);
 
   const handleClearKey = () => {

@@ -1,0 +1,35 @@
+{
+  "major": 27,
+  "downloads": {
+    "win32-x64": {
+      "publisher": "Eclipse Temurin",
+      "url": "https://github.com/adoptium/temurin27-binaries/releases/download/jdk-27.0.1.1%2B4/OpenJDK27U-jre_x64_windows_hotspot_27.0.1.1_4.zip",
+      "sha256": "422b8f88a4bcb3a174fe5b4ff755c0532b26d98d11f2f67cb6349359880ca7a7"
+    },
+    "win32-arm64": {
+      "publisher": "Azul Zulu",
+      "url": "https://cdn.azul.com/zulu/bin/zulu27.30.201-ca-jre27.0.1.1-win_aarch64.zip",
+      "sha256": "bd38501c3e9d56c17b4ccfe52a490f3c03baac9437bc9dffc474007eaaac1af8"
+    },
+    "linux-x64": {
+      "publisher": "Eclipse Temurin",
+      "url": "https://github.com/adoptium/temurin27-binaries/releases/download/jdk-27.0.1.1%2B4/OpenJDK27U-jre_x64_linux_hotspot_27.0.1.1_4.tar.gz",
+      "sha256": "9e15835ca3451a0089aac2c3667c009bc2743b9cb15030a14c6f5ec05f8d5aaf"
+    },
+    "linux-arm64": {
+      "publisher": "Eclipse Temurin",
+      "url": "https://github.com/adoptium/temurin27-binaries/releases/download/jdk-27.0.1.1%2B4/OpenJDK27U-jre_aarch64_linux_hotspot_27.0.1.1_4.tar.gz",
+      "sha256": "335431b750ed364047db057a5ff6a79bc65172f760c3e28af2bedd636eafa77a"
+    },
+    "darwin-x64": {
+      "publisher": "Azul Zulu",
+      "url": "https://cdn.azul.com/zulu/bin/zulu27.30.201-ca-jre27.0.1.1-macosx_x64.tar.gz",
+      "sha256": "061fc91ad4718049c887156210d343b0549fb860b6a0d6414f36511be1bc3e6a"
+    },
+    "darwin-arm64": {
+      "publisher": "Eclipse Temurin",
+      "url": "https://github.com/adoptium/temurin27-binaries/releases/download/jdk-27.0.1.1%2B4/OpenJDK27U-jre_aarch64_mac_hotspot_27.0.1.1_4.tar.gz",
+      "sha256": "809398a4dc95ab15bfdad77b6c40921ea49d6d0333af530334e854a52e0456f4"
+    }
+  }
+}

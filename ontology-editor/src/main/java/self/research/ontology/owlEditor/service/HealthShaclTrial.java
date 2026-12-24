@@ -42,7 +42,7 @@ class HealthShaclTrial {
     private static final String OWL_IMPORTS = OWL + "imports";
     private static final int DATA_ROWS = 20_000;
     private static final int DATA_BYTES = 4 * 1024 * 1024;
-    static final int SHAPE_CHARS = 32_768;
+    static final int SHAPE_CHARS = 131_072;
     private static final int UNMATCHED_SHOWN = 10;
     static final String CODE = "SHACL_SHAPES";
     private static final List<String> EXCLUDED = List.of("sparql", "select", "ask", "js", "jsFunctionName",
@@ -101,6 +101,7 @@ class HealthShaclTrial {
 
     static Graph parseShapes(String text) {
         Graph shapes = ModelFactory.createDefaultModel().getGraph();
+        int most = Limit.HEALTH_MAX_RULE_STATEMENTS.value();
         try {
             RDFParser.create().fromString(text).lang(Lang.TURTLE)
                     .errorHandler(ErrorHandlerFactory.errorHandlerNoLogging).parse(new StreamRDFBase() {
@@ -112,7 +113,7 @@ class HealthShaclTrial {
                     if (predicate.startsWith(SH) && EXCLUDED.contains(predicate.substring(SH.length()))) {
                         throw new TrialLimit("SHAPES_UNSUPPORTED", "sh:" + predicate.substring(SH.length()));
                     }
-                    if (shapes.size() >= 512) throw new TrialLimit("SHAPES_LIMIT");
+                    if (shapes.size() >= most) throw new TrialLimit("SHAPES_LIMIT");
                     shapes.add(triple);
                 }
             });

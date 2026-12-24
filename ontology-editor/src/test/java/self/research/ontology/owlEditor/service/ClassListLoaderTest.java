@@ -1,0 +1,313 @@
+package self.research.ontology.owlEditor.service;
+
+import org.eclipse.rdf4j.query.QueryResults;
+import org.eclipse.rdf4j.query.TupleQueryResult;
+import org.eclipse.rdf4j.repository.RepositoryConnection;
+import org.eclipse.rdf4j.repository.sail.SailRepository;
+import org.eclipse.rdf4j.rio.RDFFormat;
+import org.eclipse.rdf4j.sail.memory.MemoryStore;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+import self.research.ontology.common.admission.Estimates;
+import self.research.ontology.common.admission.RefusalReason;
+import self.research.ontology.owlEditor.dto.ClassListPage;
+import self.research.ontology.owlEditor.dto.OntologyDto.TreeNode;
+
+import java.io.StringReader;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
+
+class ClassListLoaderTest {
+
+    private static final String P = "p";
+    private static final String HEADER = "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
+            + "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n@prefix : <http://ex/> .\n";
+
+    private final SailRepository repo = new SailRepository(new MemoryStore());
+    private final SparqlDatasetService data = Mockito.mock(SparqlDatasetService.class);
+    private final ExecutorService pool = Executors.newFixedThreadPool(4);
+    private final AtomicInteger reads = new AtomicInteger();
+    private volatile Supplier<RuntimeException> failure = () -> null;
+
+    @BeforeEach
+    void setUp() {
+        repo.init();
+        when(data.execSelectInProjectGraph(Mockito.eq(P), anyString())).thenAnswer(inv -> {
+            reads.incrementAndGet();
+            RuntimeException problem = failure.get();
+            if (problem != null) {
+                throw problem;
+            }
+            return select(inv.getArgument(1));
+        });
+    }
+
+    @AfterEach
+    void tearDown() {
+        SparqlQueryContext.clear();
+        pool.shutdownNow();
+        repo.shutDown();
+    }
+
+    private void add(String turtle) throws Exception {
+        try (RepositoryConnection c = repo.getConnection()) {
+            c.add(new StringReader(HEADER + turtle), "", RDFFormat.TURTLE);
+        }
+    }
+
+    private TupleQueryResult select(String query) {
+        try (RepositoryConnection c = repo.getConnection(); TupleQueryResult rows = c.prepareTupleQuery(query).evaluate()) {
+            return new SimpleTupleQueryResult(rows.getBindingNames(), QueryResults.asList(rows));
+        }
+    }
+
+    private static String classes(int count) {
+        StringBuilder out = new StringBuilder(":P1 a owl:Class . :P2 a owl:Class . :P3 a owl:Class .\n");
+        for (int i = 10; i < 10 + count; i++) {
+            out.append(":C").append(i).append(" a owl:Class ; rdfs:label \"c").append(i)
+                    .append("\" ; rdfs:subClassOf :P1 , :P2 , :P3 .\n");
+        }
+        return out.toString();
+    }
+
+    private ClassListPage load(ClassListLoader loader, int limit) {
+        return loader.load(P, limit, pool, nodes -> { });
+    }
+
+    @Test
+    void theLimitCountsClassesAndTheTotalIsReported() throws Exception {
+        add(classes(20));
+
+        ClassListPage page = load(new ClassListLoader(data), 10);
+
+        assertEquals(10, page.classes().size());
+        assertEquals(23, page.total());
+        assertTrue(page.truncated());
+        assertTrue(page.classes().stream().allMatch(node -> node.getSubClassOf().size() == 3));
+        assertEquals(List.of("c10", "c11"), page.classes().stream().limit(2).map(TreeNode::getLabel).toList());
+        assertEquals(Set.of("success", "classes", "total", "truncated"), page.toResponse().keySet());
+    }
+
+    @Test
+    void aCompleteListSaysSo() throws Exception {
+        add(classes(5));
+
+        ClassListPage page = load(new ClassListLoader(data), 1000);
+
+        assertEquals(8, page.total());
+        assertFalse(page.truncated());
+    }
+
+    @Test
+    void anEmptyOntologyGivesAnEmptyList() {
+        ClassListPage page = load(new ClassListLoader(data), 1000);
+
+        assertTrue(page.classes().isEmpty());
+        assertEquals(0, page.total());
+    }
+
+    @Test
+    void aHugeOntologyIsCutShortButKeepsTheTrueTotal() throws Exception {
+        add(classes(40));
+
+        ClassListPage page = new ClassListReader(data, 12).read(P, 1000, pool, nodes -> { });
+
+        assertEquals(43, page.total());
+        assertTrue(page.truncated());
+        assertTrue(page.classes().size() < 43);
+    }
+
+    @Test
+    void anUnusableAddressDoesNotBreakTheList() throws Exception {
+        add(":Good a owl:Class ; rdfs:label \"Good\" .");
+        try (RepositoryConnection c = repo.getConnection()) {
+            var vf = c.getValueFactory();
+            c.add(vf.createIRI("http://ex/bad name"), org.eclipse.rdf4j.model.vocabulary.RDF.TYPE, org.eclipse.rdf4j.model.vocabulary.OWL.CLASS);
+        }
+
+        assertEquals(2, load(new ClassListLoader(data), 1000).classes().size());
+    }
+
+    @Test
+    void everyQueryRunsWithTheCallersDraftSetting() throws Exception {
+        add(classes(3));
+        Map<String, Integer> seen = new ConcurrentHashMap<>();
+        failure = () -> {
+            seen.merge(SparqlQueryContext.getUserId() + ":" + SparqlQueryContext.wantsDraft(), 1, Integer::sum);
+            return null;
+        };
+        SparqlQueryContext.setUserId("alice");
+        SparqlQueryContext.setWantsDraft(true);
+
+        load(new ClassListLoader(data), 1000);
+
+        assertEquals(Set.of("alice:true"), seen.keySet());
+    }
+
+    @Test
+    void anEditDuringLoadingIsReadAgain() throws Exception {
+        add(classes(3));
+        MainGraphRevisionService revisions = Mockito.mock(MainGraphRevisionService.class);
+        when(revisions.getRevision(P)).thenReturn(1L, 2L, 2L, 2L);
+        ClassListLoader loader = new ClassListLoader(data);
+        load(loader, 1000);
+        int oneLoad = reads.getAndSet(0);
+        loader.useGuards(HeavyWorkAdmission.disabled(), revisions);
+
+        assertEquals(6, load(loader, 1000).classes().size());
+        assertEquals(2 * oneLoad, reads.get());
+    }
+
+    @Test
+    void constantEditsEndWithAnErrorInsteadOfAMixedList() throws Exception {
+        add(classes(3));
+        AtomicInteger revision = new AtomicInteger();
+        MainGraphRevisionService revisions = Mockito.mock(MainGraphRevisionService.class);
+        when(revisions.getRevision(P)).thenAnswer(inv -> (long) revision.incrementAndGet());
+        ClassListLoader loader = new ClassListLoader(data);
+        loader.useGuards(HeavyWorkAdmission.disabled(), revisions);
+
+        assertThrows(IllegalStateException.class, () -> load(loader, 1000));
+    }
+
+    @Test
+    void aFailedQueryFailsTheLoadAndFreesItsPlaceInTheWaitingLine() throws Exception {
+        add(classes(3));
+        RuntimeException broken = new IllegalStateException("database stopped");
+        failure = () -> broken;
+        AtomicInteger open = new AtomicInteger();
+        HeavyWorkAdmission admission = Mockito.mock(HeavyWorkAdmission.class);
+        when(admission.estimates()).thenReturn(new Estimates());
+        when(admission.admit(any(), any(), anyLong())).thenAnswer(inv -> {
+            open.incrementAndGet();
+            return new HeavyWorkAdmission.Hold() {
+                @Override
+                public void close() {
+                    open.decrementAndGet();
+                }
+
+                @Override
+                public long bytes() {
+                    return 1;
+                }
+            };
+        });
+        ClassListLoader loader = new ClassListLoader(data);
+        loader.useGuards(admission, null);
+
+        assertSame(broken, assertThrows(IllegalStateException.class, () -> load(loader, 1000)));
+        assertEquals(0, open.get());
+        Mockito.verify(admission).admit(any(), any(), anyLong());
+    }
+
+    @Test
+    void aBusyServerRefusesBeforeReadingAnything() {
+        HeavyWorkAdmission admission = Mockito.mock(HeavyWorkAdmission.class);
+        when(admission.estimates()).thenReturn(new Estimates());
+        when(admission.admit(any(), any(), anyLong())).thenThrow(new BusyException(RefusalReason.OVER_CAPACITY, "busy", 1000));
+        ClassListLoader loader = new ClassListLoader(data);
+        loader.useGuards(admission, null);
+
+        assertThrows(BusyException.class, () -> load(loader, 1000));
+        assertEquals(0, reads.get());
+    }
+
+    private List<ClassListPage> loadTogether(ClassListLoader loader, boolean draft) throws Exception {
+        CountDownLatch bothStarted = new CountDownLatch(1);
+        AtomicInteger started = new AtomicInteger();
+        failure = () -> {
+            started.incrementAndGet();
+            try {
+                bothStarted.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return null;
+        };
+        ExecutorService users = Executors.newFixedThreadPool(2);
+        try {
+            List<Future<ClassListPage>> both = new ArrayList<>();
+            for (String user : List.of("alice", "bob")) {
+                both.add(users.submit(() -> {
+                    SparqlQueryContext.setUserId(user);
+                    SparqlQueryContext.setWantsDraft(draft);
+                    return load(loader, 1000);
+                }));
+                int already = both.size();
+                for (int i = 0; i < 100 && started.get() < (draft ? already : 1); i++) {
+                    Thread.sleep(10);
+                }
+            }
+            Thread.sleep(100);
+            bothStarted.countDown();
+            return List.of(both.get(0).get(10, TimeUnit.SECONDS), both.get(1).get(10, TimeUnit.SECONDS));
+        } finally {
+            users.shutdownNow();
+        }
+    }
+
+    @Test
+    void usersOfTheSamePublishedOntologyShareOneLoad() throws Exception {
+        add(classes(3));
+
+        List<ClassListPage> pages = loadTogether(new ClassListLoader(data), false);
+
+        assertSame(pages.get(0), pages.get(1));
+    }
+
+    @Test
+    void draftsNeverShareALoad() throws Exception {
+        add(classes(3));
+
+        List<ClassListPage> pages = loadTogether(new ClassListLoader(data), true);
+
+        assertNotSame(pages.get(0), pages.get(1));
+        assertEquals(6, pages.get(1).classes().size());
+    }
+
+    @Test
+    void aLoadAfterAFailureStartsFresh() throws Exception {
+        add(classes(3));
+        ClassListLoader loader = new ClassListLoader(data);
+        failure = () -> new IllegalStateException("database stopped");
+        assertThrows(IllegalStateException.class, () -> load(loader, 1000));
+        failure = () -> null;
+
+        assertEquals(6, load(loader, 1000).classes().size());
+    }
+
+    @Test
+    void restrictionsOfDifferentClassesStayApart() throws Exception {
+        add(":p a owl:ObjectProperty . :A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ; owl:onProperty :p ; owl:someValuesFrom :B ] .\n"
+                + ":B a owl:Class ; rdfs:subClassOf [ a owl:Restriction ; owl:onProperty :p ; owl:allValuesFrom :A ] .");
+
+        Map<String, String> types = load(new ClassListLoader(data), 1000).classes().stream()
+                .collect(Collectors.toMap(TreeNode::getLabel, node -> node.getRestrictions().get(0).get("restrictionType")));
+
+        assertEquals(Map.of("A", "some", "B", "only"), types);
+    }
+}

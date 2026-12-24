@@ -79,6 +79,14 @@ class FreeViewOnlyInterceptorTest {
     }
 
     @Test
+    void readingNamedGraphClassesIsAllowedForAFreePlanUserButOtherGraphPostsAreNot() throws Exception {
+        assertTrue(interceptor.preHandle(postRequest("/api/ontology/graph/proj-9/nodes", "FREE"), new MockHttpServletResponse(), new Object()));
+        MockHttpServletResponse other = new MockHttpServletResponse();
+        assertFalse(interceptor.preHandle(postRequest("/api/ontology/graph/proj-9/other", "FREE"), other, new Object()));
+        assertEquals(403, other.getStatus());
+    }
+
+    @Test
     void freePlanUserCanRunAllRulesButNotAddFactsOrEditRules() throws Exception {
         String project = "/api/ontology/proj-9";
         assertTrue(interceptor.preHandle(postRequest(project + "/rules/execute", "FREE"), new MockHttpServletResponse(), new Object()));
