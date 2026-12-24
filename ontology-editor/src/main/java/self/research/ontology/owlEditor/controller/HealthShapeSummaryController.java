@@ -17,7 +17,7 @@ import java.io.IOException;
 @CrossOrigin(originPatterns = "*")
 public class HealthShapeSummaryController {
 
-    static final int MAX_BODY_BYTES = 256 * 1024;
+    static final int MAX_BODY_BYTES = 1024 * 1024;
 
     public record SummaryRequest(String text) {}
 

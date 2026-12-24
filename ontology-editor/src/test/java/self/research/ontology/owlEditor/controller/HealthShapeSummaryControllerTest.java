@@ -94,10 +94,18 @@ class HealthShapeSummaryControllerTest {
     @Test
     void textOverTheCheckSizeLimitComesBackAsAFailedSummaryNotAnError() throws Exception {
         mvc(true).perform(post(URL).requestAttr(VERIFIED, "reader").contentType(MediaType.APPLICATION_JSON)
-                        .content(body("# " + "x".repeat(40_000))))
+                        .content(body("# " + "x".repeat(140_000))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("FAILED"))
                 .andExpect(jsonPath("$.reason").value("SHAPES_LIMIT"));
+    }
+
+    @Test
+    void theLongestAllowedTextFitsInTheRequestInAnyLanguage() throws Exception {
+        mvc(true).perform(post(URL).requestAttr(VERIFIED, "reader").contentType(MediaType.APPLICATION_JSON)
+                        .content(body("# " + "\u0BA4".repeat(131_070))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETE"));
     }
 
     private static final String SAVED_URL = "/api/ontology/sample/health-shapes/saved";

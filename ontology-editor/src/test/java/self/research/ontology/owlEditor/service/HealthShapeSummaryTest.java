@@ -116,6 +116,18 @@ class HealthShapeSummaryTest {
     }
 
     @Test
+    void aBigRuleSharedByManyShapesIsRefusedInsteadOfFillingTheMemory() {
+        String shared = "ex:P sh:path ex:n" + IntStream.range(0, 2_400).mapToObj(i -> " ; sh:hasValue ex:v" + i)
+                .collect(Collectors.joining()) + " .\n";
+        String users = IntStream.range(0, 1_200).mapToObj(i -> "ex:S" + i + " sh:targetClass ex:C ; sh:property ex:P .\n")
+                .collect(Collectors.joining());
+        Summary s = HealthShapeSummary.summarize(PREFIXES + shared + users);
+        assertEquals("FAILED", s.status());
+        assertEquals("SHAPES_LIMIT", s.reason());
+        assertTrue(s.rules().isEmpty());
+    }
+
+    @Test
     void textOverTheSizeLimitIsRefusedLikeTheCheckDoes() {
         Summary s = HealthShapeSummary.summarize(PREFIXES + "# " + "x".repeat(HealthShaclTrial.SHAPE_CHARS));
         assertEquals("FAILED", s.status());
@@ -123,8 +135,8 @@ class HealthShapeSummaryTest {
     }
 
     @Test
-    void moreThan512TriplesIsRefused() {
-        String many = IntStream.range(0, 600).mapToObj(i -> "ex:S" + i + " a sh:NodeShape .\n")
+    void moreThanTheMostStatementsIsRefused() {
+        String many = IntStream.range(0, 5_001).mapToObj(i -> "ex:S" + i + " a sh:NodeShape .\n")
                 .collect(Collectors.joining());
         Summary s = HealthShapeSummary.summarize(PREFIXES + many);
         assertEquals("FAILED", s.status());
