@@ -95,3 +95,11 @@ test('the ARM64 installer script builds an installer whose name says arm64', () 
     assert.match(script, /electron-builder --win nsis --arm64/);
     assert.match(script, /Setup \$\{version\} arm64\./);
 });
+
+test('the Linux targets leave the CPU type to the build script', () => {
+    const config = fs.readFileSync(path.join(__dirname, '..', 'electron-builder.yml'), 'utf8');
+    const linux = /^linux:\r?\n([\s\S]*?)(?=^\S)/m.exec(config)[1];
+    assert.match(linux, /- AppImage/);
+    assert.match(linux, /- deb/);
+    assert.doesNotMatch(linux, /arch:|x64|arm64/);
+});
