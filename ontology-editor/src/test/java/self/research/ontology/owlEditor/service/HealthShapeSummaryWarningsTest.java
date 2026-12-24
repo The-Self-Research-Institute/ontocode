@@ -3,6 +3,8 @@ package self.research.ontology.owlEditor.service;
 import org.junit.jupiter.api.Test;
 import self.research.ontology.owlEditor.service.HealthShapeSummaryService.Summary;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -27,6 +29,22 @@ class HealthShapeSummaryWarningsTest {
         assertEquals("COMPLETE", summary.status());
         assertEquals(1, summary.warnings().size());
         assertTrue(summary.warnings().get(0).startsWith("sh:minCnt is not a SHACL term"), summary.warnings().toString());
+    }
+
+    @Test
+    void shapeInsteadOfNodeIsWarnedAbout() {
+        Summary summary = summarize("ex:S a sh:NodeShape ; sh:targetClass ex:P ; sh:property [ sh:path ex:n ; sh:maxCount 1 ; sh:shape ex:D ] .\n"
+                + "ex:D a sh:NodeShape ; sh:nodeKind sh:Literal .");
+        assertEquals("COMPLETE", summary.status());
+        assertEquals(List.of("sh:shape is not a SHACL term, so it has no effect. Check the spelling."), summary.warnings());
+    }
+
+    @Test
+    void aRuleWithOnlyATextPatternHasNoWarnings() {
+        Summary summary = summarize("ex:S a sh:NodeShape ; sh:targetClass ex:P ; sh:property ex:Q .\n"
+                + "ex:Q a sh:PropertyShape ; sh:path ex:n ; sh:pattern \"^[A-Z]+$\" .");
+        assertEquals("COMPLETE", summary.status());
+        assertTrue(summary.warnings().isEmpty(), summary.warnings().toString());
     }
 
     @Test
