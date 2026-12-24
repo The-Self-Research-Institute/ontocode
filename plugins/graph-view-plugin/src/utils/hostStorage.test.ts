@@ -32,6 +32,15 @@ describe('graph sign-in', () => {
     expect(localStorage.getItem('graph-color')).toBe('blue');
   });
 
+  it('sends the renewed sign-in for a caller that still holds the first one', async () => {
+    const { localStorage } = await import('./hostStorage');
+    const { authHeaders } = await import('./authHeaders');
+    page.getAuthHeaders = signedInAs('first');
+    const kept = localStorage.getItem('authToken');
+    page.getAuthHeaders = signedInAs('renewed');
+    expect(authHeaders(kept).Authorization).toBe('Bearer renewed');
+  });
+
   it('sends nothing after signing out', async () => {
     const { localStorage } = await import('./hostStorage');
     const { authHeaders } = await import('./authHeaders');
