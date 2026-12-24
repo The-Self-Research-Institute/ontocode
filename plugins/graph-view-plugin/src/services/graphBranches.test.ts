@@ -232,6 +232,18 @@ describe('GraphBranches', () => {
     expect(await branches.more(iri('a'))).toHaveLength(20);
   });
 
+  it('keeps working after the sign-in is renewed while the graph stays open', async () => {
+    let signIn = 'first';
+    const page = { getAuthHeaders: () => new Headers({ Authorization: `Bearer ${signIn}` }), localStorage: { getItem: () => null } };
+    vi.stubGlobal('window', page);
+    vi.stubGlobal('fetch', async (address: string, init?: RequestInit) =>
+      new Headers(init?.headers).get('Authorization') === `Bearer ${signIn}` ? server.fetch(address, init) : new Response('{}', { status: 401 }));
+    const branches = new GraphBranches('http://api', 'p--1', 'first', false, new AbortController().signal);
+    await branches.open();
+    signIn = 'renewed';
+    expect(await branches.more(iri('a'))).toHaveLength(20);
+  });
+
   it('stops asking once the graph is closed', async () => {
     const closing = new AbortController();
     const branches = await open(false, closing.signal);
