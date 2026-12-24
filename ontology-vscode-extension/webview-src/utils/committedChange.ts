@@ -57,7 +57,7 @@ export function emitCommittedChange(input: CommittedChangeInput): CommittedChang
 
 export type EntityList = 'classes' | 'properties' | 'annotationProperties' | 'individuals' | 'datatypes';
 
-const WHOLE_ONTOLOGY_OPS = ['ontologyMerge', 'draftPublish', 'draftPull'];
+const WHOLE_ONTOLOGY_OPS = ['ontologyMerge', 'draftPublish', 'draftPull', 'insertCitation', 'deleteCitation'];
 
 const OPS_BY_LIST: Record<EntityList, string[]> = {
   classes: ['createClass', 'deleteClass', 'addSubClassOf', 'deleteSubClassOf', 'updateSubClassOf', 'updateClassLabel', ...WHOLE_ONTOLOGY_OPS],
@@ -87,6 +87,17 @@ export function subscribeCommittedChange(handler: (change: CommittedChange) => v
   const listener = (event: Event) => handler((event as CustomEvent<CommittedChange>).detail);
   window.addEventListener(COMMITTED_CHANGE_EVENT, listener);
   return () => window.removeEventListener(COMMITTED_CHANGE_EVENT, listener);
+}
+
+export function subscribeProjectSaved(projectId: string, handler: () => void): () => void {
+  const listener = (event: Event) => {
+    const changed = (event as CustomEvent<{ projectId?: string }>).detail?.projectId;
+    if (!changed || changed === projectId) {
+      handler();
+    }
+  };
+  window.addEventListener('ontologyChangesSaved', listener);
+  return () => window.removeEventListener('ontologyChangesSaved', listener);
 }
 
 export function announceMutationApplied(

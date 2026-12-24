@@ -30,7 +30,7 @@ export default function ShapeRulesDialog({ title, tabs, onClose, children }: Sha
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[70] flex items-stretch justify-center p-0 sm:items-center sm:p-6"
+      className="fixed inset-0 z-70 flex items-stretch justify-center p-0 sm:items-center sm:p-6"
       style={{ background: "rgba(0,0,0,0.55)" }}
       onMouseDown={(event) => {
         pressedOnBackdrop.current = event.target === event.currentTarget;
@@ -52,7 +52,7 @@ export default function ShapeRulesDialog({ title, tabs, onClose, children }: Sha
       >
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-3 py-2.5 sm:px-5 sm:py-3" style={{ borderColor: "var(--border)" }}>
           <h2 className="m-0 text-base font-semibold" style={{ color: "var(--text-primary)" }}>{title}</h2>
-          <div className="order-last w-full min-w-0 sm:order-none sm:w-auto">{tabs}</div>
+          <div className="order-last w-full min-w-0 sm:order-0 sm:w-auto">{tabs}</div>
           <button
             ref={closeRef}
             type="button"

@@ -252,7 +252,7 @@ public class WorkspaceBillingService {
             claims.put("workspaceRole", role.toString());
             claims.put("userId", user.getId());
             claims.put("email", user.getEmail());
-            claims.put("roles", user.getRoles());
+            claims.put("roles", java.util.List.copyOf(user.getRoles()));
             claims.put("isAdmin", user.getRoles().contains("ROLE_ADMIN"));
             claims.put("plan", effectivePlan);
             claims.put("subscriptionPlan", effectivePlan);
@@ -262,6 +262,7 @@ public class WorkspaceBillingService {
 
             return ResponseEntity.ok(Map.of(
                 "jwt", token,
+                "profile", claims,
                 "username", username,
                 "workspaceId", workspaceId,
                 "workspaceName", workspace.getName(),

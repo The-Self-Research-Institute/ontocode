@@ -10,15 +10,15 @@ jobs:
   fossa-scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Run FOSSA analyze
-        uses: fossas/fossa-action@v1
+        uses: fossas/fossa-action@v2
         with:
           api-key: ${{ secrets.FOSSA_API_KEY }}
 
       - name: Fail on license policy violations
-        uses: fossas/fossa-action@v1
+        uses: fossas/fossa-action@v2
         with:
           api-key: ${{ secrets.FOSSA_API_KEY }}
           run-tests: true
@@ -30,16 +30,16 @@ jobs:
       matrix:
         image: ['postgres:19', 'eclipse-temurin:25-jre', 'eclipse-temurin:25-jre-alpine', 'nginx:alpine']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Scan container image ${{ matrix.image }}
-        uses: fossas/fossa-action@v1
+        uses: fossas/fossa-action@v2
         with:
           api-key: ${{ secrets.FOSSA_API_KEY }}
           container: ${{ matrix.image }}
 
       - name: Fail on license policy violations for ${{ matrix.image }}
-        uses: fossas/fossa-action@v1
+        uses: fossas/fossa-action@v2
         with:
           api-key: ${{ secrets.FOSSA_API_KEY }}
           container: ${{ matrix.image }}

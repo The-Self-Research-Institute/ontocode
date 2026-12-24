@@ -240,7 +240,7 @@ const ObjectPropertyExpressionDialog: React.FC<ObjectPropertyExpressionDialogPro
                   e.stopPropagation();
                   handleToggleNode(node.id);
                 }}
-                className={`p-0.5 rounded flex-shrink-0 ${
+                className={`p-0.5 rounded shrink-0 ${
                   isSelected ? themeColors.selectedHover : 'hover:bg-gray-200'
                 }`}
               >
@@ -251,11 +251,11 @@ const ObjectPropertyExpressionDialog: React.FC<ObjectPropertyExpressionDialogPro
                 )}
               </button>
             ) : (
-              <span className="w-5 flex-shrink-0" />
+              <span className="w-5 shrink-0" />
             )}
             
             {/* Property Icon (colored rectangle ) */}
-            <span className={`w-3 h-3 rounded-sm flex-shrink-0 ${
+            <span className={`w-3 h-3 rounded-xs shrink-0 ${
               isSelected ? themeColors.primaryLight : themeColors.primary
             }`} />
             
@@ -298,12 +298,12 @@ const ObjectPropertyExpressionDialog: React.FC<ObjectPropertyExpressionDialogPro
         {/* Header */}
         <div className="px-4 py-3 border-b bg-gray-100 flex justify-between items-center">
           <div className="flex items-center gap-2">
-            <span className={`w-4 h-4 rounded-sm ${themeColors.primary}`} />
+            <span className={`w-4 h-4 rounded-xs ${themeColors.primary}`} />
             <h3 className="text-sm font-medium text-gray-900">{title}</h3>
           </div>
           <button
             onClick={handleClose}
-            className="text-gray-500 hover:text-gray-700 p-1 hover:bg-gray-200 rounded transition-colors"
+            className="text-gray-500 hover:text-gray-700 p-1 hover:bg-gray-200 rounded-sm transition-colors"
           >
             <X size={18} />
           </button>
@@ -316,7 +316,7 @@ const ObjectPropertyExpressionDialog: React.FC<ObjectPropertyExpressionDialogPro
             <button
               onClick={handleAddSubProperty}
               disabled={!selectedProperty || !onAddSubProperty}
-              className="p-1.5 hover:bg-gray-200 rounded disabled:opacity-30 disabled:cursor-not-allowed"
+              className="p-1.5 hover:bg-gray-200 rounded-sm disabled:opacity-30 disabled:cursor-not-allowed"
               title="Add sub property"
             >
               <Plus size={16} className="text-gray-600" />
@@ -324,7 +324,7 @@ const ObjectPropertyExpressionDialog: React.FC<ObjectPropertyExpressionDialogPro
             <button
               onClick={handleAddSiblingProperty}
               disabled={!onAddSiblingProperty}
-              className="p-1.5 hover:bg-gray-200 rounded disabled:opacity-30 disabled:cursor-not-allowed"
+              className="p-1.5 hover:bg-gray-200 rounded-sm disabled:opacity-30 disabled:cursor-not-allowed"
               title="Add sibling property"
             >
               <Folder size={16} className="text-gray-600" />
@@ -332,7 +332,7 @@ const ObjectPropertyExpressionDialog: React.FC<ObjectPropertyExpressionDialogPro
             <button
               onClick={handleDeleteProperty}
               disabled={!selectedProperty || !onDeleteProperty}
-              className="p-1.5 hover:bg-red-100 rounded disabled:opacity-30 disabled:cursor-not-allowed"
+              className="p-1.5 hover:bg-red-100 rounded-sm disabled:opacity-30 disabled:cursor-not-allowed"
               title="Delete selected property"
             >
               <Trash2 size={16} className="text-gray-600" />
@@ -340,7 +340,7 @@ const ObjectPropertyExpressionDialog: React.FC<ObjectPropertyExpressionDialogPro
             {onRefresh && (
               <button
                 onClick={onRefresh}
-                className="p-1.5 hover:bg-gray-200 rounded"
+                className="p-1.5 hover:bg-gray-200 rounded-sm"
                 title="Refresh"
               >
                 <RefreshCw size={16} className="text-gray-600" />
@@ -353,7 +353,7 @@ const ObjectPropertyExpressionDialog: React.FC<ObjectPropertyExpressionDialogPro
             <select
               value={viewMode}
               onChange={(e) => setViewMode(e.target.value as ViewMode)}
-              className="px-2 py-1 text-xs border border-gray-300 rounded bg-white focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="px-2 py-1 text-xs border border-gray-300 rounded-sm bg-white focus:outline-hidden focus:ring-1 focus:ring-blue-500"
             >
               <option value="Asserted">Asserted</option>
               <option value="Inferred">Inferred</option>
@@ -369,7 +369,7 @@ const ObjectPropertyExpressionDialog: React.FC<ObjectPropertyExpressionDialogPro
               value={newPropertyName}
               onChange={(e) => setNewPropertyName(e.target.value)}
               placeholder={addMode === 'subclass' ? 'New sub property name...' : 'New sibling property name...'}
-              className="flex-1 px-2 py-1 text-sm border border-blue-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="flex-1 px-2 py-1 text-sm border border-blue-300 rounded-sm focus:outline-hidden focus:ring-1 focus:ring-blue-500"
               autoFocus
               onKeyDown={(e) => {
                 if (e.key === 'Enter') handleCreateProperty();
@@ -382,7 +382,7 @@ const ObjectPropertyExpressionDialog: React.FC<ObjectPropertyExpressionDialogPro
             <button
               onClick={handleCreateProperty}
               disabled={!newPropertyName.trim() || isCreating}
-              className="px-3 py-1 text-xs font-medium text-white bg-blue-600 rounded hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-3 py-1 text-xs font-medium text-white bg-blue-600 rounded-sm hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isCreating ? 'Creating...' : 'Create'}
             </button>
@@ -391,7 +391,7 @@ const ObjectPropertyExpressionDialog: React.FC<ObjectPropertyExpressionDialogPro
                 setShowAddInput(false);
                 setNewPropertyName('');
               }}
-              className="px-3 py-1 text-xs font-medium text-gray-600 bg-gray-200 rounded hover:bg-gray-300"
+              className="px-3 py-1 text-xs font-medium text-gray-600 bg-gray-200 rounded-sm hover:bg-gray-300"
             >
               Cancel
             </button>
@@ -419,7 +419,7 @@ const ObjectPropertyExpressionDialog: React.FC<ObjectPropertyExpressionDialogPro
                 type="checkbox"
                 checked={isInverseProperty}
                 onChange={(e) => setIsInverseProperty(e.target.checked)}
-                className={`w-4 h-4 ${themeColors.checkbox} border-gray-300 rounded ${themeColors.focusRing}`}
+                className={`w-4 h-4 ${themeColors.checkbox} border-gray-300 rounded-sm ${themeColors.focusRing}`}
               />
               <span className="text-sm text-gray-700">Inverse Property</span>
             </label>
@@ -427,10 +427,10 @@ const ObjectPropertyExpressionDialog: React.FC<ObjectPropertyExpressionDialogPro
           
           {/* Preview of selection */}
           {selectedProperty && (
-            <div className="p-2 bg-white border border-gray-200 rounded">
+            <div className="p-2 bg-white border border-gray-200 rounded-sm">
               <span className="text-xs text-gray-500">Selected:</span>
               <div className="flex items-center gap-2 mt-1">
-                <span className={`w-3 h-3 rounded-sm flex-shrink-0 ${themeColors.primary}`} />
+                <span className={`w-3 h-3 rounded-xs shrink-0 ${themeColors.primary}`} />
                 <span className="text-sm font-mono text-gray-900">
                   {isInverseProperty ? (
                     <>
@@ -450,14 +450,14 @@ const ObjectPropertyExpressionDialog: React.FC<ObjectPropertyExpressionDialogPro
         <div className="px-4 py-3 border-t bg-gray-100 flex justify-end gap-2">
           <button
             onClick={handleClose}
-            className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50 transition-colors"
+            className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-sm hover:bg-gray-50 transition-colors"
           >
             Cancel
           </button>
           <button
             onClick={handleConfirm}
             disabled={!selectedProperty}
-            className={`px-4 py-2 text-sm font-medium text-white rounded disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${themeColors.button}`}
+            className={`px-4 py-2 text-sm font-medium text-white rounded-sm disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${themeColors.button}`}
           >
             OK
           </button>

@@ -17,6 +17,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -46,6 +47,39 @@ class ReasoningJobControllerTest {
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error").value("This project already has 5 reasoning jobs waiting"));
+    }
+
+    private ReasoningJob profileJob(String owner, Map<String, Object> params) {
+        return ReasoningJob.builder().jobId("pj").jobType(ReasoningJob.JobType.PROFILE_CHECK).projectId("P1")
+                .status(ReasoningJob.Status.PROCESSING).ownerEmail(owner).params(params).build();
+    }
+
+    @Test
+    void aRunningSavedProfileJobStatesItsScopeAndRequester() throws Exception {
+        when(queueManager.getJob("pj")).thenReturn(profileJob(null, Map.of("requesterId", "u-ann")));
+
+        mvc.perform(get("/api/reasoning/jobs/pj"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.scope").value("saved"))
+                .andExpect(jsonPath("$.requester").value("u-ann"))
+                .andExpect(jsonPath("$.privateOwner").doesNotExist());
+    }
+
+    @Test
+    void aRunningDraftProfileJobNamesItsPrivateOwnerBeforeAnyResultExists() throws Exception {
+        when(queueManager.getJob("pj")).thenReturn(profileJob("u-ann", Map.of("requesterId", "u-ann")));
+
+        mvc.perform(get("/api/reasoning/jobs/pj"))
+                .andExpect(jsonPath("$.scope").value("draft"))
+                .andExpect(jsonPath("$.privateOwner").value("u-ann"));
+    }
+
+    @Test
+    void otherJobTypesCarryNoProfileScope() throws Exception {
+        when(queueManager.getJob("cj")).thenReturn(ReasoningJob.builder().jobId("cj")
+                .jobType(ReasoningJob.JobType.REASONER_CLASSIFY).projectId("P1").status(ReasoningJob.Status.PROCESSING).build());
+
+        mvc.perform(get("/api/reasoning/jobs/cj")).andExpect(jsonPath("$.scope").doesNotExist());
     }
 
     @Test

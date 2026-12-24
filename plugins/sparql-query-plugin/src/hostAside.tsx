@@ -14,7 +14,7 @@ export function HostAside(props: HostAsideProps) {
   const Shared = (window as { OntoCodeUI?: { ResizableAside?: React.ComponentType<HostAsideProps> } }).OntoCodeUI?.ResizableAside;
   if (Shared) return <Shared {...props} />;
   return (
-    <aside className={`flex-shrink-0 ${props.className ?? ''}`} style={{ width: props.defaultWidth }}>
+    <aside className={`shrink-0 ${props.className ?? ''}`} style={{ width: props.defaultWidth }}>
       {props.children}
     </aside>
   );

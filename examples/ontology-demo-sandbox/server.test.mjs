@@ -81,7 +81,8 @@ for (const sameHost of [false, true]) test(`preloads private copies and resets t
   for (const id of ['code-view', 'graph', 'swrl', 'entities', 'merge', 'import', 'shacl', 'reasoner']) {
     assert.match(docsPage, new RegExp('id="' + id + '"'));
   }
-  assert.doesNotMatch(docsPage, /<script>/);
+  assert.equal((docsPage.match(/<script/gi) || []).length, 1);
+  assert.ok(docsPage.includes('<script src="/try/docs.js" defer></script>'));
   assert.equal((await fetch(root + '/try/docs.js')).headers.get('Content-Type'), 'text/javascript; charset=utf-8');
   assert.equal((await fetch(root + '/try/docs.css')).headers.get('Content-Type'), 'text/css; charset=utf-8');
   const clip = await fetch(root + '/try/clips/entities.webm');

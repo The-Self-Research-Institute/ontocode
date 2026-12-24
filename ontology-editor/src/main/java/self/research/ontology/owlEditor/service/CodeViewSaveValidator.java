@@ -1,6 +1,7 @@
 package self.research.ontology.owlEditor.service;
 
 import lombok.extern.slf4j.Slf4j;
+import self.research.ontology.owlEditor.util.DeadlineCharSequence;
 import self.research.ontology.owlEditor.util.OWLFormatConverter;
 import org.semanticweb.owlapi.io.OWLParser;
 import org.semanticweb.owlapi.io.OWLParserException;
@@ -27,6 +28,7 @@ public class CodeViewSaveValidator {
     private static final Pattern IRI_ATTRIBUTE_PATTERN =
             Pattern.compile("(?:rdf:about|rdf:resource|rdf:ID)=\"([^\"]*)\"");
 
+    private static final long LINE_HINT_BUDGET_NANOS = 100_000_000L;
     private static final Pattern RESOURCE_WITH_TEXT_PATTERN = Pattern.compile(
             "<([\\w:]+)(?=[^>]*\\brdf:resource=\"[^\"]*\")(?:\\s+[\\w:]+=\"[^\"]*\")*\\s*>([^<]*\\S[^<]*)</\\1>");
 
@@ -141,10 +143,19 @@ public class CodeViewSaveValidator {
         }
         log.warn("[CODE-VIEW-SAVE] Rejecting save for project {}: parsed to 0 axioms from {} bytes of input",
                 projectId, content.length());
-        Matcher badElement = RESOURCE_WITH_TEXT_PATTERN.matcher(content);
-        String lineInfo = badElement.find() ? " at line " + lineNumberAt(content, badElement.start()) + ":" : "";
+        String lineInfo = badElementLineInfo(content);
         return Optional.of(rejection("SYNTAX_ERROR", "This content could not be understood as valid " + format
                 + lineInfo + " — check for malformed elements (e.g. a property element combining rdf:resource with text content)."));
+    }
+
+    private static String badElementLineInfo(String content) {
+        try {
+            Matcher badElement = RESOURCE_WITH_TEXT_PATTERN.matcher(
+                    DeadlineCharSequence.within(content, LINE_HINT_BUDGET_NANOS));
+            return badElement.find() ? " at line " + lineNumberAt(content, badElement.start()) + ":" : "";
+        } catch (DeadlineCharSequence.Timeout timeout) {
+            return "";
+        }
     }
 
     private Optional<Map<String, Object>> rejectIriWithSpace(String projectId, String content) {

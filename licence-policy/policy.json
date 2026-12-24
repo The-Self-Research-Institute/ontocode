@@ -57,6 +57,14 @@
   },
   "curations": [
     {
+      "package": "com.google.re2j:re2j",
+      "version": "1.8",
+      "ecosystem": "maven",
+      "licence": "BSD-3-Clause",
+      "evidence": "https://github.com/google/re2j/blob/re2j-1.8/LICENSE (Go licence, three clauses). Notice in META-INF/RE2J-LICENSE.txt.",
+      "reviewer": "pending"
+    },
+    {
       "package": "commons-codec:commons-codec",
       "version": "1.10",
       "ecosystem": "maven",

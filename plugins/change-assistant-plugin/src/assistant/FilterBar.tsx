@@ -28,14 +28,14 @@ const FilterBar: React.FC<FilterBarProps> = (props) => (
         placeholder="Search changes..."
         value={props.searchQuery}
         onChange={(e) => props.setSearchQuery(e.target.value)}
-        className="w-full pl-9 pr-3 py-2 border rounded text-sm"
+        className="w-full pl-9 pr-3 py-2 border rounded-sm text-sm"
       />
     </div>
     <div className="flex flex-wrap gap-2">
       <select
         value={props.viewScope}
         onChange={(e) => props.setViewScope(e.target.value as ViewScope)}
-        className="flex-1 px-2 py-1 border rounded text-sm"
+        className="flex-1 px-2 py-1 border rounded-sm text-sm"
         aria-label="Scope"
       >
         <option value="mode">{props.isDraftActive ? 'Draft changes' : 'Public changes'}</option>
@@ -44,7 +44,7 @@ const FilterBar: React.FC<FilterBarProps> = (props) => (
       <select
         value={props.filterType}
         onChange={(e) => props.setFilterType(e.target.value as ChangeType | 'all')}
-        className="flex-1 px-2 py-1 border rounded text-sm"
+        className="flex-1 px-2 py-1 border rounded-sm text-sm"
       >
         <option value="all">All Types</option>
         <option value="class">Classes</option>
@@ -62,14 +62,14 @@ const FilterBar: React.FC<FilterBarProps> = (props) => (
       <select
         value={props.filterStatus}
         onChange={(e) => props.setFilterStatus(e.target.value as ChangeStatus | 'all')}
-        className="flex-1 px-2 py-1 border rounded text-sm"
+        className="flex-1 px-2 py-1 border rounded-sm text-sm"
       >
         {STATUS_FILTERS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
       <select
         value={props.sourceFilter}
         onChange={(e) => props.setSourceFilter(e.target.value as SourceFilter)}
-        className="flex-1 px-2 py-1 border rounded text-sm"
+        className="flex-1 px-2 py-1 border rounded-sm text-sm"
         aria-label="Source"
       >
         <option value="all">All sources</option>

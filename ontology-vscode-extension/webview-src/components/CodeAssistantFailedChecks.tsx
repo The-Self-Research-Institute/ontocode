@@ -74,7 +74,7 @@ export const CodeAssistantPendingChecks: React.FC<{ checks: Check[] }> = ({ chec
     <ul className="space-y-1 text-xs text-gray-600" aria-label="Checks still running">
       {pending.map((check) => (
         <li key={check.name} className="flex items-center gap-1.5">
-          <Loader2 size={12} className="animate-spin flex-shrink-0" aria-hidden="true" />
+          <Loader2 size={12} className="animate-spin shrink-0" aria-hidden="true" />
           <span>{checkLabel(check.name)}{check.detail ? `: ${check.detail}` : ""}</span>
         </li>
       ))}

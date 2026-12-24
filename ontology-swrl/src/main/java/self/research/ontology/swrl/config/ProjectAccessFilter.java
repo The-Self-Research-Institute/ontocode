@@ -1,5 +1,6 @@
 package self.research.ontology.swrl.config;
 
+import self.research.ontology.common.security.StrictSecurity;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -45,7 +46,8 @@ public class ProjectAccessFilter extends OncePerRequestFilter {
     public ProjectAccessFilter(RestTemplateBuilder builder,
                                @Value("${ontology.editor.service.url}") String editorServiceUrl,
                                @Value("${swrl.access-check.enabled:true}") boolean enabled,
-                               @Value("${ontocode.internal.token:ontocode-internal}") String internalToken) {
+                               @Value("${ontocode.internal.token:}") String internalToken) {
+        StrictSecurity.requireInternalToken(internalToken);
         this(builder.rootUri(editorServiceUrl).connectTimeout(Duration.ofSeconds(5))
                 .readTimeout(Duration.ofSeconds(15)).build(), enabled, internalToken);
     }

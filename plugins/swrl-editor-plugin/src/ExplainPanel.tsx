@@ -155,7 +155,7 @@ export const ExplainPanel: React.FC<{ projectId: string; axiom: InferredAxiom; o
         <button onClick={onClose} className="text-xs" style={rt.link}>Close</button>
       </div>
       {loading && <div className="text-xs" style={rt.label}>Looking for the reasons...</div>}
-      {error && <div className="text-xs rounded p-2" style={rt.bannerError}>{error}</div>}
+      {error && <div className="text-xs rounded-sm p-2" style={rt.bannerError}>{error}</div>}
       {result && (
         <>
           {statusText(result) && <div className="text-xs font-medium" style={rt.value}>{statusText(result)}</div>}
@@ -294,7 +294,7 @@ export const WhyNotPanel: React.FC<{ projectId: string; ruleId: string; individu
           onChange={e => setIndividual(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter' && !loading) run(); }}
           placeholder="Full IRI of an individual, e.g. http://example.org/ontology#cara"
-          className="flex-1 px-2 py-1.5 text-sm border border-gray-300 rounded font-mono"
+          className="flex-1 px-2 py-1.5 text-sm border border-gray-300 rounded-sm font-mono"
         />
         {individuals && individuals.length > 0 && (
           <datalist id={listId}>
@@ -306,21 +306,21 @@ export const WhyNotPanel: React.FC<{ projectId: string; ruleId: string; individu
         <button
           onClick={run}
           disabled={loading || !individual.trim()}
-          className="px-3 py-1.5 text-sm font-medium text-white bg-purple-600 rounded hover:bg-purple-700 disabled:opacity-50"
+          className="px-3 py-1.5 text-sm font-medium text-white bg-purple-600 rounded-sm hover:bg-purple-700 disabled:opacity-50"
         >
           {loading ? 'Checking...' : 'Check'}
         </button>
       </div>
-      {error && <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded p-2">{error}</div>}
+      {error && <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-sm p-2">{error}</div>}
       {result && (
         <div className="space-y-2">
-          <div className={`text-sm font-medium border rounded p-2 ${resultColor(result.result)}`}>
+          <div className={`text-sm font-medium border rounded-sm p-2 ${resultColor(result.result)}`}>
             {resultHeadline(result, asked, firstDetail)}
           </div>
           {atoms.length > 0 && (
             <ul className="space-y-1 text-xs text-gray-800">
               {atoms.map((a, i) => (
-                <li key={i} className="border border-gray-100 rounded p-1.5">
+                <li key={i} className="border border-gray-100 rounded-sm p-1.5">
                   <span className="font-mono">{a.text}</span>
                   <span className="ml-2 text-gray-600">[{atomStatusText(a.status)}]</span>
                   {a.detail ? <div className="text-gray-600 mt-0.5">{a.detail}</div> : null}

@@ -37,6 +37,42 @@ async function run(partial: Partial<TurtleExportInput> & { shownNodes: OntologyN
 }
 
 describe('buildTurtle', () => {
+  it('writes every header annotation with its full property, language and link type', async () => {
+    const DCT = 'http://purl.org/dc/terms/';
+    const { quads, has } = await run({
+      shownNodes: [],
+      header: {
+        iri: 'http://ex.org/p', title: 'Example', version: '1.0',
+        annotationRows: [
+          { property: DCT + 'title', value: 'Example', language: 'en', iri: false },
+          { property: DCT + 'creator', value: 'Team', language: 'en', iri: false },
+          { property: DCT + 'license', value: 'https://creativecommons.org/licenses/by/4.0/', iri: true },
+          { property: OWL + 'versionInfo', value: '1.0', iri: false },
+          { property: 'http://www.w3.org/2004/02/skos/core#altLabel', value: 'Ex', language: 'en', iri: false }
+        ]
+      }
+    });
+    const header = quads.filter(q => q.subject.value === 'http://ex.org/p' && q.predicate.value !== RDF_TYPE);
+    expect(header).toHaveLength(5);
+    expect(has('http://ex.org/p', DCT + 'license', 'https://creativecommons.org/licenses/by/4.0/')).toBe(true);
+    expect(header.find(q => q.predicate.value === DCT + 'license')?.object.termType).toBe('NamedNode');
+    const creator = header.find(q => q.predicate.value === DCT + 'creator')?.object as { value: string; language: string };
+    expect(creator.value).toBe('Team');
+    expect(creator.language).toBe('en');
+  });
+
+  it('uses the project prefixes to shorten names', async () => {
+    const { text, has } = await run({
+      shownNodes: [{ id: 'https://w3id.org/peo/Air', label: 'Air', type: 'class' }],
+      header: { iri: 'https://w3id.org/peo/ontology', prefixes: { peo: 'https://w3id.org/peo/', owl: 'http://wrong.org/', 'bad prefix': 'https://x.org/' } }
+    });
+    expect(text).toContain('@prefix peo: <https://w3id.org/peo/>');
+    expect(text).toContain('peo:Air');
+    expect(text).not.toContain('bad prefix');
+    expect(text).toContain('@prefix owl: <http://www.w3.org/2002/07/owl#>');
+    expect(has('https://w3id.org/peo/Air', RDF_TYPE, OWL + 'Class')).toBe(true);
+  });
+
   it('writes the ontology header, classes, real labels and comments as valid Turtle', async () => {
     const { has, text } = await run({
       shownNodes: [cls('Pizza', { label: 'Pizza', description: 'Food' }), cls('Topping', { label: 'Pizza topping' })],
@@ -140,6 +176,31 @@ describe('buildTurtle', () => {
     expect(has(P + 'hasTopping', OWL + 'inverseOf', P + 'isToppingOf')).toBe(true);
   });
 
+  it('writes a union domain group as one OR list and keeps two data ranges as separate lines', async () => {
+    const nodes = [cls('Pizza'), cls('Pasta'), cls('Chef'), group('_:u', 'union', 'domain', '')];
+    const edges = [
+      edge('_:u', P + 'Pizza', 'operand'), edge('_:u', P + 'Pasta', 'operand'),
+      relation('_:u', P + 'Chef', 'madeBy'),
+      relation(P + 'Pizza', XSD + 'string', 'hasCode', 'dataProperty'),
+      relation(P + 'Pizza', XSD + 'integer', 'hasCode', 'dataProperty')
+    ];
+    const { quads, objectsOf } = await run({ shownNodes: nodes, shownEdges: edges, allNodes: nodes, allEdges: edges });
+    const membersOf = (s: string, p: string) => {
+      const node = objectsOf(s, p)[0];
+      const out: string[] = [];
+      let list = quads.find(q => q.subject.equals(node) && q.predicate.value === OWL + 'unionOf')?.object;
+      while (list && list.value !== RDF_TYPE.replace('type', 'nil')) {
+        out.push(quads.find(q => q.subject.equals(list!) && q.predicate.value.endsWith('#first'))!.object.value);
+        list = quads.find(q => q.subject.equals(list!) && q.predicate.value.endsWith('#rest'))?.object;
+      }
+      return out.sort();
+    };
+    expect(objectsOf(P + 'madeBy', RDFS + 'domain')).toHaveLength(1);
+    expect(membersOf(P + 'madeBy', RDFS + 'domain')).toEqual([P + 'Pasta', P + 'Pizza']);
+    expect(objectsOf(P + 'hasCode', RDFS + 'range').map(o => o.value).sort()).toEqual([XSD + 'integer', XSD + 'string']);
+    expect(quads.some(q => q.predicate.value === OWL + 'unionOf' && quads.some(d => d.subject.equals(q.subject) && d.object.value === RDFS + 'Datatype'))).toBe(false);
+  });
+
   it('declares a property with only a Thing fallback line without a domain or range', async () => {
     const { has, quads } = await run({
       shownNodes: [cls('A')],
@@ -147,6 +208,23 @@ describe('buildTurtle', () => {
     });
     expect(has(P + 'related', RDF_TYPE, OWL + 'ObjectProperty')).toBe(true);
     expect(quads.some(q => q.subject.value === P + 'related' && q.predicate.value === RDFS + 'domain')).toBe(false);
+  });
+
+  it('keeps the real end of a Thing fallback line', async () => {
+    const { has, quads } = await run({
+      shownNodes: [cls('Person'), cls('Record')],
+      shownEdges: [
+        relation(THING, P + 'Person', 'hasPerson', 'objectProperty', { vowlOnly: true }),
+        relation(P + 'Person', THING, 'hasRecord', 'objectProperty', { vowlOnly: true }),
+        relation(P + 'Record', RDFS + 'Literal', 'hasNote', 'dataProperty', { vowlOnly: true })
+      ]
+    });
+    expect(has(P + 'hasPerson', RDFS + 'range', P + 'Person')).toBe(true);
+    expect(has(P + 'hasRecord', RDFS + 'domain', P + 'Person')).toBe(true);
+    expect(has(P + 'hasNote', RDF_TYPE, OWL + 'DatatypeProperty')).toBe(true);
+    expect(has(P + 'hasNote', RDFS + 'domain', P + 'Record')).toBe(true);
+    expect(quads.some(q => q.object.value === THING)).toBe(false);
+    expect(quads.some(q => q.subject.value === P + 'hasNote' && q.predicate.value === RDFS + 'range')).toBe(false);
   });
 
   it('writes a data property only when its line is shown', async () => {

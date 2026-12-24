@@ -43,7 +43,7 @@ export const DefaultAnnotationSettings: React.FC<{
                   value={preferences.labelLanguage}
                   onChange={(e) => setPreferences({ ...preferences, labelLanguage: e.target.value.trim() })}
                   placeholder="none, e.g. en"
-                  className="w-28 px-2 py-1 border border-gray-300 rounded text-sm"
+                  className="w-28 px-2 py-1 border border-gray-300 rounded-sm text-sm"
                 />
               </label>
             )}

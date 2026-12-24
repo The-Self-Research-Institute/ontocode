@@ -7,7 +7,7 @@ import { batchProgressText, batchSettledCount } from "../../utils/healthBatchTex
 import { libraryChecksLine } from "../../utils/healthLibraryChecksText";
 import HealthChecksDialog from "./HealthChecksDialog";
 
-const BUTTON = "flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-100 transition-colors whitespace-nowrap flex-shrink-0 disabled:cursor-not-allowed disabled:opacity-70";
+const BUTTON = "flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-100 transition-colors whitespace-nowrap shrink-0 disabled:cursor-not-allowed disabled:opacity-70";
 
 const NO_CHECKS: never[] = [];
 const PENDING = (code: string) => ({ code, status: "PENDING" as const, reason: null });

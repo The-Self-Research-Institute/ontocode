@@ -143,7 +143,7 @@ const ManualCitationDialog: React.FC<ManualCitationDialogProps> = ({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Enter the publication title"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-purple-500"
               />
             </div>
 
@@ -157,7 +157,7 @@ const ManualCitationDialog: React.FC<ManualCitationDialogProps> = ({
                 value={authors}
                 onChange={(e) => setAuthors(e.target.value)}
                 placeholder="e.g., John Doe, Jane Smith"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-purple-500"
               />
               <p className="text-xs text-gray-500 mt-1">Separate multiple authors with commas</p>
             </div>
@@ -172,7 +172,7 @@ const ManualCitationDialog: React.FC<ManualCitationDialogProps> = ({
                 value={year}
                 onChange={(e) => setYear(e.target.value)}
                 placeholder="e.g., 2024"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-purple-500"
               />
             </div>
 
@@ -184,7 +184,7 @@ const ManualCitationDialog: React.FC<ManualCitationDialogProps> = ({
               <select
                 value={itemType}
                 onChange={(e) => setItemType(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-purple-500"
               >
                 <option value="journalArticle">Journal Article</option>
                 <option value="book">Book</option>
@@ -207,7 +207,7 @@ const ManualCitationDialog: React.FC<ManualCitationDialogProps> = ({
                 value={publicationTitle}
                 onChange={(e) => setPublicationTitle(e.target.value)}
                 placeholder="e.g., Nature, IEEE Transactions"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-purple-500"
               />
             </div>
 
@@ -221,7 +221,7 @@ const ManualCitationDialog: React.FC<ManualCitationDialogProps> = ({
                 value={doi}
                 onChange={(e) => { setDoi(e.target.value); setDoiError(''); }}
                 placeholder="e.g., 10.1000/xyz123  or  https://doi.org/10.1000/xyz123"
-                className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 ${
+                className={`w-full px-3 py-2 border rounded-lg focus:outline-hidden focus:ring-2 focus:ring-purple-500 ${
                   doiError ? 'border-red-400 bg-red-50' : 'border-gray-300'
                 }`}
               />
@@ -244,7 +244,7 @@ const ManualCitationDialog: React.FC<ManualCitationDialogProps> = ({
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 placeholder="https://example.com/article"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-purple-500"
               />
             </div>
           </div>

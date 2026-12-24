@@ -4,6 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import self.research.ontology.owlEditor.dto.ImportWorkerRequest;
+import self.research.ontology.owlEditor.service.ReplacementUpload;
 import self.research.ontology.owlEditor.model.ImportOptions;
 import self.research.ontology.owlEditor.model.ProjectStatus;
 import self.research.ontology.owlEditor.service.BlobFileService;
@@ -22,6 +23,8 @@ import java.util.Map;
 @CrossOrigin(originPatterns = "*")
 public class ImportWorkerController {
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private self.research.ontology.owlEditor.upload.UploadSettings uploadSettings;
     private final BlobFileService blobFileService;
     private final StorageManager storageManager;
     private final ProjectImportService importService;
@@ -46,7 +49,9 @@ public class ImportWorkerController {
             }
 
             Path projectDir = storageManager.prepareProjectDir(projectId);
-            Path original = projectDir.resolve("ontology.original.owl");
+            Path original = ReplacementUpload.target(projectDir, request.isReplacement());
+            boolean queued = false;
+            try {
             Files.createDirectories(original.getParent());
 
             if (request.getGridfsFileId() != null && !request.getGridfsFileId().isBlank()) {
@@ -61,17 +66,31 @@ public class ImportWorkerController {
                 return ResponseEntity.badRequest().body(Map.of("success", false, "error", "gridfsFileId is required"));
             }
 
+            if (request.isReplacement() && request.getPackageRoot() != null) {
+                Path archive = Files.move(original, original.resolveSibling("ontology-package.zip"));
+                Path library = Files.createDirectory(original.resolveSibling("ontology-library"));
+                UploadFileSupport.extractOntologyPackage(archive, library, uploadSettings == null
+                        ? self.research.ontology.owlEditor.upload.ArchiveLimits.defaults() : uploadSettings.archiveLimits());
+                Path relative = Path.of(request.getPackageRoot());
+                ReplacementUpload.recordRoot(original, relative);
+                Files.copy(library.resolve(relative), original);
+            }
             String filename = request.getFilename() != null ? request.getFilename() : original.getFileName().toString();
-            metadataService.writeStatus(projectId, ProjectStatus.uploaded(filename));
+            if (!request.isReplacement()) metadataService.writeStatus(projectId, ProjectStatus.uploaded(filename));
 
             ImportOptions options = ImportOptions.builder()
                     .mode(parseMode(request.getImportMode()))
                     .partitionStrategy(parsePartition(request.getPartition()))
                     .build();
 
-            importService.submitImport(projectId, original, request.getOwnerEmail(), options);
+            ReplacementUpload.bind(original, request.getGridfsFileId());
+            queued = importService.trySubmitImport(projectId, original, request.getOwnerEmail(), options);
+            if (!queued) return ResponseEntity.status(409).body(Map.of("success", false, "error", "Import already running"));
 
             return ResponseEntity.ok(Map.of("success", true, "message", "Import queued"));
+            } finally {
+                if (!queued) ReplacementUpload.discard(original);
+            }
         } catch (Exception e) {
             log.error("Failed to submit import worker request", e);
             return ResponseEntity.internalServerError()

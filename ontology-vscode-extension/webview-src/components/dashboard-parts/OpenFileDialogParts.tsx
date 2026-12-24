@@ -37,7 +37,7 @@ export const OpenFileDialogFileRow: React.FC<OpenFileDialogFileRowProps> = ({
       <div className="flex items-center gap-2">
         <span className="text-xs font-medium text-gray-900 truncate">{file.filename}</span>
         {isActive && (
-          <span className="px-1.5 py-0.5 bg-green-100 text-green-700 text-[10px] font-semibold rounded">
+          <span className="px-1.5 py-0.5 bg-green-100 text-green-700 text-[10px] font-semibold rounded-sm">
             ACTIVE
           </span>
         )}
@@ -49,7 +49,7 @@ export const OpenFileDialogFileRow: React.FC<OpenFileDialogFileRowProps> = ({
           event.stopPropagation();
           onDeleteFile(fileProjectId, file.filename);
         }}
-        className="text-red-500 hover:text-red-700 p-1 rounded hover:bg-red-50"
+        className="text-red-500 hover:text-red-700 p-1 rounded-sm hover:bg-red-50"
         title="Delete file"
       >
         <Trash2 size={14} />

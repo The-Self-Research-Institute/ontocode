@@ -104,7 +104,7 @@ export default function ShapeRulesPanel({ projectId, text }: { projectId: string
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search rules, for example unit"
               aria-label="Search rules"
-              className="order-first min-h-[40px] w-full min-w-0 rounded-md border px-2 py-1 text-[13px] sm:order-none sm:min-h-0 sm:w-auto sm:min-w-[10rem] sm:flex-1"
+              className="order-first min-h-[40px] w-full min-w-0 rounded-md border px-2 py-1 text-[13px] sm:order-0 sm:min-h-0 sm:w-auto sm:min-w-40 sm:flex-1"
               style={{ borderColor: "var(--border)", background: "var(--surface-1)", color: "var(--text-primary)" }}
             />
             <div role="group" aria-label="Filter rules by severity" className="flex gap-1">

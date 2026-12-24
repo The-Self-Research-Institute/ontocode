@@ -110,6 +110,7 @@ final class HealthStreamFacts extends AbstractRDFHandler {
     private boolean edgesOver;
     private long budget;
     private int tick;
+    HealthStructure structure;
 
     private HealthStreamFacts(Source source, long deadline, int maxNotes, int maxEdges) {
         this.source = source;
@@ -118,8 +119,9 @@ final class HealthStreamFacts extends AbstractRDFHandler {
         this.maxEdges = maxEdges;
     }
 
-    static HealthStreamFacts read(Source source, long deadline, int maxNotes, int maxEdges) throws java.io.IOException {
-        var facts = new HealthStreamFacts(source, deadline, maxNotes, maxEdges);
+    static HealthStreamFacts read(Source source, HealthScanOptions options, int maxNotes) throws java.io.IOException {
+        var facts = new HealthStreamFacts(source, options.deadlineNanos(), maxNotes, options.maxEdges());
+        if (options.picked(HealthStructure.CODE)) facts.structure = new HealthStructure(Math.max(100_000, maxNotes));
         source.read(facts);
         facts.finishLists();
         return facts;
@@ -153,6 +155,7 @@ final class HealthStreamFacts extends AbstractRDFHandler {
         Resource subject = statement.getSubject();
         String predicate = statement.getPredicate().stringValue();
         Value object = statement.getObject();
+        if (structure != null) structure.accept(subject, predicate, object);
         predicates.add(predicate);
         boolean subjectIri = subject instanceof IRI;
         boolean objectIri = object instanceof IRI;

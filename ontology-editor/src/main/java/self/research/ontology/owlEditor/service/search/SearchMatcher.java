@@ -1,33 +1,49 @@
 package self.research.ontology.owlEditor.service.search;
 
+import self.research.ontology.owlEditor.util.DeadlineCharSequence;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-import java.util.regex.PatternSyntaxException;
+import com.google.re2j.Matcher;
+import com.google.re2j.Pattern;
+import com.google.re2j.PatternSyntaxException;
+import java.util.concurrent.atomic.AtomicLong;
 
 public final class SearchMatcher {
 
     public static final int MAX_REGEX_LENGTH = 200;
     public static final int MAX_RANGES_PER_VALUE = 20;
     private static final long REGEX_BUDGET_NANOS = 200_000_000L;
+    private static final long REQUEST_BUDGET_NANOS = 2_000_000_000L;
+    private static final String NOT_WORD = "[^\\p{L}\\p{N}_]";
 
     private final String raw;
     private final Pattern pattern;
+    private final Pattern following;
+    private final int lead;
     private final boolean regex;
     private final boolean caseSensitive;
     private final boolean wholeWords;
     private final String prefilter;
+    private final String regexNeedle;
+    private final AtomicLong requestNanosLeft = new AtomicLong(REQUEST_BUDGET_NANOS);
 
     private SearchMatcher(String raw, Pattern pattern, boolean regex, boolean caseSensitive, boolean wholeWords,
                           String prefilter) {
+        this(raw, pattern, pattern, 0, regex, caseSensitive, wholeWords, prefilter);
+    }
+
+    private SearchMatcher(String raw, Pattern pattern, Pattern following, int lead, boolean regex,
+                          boolean caseSensitive, boolean wholeWords, String prefilter) {
         this.raw = raw;
         this.pattern = pattern;
+        this.following = following;
+        this.lead = lead;
         this.regex = regex;
         this.caseSensitive = caseSensitive;
         this.wholeWords = wholeWords;
-        this.prefilter = prefilter;
+        this.prefilter = regex ? null : prefilter;
+        this.regexNeedle = regex && pattern != null ? RegexLiteral.longestRequiredRun(raw) : null;
     }
 
     public static SearchMatcher plain(String query) {
@@ -36,19 +52,7 @@ public final class SearchMatcher {
     }
 
     public static SearchMatcher regex(String query) {
-        String trimmed = query == null ? "" : query.trim();
-        if (trimmed.length() > MAX_REGEX_LENGTH) {
-            throw new IllegalArgumentException("Regular expression is longer than " + MAX_REGEX_LENGTH + " characters");
-        }
-        if (trimmed.isEmpty()) {
-            return new SearchMatcher("", null, true, false, false, null);
-        }
-        try {
-            Pattern compiled = Pattern.compile(trimmed, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-            return new SearchMatcher(trimmed, compiled, true, false, false, trimmed);
-        } catch (PatternSyntaxException e) {
-            throw new IllegalArgumentException("Invalid regular expression: " + e.getDescription());
-        }
+        return of(query, true, false, false, false);
     }
 
     public static SearchMatcher of(String query, boolean regex) {
@@ -70,8 +74,10 @@ public final class SearchMatcher {
         }
         String body;
         String prefilter;
+        String before = "";
         if (regex) {
-            body = trimmed;
+            before = SearchRegex.prefix(trimmed);
+            body = SearchRegex.linear(trimmed);
             prefilter = trimmed;
         } else if (ignoreWhitespace) {
             StringBuilder quoted = new StringBuilder();
@@ -94,16 +100,23 @@ public final class SearchMatcher {
             body = Pattern.quote(trimmed);
             prefilter = null;
         }
-        if (wholeWords) {
-            body = "(?<![\\p{L}\\p{N}_])(?:" + body + ")(?![\\p{L}\\p{N}_])";
-        }
-        int flags = Pattern.UNICODE_CASE | (caseSensitive ? 0 : Pattern.CASE_INSENSITIVE);
+        int flags = caseSensitive ? 0 : Pattern.CASE_INSENSITIVE;
         try {
-            return new SearchMatcher(trimmed, Pattern.compile(body, flags), regex, caseSensitive,
-                    wholeWords, prefilter);
+            Pattern.compile(body, flags);
+            String tail = "(" + body + ")" + (wholeWords ? "(?:$|" + NOT_WORD + ")" : "");
+            String quoted = Pattern.quote(before);
+            boolean boundary = wholeWords && before.isEmpty();
+            Pattern first = Pattern.compile((boundary ? "(?:^|" + NOT_WORD + ")" : quoted) + tail, flags);
+            Pattern following = boundary ? Pattern.compile(NOT_WORD + tail, flags) : first;
+            int lead = boundary ? 1 : before.codePointCount(0, before.length());
+            return new SearchMatcher(trimmed, first, following, lead, regex, caseSensitive, wholeWords, prefilter);
         } catch (PatternSyntaxException e) {
-            throw new IllegalArgumentException("Invalid regular expression: " + e.getDescription());
+            throw new IllegalArgumentException("Invalid or unsupported regular expression: " + e.getDescription());
         }
+    }
+
+    void limitRequestBudget(long nanos) {
+        requestNanosLeft.set(nanos);
     }
 
     public boolean isWholeWords() {
@@ -116,6 +129,10 @@ public final class SearchMatcher {
 
     public String prefilterRegex() {
         return prefilter;
+    }
+
+    public String regexNeedle() {
+        return regexNeedle;
     }
 
     public boolean isEmpty() {
@@ -152,52 +169,44 @@ public final class SearchMatcher {
             }
             return ranges;
         }
-        Matcher matcher = pattern.matcher(new DeadlineCharSequence(text, System.nanoTime() + REGEX_BUDGET_NANOS));
-        while (ranges.size() < MAX_RANGES_PER_VALUE && matcher.find()) {
-            if (matcher.end() > matcher.start()) {
-                ranges.add(new int[] {matcher.start(), matcher.end()});
-            }
+        long left = requestNanosLeft.get();
+        if (left <= 0) {
+            throw new SearchTimeoutException();
         }
-        return ranges;
+        long started = System.nanoTime();
+        try {
+            DeadlineCharSequence timed = new DeadlineCharSequence(text,
+                    started + Math.min(REGEX_BUDGET_NANOS, left), SearchTimeoutException::new);
+            Matcher matcher = pattern.matcher(timed);
+            Matcher next = following == pattern ? matcher : following.matcher(timed);
+            int from = 0;
+            while (ranges.size() < MAX_RANGES_PER_VALUE && from < text.length() && matcher.find(from)) {
+                int start = matcher.start(1);
+                int end = matcher.end(1);
+                if (end > start && (!wholeWords || start == 0 || !word(text.codePointBefore(start)))) {
+                    ranges.add(new int[] {start, end});
+                }
+                int resume = end > start || end >= text.length() ? end : text.offsetByCodePoints(end, 1);
+                from = text.offsetByCodePoints(resume, -Math.min(lead, text.codePointCount(0, resume)));
+                matcher = next;
+                if (end >= text.length()) {
+                    break;
+                }
+            }
+            return ranges;
+        } finally {
+            requestNanosLeft.addAndGet(started - System.nanoTime());
+        }
+    }
+
+    private static boolean word(int c) {
+        return c == '_' || Character.isLetterOrDigit(c) || Character.getType(c) == Character.LETTER_NUMBER
+                || Character.getType(c) == Character.OTHER_NUMBER;
     }
 
     public static final class SearchTimeoutException extends RuntimeException {
         public SearchTimeoutException() {
             super("Regular expression took too long to evaluate");
-        }
-    }
-
-    private static final class DeadlineCharSequence implements CharSequence {
-        private final CharSequence inner;
-        private final long deadline;
-        private int calls;
-
-        DeadlineCharSequence(CharSequence inner, long deadline) {
-            this.inner = inner;
-            this.deadline = deadline;
-        }
-
-        @Override
-        public char charAt(int index) {
-            if ((++calls & 0xFFF) == 0 && System.nanoTime() > deadline) {
-                throw new SearchTimeoutException();
-            }
-            return inner.charAt(index);
-        }
-
-        @Override
-        public int length() {
-            return inner.length();
-        }
-
-        @Override
-        public CharSequence subSequence(int start, int end) {
-            return new DeadlineCharSequence(inner.subSequence(start, end), deadline);
-        }
-
-        @Override
-        public String toString() {
-            return inner.toString();
         }
     }
 }

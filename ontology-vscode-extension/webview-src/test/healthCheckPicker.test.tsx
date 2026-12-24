@@ -106,6 +106,34 @@ describe("check picker", () => {
 });
 
 describe("running a report with picked checks", () => {
+  it("coalesces bursts of progress without overlapping report reads", async () => {
+    vi.useFakeTimers();
+    const machine = createHealthMachine(() => undefined);
+    machine.setProject("p1");
+    post.mockResolvedValueOnce(running());
+    let finish!: (result: ReturnType<typeof running>) => void;
+    get.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; })).mockResolvedValueOnce(page());
+    machine.start(false);
+    await flush();
+    machine.refresh("r1");
+    await vi.advanceTimersByTimeAsync(0);
+    machine.refresh("r1");
+    await vi.advanceTimersByTimeAsync(25);
+    expect(get).toHaveBeenCalledTimes(1);
+    finish(running());
+    await flush();
+    for (let i = 0; i < 18; i++) {
+      machine.refresh("r1");
+      await vi.advanceTimersByTimeAsync(20);
+    }
+    expect(get).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(115);
+    expect(get).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(get).toHaveBeenCalledTimes(2);
+    machine.dispose();
+  });
+
   it("sends the picked checks, stops on request, and reads at once when the socket says a check finished", async () => {
     vi.useFakeTimers();
     const views: HealthView[] = [];

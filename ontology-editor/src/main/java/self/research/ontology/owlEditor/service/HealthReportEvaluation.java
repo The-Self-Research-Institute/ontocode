@@ -8,9 +8,30 @@ import java.util.List;
 import java.util.UUID;
 
 record HealthReportEvaluation(OntologyValidationService validator, DesktopSavedHealthGraph desktopGraph,
-                              HealthReportGraphs graphs, HealthShaclTrial shacl) {
+                              HealthReportGraphs graphs, HealthShaclTrial shacl, DesktopEditsSnapshot edits) {
+
+    HealthReportEvaluation(OntologyValidationService validator, DesktopSavedHealthGraph desktopGraph,
+                           HealthReportGraphs graphs, HealthShaclTrial shacl) {
+        this(validator, desktopGraph, graphs, shacl, null);
+    }
 
     Evaluation evaluate(Key key, HealthScanOptions options) {
+        if (key.scope() != Scope.EDITS) {
+            return evaluateFile(key, options);
+        }
+        boolean shapes = shacl != null && shacl.enabled();
+        try (var copy = edits.copy(key.projectId(), key.file())) {
+            var copied = new Key(key.projectId(), key.revision(), copy.file(), key.scope(), key.graphUser(), key.prId());
+            return evaluateFile(copied, options);
+        } catch (DesktopEditsSnapshot.Unavailable e) {
+            var unavailable = HealthRunResults.codes(shapes).stream()
+                    .map(code -> options.picked(code) ? new CheckResult(code, "UNAVAILABLE", e.reason())
+                            : new CheckResult(code, "NOT_RUN", null)).toList();
+            return new Evaluation(List.of(), unavailable, false);
+        }
+    }
+
+    private Evaluation evaluateFile(Key key, HealthScanOptions options) {
         boolean shapes = shacl != null && shacl.enabled();
         HealthReportGraphs.ReadScope scope = null;
         if (key.file() == null && graphs != null) {
@@ -34,7 +55,7 @@ record HealthReportEvaluation(OntologyValidationService validator, DesktopSavedH
                 checks.add(skipped);
             } else {
                 options.listener().started(HealthShaclTrial.CODE);
-                var trial = shacl.inspect(scope, key.file() == null ? null : key.file().path(), options);
+                var trial = shacl.inspect(scope, key.file() == null ? null : key.file().path(), options, key.rulesOverride());
                 checks.add(trial.check());
                 issues.addAll(trial.findings());
                 options.listener().finished(trial.check(), List.of());
@@ -47,7 +68,7 @@ record HealthReportEvaluation(OntologyValidationService validator, DesktopSavedH
 
     private OntologyValidationService.HealthFindings inspect(Key key, HealthReportGraphs.ReadScope scope,
                                                              HealthScanOptions options) {
-        if (key.file() != null && key.scope() == Scope.SAVED) {
+        if (key.file() != null && (key.scope() == Scope.SAVED || key.scope() == Scope.SAVED_EDIT_RULES)) {
             return desktopGraph.inspect(key.file(), options);
         }
         if (key.file() != null) {
@@ -68,9 +89,13 @@ record HealthReportEvaluation(OntologyValidationService validator, DesktopSavedH
         var target = importIssue
                 ? new Target("ONTOLOGY_IMPORTS", null, null, null, finding.entityIri())
                 : new Target("ENTITY", finding.entityIri(), finding.entityType(), finding.entityLabel(), null);
+        if (HealthStructure.CODE.equals(finding.code()) && !"OBJECT_PROPERTY".equals(finding.entityType())) {
+            target = new Target("NONE", finding.entityIri(), null, finding.entityLabel(), null);
+        }
         String key = String.join("\n", finding.code(), finding.entityIri(),
                 finding.entityType() == null ? "" : finding.entityType());
         return new Issue(UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)).toString(),
-                finding.code(), severity, finding.message(), target, finding.propertyIri(), editable && finding.code().equals("MISSING_LABEL"));
+                finding.code(), severity, finding.message(), target, finding.propertyIri(), editable && finding.code().equals("MISSING_LABEL"),
+                null, null, finding.occurrences());
     }
 }

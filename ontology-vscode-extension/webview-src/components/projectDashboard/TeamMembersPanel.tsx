@@ -29,7 +29,7 @@ const TeamMembersPanel: React.FC<TeamMembersPanelProps> = ({
   onRemove,
   onCancelInvitation,
 }) => (
-  <div className="mt-8 bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+  <div className="mt-8 bg-white rounded-lg shadow-xs border border-gray-200 p-6">
     <div className="flex items-center justify-between mb-6">
       <h2 className="text-xl font-semibold text-gray-900 flex items-center gap-2">
         <Users size={24} className="text-purple-600" />

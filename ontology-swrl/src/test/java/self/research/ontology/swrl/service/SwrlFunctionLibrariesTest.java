@@ -209,6 +209,8 @@ class SwrlFunctionLibrariesTest {
         calc(c, "sin_dbl", "swrlb:sin", "dblVal", "swrlb:sin(?o, ?v)", "r1=" + Math.sin(9.0), "r2=" + Math.sin(0.5));
         calc(c, "cos_dbl", "swrlb:cos", "dblVal", "swrlb:cos(?o, ?v)", "r1=" + Math.cos(9.0), "r2=" + Math.cos(0.5));
         calc(c, "tan_dbl", "swrlb:tan", "dblVal", "swrlb:tan(?o, ?v)", "r1=" + Math.tan(9.0), "r2=" + Math.tan(0.5));
+        calc(c, "sin_int", "swrlb:sin", "intVal", "swrlb:sin(?o, ?v)", "r1=" + Math.sin(7), "r2=" + Math.sin(12));
+        calc(c, "cos_int", "swrlb:cos", "intVal", "swrlb:cos(?o, ?v)", "r1=" + Math.cos(7), "r2=" + Math.cos(12));
         failing(c, "add_text_fails", "swrlb:add", "strText", "swrlb:add(?o, ?v, 1)", "needs a decimal number");
         failing(c, "add_arity_fails", "swrlb:add", "intVal", "swrlb:add(?o)", "needs at least 2 values");
         c.add(fails("add_unbound_fails", "swrlb:add", "Item(?r) ^ swrlb:add(?o, ?x, 1) -> OUT(?r, ?o)", "only the first value may be a new variable"));

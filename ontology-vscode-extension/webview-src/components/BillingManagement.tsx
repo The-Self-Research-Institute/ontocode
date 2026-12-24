@@ -195,7 +195,7 @@ const UpdateCardForm: React.FC<{
                 <div className="bg-red-500/10 border border-red-400/30 text-red-400 px-4 py-3 rounded-xl text-sm">{error}</div>
             )}
             <div className="flex items-center gap-2 text-xs text-gray-400 bg-black/20 p-3 rounded-lg border border-white/5">
-                <Shield size={14} className="text-green-400 flex-shrink-0" />
+                <Shield size={14} className="text-green-400 shrink-0" />
                 <span>Your payment information is encrypted and secured by Stripe. Existing card will be replaced immediately.</span>
             </div>
             <div className="flex gap-4">
@@ -204,7 +204,7 @@ const UpdateCardForm: React.FC<{
                     Cancel
                 </button>
                 <button type="submit" disabled={submitting || !stripe || !elements}
-                    className="flex-[2] py-3 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-semibold hover:from-purple-700 hover:to-indigo-700 transition-all disabled:opacity-50 flex items-center justify-center gap-2 shadow-lg shadow-purple-900/20">
+                    className="flex-2 py-3 rounded-xl bg-linear-to-r from-purple-600 to-indigo-600 text-white font-semibold hover:from-purple-700 hover:to-indigo-700 transition-all disabled:opacity-50 flex items-center justify-center gap-2 shadow-lg shadow-purple-900/20">
                     {submitting ? <><Loader2 size={18} className="animate-spin" /> Saving…</> : <><CheckCircle size={18} /> Save new card</>}
                 </button>
             </div>
@@ -453,7 +453,7 @@ const BillingManagement: React.FC<BillingManagementProps> = ({ workspace, onBack
         // viewport so its own scrollbar never engages.
         <div className="dark h-screen flex flex-col bg-[#0f172a] text-slate-200">
             {/* Header (does not scroll) */}
-            <div className="flex-shrink-0 z-50 bg-[#0f172a]/80 backdrop-blur-xl border-b border-white/10 px-6 py-4 flex items-center justify-between shadow-lg">
+            <div className="shrink-0 z-50 bg-[#0f172a]/80 backdrop-blur-xl border-b border-white/10 px-6 py-4 flex items-center justify-between shadow-lg">
                 <div className="flex items-center gap-4">
                     <button onClick={onBack}
                         className="w-10 h-10 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white transition-all group"
@@ -479,7 +479,7 @@ const BillingManagement: React.FC<BillingManagementProps> = ({ workspace, onBack
                 {/* Error Banner */}
                 {detailsError && (
                     <div className="bg-amber-500/10 border border-amber-400/30 text-amber-300 px-6 py-4 rounded-2xl text-sm flex items-start gap-3 shadow-lg animate-in fade-in slide-in-from-top-2">
-                        <AlertTriangle size={20} className="flex-shrink-0" />
+                        <AlertTriangle size={20} className="shrink-0" />
                         <div>
                             <p className="font-semibold">Notice</p>
                             <p className="opacity-90">{detailsError}</p>
@@ -492,7 +492,7 @@ const BillingManagement: React.FC<BillingManagementProps> = ({ workspace, onBack
                     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
                         
                         {/* Current Plan Card */}
-                        <div className="relative overflow-hidden bg-gradient-to-br from-slate-900 to-indigo-950 border border-white/15 rounded-3xl p-8 shadow-2xl">
+                        <div className="relative overflow-hidden bg-linear-to-br from-slate-900 to-indigo-950 border border-white/15 rounded-3xl p-8 shadow-2xl">
                             <div className="absolute top-0 right-0 p-8 opacity-5">
                                 <Crown size={120} />
                             </div>
@@ -554,7 +554,7 @@ const BillingManagement: React.FC<BillingManagementProps> = ({ workspace, onBack
                                                         <button
                                                             onClick={() => useBackupPaymentMethod(pm.pmId!)}
                                                             disabled={usingBackupPmId === pm.pmId}
-                                                            className="text-[11px] px-2.5 py-1 rounded-lg bg-purple-500/10 border border-purple-500/20 text-purple-300 hover:bg-purple-500/20 transition-all disabled:opacity-50 flex items-center gap-1 flex-shrink-0"
+                                                            className="text-[11px] px-2.5 py-1 rounded-lg bg-purple-500/10 border border-purple-500/20 text-purple-300 hover:bg-purple-500/20 transition-all disabled:opacity-50 flex items-center gap-1 shrink-0"
                                                         >
                                                             {usingBackupPmId === pm.pmId
                                                                 ? <><Loader2 size={10} className="animate-spin" /> Applying…</>
@@ -908,7 +908,7 @@ const BillingManagement: React.FC<BillingManagementProps> = ({ workspace, onBack
 
                         <div className="bg-white/5 border border-white/10 rounded-3xl p-8 space-y-6">
                             <div className="flex items-start gap-4">
-                                <div className="w-8 h-8 rounded-full bg-red-500/20 flex items-center justify-center text-red-400 flex-shrink-0">
+                                <div className="w-8 h-8 rounded-full bg-red-500/20 flex items-center justify-center text-red-400 shrink-0">
                                     <X size={16} />
                                 </div>
                                 <div>
@@ -917,7 +917,7 @@ const BillingManagement: React.FC<BillingManagementProps> = ({ workspace, onBack
                                 </div>
                             </div>
                             <div className="flex items-start gap-4">
-                                <div className="w-8 h-8 rounded-full bg-green-500/20 flex items-center justify-center text-green-400 flex-shrink-0">
+                                <div className="w-8 h-8 rounded-full bg-green-500/20 flex items-center justify-center text-green-400 shrink-0">
                                     <CheckCircle size={16} />
                                 </div>
                                 <div>
@@ -974,7 +974,7 @@ const BillingManagement: React.FC<BillingManagementProps> = ({ workspace, onBack
                             <p className="text-slate-400 text-lg leading-relaxed">Your subscription has been successfully updated. We've sent a confirmation to your email.</p>
                         </div>
                         <button onClick={onCancelled}
-                            className="w-full py-4 rounded-2xl bg-gradient-to-r from-green-600 to-emerald-600 text-white font-bold text-lg hover:from-green-700 hover:to-emerald-700 transition-all shadow-xl shadow-green-900/20">
+                            className="w-full py-4 rounded-2xl bg-linear-to-r from-green-600 to-emerald-600 text-white font-bold text-lg hover:from-green-700 hover:to-emerald-700 transition-all shadow-xl shadow-green-900/20">
                             Back to Workspace
                         </button>
                     </div>
@@ -984,7 +984,7 @@ const BillingManagement: React.FC<BillingManagementProps> = ({ workspace, onBack
 
             {/* Success Toast for Card Update */}
             {cardUpdated && view === 'info' && (
-                <div className="fixed bottom-8 left-1/2 -translate-x-1/2 bg-green-600 text-white px-8 py-4 rounded-2xl shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-8 duration-500 z-[60]">
+                <div className="fixed bottom-8 left-1/2 -translate-x-1/2 bg-green-600 text-white px-8 py-4 rounded-2xl shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-8 duration-500 z-60">
                     <CheckCircle size={20} />
                     <span className="font-bold">Payment method updated successfully!</span>
                     <button onClick={() => setCardUpdated(false)} className="ml-4 hover:opacity-70 transition-opacity">

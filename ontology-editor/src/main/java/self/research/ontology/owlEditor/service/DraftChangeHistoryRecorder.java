@@ -273,6 +273,9 @@ public class DraftChangeHistoryRecorder {
         } else if (data.get("property") != null) {
             predicate = data.get("property").toString();
             Object value = data.get("value") != null ? data.get("value") : data.get("newValue");
+            if ((value == null || value.toString().isEmpty()) && data.get("target") != null) {
+                value = data.get("target");
+            }
             String valueStr = stringOrNull(value);
             boolean looksLikeIri = valueStr != null && (valueStr.startsWith("http://") || valueStr.startsWith("https://"));
             if (!looksLikeIri) {
@@ -281,7 +284,8 @@ public class DraftChangeHistoryRecorder {
             subChange.put(addition ? "newValue" : "oldValue", valueStr);
         } else {
             predicate = opType;
-            Object value = data.get("value") != null ? data.get("value") : data.get("newValue");
+            Object value = "removeLogicalAxioms".equals(opType) ? "all"
+                    : data.get("value") != null ? data.get("value") : data.get("newValue");
             subChange.put(addition ? "newValue" : "oldValue", stringOrNull(value));
         }
         subChange.put("predicate", predicate);

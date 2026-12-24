@@ -16,7 +16,7 @@ interface SyncModeControlsProps {
 
 const TONE_CLASS = { amber: "text-amber-600", green: "text-green-600", gray: "text-gray-500" } as const;
 const TOGGLE_BASE =
-  "relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2";
+  "relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus:outline-hidden focus:ring-2 focus:ring-purple-500 focus:ring-offset-2";
 
 const SyncModeControls: React.FC<SyncModeControlsProps> = ({
   syncMode,
@@ -46,7 +46,7 @@ const SyncModeControls: React.FC<SyncModeControlsProps> = ({
       {view.control === "switchToDraft" && (
         <button
           onClick={onSwitchToDraftMode}
-          className="ml-1 flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium border border-purple-300 bg-purple-50 text-purple-700 hover:bg-purple-100 transition-colors"
+          className="ml-1 flex items-center gap-1 rounded-sm px-2 py-0.5 text-[11px] font-medium border border-purple-300 bg-purple-50 text-purple-700 hover:bg-purple-100 transition-colors"
           title="Start your private draft copy to make edits"
         >
           Switch to Draft Mode

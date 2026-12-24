@@ -136,7 +136,7 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({ projectId, isOpen, onClose 
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
       <div className="bg-white rounded-lg shadow-2xl w-full max-w-4xl h-[80vh] flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-gray-200 bg-gradient-to-r from-purple-50 to-blue-50">
+        <div className="flex items-center justify-between p-4 border-b border-gray-200 bg-linear-to-r from-purple-50 to-blue-50">
           <div className="flex items-center gap-2">
             <Clock size={24} className="text-purple-600" />
             <h2 className="text-xl font-bold text-gray-800">Edit History</h2>
@@ -146,7 +146,7 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({ projectId, isOpen, onClose 
             <button
               onClick={fetchHistory}
               disabled={loading}
-              className="px-3 py-1 text-sm bg-purple-100 text-purple-700 rounded hover:bg-purple-200 disabled:opacity-50 flex items-center gap-1"
+              className="px-3 py-1 text-sm bg-purple-100 text-purple-700 rounded-sm hover:bg-purple-200 disabled:opacity-50 flex items-center gap-1"
             >
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
               Refresh
@@ -154,7 +154,7 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({ projectId, isOpen, onClose 
             <select
               value={limit}
               onChange={(e) => setLimit(Number(e.target.value))}
-              className="px-2 py-1 text-sm border border-gray-300 rounded"
+              className="px-2 py-1 text-sm border border-gray-300 rounded-sm"
             >
               <option value={25}>Last 25</option>
               <option value={50}>Last 50</option>
@@ -202,7 +202,7 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({ projectId, isOpen, onClose 
                         <span className="font-medium text-gray-900">
                           {getOperationDescription(op)}
                         </span>
-                        <span className="px-2 py-0.5 text-xs font-medium rounded bg-gray-100 text-gray-700">
+                        <span className="px-2 py-0.5 text-xs font-medium rounded-sm bg-gray-100 text-gray-700">
                           {op.type}
                         </span>
                       </div>
@@ -220,7 +220,7 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({ projectId, isOpen, onClose 
 
                       {/* Show entity IRI if available */}
                       {op.nodeId && (
-                        <div className="mt-2 text-xs text-gray-500 font-mono bg-gray-50 px-2 py-1 rounded truncate">
+                        <div className="mt-2 text-xs text-gray-500 font-mono bg-gray-50 px-2 py-1 rounded-sm truncate">
                           {op.nodeId}
                         </div>
                       )}

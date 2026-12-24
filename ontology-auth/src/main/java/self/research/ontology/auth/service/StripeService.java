@@ -155,7 +155,7 @@ public class StripeService {
         SetupIntentCreateParams params = SetupIntentCreateParams.builder()
                 .setCustomer(customer.getId())
                 .setUsage(SetupIntentCreateParams.Usage.OFF_SESSION)
-                .addPaymentMethodType("card")
+                .addAllowedPaymentMethodType(SetupIntentCreateParams.AllowedPaymentMethodType.CARD)
                 .putMetadata("userId", user.getId())
                 .build();
 
@@ -231,7 +231,7 @@ public class StripeService {
                         .putMetadata("workspaceId", workspaceId != null ? workspaceId : "");
 
                 if (switchingToAnnualFromMonthly) {
-                    paramsBuilder.setBillingCycleAnchor(SubscriptionUpdateParams.BillingCycleAnchor.NOW);
+                    paramsBuilder.setBillingCycleAnchor(anchorNow());
                 }
 
                 if ("trialing".equalsIgnoreCase(subscription.getStatus())) {
@@ -368,6 +368,9 @@ public class StripeService {
         Customer customer = getOrCreateCustomer(user);
 
         SessionCreateParams.SubscriptionData.Builder subData = SessionCreateParams.SubscriptionData.builder()
+                .setBillingMode(SessionCreateParams.SubscriptionData.BillingMode.builder()
+                        .setType(SessionCreateParams.SubscriptionData.BillingMode.Type.CLASSIC)
+                        .build())
                 .putMetadata("userId", user.getId())
                 .putMetadata("planName", planName.toUpperCase())
                 .putMetadata("billingInterval", interval.toLowerCase())
@@ -384,7 +387,7 @@ public class StripeService {
 
         SessionCreateParams.Builder builder = SessionCreateParams.builder()
                 .setMode(SessionCreateParams.Mode.SUBSCRIPTION)
-                .setUiMode(SessionCreateParams.UiMode.EMBEDDED)
+                .setUiMode(SessionCreateParams.UiMode.EMBEDDED_PAGE)
                 .setCustomer(customer.getId())
                 .setClientReferenceId(user.getId())
                 .addLineItem(SessionCreateParams.LineItem.builder()
@@ -478,6 +481,12 @@ public class StripeService {
         sendAutoRenewEnabledEmailOnce(user, subscription);
     }
 
+    private static SubscriptionUpdateParams.BillingCycleAnchor anchorNow() {
+        return SubscriptionUpdateParams.BillingCycleAnchor.builder()
+                .setType(SubscriptionUpdateParams.BillingCycleAnchor.Type.NOW)
+                .build();
+    }
+
     public Map<String, Object> previewIntervalChange(User user, String newInterval) throws StripeException {
         requireActiveSubscription(user);
         String normalizedNew = normalizeBillingInterval(newInterval);
@@ -506,19 +515,22 @@ public class StripeService {
         }
         String itemId = subscription.getItems().getData().get(0).getId();
 
-        InvoiceUpcomingParams params = InvoiceUpcomingParams.builder()
-                .setCustomer(user.getStripeCustomerId())
-                .setSubscription(user.getStripeSubscriptionId())
-                .addSubscriptionItem(InvoiceUpcomingParams.SubscriptionItem.builder()
+        InvoiceCreatePreviewParams.SubscriptionDetails change = InvoiceCreatePreviewParams.SubscriptionDetails.builder()
+                .addItem(InvoiceCreatePreviewParams.SubscriptionDetails.Item.builder()
                         .setId(itemId)
                         .setPrice(newPriceId)
                         .build())
-                .setSubscriptionProrationBehavior(InvoiceUpcomingParams.SubscriptionProrationBehavior.ALWAYS_INVOICE)
-
-                .setSubscriptionBillingCycleAnchor(InvoiceUpcomingParams.SubscriptionBillingCycleAnchor.NOW)
+                .setProrationBehavior(InvoiceCreatePreviewParams.SubscriptionDetails.ProrationBehavior.ALWAYS_INVOICE)
+                .setBillingCycleAnchor(InvoiceCreatePreviewParams.SubscriptionDetails.BillingCycleAnchor.builder()
+                        .setType(InvoiceCreatePreviewParams.SubscriptionDetails.BillingCycleAnchor.Type.NOW)
+                        .build())
                 .build();
 
-        Invoice upcoming = Invoice.upcoming(params);
+        Invoice upcoming = Invoice.createPreview(InvoiceCreatePreviewParams.builder()
+                .setCustomer(user.getStripeCustomerId())
+                .setSubscription(user.getStripeSubscriptionId())
+                .setSubscriptionDetails(change)
+                .build());
         long amountDue = upcoming.getAmountDue() != null ? upcoming.getAmountDue() : 0;
         String currency = upcoming.getCurrency() != null ? upcoming.getCurrency().toUpperCase() : "USD";
 
@@ -585,7 +597,7 @@ public class StripeService {
         if (annualToMonthly) {
 
             LocalDateTime periodEnd = LocalDateTime.ofInstant(
-                    Instant.ofEpochSecond(subscription.getCurrentPeriodEnd()), ZoneOffset.UTC);
+                    Instant.ofEpochSecond(StripeFields.periodEnd(subscription)), ZoneOffset.UTC);
             user.setPendingBillingInterval("monthly");
             user.setPendingBillingIntervalDate(periodEnd);
             userRepository.save(user);
@@ -610,7 +622,7 @@ public class StripeService {
                 .putMetadata("billingInterval", normalizedNew)
                 .setProrationBehavior(SubscriptionUpdateParams.ProrationBehavior.ALWAYS_INVOICE)
                 .setPaymentBehavior(SubscriptionUpdateParams.PaymentBehavior.ERROR_IF_INCOMPLETE)
-                .setBillingCycleAnchor(SubscriptionUpdateParams.BillingCycleAnchor.NOW)
+                .setBillingCycleAnchor(anchorNow())
                 .build();
 
         Subscription updated = subscription.update(params,
@@ -669,9 +681,9 @@ public class StripeService {
 
         if (user.getStripeSubscriptionId() != null && !user.getStripeSubscriptionId().isBlank()) {
             Subscription subscription = Subscription.retrieve(user.getStripeSubscriptionId());
-            if (subscription.getCurrentPeriodEnd() != null) {
+            if (StripeFields.periodEnd(subscription) != null) {
                 LocalDateTime periodEnd = LocalDateTime.ofInstant(
-                    Instant.ofEpochSecond(subscription.getCurrentPeriodEnd()),
+                    Instant.ofEpochSecond(StripeFields.periodEnd(subscription)),
                     ZoneOffset.UTC
                 );
                 response.put("currentPeriodEnd", periodEnd.toString());
@@ -919,7 +931,7 @@ public class StripeService {
         log.info("[InvoicePaymentSucceeded] invoiceId={} customerId={} subscriptionId={} amountPaid={} amountDue={} customerEmail={}",
                 invoice.getId(),
                 invoice.getCustomer(),
-                invoice.getSubscription(),
+                StripeFields.subscriptionId(invoice),
                 invoice.getAmountPaid(),
                 invoice.getAmountDue(),
                 invoice.getCustomerEmail());
@@ -960,7 +972,7 @@ public class StripeService {
         User user = userOpt.get();
         Long paidAmount = resolvePaidAmount(invoice);
 
-        String subscriptionId = invoice.getSubscription();
+        String subscriptionId = StripeFields.subscriptionId(invoice);
         if (subscriptionId == null || subscriptionId.isBlank()) {
             subscriptionId = user.getStripeSubscriptionId();
         }
@@ -1050,7 +1062,7 @@ public class StripeService {
             unmatchedInvoices.insert(StripeUnmatchedInvoice.builder()
                     .invoiceId(invoice.getId())
                     .stripeCustomerId(invoice.getCustomer())
-                    .stripeSubscriptionId(invoice.getSubscription())
+                    .stripeSubscriptionId(StripeFields.subscriptionId(invoice))
                     .customerEmail(invoice.getCustomerEmail())
                     .discoveredEmail(discoveredEmail)
                     .amountPaid(invoice.getAmountPaid())
@@ -1085,7 +1097,7 @@ public class StripeService {
             }
         }
 
-        String subscriptionId = invoice.getSubscription();
+        String subscriptionId = StripeFields.subscriptionId(invoice);
         if (subscriptionId != null && !subscriptionId.isBlank()) {
             Optional<User> user = userRepository.findByStripeSubscriptionId(subscriptionId);
             if (user.isPresent()) {
@@ -1186,7 +1198,7 @@ public class StripeService {
                 .username(user.getUsername())
                 .stripeInvoiceId(invoice.getId())
                 .stripeCustomerId(invoice.getCustomer())
-                .stripeSubscriptionId(invoice.getSubscription())
+                .stripeSubscriptionId(StripeFields.subscriptionId(invoice))
                 .amountPaid(invoice.getAmountPaid())
                 .currency(invoice.getCurrency())
                 .createdAt(LocalDateTime.now())
@@ -1282,16 +1294,16 @@ public class StripeService {
     }
 
     private String formatSubscriptionAccessEnd(Subscription subscription) {
-        if (subscription.getCurrentPeriodEnd() != null) {
+        if (StripeFields.periodEnd(subscription) != null) {
             return LocalDateTime.ofInstant(
-                            Instant.ofEpochSecond(subscription.getCurrentPeriodEnd()), ZoneOffset.UTC)
+                            Instant.ofEpochSecond(StripeFields.periodEnd(subscription)), ZoneOffset.UTC)
                     .format(DATE_FMT);
         }
         return "immediately";
     }
 
     private void updateUserFromSubscription(Subscription fromEvent, String action) {
-        Subscription subscription = fromEvent.getCurrentPeriodEnd() == null && fromEvent.getId() != null
+        Subscription subscription = StripeFields.periodEnd(fromEvent) == null && fromEvent.getId() != null
                 ? renewalGuard.live(fromEvent.getId()) : fromEvent;
         Map<String, String> metadata = subscription.getMetadata();
         String userId = metadata.get("userId");
@@ -1347,9 +1359,9 @@ public class StripeService {
                 }
             }
 
-            if (subscription.getCurrentPeriodEnd() != null) {
+            if (StripeFields.periodEnd(subscription) != null) {
                 user.setSubscriptionCurrentPeriodEnd(
-                        LocalDateTime.ofInstant(Instant.ofEpochSecond(subscription.getCurrentPeriodEnd()), ZoneOffset.UTC));
+                        LocalDateTime.ofInstant(Instant.ofEpochSecond(StripeFields.periodEnd(subscription)), ZoneOffset.UTC));
             }
 
             userRepository.save(user);
@@ -1366,15 +1378,15 @@ public class StripeService {
         user.setStripeSubscriptionId(subscription.getId());
         user.setSubscriptionStatus(subscription.getStatus());
 
-        Long rawPeriodEnd = subscription.getCurrentPeriodEnd();
+        Long rawPeriodEnd = StripeFields.periodEnd(subscription);
         if (rawPeriodEnd != null && rawPeriodEnd <= Instant.now().getEpochSecond()) {
             try {
                 Subscription refreshed = Subscription.retrieve(subscription.getId());
-                Long refreshedPeriodEnd = refreshed.getCurrentPeriodEnd();
+                Long refreshedPeriodEnd = StripeFields.periodEnd(refreshed);
                 if (refreshedPeriodEnd != null && refreshedPeriodEnd > Instant.now().getEpochSecond()) {
                     rawPeriodEnd = refreshedPeriodEnd;
                     log.info("[applySnapshot] Re-fetched subscription {} — updated periodEnd from {} to {}",
-                            subscription.getId(), subscription.getCurrentPeriodEnd(), rawPeriodEnd);
+                            subscription.getId(), StripeFields.periodEnd(subscription), rawPeriodEnd);
                 }
             } catch (StripeException e) {
                 log.warn("[applySnapshot] Re-fetch failed for {}: {}", subscription.getId(), e.getMessage());
@@ -1715,7 +1727,7 @@ public class StripeService {
             String liveStatus = sub.getStatus() != null ? sub.getStatus() : "";
 
             LocalDateTime nowUtc = LocalDateTime.now(ZoneOffset.UTC);
-            boolean periodEndStale = sub.getCurrentPeriodEnd() != null
+            boolean periodEndStale = StripeFields.periodEnd(sub) != null
                     && (user.getSubscriptionCurrentPeriodEnd() == null
                         || !user.getSubscriptionCurrentPeriodEnd().isAfter(nowUtc));
 
@@ -1727,13 +1739,13 @@ public class StripeService {
                 if (periodEndStale) {
                     log.info("[syncStatusFromStripe] Stale periodEnd for user={}: cached={} live={}. Updating the database.",
                             user.getUsername(), user.getSubscriptionCurrentPeriodEnd(),
-                            sub.getCurrentPeriodEnd());
+                            StripeFields.periodEnd(sub));
                 }
                 user.setSubscriptionStatus(liveStatus);
-                if (sub.getCurrentPeriodEnd() != null) {
+                if (StripeFields.periodEnd(sub) != null) {
                     user.setSubscriptionCurrentPeriodEnd(
                             LocalDateTime.ofInstant(
-                                    Instant.ofEpochSecond(sub.getCurrentPeriodEnd()),
+                                    Instant.ofEpochSecond(StripeFields.periodEnd(sub)),
                                     ZoneOffset.UTC));
                 }
                 userRepository.save(user);

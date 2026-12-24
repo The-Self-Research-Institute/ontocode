@@ -1,6 +1,7 @@
 package self.research.ontology.owlEditor.controller;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import self.research.ontology.owlEditor.service.DraftNotReadyException;
 import self.research.ontology.owlEditor.service.HealthShapesWriteGuard;
 import self.research.ontology.owlEditor.service.PublicEditGate;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -141,6 +142,8 @@ public class OntologyMetadataController {
             return ResponseEntity.ok(Map.of("success", true));
         } catch (HealthShapesWriteGuard.ShapesRejected e) {
             return e.response();
+        } catch (DraftNotReadyException e) {
+            throw e;
         } catch (Exception e) {
             log.error("Error adding annotation", e);
             return ResponseEntity.internalServerError().body(Map.of("success", false, "error", "Error adding annotation"));
@@ -169,6 +172,8 @@ public class OntologyMetadataController {
             return ResponseEntity.ok(Map.of("success", true));
         } catch (HealthShapesWriteGuard.ShapesRejected e) {
             return e.response();
+        } catch (DraftNotReadyException e) {
+            throw e;
         } catch (Exception e) {
             log.error("Error updating annotation", e);
             return ResponseEntity.internalServerError().body(Map.of("success", false, "error", "Error updating annotation"));
@@ -194,6 +199,8 @@ public class OntologyMetadataController {
                 broadcastMetadataChange(projectId, EditOperation.OperationType.ONTOLOGY_ANNOTATION_DELETED, propertyIri, httpRequest);
             }
             return ResponseEntity.ok(Map.of("success", true));
+        } catch (DraftNotReadyException e) {
+            throw e;
         } catch (Exception e) {
             log.error("Error deleting annotation", e);
             return ResponseEntity.internalServerError().body(Map.of("success", false, "error", "Error deleting annotation"));
@@ -432,7 +439,7 @@ public class OntologyMetadataController {
             }
             String userId = request.get("userId");
             String actorId = RequestActor.recordedId(httpRequest, request.getOrDefault("actorUserId", userId), draft);
-            metadataService.updatePrefix(projectId, prefix, iri, oldPrefix, draft, userId, actorId,
+            metadataService.updatePrefix(projectId, prefix, self.research.ontology.owlEditor.util.NamespaceValidator.requireValid(prefix, iri), oldPrefix, draft, userId, actorId,
                     request.get("actorUsername"));
             return ResponseEntity.ok(Map.of("success", true));
         } catch (Exception e) {

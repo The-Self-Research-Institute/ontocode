@@ -3,6 +3,7 @@
 const http   = require('http');
 const net    = require('net');
 const svcMgr = require('./ServiceManager');
+const guard  = require('./DesktopGuard');
 
 const DEFAULT_PROXY_PORT = 18085;
 let PROXY_PORT   = DEFAULT_PROXY_PORT;
@@ -45,13 +46,23 @@ async function proxyHttp(req, res) {
 
     res.setHeader('Access-Control-Allow-Origin',  '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
+    res.setHeader('Access-Control-Allow-Headers',
+        req.headers['access-control-request-headers'] || 'Content-Type,Authorization');
 
     res.setHeader('Permissions-Policy', 'unload=(self)');
 
     if (req.method === 'OPTIONS') {
+        if (req.headers['access-control-request-private-network']) {
+            res.setHeader('Access-Control-Allow-Private-Network', 'true');
+        }
         res.writeHead(204);
         res.end();
+        return;
+    }
+
+    if (!guard.allows(svcMgr.DESKTOP_LAUNCH_KEY, req.method, req.url, req.headers)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Only the OntoCode window may use this local service.' }));
         return;
     }
 
@@ -106,6 +117,10 @@ async function proxyHttp(req, res) {
 }
 
 function proxyWs(req, socket, head) {
+    if (!guard.allows(svcMgr.DESKTOP_LAUNCH_KEY, req.method, req.url, req.headers)) {
+        socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+        return;
+    }
     const port = targetPort(req.url);
     svcMgr.noteActivity({ swrl: port === SWRL_PORT });
 

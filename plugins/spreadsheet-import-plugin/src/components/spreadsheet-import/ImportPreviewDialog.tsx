@@ -107,7 +107,7 @@ const ImportPreviewDialog: React.FC<ImportPreviewDialogProps> = ({
                 Nothing has been saved yet.
               </p>
             </div>
-            <button onClick={onClose} disabled={committing} className="p-1 rounded hover:bg-gray-100 disabled:opacity-50" aria-label="Close">
+            <button onClick={onClose} disabled={committing} className="p-1 rounded-sm hover:bg-gray-100 disabled:opacity-50" aria-label="Close">
               <X size={16} />
             </button>
           </div>
@@ -162,13 +162,13 @@ const ImportPreviewDialog: React.FC<ImportPreviewDialogProps> = ({
               )}
             </span>,
           )}
-          <div className="ml-auto flex items-center gap-1 px-2 py-1 border rounded my-1" style={{ borderColor: "var(--color-border)" }}>
+          <div className="ml-auto flex items-center gap-1 px-2 py-1 border rounded-sm my-1" style={{ borderColor: "var(--color-border)" }}>
             <Search size={12} className="text-gray-400" />
             <input
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               placeholder="Filter"
-              className="text-xs bg-transparent outline-none w-40"
+              className="text-xs bg-transparent outline-hidden w-40"
             />
           </div>
         </div>
@@ -233,7 +233,7 @@ const ImportPreviewDialog: React.FC<ImportPreviewDialogProps> = ({
                   <ul className="font-mono text-[11px] space-y-0.5">
                     {items.map((a, idx) => (
                       <li key={idx} className="flex gap-2">
-                        <span className="text-gray-400 w-40 flex-shrink-0 truncate">{label(a.type)}</span>
+                        <span className="text-gray-400 w-40 shrink-0 truncate">{label(a.type)}</span>
                         <span className="break-all">{a.text}</span>
                       </li>
                     ))}
@@ -263,7 +263,7 @@ const ImportPreviewDialog: React.FC<ImportPreviewDialogProps> = ({
               {draftMode ? "Goes into your private draft. " : ""}Recorded as one Change Assistant entry; one undo removes it.
             </span>
           )}
-          <button onClick={onClose} disabled={committing} className="px-3 py-1 text-xs rounded border hover:bg-gray-50 disabled:opacity-50">
+          <button onClick={onClose} disabled={committing} className="px-3 py-1 text-xs rounded-sm border hover:bg-gray-50 disabled:opacity-50">
             Close
           </button>
           <button
@@ -278,7 +278,7 @@ const ImportPreviewDialog: React.FC<ImportPreviewDialogProps> = ({
                     ? "Already in the ontology"
                     : "Nothing to import"
             }
-            className="flex items-center gap-1.5 px-3 py-1 text-xs rounded bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex items-center gap-1.5 px-3 py-1 text-xs rounded-sm bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {committing && <Loader2 size={12} className="animate-spin" />}
             {draftMode ? "Add to my draft" : "Add to ontology"}

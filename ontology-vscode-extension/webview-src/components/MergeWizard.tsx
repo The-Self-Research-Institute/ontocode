@@ -616,7 +616,7 @@ const MergeWizard: React.FC<MergeWizardProps> = ({
 
               {mergeError && (
                 <div className="mt-3 flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
-                  <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                  <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
                   <span>{mergeError}</span>
                 </div>
               )}
@@ -739,9 +739,9 @@ const MergeWizard: React.FC<MergeWizardProps> = ({
               {analysisResult.conflicts.some(
                 (c) => c.conflictType === "IDENTICAL_FILE_UPLOAD" || c.conflictType === "DUPLICATE_FILE_CONTENT",
               ) && (
-                <div className="border-l-4 border-red-500 bg-red-50 p-4 rounded">
+                <div className="border-l-4 border-red-500 bg-red-50 p-4 rounded-sm">
                   <div className="flex items-start gap-3">
-                    <AlertTriangle className="w-5 h-5 text-red-600 mt-0.5 flex-shrink-0" />
+                    <AlertTriangle className="w-5 h-5 text-red-600 mt-0.5 shrink-0" />
                     <div>
                       <p className="font-semibold text-red-900">Duplicate File Detected</p>
                       <p className="text-sm text-red-800 mt-1">
@@ -882,7 +882,7 @@ const MergeWizard: React.FC<MergeWizardProps> = ({
                         value={renameSuffix}
                         onChange={(e) => setRenameSuffix(e.target.value)}
                         placeholder="_imported"
-                        className="border border-gray-300 rounded px-3 py-1.5 text-sm w-48"
+                        className="border border-gray-300 rounded-sm px-3 py-1.5 text-sm w-48"
                       />
                     </div>
                   )}
@@ -919,7 +919,7 @@ const MergeWizard: React.FC<MergeWizardProps> = ({
                       {analysisResult.conflicts.length} resolved
                     </span>
                   </div>
-                  <div className="max-h-[32rem] overflow-y-auto">
+                  <div className="max-h-128 overflow-y-auto">
                     {analysisResult.conflicts.map((conflict, index) => {
                       const currentAction = conflictResolutions.get(conflictKey(conflict)) || "";
                       const isResolved = conflictResolutions.has(conflictKey(conflict));
@@ -949,7 +949,7 @@ const MergeWizard: React.FC<MergeWizardProps> = ({
                                 {conflict.severity}
                               </span>
                               {isResolved && (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-green-100 text-green-700 font-semibold">
+                                <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-green-100 text-green-700 font-semibold">
                                   ✓ {currentAction.replace(/_/g, " ")}
                                 </span>
                               )}
@@ -1025,7 +1025,7 @@ const MergeWizard: React.FC<MergeWizardProps> = ({
                                   type="text"
                                   value={renameSuffix}
                                   onChange={(e) => setRenameSuffix(e.target.value)}
-                                  className="border border-gray-300 rounded px-1.5 py-0 text-[11px] w-24 bg-white"
+                                  className="border border-gray-300 rounded-sm px-1.5 py-0 text-[11px] w-24 bg-white"
                                   placeholder="_imported"
                                 />
                               </>
@@ -1038,7 +1038,7 @@ const MergeWizard: React.FC<MergeWizardProps> = ({
                               <div className="px-3 py-1 text-[10px] font-bold text-green-800 bg-green-100 border-b border-green-200 font-mono">
                                 {"<<<<<<< Source (Incoming Change)"}
                               </div>
-                              <pre className="px-3 py-2 text-[11px] whitespace-pre-wrap break-words text-green-900 font-mono leading-relaxed max-h-48 overflow-y-auto">
+                              <pre className="px-3 py-2 text-[11px] whitespace-pre-wrap wrap-break-word text-green-900 font-mono leading-relaxed max-h-48 overflow-y-auto">
                                 {conflict.sourceDefinition || "(empty)"}
                               </pre>
                             </div>
@@ -1052,7 +1052,7 @@ const MergeWizard: React.FC<MergeWizardProps> = ({
                           {/* Inline diff — Target (Current) */}
                           <div>
                             <div className="bg-blue-50 border-l-4 border-blue-400">
-                              <pre className="px-3 py-2 text-[11px] whitespace-pre-wrap break-words text-blue-900 font-mono leading-relaxed max-h-48 overflow-y-auto">
+                              <pre className="px-3 py-2 text-[11px] whitespace-pre-wrap wrap-break-word text-blue-900 font-mono leading-relaxed max-h-48 overflow-y-auto">
                                 {conflict.targetDefinition || "(empty)"}
                               </pre>
                               <div className="px-3 py-1 text-[10px] font-bold text-blue-800 bg-blue-100 border-t border-blue-200 font-mono">
@@ -1093,7 +1093,7 @@ const MergeWizard: React.FC<MergeWizardProps> = ({
               </div>
               {mergeError && (
                 <div className="mt-3 flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
-                  <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                  <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
                   <span>{mergeError}</span>
                 </div>
               )}
@@ -1167,7 +1167,7 @@ const MergeWizard: React.FC<MergeWizardProps> = ({
                 )}
                 {mergeResult.reimportSkipped && (
                   <div className="mt-4 flex items-start gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">
-                    <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                    <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
                     <span>
                       Another import of this file was already running, so the class tree will not show this merge until
                       the file is imported again.

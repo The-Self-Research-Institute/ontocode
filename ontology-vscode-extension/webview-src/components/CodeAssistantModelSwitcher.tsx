@@ -52,7 +52,7 @@ const ClampedNumberRow: React.FC<{
             }
           }}
           onBlur={() => setText(String(value))}
-          className="w-20 px-2 py-1 text-xs border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+          className="w-20 px-2 py-1 text-xs border border-gray-300 rounded-md focus:outline-hidden focus:ring-2 focus:ring-purple-500 focus:border-transparent"
         />
       </div>
       <p className="text-[10px] text-gray-500 mt-1">{helperText}</p>
@@ -173,7 +173,7 @@ export const CodeAssistantModelSwitcher: React.FC<CodeAssistantModelSwitcherProp
               ? `${currentProviderLabel} · ${currentModelLabel}`
               : `${currentProviderLabel} · no model available`}
         </span>
-        <ChevronDown size={12} className="flex-shrink-0" />
+        <ChevronDown size={12} className="shrink-0" />
       </button>
 
       {s.open && <SwitcherPopover s={s} providers={providers} />}

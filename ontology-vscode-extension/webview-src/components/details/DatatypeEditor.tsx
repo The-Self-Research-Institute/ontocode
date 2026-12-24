@@ -79,7 +79,7 @@ const UsageTab: React.FC<{
               placeholder="Filter usages..."
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              className="w-full pl-7 pr-2 py-1 text-xs rounded focus:outline-none theme-input"
+              className="w-full pl-7 pr-2 py-1 text-xs rounded-sm focus:outline-hidden theme-input"
             />
           </div>
         </div>
@@ -104,7 +104,7 @@ const UsageTab: React.FC<{
         ) : (
           <div className="space-y-1">
             {filteredUsages.map((usage, idx) => (
-              <div key={idx} className="bg-white border border-gray-200 rounded p-2 text-xs hover:bg-gray-50">
+              <div key={idx} className="bg-white border border-gray-200 rounded-sm p-2 text-xs hover:bg-gray-50">
                 <div className="font-semibold text-gray-800">{usage.subjectLabel || usage.subject}</div>
                 <div className="text-gray-500 text-[11px] font-mono mt-1">{usage.type}</div>
                 {usage.context && <div className="text-gray-600 text-[11px] mt-1">{usage.context}</div>}
@@ -212,9 +212,9 @@ const previousId = item.id;
       )}
 
       {/* Header with IRI */}
-      <div className="bg-gray-100 border-b border-gray-200 p-3 flex items-center justify-between flex-shrink-0">
+      <div className="bg-gray-100 border-b border-gray-200 p-3 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2 overflow-hidden">
-          <div className="bg-red-200 text-red-800 p-1 rounded text-xs font-bold">D</div>
+          <div className="bg-red-200 text-red-800 p-1 rounded-sm text-xs font-bold">D</div>
           <div className="flex flex-col min-w-0">
             <span className="font-bold text-sm truncate">{item.label}</span>
             <span className="text-xs text-gray-500 truncate font-mono">{item.id}</span>
@@ -222,7 +222,7 @@ const previousId = item.id;
         </div>
         <button
           onClick={isViewOnly ? () => onViewOnlyAction?.() : openIRIEditor}
-          className="p-1.5 hover:bg-gray-200 rounded text-gray-600 hover:text-purple-600 flex-shrink-0"
+          className="p-1.5 hover:bg-gray-200 rounded-sm text-gray-600 hover:text-purple-600 shrink-0"
           title={isViewOnly ? "View-only: upgrade to edit" : "Edit IRI and Label"}
         >
           <Edit3 size={16} />
@@ -231,7 +231,7 @@ const previousId = item.id;
       <CollaboratorPresenceBar entityId={item.id} />
 
       {/* Tabs */}
-      <div className="flex border-b border-gray-200 bg-gray-50 flex-shrink-0">
+      <div className="flex border-b border-gray-200 bg-gray-50 shrink-0">
         <button
           onClick={() => setActiveTab('annotations')}
           className={`px-4 py-2 text-xs font-medium border-b-2 transition-colors ${activeTab === 'annotations' ? 'border-red-600 text-red-700 bg-white' : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-100'}`}
@@ -262,11 +262,11 @@ const previousId = item.id;
           <Panel
             title="Annotations"
             defaultOpen={true}
-            themeColor="bg-gradient-to-b from-gray-50 to-gray-100 text-gray-800 border-gray-200"
+            themeColor="bg-linear-to-b from-gray-50 to-gray-100 text-gray-800 border-gray-200"
             actions={
               <button
                 onClick={isViewOnly ? () => onViewOnlyAction?.() : onAddAnnotation}
-                className="p-1 rounded hover:bg-gray-200 transition-colors"
+                className="p-1 rounded-sm hover:bg-gray-200 transition-colors"
                 title={isViewOnly ? "View-only: upgrade to edit" : "Add annotation"}
               >
                 <Plus size={14} />

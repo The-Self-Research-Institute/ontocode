@@ -48,6 +48,7 @@ class CitationDraftDeleteTest {
     private OntologyMutationService mutations;
     private DraftTrackingService drafts;
     private CitationService citations;
+    private OntologySpringCacheEvictionService cacheEviction;
 
     @BeforeEach
     void setUp() {
@@ -84,6 +85,8 @@ class CitationDraftDeleteTest {
                 new CitationHistory(datasets, history, new ProjectWriteLockRegistry()));
         ReflectionTestUtils.setField(citations, "mutationService", mutations);
         ReflectionTestUtils.setField(citations, "draftTracking", drafts);
+        cacheEviction = mock(OntologySpringCacheEvictionService.class);
+        ReflectionTestUtils.setField(citations, "springCacheEviction", cacheEviction);
     }
 
     @AfterEach
@@ -123,6 +126,28 @@ class CitationDraftDeleteTest {
         verify(datasets).execUpdate(eq(P), anyString());
         verify(mutations, never()).applyRawUpdate(anyString(), anyString(), anyBoolean(), any());
         verify(drafts, never()).recordDescribed(anyString(), any(), any(), anyString(), any(), any());
+    }
+
+    @Test
+    void deletingACitationRefreshesTheCachedEntityLists() {
+        citations.deleteCitation(P, CITATION, new RequestActor("u1", "User One"), false);
+        verify(cacheEviction).evictForProject(P);
+    }
+
+    @Test
+    void aDraftDeleteRefreshesTheCachedEntityListsToo() {
+        citations.deleteCitation(P, CITATION, new RequestActor("u1", "User One"), true);
+        verify(cacheEviction).evictForProject(P);
+    }
+
+    @Test
+    void theCachesAreRefreshedEvenWhenTheWriteFails() {
+        doAnswer(inv -> { throw new IllegalStateException("boom"); }).when(datasets).execUpdate(eq(P), anyString());
+        try {
+            citations.deleteCitation(P, CITATION, new RequestActor("u1", "User One"), false);
+        } catch (RuntimeException expected) {
+        }
+        verify(cacheEviction).evictForProject(P);
     }
 
     @Test

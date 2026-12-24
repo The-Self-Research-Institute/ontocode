@@ -114,7 +114,7 @@ jobs:
 
       - name: Restore compiled libraries from the cache
         id: libcache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: C:\vcpkg\installed
           key: vcpkg-installed-arm64-zlib-lz4-zstd-icu-v1
@@ -138,7 +138,7 @@ jobs:
 
       - name: Save the compiled libraries to the cache
         if: always() && steps.libs.conclusion == 'success' && steps.libcache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: C:\vcpkg\installed
           key: vcpkg-installed-arm64-zlib-lz4-zstd-icu-v1
@@ -315,7 +315,7 @@ jobs:
           "{0}  {1:N0} bytes  sha256 {2}" -f $name, (Get-Item $name).Length, $sha
           "::notice title=PostgreSQL ARM64 zip::$name sha256 $sha"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: postgres-windows-arm64
           path: |

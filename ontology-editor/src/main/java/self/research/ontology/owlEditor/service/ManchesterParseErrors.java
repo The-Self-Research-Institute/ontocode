@@ -10,7 +10,6 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 final class ManchesterParseErrors {
@@ -19,14 +18,13 @@ final class ManchesterParseErrors {
             "'.*'|<[^>]+>|[\\p{L}_][\\p{L}\\p{N}_.\\-]*(:[\\p{L}\\p{N}_.\\-]*)?");
     private static final Pattern DECIMAL = Pattern.compile("[-+]?\\d*[.,]\\d+([eE][-+]?\\d+)?|[-+]?\\d+[eE][-+]?\\d+");
     private static final Pattern NEGATIVE = Pattern.compile("-\\d+");
-    private static final Pattern DATA_FILLER = Pattern.compile(
-            "('(?:[^'\\\\]|\\\\.)*'|<[^>]+>|[^\\s()\\[\\]{},']+)\\s+(some|only|value|min|max|exactly)(\\s+\\d+)?\\s*$");
     private static final Set<String> KEYWORDS = Set.of("and", "or", "not", "some", "only", "value", "min", "max",
             "exactly", "self", "that", "inverse");
     private static final Set<String> COUNTS = Set.of("min", "max", "exactly");
     private static final String STRUCTURE = "(){}[],'";
     private static final int LONGEST_PHRASE = 12;
     private static final int REPAIR_DEPTH = 3;
+    private static final int FILLER_WINDOW = 512;
 
     private record Phrase(String text, int end) {
     }
@@ -123,16 +121,16 @@ final class ManchesterParseErrors {
         if (start < 0 || start > text.length()) {
             return null;
         }
-        Matcher matcher = DATA_FILLER.matcher(text.substring(0, start));
-        if (!matcher.find()) {
+        Optional<DataFillerTail> tail = DataFillerTail.parse(text.substring(Math.max(0, start - FILLER_WINDOW), start));
+        if (tail.isEmpty()) {
             return null;
         }
-        String keyword = matcher.group(2);
+        String keyword = tail.get().keyword();
         boolean counted = COUNTS.contains(keyword);
-        if (counted != (matcher.group(3) != null)) {
+        if (counted != tail.get().hasCount()) {
             return null;
         }
-        Optional<ManchesterHints.DataPropertyHint> property = hints.dataProperty(matcher.group(1));
+        Optional<ManchesterHints.DataPropertyHint> property = hints.dataProperty(tail.get().subject());
         if (property.isEmpty()) {
             return null;
         }

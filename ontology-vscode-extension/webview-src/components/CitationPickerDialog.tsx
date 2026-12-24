@@ -664,7 +664,7 @@ const CitationPickerDialog: React.FC<CitationPickerDialogProps> = ({ isOpen, onC
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search local cache and library. Empty = browse whole library."
-              className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-purple-500 focus:border-transparent"
               autoFocus
             />
           </div>
@@ -699,7 +699,7 @@ const CitationPickerDialog: React.FC<CitationPickerDialogProps> = ({ isOpen, onC
           >
             <Loader2
               size={20}
-              className={`mt-0.5 flex-shrink-0 text-amber-700 ${loadingMore ? "animate-spin" : "opacity-80"}`}
+              className={`mt-0.5 shrink-0 text-amber-700 ${loadingMore ? "animate-spin" : "opacity-80"}`}
               aria-hidden
             />
             <div className="min-w-0 text-sm leading-snug">
@@ -829,17 +829,17 @@ const CitationPickerDialog: React.FC<CitationPickerDialogProps> = ({ isOpen, onC
                         <h3 className="font-semibold text-gray-800 mb-2 line-clamp-2">{citation?.data?.title || "Untitled"}</h3>
                         <div className="flex flex-wrap gap-4 text-sm text-gray-600 mb-2">
                           <div className="flex items-center gap-1 min-w-0">
-                            <User size={14} className="flex-shrink-0" />
+                            <User size={14} className="shrink-0" />
                             <span className="truncate">{authors}</span>
                           </div>
                           {year && (
-                            <div className="flex items-center gap-1 flex-shrink-0">
+                            <div className="flex items-center gap-1 shrink-0">
                               <Calendar size={14} />
                               <span>{year}</span>
                             </div>
                           )}
                           {citation.data.itemType && (
-                            <div className="px-2 py-0.5 bg-purple-100 text-purple-700 rounded text-xs flex-shrink-0">
+                            <div className="px-2 py-0.5 bg-purple-100 text-purple-700 rounded-sm text-xs shrink-0">
                               {citation.data.itemType}
                             </div>
                           )}
@@ -1008,7 +1008,7 @@ const DoiPromptDialog: React.FC<DoiPromptDialogProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black bg-opacity-70 p-4"
+      className="fixed inset-0 z-60 flex items-center justify-center bg-black bg-opacity-70 p-4"
       onClick={onClose}
     >
       <div
@@ -1017,7 +1017,7 @@ const DoiPromptDialog: React.FC<DoiPromptDialogProps> = ({
       >
         <div className="p-6 overflow-y-auto">
           <div className="flex items-start gap-3 mb-4">
-            <div className="flex-shrink-0 w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center">
+            <div className="shrink-0 w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center">
               <AlertCircle className="text-yellow-600" size={24} />
             </div>
             <div className="flex-1 min-w-0">
@@ -1028,7 +1028,7 @@ const DoiPromptDialog: React.FC<DoiPromptDialogProps> = ({
                   ? "DOI resolves but metadata differs"
                   : "DOI Missing or Unverified"}
               </h3>
-              <p className="text-sm text-gray-700 mb-2 break-words">
+              <p className="text-sm text-gray-700 mb-2 wrap-break-word">
                 Citation: <strong>"{citation.data.title}"</strong>
               </p>
               <p className="text-sm text-gray-600">
@@ -1059,7 +1059,7 @@ const DoiPromptDialog: React.FC<DoiPromptDialogProps> = ({
                 spellCheck={false}
                 autoCapitalize="off"
                 autoCorrect="off"
-                className="w-full pl-3 pr-9 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent font-mono text-sm"
+                className="w-full pl-3 pr-9 py-2 border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-transparent font-mono text-sm"
                 aria-invalid={!!manualDoiError}
                 aria-describedby="manualDoiHint"
               />
@@ -1121,7 +1121,7 @@ const DoiValidationStatus: React.FC<{ state: DoiCheckState }> = ({ state }) => {
         className="mt-3 flex items-start gap-2 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-900"
         role="status"
       >
-        <CheckCircle2 size={16} className="mt-0.5 flex-shrink-0 text-green-600" aria-hidden />
+        <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-green-600" aria-hidden />
         <div className="min-w-0">
           <p className="font-semibold">DOI verified at doi.org</p>
           {state.result.resolvedTitle && (
@@ -1141,7 +1141,7 @@ const DoiValidationStatus: React.FC<{ state: DoiCheckState }> = ({ state }) => {
         className="mt-3 flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
         role="status"
       >
-        <ShieldAlert size={16} className="mt-0.5 flex-shrink-0 text-amber-600" aria-hidden />
+        <ShieldAlert size={16} className="mt-0.5 shrink-0 text-amber-600" aria-hidden />
         <div className="min-w-0 space-y-1">
           <p className="font-semibold">{state.result.error || "Registrar metadata differs from this citation."}</p>
           {state.result.resolvedTitle && (
@@ -1165,7 +1165,7 @@ const DoiValidationStatus: React.FC<{ state: DoiCheckState }> = ({ state }) => {
         className="mt-3 flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900"
         role="alert"
       >
-        <AlertCircle size={16} className="mt-0.5 flex-shrink-0 text-red-600" aria-hidden />
+        <AlertCircle size={16} className="mt-0.5 shrink-0 text-red-600" aria-hidden />
         <div className="min-w-0">
           <p className="font-semibold">{state.result.error || "DOI did not resolve."}</p>
           <p className="text-xs">doi.org could not find a registered record for this string.</p>
@@ -1213,7 +1213,7 @@ const ClassTreeNode: React.FC<ClassTreeNodeProps> = ({
                   e.stopPropagation();
                   onToggleExpand(node.id);
                 }}
-                className="p-0 hover:bg-blue-200 rounded"
+                className="p-0 hover:bg-blue-200 rounded-sm"
               >
                 {expandedNodes.has(node.id) ? (
                   <ChevronDown size={14} />
@@ -1231,7 +1231,7 @@ const ClassTreeNode: React.FC<ClassTreeNodeProps> = ({
               {node.label}
             </button>
             {node.directInstanceCount !== undefined && node.directInstanceCount > 0 && (
-              <span className="text-xs bg-blue-200 text-blue-900 px-2 py-0.5 rounded whitespace-nowrap ml-1">
+              <span className="text-xs bg-blue-200 text-blue-900 px-2 py-0.5 rounded-sm whitespace-nowrap ml-1">
                 {node.directInstanceCount}
               </span>
             )}

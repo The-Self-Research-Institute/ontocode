@@ -13,7 +13,7 @@ TEXT_RULES = [
     (r"eclipse distribution license|\bEDL\b|new bsd|bsd[- ]3|3[- ]clause|revised bsd", "BSD-3-Clause"),
     (r"bsd[- ]2|2[- ]clause|simplified bsd", "BSD-2-Clause"),
     (r"^bsd( license)?$|^the bsd license$", "BSD-3-Clause"),
-    (r"^(the )?mit( license)?$|^mit-0$|expat", "MIT"),
+    (r"^(the )?mit( license)?( \(mit\))?$|^mit-0$|expat", "MIT"),
     (r"mozilla public license.*2|\bMPL[- ]?2", "MPL-2.0"),
     (r"mozilla public license.*1\.1|\bMPL[- ]?1\.1", "MPL-1.1"),
     (r"cddl.*1\.1|common development and distribution license.*1\.1", "CDDL-1.1"),

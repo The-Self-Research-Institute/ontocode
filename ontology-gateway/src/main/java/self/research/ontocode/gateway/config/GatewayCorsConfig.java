@@ -26,6 +26,14 @@ public class GatewayCorsConfig {
         return (exchange, chain) -> {
             String origin = exchange.getRequest().getHeaders().getOrigin();
 
+            if (origin != null) {
+                exchange.getResponse().getHeaders().add(HttpHeaders.VARY, HttpHeaders.ORIGIN);
+                if (isSessionCookieRoute(exchange.getRequest().getPath().value())
+                        && !self.research.ontology.common.BrowserOrigin.allowed(origin, exchange.getRequest().getURI().getHost())) {
+                    exchange.getResponse().setStatusCode(HttpStatus.FORBIDDEN);
+                    return exchange.getResponse().setComplete();
+                }
+            }
             boolean isPreflight = HttpMethod.OPTIONS.equals(exchange.getRequest().getMethod())
                     && exchange.getRequest().getHeaders().containsHeader(HttpHeaders.ORIGIN)
                     && exchange.getRequest().getHeaders().containsHeader(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD);
@@ -35,10 +43,11 @@ public class GatewayCorsConfig {
                 HttpHeaders h = res.getHeaders();
                 h.set(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN,
                         (origin != null && !origin.isEmpty()) ? origin : "*");
-                h.set(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS, "true");
+                credentials(exchange, h);
                 h.set(HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS,
                         "GET, POST, PUT, DELETE, OPTIONS, PATCH, HEAD");
-                h.set(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS, "*");
+                h.set(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS, allowedHeaders(exchange));
+                h.add(HttpHeaders.VARY, HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS);
                 h.set(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, "*");
                 h.set(HttpHeaders.ACCESS_CONTROL_MAX_AGE, "3600");
                 return res.setComplete();
@@ -47,7 +56,7 @@ public class GatewayCorsConfig {
             if (origin != null && !origin.isEmpty()) {
                 HttpHeaders h = exchange.getResponse().getHeaders();
                 h.set(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, origin);
-                h.set(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS, "true");
+                credentials(exchange, h);
                 h.set(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, "*");
             }
 
@@ -69,13 +78,33 @@ public class GatewayCorsConfig {
 
             if (origin != null && !origin.isEmpty()) {
                 headers.set(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, origin);
-                headers.set(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS, "true");
+                credentials(exchange, headers);
             }
             dedup(headers, HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS);
             dedup(headers, HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS);
             dedup(headers, HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS);
             dedup(headers, HttpHeaders.ACCESS_CONTROL_MAX_AGE);
         }));
+    }
+
+    static boolean isSessionCookieRoute(String path) {
+        return self.research.ontology.common.BrowserSessionPolicy.sessionRoute(path);
+    }
+
+    private static void credentials(ServerWebExchange exchange, HttpHeaders headers) {
+        String path = exchange.getRequest().getPath().value();
+        if (isSessionCookieRoute(path) || path.startsWith("/ws/")) {
+            headers.set(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS, "true");
+        } else {
+            headers.remove(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS);
+        }
+    }
+
+    static final String DEFAULT_ALLOWED_HEADERS = "Content-Type, Authorization, X-Session-Client, X-Session-Subject, X-Ontocode-CSRF";
+
+    private static String allowedHeaders(ServerWebExchange exchange) {
+        String requested = exchange.getRequest().getHeaders().getFirst(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS);
+        return requested == null || requested.isBlank() ? DEFAULT_ALLOWED_HEADERS : requested;
     }
 
     private static void dedup(HttpHeaders headers, String name) {
@@ -132,7 +161,7 @@ public class GatewayCorsConfig {
         headers.remove(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS);
         if (origin != null && !origin.isEmpty()) {
             headers.set(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, origin);
-            headers.set(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS, "true");
+            credentials(exchange, headers);
         } else {
             headers.set(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "*");
         }

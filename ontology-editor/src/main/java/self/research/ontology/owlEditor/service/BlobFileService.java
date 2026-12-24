@@ -22,6 +22,9 @@ public class BlobFileService {
 
     private final BlobStore blobStore;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private self.research.ontology.owlEditor.repository.ProjectRepository projects;
+
     public String storeFile(String projectId, String filename, String contentType, InputStream inputStream) {
         try {
             StoredFile stored = blobStore.store(BUCKET, filename, contentType,
@@ -111,7 +114,10 @@ public class BlobFileService {
     }
 
     private Optional<StoredFile> latestOntologyFile(String projectId) {
-        return ontologyFiles(projectId).stream().findFirst();
+        var files = ontologyFiles(projectId);
+        String published = projects == null ? null : projects.findById(projectId)
+                .map(p -> p.getGridfsFileId()).orElse(null);
+        return files.stream().filter(file -> published == null || published.equals(file.id())).findFirst();
     }
 
     private List<StoredFile> ontologyFiles(String projectId) {

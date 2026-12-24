@@ -6,7 +6,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import self.research.ontology.owlEditor.model.ExportJob;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
@@ -96,18 +95,8 @@ public class OntologyExportJobService {
             if (job.isDraft()) {
                 exportPath = storageManager.ensureDraftCodeViewFile(job.getProjectId(), job.getUserId(), job.getFormat());
             } else {
-            importService.syncProjectToFuseki(job.getProjectId());
-            Optional<String> cachedContent = storageManager.getCodeViewCache(job.getProjectId(), job.getFormat());
-            if (cachedContent.isPresent()) {
-                log.info("[Export] Job {} using cached code view content (project {}, format {})",
-                        jobId, job.getProjectId(), job.getFormat());
-                String extension = storageManager.extensionFor(job.getFormat());
-                exportPath = storageManager.projectDir(job.getProjectId()).resolve("ontology.export." + extension);
-                Files.createDirectories(exportPath.getParent());
-                Files.writeString(exportPath, cachedContent.get());
-            } else {
-                exportPath = storageManager.exportOntologyForJob(job.getProjectId(), job.getFormat());
-            }
+                importService.syncProjectToFuseki(job.getProjectId());
+                exportPath = storageManager.exportDownload(job.getProjectId(), job.getFormat());
             }
 
             ExportJob current = jobs.get(jobId);

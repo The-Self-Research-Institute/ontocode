@@ -16,7 +16,7 @@ export const TermsAndConditionsModal: React.FC<Props> = ({ isOpen, onClose }) =>
 
   return (
     <div
-      className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 p-4"
+      className="fixed inset-0 z-10000 flex items-center justify-center bg-black/60 p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && e.button === 0) onClose();
       }}

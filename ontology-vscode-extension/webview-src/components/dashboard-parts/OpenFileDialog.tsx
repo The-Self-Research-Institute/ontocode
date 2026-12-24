@@ -202,7 +202,7 @@ export const OpenFileDialog = ({
         </div>
         {isPlanExpired && (
           <div className="mx-3 mt-3 px-3 py-2 rounded-lg border border-red-400/30 bg-red-500/10 flex items-center gap-2 text-xs text-red-400">
-            <AlertTriangle size={13} className="flex-shrink-0" />
+            <AlertTriangle size={13} className="shrink-0" />
             <span>Plan validity has ended. Please renew your subscription to open files.</span>
           </div>
         )}

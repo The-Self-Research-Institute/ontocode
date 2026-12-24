@@ -55,7 +55,7 @@ export default function UndoRunPanel({ status, menu }: { status: UndoRunStatus; 
         <ul className="border-t pt-1 space-y-0.5 opacity-80" style={{ borderColor: "var(--color-border)" }}>
           {status.finishedItems.map((entry, index) => (
             <li key={`${entry.label}-${index}`} className="flex items-start justify-between gap-2">
-              <span className="min-w-0 break-words">{entry.label}</span>
+              <span className="min-w-0 wrap-break-word">{entry.label}</span>
               <span className="shrink-0">done</span>
             </li>
           ))}

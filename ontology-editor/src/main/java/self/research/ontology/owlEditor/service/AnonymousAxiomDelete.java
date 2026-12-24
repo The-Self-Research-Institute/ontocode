@@ -162,6 +162,17 @@ final class AnonymousAxiomDelete {
                 "?root (rdfs:subClassOf|owl:annotatedSource) <" + classIri + "> . FILTER(isBlank(?root))")) + "\n}";
     }
 
+    static String logicalExpressionsDelete(String iri, List<String> ownPredicates, List<String> sharedPredicates) {
+        String own = String.join("|", ownPredicates);
+        String ownList = String.join(", ", ownPredicates);
+        String sharedList = String.join(", ", sharedPredicates);
+        return "DELETE { ?s ?p ?o }\nWHERE {\n" + closure(List.of(
+                "<" + iri + "> (" + own + ") ?root . FILTER(isBlank(?root))",
+                "?root owl:annotatedSource <" + iri + "> ; owl:annotatedProperty ?ap . FILTER(isBlank(?root) && ?ap IN (" + ownList + "))",
+                "?root owl:annotatedTarget <" + iri + "> ; owl:annotatedProperty ?ap . FILTER(isBlank(?root) && ?ap IN (" + sharedList + "))"))
+                + "\n}";
+    }
+
     private static String closure(List<String> anchors) {
         StringBuilder where = new StringBuilder();
         for (String anchor : anchors) {

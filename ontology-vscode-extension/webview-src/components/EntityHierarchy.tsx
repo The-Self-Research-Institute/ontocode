@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect } from 'react';
 import {
   ChevronRight,
   ChevronDown,
@@ -21,6 +21,7 @@ import {
   Loader2,
   Hash,
   Lock,
+  Archive,
 } from "lucide-react";
 import type { SelectableItem, TreeNode } from '../types';
 import { useCollaboration } from '../contexts/CollaborationContext';
@@ -48,6 +49,8 @@ interface EntityHierarchyProps {
   onChangeEntityIri?: (item: SelectableItem) => void;
   onQuickSetParent?: (item: SelectableItem) => void;
   onQuickAddNote?: (item: SelectableItem) => void;
+  onDeprecateItem?: (item: SelectableItem) => void;
+  deprecatedIds?: Set<string>;
   viewMode?: 'asserted' | 'inferred';
   onViewModeChange?: (mode: 'asserted' | 'inferred') => void;
   displayMode?: 'label' | 'id' | 'annotation' | 'custom';
@@ -111,6 +114,8 @@ const EntityHierarchy = ({
   onChangeEntityIri,
   onQuickSetParent,
   onQuickAddNote,
+  onDeprecateItem,
+  deprecatedIds,
   viewMode = 'asserted',
   onViewModeChange,
   displayMode = 'label' as EntityHierarchyProps['displayMode'],
@@ -140,6 +145,14 @@ const EntityHierarchy = ({
   const [draggedItem, setDraggedItem] = useState<SelectableItem | null>(null);
   const [renamingItemId, setRenamingItemId] = useState<string | null>(null);
   const contextMenuRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const menu = contextMenuRef.current;
+    if (!contextMenu || !menu) return;
+    const rect = menu.getBoundingClientRect();
+    const y = rect.bottom > window.innerHeight ? Math.max(8, window.innerHeight - rect.height - 8) : contextMenu.y;
+    const x = rect.right > window.innerWidth ? Math.max(8, window.innerWidth - rect.width - 8) : contextMenu.x;
+    if (y !== contextMenu.y || x !== contextMenu.x) setContextMenu({ ...contextMenu, x, y });
+  }, [contextMenu]);
   const { state: collaborationState, publishCursor, requestLock, releaseLock } = useCollaboration();
   const { user: currentAuthUser } = useAuth();
 
@@ -351,7 +364,7 @@ const EntityHierarchy = ({
             onClick={onLoadMoreTopLevel}
             disabled={isLoadingMoreTopLevel}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium
-              bg-gradient-to-r from-indigo-50 to-purple-50
+              bg-linear-to-r from-indigo-50 to-purple-50
               border border-dashed border-indigo-200
               text-indigo-600 hover:from-indigo-100 hover:to-purple-100 hover:border-indigo-400
               disabled:opacity-60 disabled:cursor-not-allowed
@@ -359,12 +372,12 @@ const EntityHierarchy = ({
           >
             {isLoadingMoreTopLevel ? (
               <>
-                <Loader2 size={12} className="animate-spin flex-shrink-0" />
+                <Loader2 size={12} className="animate-spin shrink-0" />
                 <span>Loading more classes…</span>
               </>
             ) : (
               <>
-                <ChevronDown size={12} className="flex-shrink-0" />
+                <ChevronDown size={12} className="shrink-0" />
                 <span>
                   {remaining > 0
                     ? `Load ${remaining.toLocaleString()} more classes`
@@ -411,7 +424,7 @@ const EntityHierarchy = ({
         // Defined: amber-300 with equivalence indicator
         // Normal: solid amber-400
         iconClasses = isMultiParent
-          ? 'bg-amber-400 border-amber-600 ring-1 ring-amber-300 ring-offset-[1px]'
+          ? 'bg-amber-400 border-amber-600 ring-1 ring-amber-300 ring-offset-1'
           : isDefined
             ? 'bg-amber-300 border-amber-600 relative'
             : 'bg-amber-400 border-amber-600';
@@ -468,7 +481,7 @@ const EntityHierarchy = ({
         {/* Checkbox for multi-select mode (HasKey dialog) */}
         {multiSelectMode && (
           <div
-            className={`w-4 h-4 mr-2 rounded border flex items-center justify-center flex-shrink-0 ${selectedProperties.includes(item.id)
+            className={`w-4 h-4 mr-2 rounded border flex items-center justify-center shrink-0 ${selectedProperties.includes(item.id)
               ? 'bg-purple-600 border-purple-600'
               : 'border-gray-300 bg-white'
               }`}
@@ -490,7 +503,7 @@ const EntityHierarchy = ({
               : isDefined ? 'Defined class (has equivalent classes)'
                 : itemType.slice(0, -1)
           }
-          className={`w-3.5 h-3.5 rounded-sm border ${iconClasses} mr-2 flex-shrink-0 flex items-center justify-center`}
+          className={`w-3.5 h-3.5 rounded-xs border ${iconClasses} mr-2 shrink-0 flex items-center justify-center`}
         >
           {isDefined ? (
             <div className="text-white text-[8px] font-bold leading-none">≡</div>
@@ -510,7 +523,7 @@ const EntityHierarchy = ({
           <div className="flex items-center gap-1 overflow-hidden">
             <span
               className={`text-xs select-none truncate min-w-0 shrink ${isSelected ? "font-semibold" : ""} ${(item as any).isUnsatisfiable ? "text-red-600 font-bold" : ""
-                }`}
+                } ${deprecatedIds?.has(item.id) ? "line-through opacity-60" : ""}`}
               style={{ color: (item as any).isUnsatisfiable ? '#dc2626' : 'var(--text-primary)' }}
               onDoubleClick={(e) => handleDoubleClick(e, item)}
               title={(() => {
@@ -547,7 +560,7 @@ const EntityHierarchy = ({
                 {(item as any).inferredTypes.map((type: any) => (
                   <span
                     key={type.iri}
-                    className="text-[9px] px-1 py-0.2 rounded bg-purple-50 text-purple-700 border border-purple-100 whitespace-nowrap"
+                    className="text-[9px] px-1 py-0.2 rounded-sm bg-purple-50 text-purple-700 border border-purple-100 whitespace-nowrap"
                     title={type.iri}
                   >
                     {type.label}
@@ -561,7 +574,7 @@ const EntityHierarchy = ({
         {/* Lock indicator — visible before a user even tries to open the editor */}
         {isNodeLocked && (
           <div
-            className="flex items-center gap-1 ml-2 px-1.5 py-0.5 rounded-full text-[10px] font-medium flex-shrink-0"
+            className="flex items-center gap-1 ml-2 px-1.5 py-0.5 rounded-full text-[10px] font-medium shrink-0"
             style={{ backgroundColor: "#F59E0B20", border: "1px solid #F59E0B60", color: "#B45309" }}
             title={`Locked by ${nodeLock!.username} — editing in progress`}
           >
@@ -572,7 +585,7 @@ const EntityHierarchy = ({
 
         {/* Active User Cursors */}
         {usersViewingNode.length > 0 && (
-          <div className="flex items-center gap-1 ml-2 min-w-0 max-w-[5.5rem] shrink">
+          <div className="flex items-center gap-1 ml-2 min-w-0 max-w-22 shrink">
             {usersViewingNode.map(user => (
               <div
                 key={user.userId}
@@ -681,12 +694,28 @@ const EntityHierarchy = ({
   const isPropertyTab = entitiesTab === 'ObjectProperties' || entitiesTab === 'DataProperties' || entitiesTab === 'AnnotationProperties';
   // Mobile: use full width so the hierarchy doesn't crush the details panel.
   // Desktop: keep the existing sidebar widths.
-  // const sidebarWidthClass = isPropertyTab ? 'w-full md:w-[26rem] md:min-w-[24rem]' : 'w-full md:w-80';
+  // const sidebarWidthClass = isPropertyTab ? 'w-full md:w-104 md:min-w-[24rem]' : 'w-full md:w-80';
   const currentLabel = currentTabConfig?.label || entitiesTab;
+
+  const renderDeprecateButton = (item: SelectableItem) => onDeprecateItem && (
+    <button
+      disabled={!!deprecatedIds?.has(item.id)}
+      title={deprecatedIds?.has(item.id) ? 'Already deprecated' : undefined}
+      className="w-full px-4 py-2 text-left text-sm hover:bg-gray-100 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+      onClick={() => {
+        setContextMenu(null);
+        if (isViewOnly) { onViewOnlyAction?.(); return; }
+        onDeprecateItem(item);
+      }}
+    >
+      <Archive size={14} />
+      Deprecate…
+    </button>
+  );
 
   return (
     <aside
-      className={`${hideToolbarActions ? 'w-full' : 'w-full md:w-[var(--panel-width)] relative flex-shrink-0'} ${hideToolbarActions ? '' : 'border-r'} flex flex-col h-full`}
+      className={`${hideToolbarActions ? 'w-full' : 'w-full md:w-(--panel-width) relative shrink-0'} ${hideToolbarActions ? '' : 'border-r'} flex flex-col h-full`}
       style={{
         backgroundColor: 'var(--color-surface)',
         borderColor: 'var(--color-border)',
@@ -698,7 +727,7 @@ const EntityHierarchy = ({
         <div className="text-xs font-semibold p-1 flex items-center justify-center gap-1 flex-wrap border-b text-center" style={{ borderColor: 'var(--color-border)' }}>
           <span style={{ color: 'var(--color-text-secondary)' }}>{currentLabel} hierarchy</span>
           {/* {viewMode === 'inferred' && isReasonerRunning && (
-          <span className="flex items-center gap-1 px-1.5 py-0.5 bg-green-50 text-green-700 rounded text-[10px] font-medium border border-green-300">
+          <span className="flex items-center gap-1 px-1.5 py-0.5 bg-green-50 text-green-700 rounded-sm text-[10px] font-medium border border-green-300">
             <span className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span>
             Reasoner Active
           </span>
@@ -706,7 +735,7 @@ const EntityHierarchy = ({
           <div className="flex items-center gap-0.5">
             {/* Asserted/Inferred mode toggle for all entity types */}
             {(entitiesTab === 'Classes' || entitiesTab === 'ObjectProperties' || entitiesTab === 'DataProperties' || entitiesTab === 'Datatypes' || entitiesTab === 'AnnotationProperties' || entitiesTab === 'Individuals') && (
-              <div className="flex items-center gap-0.5 bg-gray-100 rounded px-1 py-0.5">
+              <div className="flex items-center gap-0.5 bg-gray-100 rounded-sm px-1 py-0.5">
                 <button
                   onClick={() => onViewModeChange?.('asserted')}
                   className={`px-2 py-0.5 text-[10px] rounded transition-colors whitespace-nowrap ${viewMode === 'asserted'
@@ -762,7 +791,7 @@ const EntityHierarchy = ({
                           : "Add class at top level (under owl:Thing)"}
                       aria-label={selectedItem ? "Add sibling class" : "Add top-level class"}
                       onClick={() => isViewOnly ? onViewOnlyAction?.() : onAddItem('sibling')}
-                      className="p-0.5 rounded text-gray-600 hover:text-purple-600"
+                      className="p-0.5 rounded-sm text-gray-600 hover:text-purple-600"
                     >
                       <Rows3 size={14} />
                     </button>
@@ -770,7 +799,7 @@ const EntityHierarchy = ({
                       title={isViewOnly ? "View-only: upgrade to edit" : "Add subclass (Ctrl+E)"}
                       aria-label="Add subclass"
                       onClick={() => isViewOnly ? onViewOnlyAction?.() : onAddItem('subclass')}
-                      className="p-0.5 rounded text-gray-600 hover:text-purple-600"
+                      className="p-0.5 rounded-sm text-gray-600 hover:text-purple-600"
                     >
                       <CornerDownRight size={14} />
                     </button>
@@ -786,7 +815,7 @@ const EntityHierarchy = ({
                           : "Add property at top level (under owl:topObjectProperty)"}
                       aria-label={selectedItem ? "Add sibling property" : "Add top-level object property"}
                       onClick={() => isViewOnly ? onViewOnlyAction?.() : onAddItem('sibling')}
-                      className="p-0.5 rounded text-gray-600 hover:text-purple-600"
+                      className="p-0.5 rounded-sm text-gray-600 hover:text-purple-600"
                     >
                       <Rows3 size={14} />
                     </button>
@@ -794,7 +823,7 @@ const EntityHierarchy = ({
                       title={isViewOnly ? "View-only: upgrade to edit" : "Add sub property"}
                       aria-label="Add sub property"
                       onClick={() => isViewOnly ? onViewOnlyAction?.() : onAddItem('subclass')}
-                      className="p-0.5 rounded text-gray-600 hover:text-purple-600"
+                      className="p-0.5 rounded-sm text-gray-600 hover:text-purple-600"
                     >
                       <CornerDownRight size={14} />
                     </button>
@@ -810,7 +839,7 @@ const EntityHierarchy = ({
                           : "Add property at top level (under owl:topDataProperty)"}
                       aria-label={selectedItem ? "Add sibling property" : "Add top-level data property"}
                       onClick={() => isViewOnly ? onViewOnlyAction?.() : onAddItem('sibling')}
-                      className="p-0.5 rounded text-gray-600 hover:text-purple-600"
+                      className="p-0.5 rounded-sm text-gray-600 hover:text-purple-600"
                     >
                       <Rows3 size={14} />
                     </button>
@@ -818,7 +847,7 @@ const EntityHierarchy = ({
                       title={isViewOnly ? "View-only: upgrade to edit" : "Add sub property"}
                       aria-label="Add sub property"
                       onClick={() => isViewOnly ? onViewOnlyAction?.() : onAddItem('subclass')}
-                      className="p-0.5 rounded text-gray-600 hover:text-purple-600"
+                      className="p-0.5 rounded-sm text-gray-600 hover:text-purple-600"
                     >
                       <CornerDownRight size={14} />
                     </button>
@@ -836,7 +865,7 @@ const EntityHierarchy = ({
                           : "Add annotation property at top level"}
                       aria-label={selectedItem ? "Add sibling annotation property" : "Add top-level annotation property"}
                       onClick={() => isViewOnly ? onViewOnlyAction?.() : onAddItem('sibling')}
-                      className="p-0.5 rounded text-gray-600 hover:text-purple-600"
+                      className="p-0.5 rounded-sm text-gray-600 hover:text-purple-600"
                     >
                       <Rows3 size={14} />
                     </button>
@@ -844,7 +873,7 @@ const EntityHierarchy = ({
                       title={isViewOnly ? "View-only: upgrade to edit" : "Add sub annotation property"}
                       aria-label="Add sub annotation property"
                       onClick={() => isViewOnly ? onViewOnlyAction?.() : onAddItem('subclass')}
-                      className="p-0.5 rounded text-gray-600 hover:text-purple-600"
+                      className="p-0.5 rounded-sm text-gray-600 hover:text-purple-600"
                     >
                       <CornerDownRight size={14} />
                     </button>
@@ -856,7 +885,7 @@ const EntityHierarchy = ({
                       title={isViewOnly ? "View-only: upgrade to edit" : "Add datatype"}
                       aria-label="Add datatype"
                       onClick={() => isViewOnly ? onViewOnlyAction?.() : onAddItem('subclass')}
-                      className="p-0.5 rounded text-gray-600 hover:text-purple-600"
+                      className="p-0.5 rounded-sm text-gray-600 hover:text-purple-600"
                     >
                       <PlusCircle size={14} />
                     </button>
@@ -867,7 +896,7 @@ const EntityHierarchy = ({
                     title={isViewOnly ? "View-only: upgrade to edit" : "Add individual"}
                     aria-label="Add individual"
                     onClick={() => isViewOnly ? onViewOnlyAction?.() : onAddItem('individual')}
-                    className="p-0.5 rounded text-gray-600 hover:text-purple-600"
+                    className="p-0.5 rounded-sm text-gray-600 hover:text-purple-600"
                   >
                     <PlusCircle size={14} />
                   </button>
@@ -877,7 +906,7 @@ const EntityHierarchy = ({
                   aria-label="Delete selected entity"
                   disabled={!isViewOnly && (!selectedItem || ((entitiesTab === 'Classes' || entitiesTab === 'ObjectProperties' || entitiesTab === 'DataProperties' || entitiesTab === 'Datatypes') && viewMode === 'inferred'))}
                   onClick={() => isViewOnly ? onViewOnlyAction?.() : onDeleteItem()}
-                  className="p-0.5 rounded text-gray-600 hover:text-red-600 disabled:text-gray-400 disabled:opacity-80"
+                  className="p-0.5 rounded-sm text-gray-600 hover:text-red-600 disabled:text-gray-400 disabled:opacity-80"
                 >
                   <Trash2 size={14} />
                 </button>
@@ -885,7 +914,7 @@ const EntityHierarchy = ({
                   title={displayMode === 'id' ? "Showing IDs — click to show labels" : "Showing labels — click to show IDs"}
                   aria-label="Toggle label / ID display"
                   onClick={() => onDisplayModeChange?.(displayMode === 'id' ? 'label' : 'id')}
-                  className={`p-0.5 rounded ${displayMode === 'id' ? 'text-purple-600 bg-purple-100 hover:bg-purple-200' : 'text-gray-600 hover:text-gray-700 hover:bg-gray-200'}`}
+                  className={`p-0.5 rounded-sm ${displayMode === 'id' ? 'text-purple-600 bg-purple-100 hover:bg-purple-200' : 'text-gray-600 hover:text-gray-700 hover:bg-gray-200'}`}
                 >
                   <Hash size={14} />
                 </button>
@@ -893,7 +922,7 @@ const EntityHierarchy = ({
                   title="Entity creation preferences"
                   aria-label="Entity creation preferences"
                   onClick={() => onOpenPreferences?.()}
-                  className="p-0.5 rounded text-gray-600 hover:text-gray-700 hover:bg-gray-200"
+                  className="p-0.5 rounded-sm text-gray-600 hover:text-gray-700 hover:bg-gray-200"
                 >
                   <Settings size={14} />
                 </button>
@@ -904,7 +933,7 @@ const EntityHierarchy = ({
       )}
 
       {/* Search Bar */}
-      <div className="p-2 border-b flex-shrink-0" style={{ borderColor: 'var(--color-border)' }}>
+      <div className="p-2 border-b shrink-0" style={{ borderColor: 'var(--color-border)' }}>
           <div className="relative">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--color-text-secondary)' }} />
               <input type="text" placeholder={`Search ${currentLabel.toLowerCase()}...`} value={searchInputValue} onChange={e => setSearchInputValue(e.target.value)} //
@@ -919,8 +948,8 @@ const EntityHierarchy = ({
 
           {/* Tips banner */}
           {!hideToolbarActions && entitiesTab === 'Classes' && viewMode === 'asserted' && (
-            <div className="mt-2 text-[10px] text-gray-500 bg-blue-50 border border-blue-200 rounded p-2">
-              💡 <strong>Tip:</strong> Drag &amp; drop to reorganize | <kbd className="px-1 py-0.5 bg-gray-200 rounded">A</kbd> Asserted | <kbd className="px-1 py-0.5 bg-gray-200 rounded">I</kbd> Inferred | <kbd className="px-1 py-0.5 bg-gray-200 rounded">Ctrl+E</kbd> Add subclass
+            <div className="mt-2 text-[10px] text-gray-500 bg-blue-50 border border-blue-200 rounded-sm p-2">
+              💡 <strong>Tip:</strong> Drag &amp; drop to reorganize | <kbd className="px-1 py-0.5 bg-gray-200 rounded-sm">A</kbd> Asserted | <kbd className="px-1 py-0.5 bg-gray-200 rounded-sm">I</kbd> Inferred | <kbd className="px-1 py-0.5 bg-gray-200 rounded-sm">Ctrl+E</kbd> Add subclass
             </div>
           )}
       </div>
@@ -933,18 +962,18 @@ const EntityHierarchy = ({
             {[...Array(12)].map((_, i) => (
               <div
                 key={i}
-                className="flex items-center gap-2 rounded px-2 py-1 animate-pulse"
+                className="flex items-center gap-2 rounded-sm px-2 py-1 animate-pulse"
                 style={{ paddingLeft: `${(i % 3) * 16 + 8}px` }}
               >
-                <div className="h-3 w-3 flex-shrink-0 rounded bg-gray-200" />
+                <div className="h-3 w-3 shrink-0 rounded-sm bg-gray-200" />
                 <div
-                  className="h-3 flex-shrink-0 rounded bg-gray-200"
+                  className="h-3 shrink-0 rounded-sm bg-gray-200"
                   style={{ width: `${60 + ((i * 23) % 80)}px` }}
                 />
               </div>
             ))}
             <div className="flex items-center gap-1 px-2 pt-2 text-xs text-purple-500">
-              <div className="h-3 w-3 flex-shrink-0 animate-spin rounded-full border-2 border-purple-300 border-t-purple-600" />
+              <div className="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-purple-300 border-t-purple-600" />
               <span>Loading {currentLabel.toLowerCase()}…</span>
             </div>
           </div>
@@ -982,7 +1011,7 @@ const EntityHierarchy = ({
       {contextMenu && (entitiesTab === 'Classes' || entitiesTab === 'ObjectProperties' || entitiesTab === 'DataProperties') && (
         <div
           ref={contextMenuRef}
-          className="fixed bg-white border border-gray-300 rounded shadow-lg py-1 z-50"
+          className="fixed bg-white border border-gray-300 rounded-sm shadow-lg py-1 z-50"
           style={{ left: contextMenu.x, top: contextMenu.y }}
         >
           <button
@@ -1050,12 +1079,22 @@ const EntityHierarchy = ({
               Make Siblings Disjoint
             </button>
           )}
+          {renderDeprecateButton(contextMenu.item)}
+        </div>
+      )}
+      {contextMenu && (entitiesTab === 'AnnotationProperties' || entitiesTab === 'Individuals') && onDeprecateItem && (
+        <div
+          ref={contextMenuRef}
+          className="fixed bg-white border border-gray-300 rounded-sm shadow-lg py-1 z-50"
+          style={{ left: contextMenu.x, top: contextMenu.y }}
+        >
+          {renderDeprecateButton(contextMenu.item)}
         </div>
       )}
       {!hideToolbarActions && (
         <div
           onMouseDown={handleResizeMouseDown}
-          className={`hidden md:block absolute top-0 right-0 h-full w-1.5 -mr-[3px] cursor-col-resize z-10 transition-colors ${isResizingPanel ? 'bg-purple-500/70' : 'hover:bg-purple-400/40'
+          className={`hidden md:block absolute top-0 right-0 h-full w-1.5 mr-[-3px] cursor-col-resize z-10 transition-colors ${isResizingPanel ? 'bg-purple-500/70' : 'hover:bg-purple-400/40'
             }`}
           title="Drag to resize panel"
         />

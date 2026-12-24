@@ -45,7 +45,7 @@ public class SwrlController {
     @org.springframework.beans.factory.annotation.Value("${swrl.owl2rl.max-page-size:500}")
     private int owl2rlMaxPageSize = 500;
 
-    @org.springframework.beans.factory.annotation.Value("${ontocode.internal.token:ontocode-internal}")
+    @org.springframework.beans.factory.annotation.Value("${ontocode.internal.token:}")
     private String internalToken;
 
     private ResponseEntity<?> denyUnlessMayWriteRules(String projectId) {
@@ -409,8 +409,7 @@ public class SwrlController {
                 result.isSuccess(),
                 result.getExecutionTimeMs(),
                 result.getInferredAxiomsCount(),
-                result.getExecutedRuleNames() == null ? 0 : result.getExecutedRuleNames().size()
-                        + (result.getSkippedRules() == null ? 0 : result.getSkippedRules().size()),
+                result.getExecutedRuleNames() == null ? 0 : result.getExecutedRuleNames().size(),
                 result.getInferredAxioms(),
                 result.getErrorMessage()
             );

@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import { exportBaseName } from './exportBaseName';
 import { localStorage, sessionStorage, graphApiBaseUrl, isScopedGraphHost } from './utils/hostStorage';
 import * as d3 from 'd3';
+import { createThemeColours, swapThemeColours } from './services/ExportThemeService';
 import {
   RefreshCw,
   ZoomIn,
@@ -56,6 +58,7 @@ import { computeGraphAnalytics, getClusterColor } from './services/GraphAnalytic
 import { createGraphDataFetchService } from './services/GraphDataFetchService';
 import { buildWebVowlJson, fetchWebVowlHeader } from './services/WebVowlExportService';
 import { buildTurtle } from './services/TurtleExportService';
+import { buildShareLink, loadSharedView, saveSharedView } from './services/ShareLinkService';
 import { MatrixView } from './components/MatrixView';
 import * as layouts from './layouts';
 import {
@@ -87,10 +90,13 @@ import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion';
 import { loadLastView, saveLastView, loadUiPrefs, saveUiPrefs, OntographLayoutType, VowlDisplayOptions, DEFAULT_VOWL_OPTIONS } from './viewMemory';
 import { applyVowlTransform, isThingIri, vowlOriginalNodeId, buildVowlNeighborhoods, placeVowlNeighborhoods } from './vowlTransform';
 import { GraphToolbar, RELATIONSHIP_VISIBILITY_CONTROLS } from './components/GraphToolbar';
+import type { ShareViewLink } from './components/ShareViewDialog';
 import { WebGLGraphView, buildBenchmarkData, type WebGLCameraHandle, type NetworkViewState, type NetworkFocusState } from './renderers/WebGLGraphView';
 import { isWebGLAvailable } from './renderers/graphAdapter';
 import { announceGraphMutation, installGraphCacheInvalidation, subscribeGraphRefresh } from './services/mutationRefresh';
 import { clearEntityDetailsCache } from './hooks/useEntityDetails';
+
+const SHARED_LINK_VIEW_ID = 'shared-link';
 
 interface D3Node extends OntologyNode, d3.SimulationNodeDatum {
   x?: number;
@@ -489,6 +495,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   readonly = false
 }) => {
   const isDarkTheme = useIsDarkTheme();
+  const themePairsRef = useRef<Map<string, string>>(new Map());
   const prefersReducedMotion = usePrefersReducedMotion();
 
   const svgRef = useRef<SVGSVGElement>(null);
@@ -509,6 +516,12 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   const networkFocusRef = useRef<NetworkFocusState>(null);
   const vowlPinnedHubIdsRef = useRef<Set<string>>(new Set());
   const vowlHubFingerprintRef = useRef<string>('');
+  const vowlKeepPositionsRef = useRef(false);
+  const restoreFetchIdsRef = useRef<Set<string>>(new Set());
+  const appliedHierarchyRef = useRef<HierarchyState | null>(null);
+  const restoreFetchBusyRef = useRef(false);
+  const [networkLinkView, setNetworkLinkView] = useState<NetworkViewState | null>(null);
+  const [networkLinkViewToken, setNetworkLinkViewToken] = useState(0);
   const applyViewportCullingRef = useRef<() => void>(() => {});
   const uncullForExportRef = useRef<() => void>(() => {});
 
@@ -523,6 +536,13 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   const visibleNodeIds = hierarchyState.visible;
   const expandedNodeIds = hierarchyState.expanded;
   const canEdit = !readonly && (context?.permissions?.canEdit ?? true);
+  const viewerOnly = !readonly && !!context?.permissions?.viewOnly;
+  const draftOnly = !readonly && !viewerOnly && !!context?.permissions?.draftRequired;
+  const viewOnly = viewerOnly || draftOnly;
+  const showEditActions = canEdit || viewOnly;
+  const announceViewOnly = useCallback(() => {
+    window.dispatchEvent(new CustomEvent('ontocode:view-only-blocked', draftOnly ? { detail: { reason: 'draft' } } : undefined));
+  }, [draftOnly]);
   setAssistantKeyBridge(context?.assistantKey);
   const updateHierarchyState = useCallback((updater: (prev: HierarchyState) => HierarchyState) => {
     setHierarchyState(prev => updater({
@@ -728,9 +748,14 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     () => ({ ...DEFAULT_VOWL_OPTIONS, ...(loadUiPrefs()?.vowlOptions ?? {}) })
   );
   const vowlOptionsMountedRef = useRef(false);
+  const skipVowlOptionsPersistRef = useRef(false);
   useEffect(() => {
     if (!vowlOptionsMountedRef.current) {
       vowlOptionsMountedRef.current = true;
+      return;
+    }
+    if (skipVowlOptionsPersistRef.current) {
+      skipVowlOptionsPersistRef.current = false;
       return;
     }
     const prefs = loadUiPrefs();
@@ -834,6 +859,16 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     settings: Pick<GraphSettings, 'showLabels' | 'showArrows' | 'physics' | 'nodeSize' | 'edgeWidth'>;
     focusedNodeId: string | null;
     nodePositions: Array<[string, { x: number; y: number }]>;
+    assertionView?: AssertionViewMode;
+    renderer?: GraphSettings['renderer'];
+    networkCamera?: NetworkViewState['camera'] | null;
+    networkFocus?: NetworkFocusState;
+    networkPositions?: Array<[string, { x: number; y: number }]>;
+    vowlOptions?: VowlDisplayOptions;
+    focusDepth?: { parentDepth: number; childDepth: number; includeProperties: boolean; includeIndividuals: boolean };
+    searchFilter?: { mode: 'dim' | 'hide'; depth: number };
+    lazyParents?: string[];
+    treeExpanded?: string[];
   };
   const savedViewsStorageKey = useMemo(() => `ontocode.graphView.savedViews.${projectId}`, [projectId]);
   const [savedViews, setSavedViews] = useState<SavedGraphView[]>([]);
@@ -935,12 +970,13 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     setAllNodes(nextNodes);
     setAllEdges(nextEdges);
 
-    const { newExpandedIds, newVisibleIds } = smartInitialGraphVisibility(nextNodes, nextEdges);
-    updateHierarchyState(() => ({
-      visible: newVisibleIds,
-      expanded: newExpandedIds
-    }));
-  }, [updateHierarchyState]);
+    setHierarchyState(prev => {
+      const kept = appliedHierarchyRef.current;
+      if (kept && prev.visible === kept.visible && prev.expanded === kept.expanded) return prev;
+      const { newExpandedIds, newVisibleIds } = smartInitialGraphVisibility(nextNodes, nextEdges);
+      return { visible: newVisibleIds, expanded: newExpandedIds };
+    });
+  }, []);
 
   const buildInferredGraphFromHierarchy = useCallback((hierarchy: any[]): { nodes: OntologyNode[]; edges: OntologyEdge[] } => {
     const nodeMap = new Map<string, OntologyNode>();
@@ -1568,11 +1604,26 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       positions: visualizationType === 'vowl' ? new Map(nodePositionsRef.current) : undefined
     });
   };
+  const networkLinkUsable = useMemo(
+    () => !!networkLinkView && filteredNodes.length > 0 && filteredNodes.every(node => networkLinkView.positions.has(node.id)),
+    [networkLinkView, filteredNodes]
+  );
+  const networkLinkUsedRef = useRef(false);
+  useEffect(() => {
+    if (!networkLinkView) return;
+    if (networkLinkUsable) {
+      networkLinkUsedRef.current = true;
+    } else if (networkLinkUsedRef.current) {
+      networkLinkUsedRef.current = false;
+      setNetworkLinkView(null);
+    }
+  }, [networkLinkView, networkLinkUsable]);
   const networkRestoreState = useMemo(() => {
     if (!webglActive) return null;
+    if (networkLinkView && networkLinkUsable) return networkLinkView;
     const remembered = viewMemoryRef.current.get('network');
     return remembered?.network && remembered.nodeKey === filteredNodeKey ? remembered.network : null;
-  }, [webglActive, filteredNodeKey]);
+  }, [webglActive, filteredNodeKey, networkLinkView, networkLinkUsable]);
 
   const graphAnalytics = useMemo(
     () => computeGraphAnalytics(filteredNodes, filteredEdges),
@@ -1831,6 +1882,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     const renderEdges = vowlGraph ? vowlGraph.edges : filteredEdges;
 
     const effectiveDark = isDarkTheme;
+    const { pairs: themePairs, tc, tcDerive } = createThemeColours(effectiveDark);
+    themePairsRef.current = themePairs;
 
     const isLargeGraph = renderNodes.length > LARGE_GRAPH_THRESHOLD;
 
@@ -1874,7 +1927,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         setSelectedNodeInfo(null);
         g.selectAll('.node').classed('highlighted', false);
       });
-    svg.style('background', (visualizationType === 'vowl' ? (isDarkTheme ? '#111827' : '#ecf0f1') : '') as string);
+    svg.style('background', (visualizationType === 'vowl' ? (tc('#111827', '#ecf0f1')) : '') as string);
     const g = d3.select(gRef.current);
 
     const width = svgRef.current.clientWidth;
@@ -1911,9 +1964,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     
     defs.selectAll('marker').remove();
     
-    const isDark = effectiveDark;
 
-    const vowlArrowFill = isDark ? '#cbd5e1' : '#000000';
+    const vowlArrowFill = tc('#cbd5e1', '#000000');
     (['arrow-vowl-object', 'arrow-vowl-data', 'arrow-vowl-annotation'] as const).forEach(id => {
       defs.append('marker')
         .attr('id', id)
@@ -1925,7 +1977,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         .attr('fill', vowlArrowFill);
     });
 
-    const canvasBg = visualizationType === 'vowl' && !isDark ? '#ecf0f1' : (isDark ? '#111827' : '#ffffff');
+    const canvasBg = visualizationType === 'vowl' ? tc('#111827', '#ecf0f1') : tc('#111827', '#ffffff');
     const appendArrowMarker = (
       id: string,
       color: string,
@@ -1950,32 +2002,32 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     Object.entries(EDGE_TYPE_COLORS).forEach(([type, color]) => {
       let vowlColor = color;
-      if (type === 'subClassOf') vowlColor = isDark ? '#cbd5e1' : '#374151';
+      if (type === 'subClassOf') vowlColor = tc('#cbd5e1', '#374151');
       else if (type === 'equivalentClass') vowlColor = '#2563eb';
       else if (type === 'disjointWith') vowlColor = '#f97316';
-      else if (type === 'domain') vowlColor = isDark ? '#cbd5e1' : '#666666';
-      else if (type === 'range') vowlColor = isDark ? '#cbd5e1' : '#666666';
+      else if (type === 'domain') vowlColor = tc('#cbd5e1', '#666666');
+      else if (type === 'range') vowlColor = tc('#cbd5e1', '#666666');
 
       appendArrowMarker(`arrow-vowl-${type}`, vowlColor, type === 'subClassOf' || type === 'subPropertyOf');
     });
 
     Object.entries(EDGE_TYPE_COLORS).forEach(([type, color]) => {
       let forceColor = color;
-      if (type === 'subClassOf') forceColor = isDark ? '#fbbf24' : '#FFA500';
-      else if (type === 'instanceOf') forceColor = isDark ? '#cbd5e1' : '#000000';
-      else if (type === 'propertyRelation') forceColor = isDark ? '#cbd5e1' : '#000000';
-      else if (type === 'domain') forceColor = isDark ? '#94a3b8' : '#666666';
-      else if (type === 'range') forceColor = isDark ? '#94a3b8' : '#666666';
+      if (type === 'subClassOf') forceColor = tc('#fbbf24', '#FFA500');
+      else if (type === 'instanceOf') forceColor = tc('#cbd5e1', '#000000');
+      else if (type === 'propertyRelation') forceColor = tc('#cbd5e1', '#000000');
+      else if (type === 'domain') forceColor = tc('#94a3b8', '#666666');
+      else if (type === 'range') forceColor = tc('#94a3b8', '#666666');
 
       appendArrowMarker(`arrow-${type}`, forceColor, type === 'subClassOf' || type === 'subPropertyOf');
     });
 
     const ontographColors = {
-      subClassOf: isDark ? '#64B5F6' : '#1976D2',
-      instanceOf: isDark ? '#fbbf24' : '#FFA726',
-      objectProperty: isDark ? '#81C784' : '#388E3C',
-      dataProperty: isDark ? '#f472b6' : '#ec4899',
-      annotationProperty: isDark ? '#a78bfa' : '#8b5cf6'
+      subClassOf: tc('#64B5F6', '#1976D2'),
+      instanceOf: tc('#fbbf24', '#FFA726'),
+      objectProperty: tc('#81C784', '#388E3C'),
+      dataProperty: tc('#f472b6', '#ec4899'),
+      annotationProperty: tc('#a78bfa', '#8b5cf6')
     };
 
     Object.entries(ontographColors).forEach(([type, color]) => {
@@ -1990,8 +2042,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       .attr('class', 'premium-def')
       .attr('id', 'card-grad')
       .attr('x1', '0').attr('y1', '0').attr('x2', '0').attr('y2', '1');
-    cardGrad.append('stop').attr('offset', '0%').attr('stop-color', isDark ? '#2a3850' : '#ffffff');
-    cardGrad.append('stop').attr('offset', '100%').attr('stop-color', isDark ? '#1b2436' : '#eef2f9');
+    cardGrad.append('stop').attr('offset', '0%').attr('stop-color', tc('#2a3850', '#ffffff'));
+    cardGrad.append('stop').attr('offset', '100%').attr('stop-color', tc('#1b2436', '#eef2f9'));
 
     const makeGlow = (id: string, color: string, blur: number, opacity: number) => {
       const f = defs.append('filter')
@@ -2019,9 +2071,9 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         .attr('class', 'premium-def')
         .attr('id', `ng-${key}`)
         .attr('cx', '35%').attr('cy', '30%').attr('r', '80%');
-      grad.append('stop').attr('offset', '0%').attr('stop-color', c.brighter(0.55).formatHex());
+      grad.append('stop').attr('offset', '0%').attr('stop-color', tcDerive(color, value => d3.color(value)!.brighter(0.55).formatHex()));
       grad.append('stop').attr('offset', '55%').attr('stop-color', color);
-      grad.append('stop').attr('offset', '100%').attr('stop-color', c.darker(0.35).formatHex());
+      grad.append('stop').attr('offset', '100%').attr('stop-color', tcDerive(color, value => d3.color(value)!.darker(0.35).formatHex()));
       const url = `url(#ng-${key})`;
       glossyCache.set(key, url);
       return url;
@@ -2037,8 +2089,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         .attr('class', 'premium-def')
         .attr('id', `ag-${key}`)
         .attr('x1', '0').attr('y1', '0').attr('x2', '1').attr('y2', '1');
-      grad.append('stop').attr('offset', '0%').attr('stop-color', c.brighter(0.5).formatHex());
-      grad.append('stop').attr('offset', '100%').attr('stop-color', c.darker(0.25).formatHex());
+      grad.append('stop').attr('offset', '0%').attr('stop-color', tcDerive(color, value => d3.color(value)!.brighter(0.5).formatHex()));
+      grad.append('stop').attr('offset', '100%').attr('stop-color', tcDerive(color, value => d3.color(value)!.darker(0.25).formatHex()));
       const url = `url(#ag-${key})`;
       accentCache.set(key, url);
       return url;
@@ -2213,6 +2265,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     const nodeHubId = new Map<string, string>();
     vowlPinnedHubIdsRef.current = new Set();
+    let restoreChipPositions = false;
     if (visualizationType === 'vowl') {
       const neighborhoods = buildVowlNeighborhoods(renderNodes, renderEdges);
       for (const nb of neighborhoods) {
@@ -2220,11 +2273,14 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       }
       const fingerprint = `v28-compact-webvowl|${neighborhoods.map(n => n.hubId).sort().join('|')}`;
       const hubsChanged = fingerprint !== vowlHubFingerprintRef.current;
+      const keepPositions = vowlKeepPositionsRef.current && hasSavedPositions;
+      vowlKeepPositionsRef.current = false;
+      restoreChipPositions = !((hubsChanged && !keepPositions) || !hasSavedPositions);
       if (hubsChanged) {
         vowlHubFingerprintRef.current = fingerprint;
-        nodePositionsRef.current.clear();
+        if (!keepPositions) nodePositionsRef.current.clear();
       }
-      if (hubsChanged || !hasSavedPositions) {
+      if ((hubsChanged && !keepPositions) || !hasSavedPositions) {
         const LARGE_SEED_THRESHOLD = 500;
         let seeded: Map<string, { x: number; y: number }>;
         if (renderNodes.length > LARGE_SEED_THRESHOLD) {
@@ -2363,8 +2419,10 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             side = (spokeIdx % 2 === 0 ? 1 : -1) * Math.max(18, chipRadius * 0.35);
           }
 
-          const cx0 = sx + dx * tAlong + px * side;
-          const cy0 = sy + dy * tAlong + py * side;
+          const savedChip = restoreChipPositions ? nodePositionsRef.current.get(chipId) : undefined;
+          const useSavedChip = isSaneLayoutPoint(savedChip);
+          const cx0 = useSavedChip ? savedChip!.x : sx + dx * tAlong + px * side;
+          const cy0 = useSavedChip ? savedChip!.y : sy + dy * tAlong + py * side;
 
           const chip: D3Node = {
             id: chipId,
@@ -2973,35 +3031,34 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       .attr('fill', 'none')
       .attr('stroke', d => {
         if (isInferredEntity(d)) return '#10b981';
-        const isDark = effectiveDark;
         
         if (visualizationType === 'vowl') {
-          const vowlInk = isDark ? '#cbd5e1' : '#000000';
+          const vowlInk = tc('#cbd5e1', '#000000');
           if (d.type === 'disjointWith' || d.type === 'equivalentClass') {
             return vowlNotationService.edgeToVOWLEdge(d).stroke || vowlInk;
           }
           return vowlInk;
         }
         if (visualizationType === 'ontograph') {
-          if (d.type === 'subClassOf') return isDark ? '#60a5fa' : '#3b82f6';
-          if (d.type === 'instanceOf') return isDark ? '#a78bfa' : '#7c3aed';
+          if (d.type === 'subClassOf') return tc('#60a5fa', '#3b82f6');
+          if (d.type === 'instanceOf') return tc('#a78bfa', '#7c3aed');
           if (d.type === 'propertyRelation') {
             const sourceNode = allNodes.find(n => n.id === vowlOriginalNodeId(d.from));
             const targetNode = allNodes.find(n => n.id === vowlOriginalNodeId(d.to));
-            if (sourceNode?.type === 'annotation') return isDark ? '#818cf8' : '#4f46e5';
-            if (isDataPropertyEdge(d, sourceNode, targetNode)) return isDark ? '#f472b6' : '#db2777';
-            return isDark ? '#34d399' : '#059669';
+            if (sourceNode?.type === 'annotation') return tc('#818cf8', '#4f46e5');
+            if (isDataPropertyEdge(d, sourceNode, targetNode)) return tc('#f472b6', '#db2777');
+            return tc('#34d399', '#059669');
           }
-          return isDark ? '#60a5fa' : '#3b82f6';
+          return tc('#60a5fa', '#3b82f6');
         }
-        if (d.type === 'subClassOf') return isDark ? '#fbbf24' : '#FFA500';
-        if (d.type === 'instanceOf') return isDark ? '#cbd5e1' : '#000000';
+        if (d.type === 'subClassOf') return tc('#fbbf24', '#FFA500');
+        if (d.type === 'instanceOf') return tc('#cbd5e1', '#000000');
         if (d.type === 'propertyRelation') {
           const targetNode = allNodes.find(n => n.id === vowlOriginalNodeId(d.to));
-          if (targetNode?.type === 'datatype' || targetNode?.label?.startsWith('"')) return isDark ? '#94a3b8' : '#999999';
-          return isDark ? '#cbd5e1' : '#000000';
+          if (targetNode?.type === 'datatype' || targetNode?.label?.startsWith('"')) return tc('#94a3b8', '#999999');
+          return tc('#cbd5e1', '#000000');
         }
-        return isDark ? '#cbd5e1' : '#000000';
+        return tc('#cbd5e1', '#000000');
       })
       .attr('stroke-width', d => {
         const baseWidth = visualizationType === 'vowl'
@@ -3094,26 +3151,25 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       .join('rect')
       .attr('class', 'edge-label-bg')
       .attr('fill', d => {
-        const isDark = effectiveDark;
         if (visualizationType === 'vowl') {
           const sourceNode = allNodes.find(n => n.id === vowlOriginalNodeId(d.from));
           const targetNode = allNodes.find(n => n.id === vowlOriginalNodeId(d.to));
 
           if (d.type === 'subClassOf') {
-            return isDark ? '#1f2937' : '#ffffff';
+            return tc('#1f2937', '#ffffff');
           }
 
           if (d.type === 'propertyRelation') {
             if (sourceNode?.type === 'annotation') {
-              return isDark ? '#5b21b6' : '#ddd6fe';
+              return tc('#5b21b6', '#ddd6fe');
             }
             if (isDataPropertyEdge(d, sourceNode, targetNode)) {
-              return isDark ? '#4d7c0f' : '#99cc66';
+              return tc('#4d7c0f', '#99cc66');
             }
-            return isDark ? '#1d4ed8' : '#69c';
+            return tc('#1d4ed8', '#69c');
           }
 
-          return isDark ? '#1e3a8a' : '#69c';
+          return tc('#1e3a8a', '#69c');
         }
 
         if (d.type === 'propertyRelation') {
@@ -3122,15 +3178,15 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
           const isFunctional = d.metadata?.functional;
 
           if (sourceNode?.type === 'annotation') {
-            return isDark ? (isFunctional ? '#5b21b6' : '#4c1d95') : (isFunctional ? '#E9D5FF' : '#F3E8FF');
+            return tc(isFunctional ? '#5b21b6' : '#4c1d95', isFunctional ? '#E9D5FF' : '#F3E8FF');
           }
           if (isDataPropertyEdge(d, sourceNode, targetNode)) {
-            return isDark ? (isFunctional ? '#9d174d' : '#831843') : (isFunctional ? '#FCE7F3' : '#FDF2F8');
+            return tc(isFunctional ? '#9d174d' : '#831843', isFunctional ? '#FCE7F3' : '#FDF2F8');
           }
-          return isDark ? (isFunctional ? '#065f46' : '#155e75') : (isFunctional ? '#A7F3D0' : '#CFFAFE');
+          return tc(isFunctional ? '#065f46' : '#155e75', isFunctional ? '#A7F3D0' : '#CFFAFE');
         }
 
-        return isDark ? '#1f2937' : '#ffffff';
+        return tc('#1f2937', '#ffffff');
       })
       .attr('opacity', d => {
         if (visualizationType === 'vowl') {
@@ -3144,15 +3200,15 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         if (visualizationType === 'vowl') {
           const sourceNode = allNodes.find(n => n.id === vowlOriginalNodeId(d.from));
           const targetNode = allNodes.find(n => n.id === vowlOriginalNodeId(d.to));
-          if (d.type === 'subClassOf') return effectiveDark ? '#9ca3af' : '#6b7280';
+          if (d.type === 'subClassOf') return tc('#9ca3af', '#6b7280');
           if (d.type === 'propertyRelation') {
-            if (sourceNode?.type === 'annotation') return effectiveDark ? '#c4b5fd' : '#7c3aed';
+            if (sourceNode?.type === 'annotation') return tc('#c4b5fd', '#7c3aed');
             if (isDataPropertyEdge(d, sourceNode, targetNode)) {
-              return effectiveDark ? '#a3e635' : '#4d7c0f';
+              return tc('#a3e635', '#4d7c0f');
             }
-            return effectiveDark ? '#93c5fd' : '#34608d';
+            return tc('#93c5fd', '#34608d');
           }
-          return effectiveDark ? '#93c5fd' : '#2196F3';
+          return tc('#93c5fd', '#2196F3');
         }
         return 'none';
       })
@@ -3173,22 +3229,21 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       .attr('font-weight', visualizationType === 'vowl' ? '500' : '400')
       .attr('font-family', visualizationType === 'vowl' ? 'Helvetica Neue, Helvetica, Arial, sans-serif' : 'inherit')
       .attr('fill', d => {
-        const isDark = effectiveDark;
         
         if (visualizationType === 'vowl') {
           const sourceNode = allNodes.find(n => n.id === vowlOriginalNodeId(d.from));
           const targetNode = allNodes.find(n => n.id === vowlOriginalNodeId(d.to));
 
           if (d.type === 'subClassOf') {
-            return isDark ? '#e5e7eb' : '#374151';
+            return tc('#e5e7eb', '#374151');
           }
 
           if (d.type === 'propertyRelation') {
             if (sourceNode?.type === 'annotation') {
-              return isDark ? '#ede9fe' : '#4c1d95';
+              return tc('#ede9fe', '#4c1d95');
             }
             if (isDataPropertyEdge(d, sourceNode, targetNode)) {
-              return isDark ? '#f7fee7' : '#1a2e05';
+              return tc('#f7fee7', '#1a2e05');
             }
             return '#ffffff';
           }
@@ -3198,13 +3253,13 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         if (d.type === 'propertyRelation') {
           const sourceNode = allNodes.find(n => n.id === vowlOriginalNodeId(d.from));
           const targetNode = allNodes.find(n => n.id === vowlOriginalNodeId(d.to));
-          if (sourceNode?.type === 'annotation') return isDark ? '#c4b5fd' : '#7c3aed';
-          if (isDataPropertyEdge(d, sourceNode, targetNode)) return isDark ? '#f9a8d4' : '#db2777';
-          return isDark ? '#67e8f9' : '#0891b2';
+          if (sourceNode?.type === 'annotation') return tc('#c4b5fd', '#7c3aed');
+          if (isDataPropertyEdge(d, sourceNode, targetNode)) return tc('#f9a8d4', '#db2777');
+          return tc('#67e8f9', '#0891b2');
         }
-        if (d.type === 'subClassOf') return isDark ? '#c4b5fd' : '#7c3aed';
-        if (d.type === 'instanceOf') return isDark ? '#fdba74' : '#ea580c';
-        return isDark ? '#d1d5db' : '#666';
+        if (d.type === 'subClassOf') return tc('#c4b5fd', '#7c3aed');
+        if (d.type === 'instanceOf') return tc('#fdba74', '#ea580c');
+        return tc('#d1d5db', '#666');
       })
       .attr('text-anchor', 'middle')
       .attr('dominant-baseline', 'middle')
@@ -3263,14 +3318,14 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       .attr('x', -22).attr('y', -11)
       .attr('width', 44).attr('height', 22)
       .attr('rx', 2)
-      .attr('fill', isDark ? '#1e3a8a' : '#b9d4f5')
-      .attr('stroke', isDark ? '#60a5fa' : '#1f2937')
+      .attr('fill', tc('#1e3a8a', '#b9d4f5'))
+      .attr('stroke', tc('#60a5fa', '#1f2937'))
       .attr('stroke-width', 0.8);
     ([-9, 9] as const).forEach(cx => {
       disjointSymbol.append('circle')
         .attr('cx', cx).attr('cy', 0).attr('r', 7)
-        .attr('fill', isDark ? '#60a5fa' : '#6699cc')
-        .attr('stroke', isDark ? '#0b1220' : '#1f2937')
+        .attr('fill', tc('#60a5fa', '#6699cc'))
+        .attr('stroke', tc('#0b1220', '#1f2937'))
         .attr('stroke-width', 0.8);
     });
     if (!vowlOptions.compactNotation) {
@@ -3279,7 +3334,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         .attr('y', 21)
         .attr('text-anchor', 'middle')
         .attr('font-size', 7.5)
-        .attr('fill', isDark ? '#cbd5e1' : '#1f2937');
+        .attr('fill', tc('#cbd5e1', '#1f2937'));
     }
 
     const updateDisjointSymbols = () => {
@@ -3326,8 +3381,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       .attr('dominant-baseline', 'middle')
       .attr('font-size', 9.5)
       .attr('font-weight', 600)
-      .attr('fill', isDark ? '#fbbf24' : '#b45309')
-      .attr('stroke', isDark ? '#0b1220' : '#ffffff')
+      .attr('fill', tc('#fbbf24', '#b45309'))
+      .attr('stroke', tc('#0b1220', '#ffffff'))
       .attr('stroke-width', 3)
       .attr('paint-order', 'stroke')
       .style('pointer-events', 'none');
@@ -3524,36 +3579,36 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       
       const isDark = effectiveDark;
       
-      let fill = isDark ? '#6b92c4' : '#69c';
+      let fill = tc('#6b92c4', '#69c');
       
       if (visualizationType === 'vowl' && nodeType === 'datatype') {
-        fill = isDark ? '#d97706' : '#fc3';
+        fill = tc('#d97706', '#fc3');
       } else if (visualizationType === 'vowl' && nodeType === 'class') {
         if (isThing) {
-          fill = isDark ? '#374151' : '#ffffff';
+          fill = tc('#374151', '#ffffff');
         } else if (isExternal && vowlOptions.colorExternals) {
-          fill = isDark ? '#60a5fa' : '#36c';
+          fill = tc('#60a5fa', '#36c');
         } else {
-          fill = isDark ? '#6b92c4' : '#69c';
+          fill = tc('#6b92c4', '#69c');
         }
       } else if (visualizationType === 'vowl' && nodeType === 'setOperator') {
-        fill = isDark ? '#6b92c4' : '#69c';
+        fill = tc('#6b92c4', '#69c');
       } else if (visualizationType === 'vowl' && nodeType === 'individual') {
-        fill = isDark ? '#fbb6ce' : '#cfc';
+        fill = tc('#fbb6ce', '#cfc');
       } else if (visualizationType === 'vowl') {
-        fill = vowlNotationService.getVOWLNodeColor(d.type, isDark);
+        fill = tc(vowlNotationService.getVOWLNodeColor(d.type, true), vowlNotationService.getVOWLNodeColor(d.type, false));
       } else {
         fill = d.color || TYPE_COLORS[d.type];
       }
 
       if (isInferredEntity(d)) {
-        fill = isDark ? '#064e3b' : '#d1fae5';
+        fill = tc('#064e3b', '#d1fae5');
       }
 
       (d as any).__nodeFillColor = fill;
 
       const stroke = visualizationType === 'vowl'
-        ? (isInferredEntity(d) ? '#10b981' : (isDark ? '#d1d5db' : '#000000'))
+        ? (isInferredEntity(d) ? '#10b981' : (tc('#d1d5db', '#000000')))
         : (isInferredEntity(d) ? '#10b981' : '#fff');
       
       const strokeWidth = visualizationType === 'vowl'
@@ -3600,8 +3655,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             .attr('height', rectHeight)
             .attr('rx', 5)
             .attr('ry', 5)
-            .attr('fill', isDark ? glossyFill('#334155') : glossyFill('#f8fafc'))
-            .attr('stroke', isDark ? '#64748b' : '#cbd5e1')
+            .attr('fill', glossyFill(tc('#334155', '#f8fafc')))
+            .attr('stroke', tc('#64748b', '#cbd5e1'))
             .attr('stroke-width', 1.25)
             .style('filter', softShadow)
             .on('click', (event: any, d: any) => handleNodeClick(event, d as D3Node))
@@ -3618,8 +3673,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             .attr('width', rectWidth)
             .attr('height', rectHeight)
             .attr('rx', size * 0.35)
-            .attr('fill', visualizationType === 'vowl' ? (isDark ? '#d97706' : '#fc3') : fillPaint)
-            .attr('stroke', visualizationType === 'vowl' ? (isDark ? '#d1d5db' : '#333333') : stroke)
+            .attr('fill', visualizationType === 'vowl' ? (tc('#d97706', '#fc3')) : fillPaint)
+            .attr('stroke', visualizationType === 'vowl' ? (tc('#d1d5db', '#333333')) : stroke)
             .attr('stroke-width', visualizationType === 'vowl' ? 1.25 : strokeWidth)
             .attr('stroke-dasharray', visualizationType === 'vowl' ? '4 2.5' : (strokeDasharray || null))
             .style('filter', softShadow)
@@ -3686,7 +3741,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         nodeGroup.append('polygon')
           .attr('class', 'node-shape')
           .attr('points', hexPoints)
-          .attr('fill', visualizationType === 'vowl' ? glossyFill(isDark ? '#9333ea' : '#e8d5f2') : fillPaint)
+          .attr('fill', visualizationType === 'vowl' ? glossyFill(tc('#9333ea', '#e8d5f2')) : fillPaint)
           .attr('stroke', stroke)
           .attr('stroke-width', strokeWidth)
           .attr('stroke-dasharray', strokeDasharray || null)
@@ -3702,19 +3757,19 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         const cornerRadius = 8;
         
         const nodeColors: Record<string, { bg: string; border: string; accent: string; icon: string; text: string }> = {
-          class:      { bg: isDark ? '#1e293b' : '#f8fafc', border: isDark ? '#3b82f6' : '#3b82f6', accent: isDark ? '#3b82f6' : '#3b82f6', icon: '#3b82f6', text: isDark ? '#e2e8f0' : '#1e293b' },
-          individual: { bg: isDark ? '#1e293b' : '#f8fafc', border: isDark ? '#8b5cf6' : '#7c3aed', accent: isDark ? '#8b5cf6' : '#7c3aed', icon: '#7c3aed', text: isDark ? '#e2e8f0' : '#1e293b' },
-          datatype:   { bg: isDark ? '#1e293b' : '#f8fafc', border: isDark ? '#f59e0b' : '#d97706', accent: isDark ? '#f59e0b' : '#d97706', icon: '#d97706', text: isDark ? '#e2e8f0' : '#1e293b' },
-          property:   { bg: isDark ? '#1e293b' : '#f8fafc', border: isDark ? '#10b981' : '#059669', accent: isDark ? '#10b981' : '#059669', icon: '#059669', text: isDark ? '#e2e8f0' : '#1e293b' },
-          dataProperty: { bg: isDark ? '#1e293b' : '#f8fafc', border: isDark ? '#ec4899' : '#db2777', accent: isDark ? '#ec4899' : '#db2777', icon: '#db2777', text: isDark ? '#e2e8f0' : '#1e293b' },
-          annotation: { bg: isDark ? '#1e293b' : '#f8fafc', border: isDark ? '#6366f1' : '#4f46e5', accent: isDark ? '#6366f1' : '#4f46e5', icon: '#4f46e5', text: isDark ? '#e2e8f0' : '#1e293b' },
+          class:      { bg: tc('#1e293b', '#f8fafc'), border: tc('#3b82f6', '#3b82f6'), accent: tc('#3b82f6', '#3b82f6'), icon: '#3b82f6', text: tc('#e2e8f0', '#1e293b') },
+          individual: { bg: tc('#1e293b', '#f8fafc'), border: tc('#8b5cf6', '#7c3aed'), accent: tc('#8b5cf6', '#7c3aed'), icon: '#7c3aed', text: tc('#e2e8f0', '#1e293b') },
+          datatype:   { bg: tc('#1e293b', '#f8fafc'), border: tc('#f59e0b', '#d97706'), accent: tc('#f59e0b', '#d97706'), icon: '#d97706', text: tc('#e2e8f0', '#1e293b') },
+          property:   { bg: tc('#1e293b', '#f8fafc'), border: tc('#10b981', '#059669'), accent: tc('#10b981', '#059669'), icon: '#059669', text: tc('#e2e8f0', '#1e293b') },
+          dataProperty: { bg: tc('#1e293b', '#f8fafc'), border: tc('#ec4899', '#db2777'), accent: tc('#ec4899', '#db2777'), icon: '#db2777', text: tc('#e2e8f0', '#1e293b') },
+          annotation: { bg: tc('#1e293b', '#f8fafc'), border: tc('#6366f1', '#4f46e5'), accent: tc('#6366f1', '#4f46e5'), icon: '#4f46e5', text: tc('#e2e8f0', '#1e293b') },
         };
         const colors = isInferredEntity(d)
-          ? { bg: isDark ? '#052e2b' : '#ecfdf5', border: '#10b981', accent: '#10b981', icon: '#10b981', text: isDark ? '#d1fae5' : '#064e3b' }
+          ? { bg: tc('#052e2b', '#ecfdf5'), border: '#10b981', accent: '#10b981', icon: '#10b981', text: tc('#d1fae5', '#064e3b') }
           : (colorByCluster && clusterFor(d.id) !== undefined
             ? (() => {
                 const cc = getClusterColor(clusterFor(d.id), graphAnalytics.clusterColors) || '#3b82f6';
-                return { bg: isDark ? '#1e293b' : '#f8fafc', border: cc, accent: cc, icon: cc, text: isDark ? '#e2e8f0' : '#1e293b' };
+                return { bg: tc('#1e293b', '#f8fafc'), border: cc, accent: cc, icon: cc, text: tc('#e2e8f0', '#1e293b') };
               })()
             : (nodeColors[d.type] || nodeColors['class']));
         
@@ -3787,7 +3842,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
               .attr('cy', 0)
               .attr('r', 10)
               .attr('fill', accentGrad(colors.accent))
-              .attr('stroke', isDark ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.8)')
+              .attr('stroke', tc('rgba(255,255,255,0.25)', 'rgba(255,255,255,0.8)'))
               .attr('stroke-width', 1.5)
               .style('filter', `drop-shadow(0 1px 3px ${hexToRgba(colors.accent, 0.45)})`);
 
@@ -3813,7 +3868,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             .attr('rx', ellipseWidth)
             .attr('ry', ellipseHeight)
             .attr('fill', () => {
-              const paletteFill = nodeFill(d.type, isDark);
+              const paletteFill = tc(nodeFill(d.type, true), nodeFill(d.type, false));
               const finalFill = colorByCluster && clusterFor(d.id) !== undefined
                 ? (getClusterColor(clusterFor(d.id), graphAnalytics.clusterColors) || paletteFill)
                 : paletteFill;
@@ -3822,9 +3877,9 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             })
             .attr('stroke', isInferredEntity(d) ? '#10b981' : (
               colorByCluster && clusterFor(d.id) !== undefined
-                ? (d3.color(getClusterColor(clusterFor(d.id), graphAnalytics.clusterColors)
-                    || nodeStroke(d.type, isDark))?.darker(1.2).formatHex() || '#b45309')
-                : nodeStroke(d.type, isDark)))
+                ? tcDerive(getClusterColor(clusterFor(d.id), graphAnalytics.clusterColors)
+                    || tc(nodeStroke(d.type, true), nodeStroke(d.type, false)), color => d3.color(color)?.darker(1.2).formatHex() || '#b45309')
+                : tc(nodeStroke(d.type, true), nodeStroke(d.type, false))))
             .attr('stroke-width', isInferredEntity(d) ? 3 : 1.75)
             .attr('stroke-dasharray', isInferredEntity(d) ? '8 4' : null)
             .style('filter', softShadow)
@@ -3875,7 +3930,6 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
       if (visualizationType !== 'ontograph' && visualizationType !== 'vowl' && nodeRelationsMap.get(d.id)?.hasChildren) {
         const isExpanded = expandedNodeIds.has(d.id);
-        const isDark = effectiveDark;
         
         let expanderX = 0;
         let expanderY = 0;
@@ -3908,8 +3962,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
           .attr('cx', expanderX)
           .attr('cy', expanderY)
           .attr('r', 8)
-          .attr('fill', isDark ? '#374151' : '#ffffff')
-          .attr('stroke', isDark ? '#9ca3af' : '#6b7280')
+          .attr('fill', tc('#374151', '#ffffff'))
+          .attr('stroke', tc('#9ca3af', '#6b7280'))
           .attr('stroke-width', 1.5);
 
         expanderGroup.append('text')
@@ -3918,7 +3972,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
           .attr('text-anchor', 'middle')
           .attr('font-size', '12px')
           .attr('font-weight', 'bold')
-          .attr('fill', isDark ? '#d1d5db' : '#374151')
+          .attr('fill', tc('#d1d5db', '#374151'))
           .text(isExpanded ? '−' : '+')
           .style('pointer-events', 'none');
       }
@@ -3934,7 +3988,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     const showLabels = !isLargeGraph || viewportBoundsRef.current.scale >= 0.5;
     
-    const labelHalo = effectiveDark ? '#1b1e2b' : '#ffffff';
+    const labelHalo = tc('#1b1e2b', '#ffffff');
     node.append('text')
       .attr('class', 'node-label-text')
       .attr('data-base-font-size', d => {
@@ -3993,26 +4047,26 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       })
       .attr('fill', d => {
         if (visualizationType === 'vowl' || visualizationType === 'force') {
-          const painted = (d as any).__nodeFillColor || (effectiveDark ? '#6b92c4' : '#69c');
+          const painted = (d as any).__nodeFillColor || (tc('#6b92c4', '#69c'));
           if (visualizationType === 'vowl') {
             const t = d.type;
             if (t === 'class' || t === 'setOperator') {
               const isThingNode = d.label === 'Thing' || isThingIri(d.id);
-              return isThingNode ? (effectiveDark ? '#f2f4f7' : '#111111') : '#ffffff';
+              return isThingNode ? (tc('#f2f4f7', '#111111')) : '#ffffff';
             }
             if (t === 'individual') return '#111111';
             if (t === 'datatype') return '#111111';
           }
-          if (visualizationType === 'force') return effectiveDark ? '#e5e7eb' : '#1f2937';
-          return getReadableTextColor(painted);
+          if (visualizationType === 'force') return tc('#e5e7eb', '#1f2937');
+          return tcDerive(painted, getReadableTextColor);
         }
         if (visualizationType === 'ontograph') {
-          return effectiveDark ? '#e2e8f0' : '#1e293b';
+          return tc('#e2e8f0', '#1e293b');
         }
         if (visualizationType === 'spatial3d') {
           return '#ffffff';
         }
-        return effectiveDark ? '#e7e9f0' : '#333';
+        return tc('#e7e9f0', '#333');
       })
       .attr('stroke', d => {
         if (visualizationType === 'spatial3d') return 'rgba(0,0,0,0.75)';
@@ -4167,7 +4221,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       })
       .attr('text-anchor', 'middle')
       .attr('font-size', 9)
-      .attr('fill', effectiveDark ? '#cbd5e1' : '#666')
+      .attr('fill', tc('#cbd5e1', '#666'))
       .attr('font-weight', '600')
       .text(d => {
         if (d.type === 'setOperator') {
@@ -4186,7 +4240,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         .attr('dy', d => (d.size || settings.nodeSize) * 2 + 12)
         .attr('text-anchor', 'middle')
         .attr('font-size', 9)
-        .attr('fill', effectiveDark ? '#cbd5e1' : '#374151')
+        .attr('fill', tc('#cbd5e1', '#374151'))
         .attr('font-weight', '500')
         .text(d => {
           const kind = (d as any).metadata?.setOperator;
@@ -5038,16 +5092,24 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       
     const chipAlwaysVisible = (d: any) =>
       vowlChipDensityOk && (d.type === 'propertyRelation' || d.type === 'subClassOf');
+    const awayFromHover = (d: any) => {
+      if (!hoveredNode || !d) return false;
+      const sourceId = typeof d.source === 'string' ? d.source : d.source?.id ?? d.from;
+      const targetId = typeof d.target === 'string' ? d.target : d.target?.id ?? d.to;
+      return sourceId !== hoveredNode && targetId !== hoveredNode;
+    };
+    const fadeForHover = (d: any, opacity: number) =>
+      opacity > 0 && awayFromHover(d) ? Math.min(opacity, 0.2) : opacity;
     g.selectAll('.edge-label')
       .style('opacity', (d: any) => {
         if (visualizationType === 'vowl') {
           if (chipAlwaysVisible(d)) {
-            return focusActive && !focusEdgeIds.has(d.id) ? 0.12 : 1;
+            return fadeForHover(d, focusActive && !focusEdgeIds.has(d.id) ? 0.12 : 1);
           }
           return (selectedEdgeId === d.id || hoveredEdgeId === d.id) ? 1 : 0;
         }
         if (!settings.showLabels) return 0;
-        return focusActive && !focusEdgeIds.has(d.id) ? 0.12 : 1;
+        return fadeForHover(d, focusActive && !focusEdgeIds.has(d.id) ? 0.12 : 1);
       });
       
     g.selectAll('.edge-label-bg')
@@ -5055,11 +5117,11 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         if (visualizationType === 'vowl') {
           if (d.type === 'disjointWith') return 0;
           if (chipAlwaysVisible(d)) {
-            return focusActive && !focusEdgeIds.has(d.id) ? 0.12 : 1;
+            return fadeForHover(d, focusActive && !focusEdgeIds.has(d.id) ? 0.12 : 1);
           }
           return (selectedEdgeId === d.id || hoveredEdgeId === d.id) ? 1 : 0;
         }
-        return focusActive && !focusEdgeIds.has(d.id) ? 0.12 : 0.85;
+        return fadeForHover(d, focusActive && !focusEdgeIds.has(d.id) ? 0.12 : 0.85);
       });
       
     const searchLower = searchQuery ? searchQuery.toLowerCase() : '';
@@ -5127,8 +5189,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     g.selectAll('.disjoint-symbol')
       .style('opacity', (d: any) => {
-        if (!focusActive) return 1;
-        return focusEdgeIds.has(d.id) ? 1 : 0.1;
+        if (!focusActive) return fadeForHover(d, 1);
+        return focusEdgeIds.has(d.id) ? fadeForHover(d, 1) : 0.1;
       });
 
   }, [selectedNodes, selectedEdgeId, hoveredEdgeId, hoveredNode, visualizationType, settings.showLabels, allEdges, searchQuery, searchFilterMode, searchFocusIds, vowlChipDensityOk, vowlOptions.isolateOnSelect, webglActive]);
@@ -5166,10 +5228,16 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   }, []);
 
   const lastFocusFitRef = useRef<Set<string> | null>(null);
+  const restoredFocusIdRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!focusedNodeId) return;
+    if (!focusedNodeId) {
+      restoredFocusIdRef.current = null;
+      return;
+    }
     if (lastFocusFitRef.current === focusedNodeIds) return;
     lastFocusFitRef.current = focusedNodeIds;
+    if (restoredFocusIdRef.current === focusedNodeId) return;
+    restoredFocusIdRef.current = null;
     const ids = focusedNodeIds ?? new Set([focusedNodeId]);
     const timer = window.setTimeout(() => {
       if (webglActive) {
@@ -5183,8 +5251,11 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   }, [focusedNodeId, focusedNodeIds, webglActive, glideToNodeIds, requestViewportFitAfterBulkExpand]);
 
   const zoomFromTreeRef = useRef(false);
+  const restoredSelectionRef = useRef<Set<string> | null>(null);
   useEffect(() => {
     if (selectedNodes.size === 0 || !gRef.current) return;
+    if (selectedNodes === restoredSelectionRef.current) return;
+    restoredSelectionRef.current = null;
     const fromTree = zoomFromTreeRef.current;
     zoomFromTreeRef.current = false;
     if (visualizationType === 'ontograph') {
@@ -5603,6 +5674,10 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   }, [ontologyMetadata, sanitizeLabelFragment]);
 
   const startCreateClassAction = useCallback((type: 'child' | 'sibling', nodeId: string) => {
+    if (viewOnly) {
+      announceViewOnly();
+      return;
+    }
     if (readonly || !projectId || !canEdit || classActionLoading) {
       console.warn('[Graph Dialog] Edit action blocked');
       return;
@@ -5630,7 +5705,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       parentNode,
       label: ''
     });
-  }, [allNodes, allEdges, canEdit, classActionLoading, projectId, readonly]);
+  }, [allNodes, allEdges, announceViewOnly, canEdit, classActionLoading, projectId, readonly, viewOnly]);
 
   const executeCreateClass = useCallback(async (action: Extract<PendingClassAction, { kind: 'create' }>) => {
     if (!projectId) {
@@ -5787,6 +5862,10 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   }, [buildClassIri, context, projectId, requestHostClassDialog, updateHierarchyState, webglActive, glideToNodeIds]);
 
   const startDeleteClassAction = useCallback((nodeId: string) => {
+    if (viewOnly) {
+      announceViewOnly();
+      return;
+    }
     if (readonly || !projectId || !canEdit || classActionLoading) {
       console.warn('[Graph Dialog] Delete action blocked');
       return;
@@ -5800,9 +5879,13 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     const childCount = getChildren(nodeId, allEdges, allNodes).length;
     setPendingClassAction({ kind: 'delete', targetNode: node, childCount });
-  }, [allNodes, allEdges, canEdit, classActionLoading, projectId, readonly]);
+  }, [allNodes, allEdges, announceViewOnly, canEdit, classActionLoading, projectId, readonly, viewOnly]);
 
   const renameClassLabel = useCallback(async (nodeId: string, newLabel: string) => {
+    if (viewOnly) {
+      announceViewOnly();
+      return;
+    }
     if (readonly || !projectId || !canEdit || classActionLoading) return;
     const node = allNodes.find(n => n.id === nodeId);
     const label = newLabel.trim();
@@ -5820,7 +5903,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     } finally {
       setClassActionLoading(false);
     }
-  }, [allNodes, applyOntologyMutations, canEdit, classActionLoading, projectId, readonly]);
+  }, [allNodes, announceViewOnly, applyOntologyMutations, canEdit, classActionLoading, projectId, readonly, viewOnly]);
 
   const executeDeleteClass = useCallback(async (action: Extract<PendingClassAction, { kind: 'delete' }>) => {
     const nodeId = action.targetNode.id;
@@ -6082,12 +6165,9 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     setShowSaveViewPrompt(true);
   }, [ontographLayoutType, visualizationType]);
 
-  const confirmSaveCurrentView = useCallback((rawName: string) => {
-    const name = rawName.trim();
-    if (!name) return;
-
+  const collectCurrentView = useCallback((name: string): SavedGraphView => {
     const transform = currentTransformRef.current;
-    const view: SavedGraphView = {
+    return {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       name,
       createdAt: new Date().toISOString(),
@@ -6115,36 +6195,71 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         edgeWidth: settings.edgeWidth
       },
       focusedNodeId,
-      nodePositions: Array.from(nodePositionsRef.current.entries())
+      nodePositions: Array.from(nodePositionsRef.current.entries()),
+      assertionView,
+      renderer: settings.renderer,
+      networkCamera: webglActive ? webglCamRef.current?.getViewState()?.camera ?? null : null,
+      networkFocus: webglActive ? networkFocusRef.current : null,
+      vowlOptions,
+      focusDepth: {
+        parentDepth: focusParentDepth,
+        childDepth: focusChildDepth,
+        includeProperties: focusIncludeProperties,
+        includeIndividuals: focusIncludeIndividuals
+      },
+      searchFilter: { mode: searchFilterMode, depth: searchFilterDepth },
+      lazyParents: Array.from(new Set(allEdges.filter(edge => edge.id.startsWith('edge-lazy-')).map(edge => edge.to)))
     };
-
-    const nextViews = [view, ...savedViews.filter(existing => existing.name !== view.name)].slice(0, 20);
-    persistSavedViews(nextViews);
-    setSelectedSavedViewId(view.id);
-    setShowSaveViewPrompt(false);
   }, [
+    allEdges,
+    assertionView,
+    focusChildDepth,
+    focusIncludeIndividuals,
+    focusIncludeProperties,
+    focusParentDepth,
+    searchFilterDepth,
+    searchFilterMode,
+    vowlOptions,
     expandedNodeIds,
     filters,
     focusedNodeId,
     ontographLayoutType,
-    persistSavedViews,
-    savedViews,
     selectedNodes,
     settings.edgeWidth,
     settings.nodeSize,
     settings.physics,
+    settings.renderer,
     settings.showArrows,
     settings.showLabels,
     vowlFilters,
     visibleNodeIds,
-    visualizationType
+    visualizationType,
+    webglActive
   ]);
 
-  const handleLoadSavedView = useCallback((viewId: string) => {
-    const view = savedViews.find(item => item.id === viewId);
-    if (!view) return;
+  const confirmSaveCurrentView = useCallback((rawName: string) => {
+    const name = rawName.trim();
+    if (!name) return;
 
+    const view = collectCurrentView(name);
+    const nextViews = [view, ...savedViews.filter(existing => existing.name !== view.name)].slice(0, 20);
+    persistSavedViews(nextViews);
     setSelectedSavedViewId(view.id);
+    setShowSaveViewPrompt(false);
+  }, [collectCurrentView, persistSavedViews, savedViews]);
+
+  const pendingViewRef = useRef<SavedGraphView | null>(null);
+  const [pendingViewToken, setPendingViewToken] = useState(0);
+
+  const linkDetailsIdRef = useRef<string | null>(null);
+  const treeExpandedRef = useRef<string[]>([]);
+  const [linkTreeExpanded, setLinkTreeExpanded] = useState<string[] | null>(null);
+  const applyViewState = useCallback((view: SavedGraphView) => {
+    linkDetailsIdRef.current = view.id === SHARED_LINK_VIEW_ID ? view.selectedNodeIds[0] ?? null : null;
+    if (view.id === SHARED_LINK_VIEW_ID && view.treeExpanded?.length) {
+      setLinkTreeExpanded([...view.treeExpanded]);
+      setShowPropertyPanel(true);
+    }
     setVisualizationType(view.visualizationType);
     setOntographLayoutType(view.ontographLayoutType || 'vertical');
     setFilters(prev => ({
@@ -6156,18 +6271,176 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       contextFilter: view.filters.contextFilter
     }));
     setVowlFilters(view.vowlFilters);
-    setSettings(prev => ({ ...prev, ...view.settings }));
+    if (view.vowlOptions) {
+      if (view.id === SHARED_LINK_VIEW_ID) skipVowlOptionsPersistRef.current = true;
+      setVowlOptions(prev => ({ ...prev, ...view.vowlOptions }));
+    }
+    if (view.focusDepth) {
+      setFocusParentDepth(view.focusDepth.parentDepth);
+      setFocusChildDepth(view.focusDepth.childDepth);
+      setFocusIncludeProperties(view.focusDepth.includeProperties);
+      setFocusIncludeIndividuals(view.focusDepth.includeIndividuals);
+    }
+    if (view.searchFilter) {
+      setSearchFilterMode(view.searchFilter.mode);
+      setSearchFilterDepth(view.searchFilter.depth);
+    }
+    setSettings(prev => ({ ...prev, ...view.settings, ...(view.renderer ? { renderer: view.renderer } : {}) }));
     setSearchQuery(view.filters.searchQuery || '');
-    setSelectedNodes(new Set(view.selectedNodeIds));
+    const restoredSelection = new Set(view.selectedNodeIds);
+    restoredSelectionRef.current = restoredSelection;
+    setSelectedNodes(restoredSelection);
+    restoredFocusIdRef.current = view.focusedNodeId;
     setFocusedNodeId(view.focusedNodeId);
     nodePositionsRef.current = new Map(view.nodePositions || []);
-    updateHierarchyState(() => ({
+    vowlKeepPositionsRef.current = view.visualizationType === 'vowl' && (view.nodePositions?.length ?? 0) > 0;
+    if (view.renderer !== 'webgl' && view.zoomTransform) {
+      const holdKey = view.visualizationType === 'vowl' ? 'vowl' : `${view.visualizationType}:${view.ontographLayoutType || 'vertical'}`;
+      const { x, y, k } = view.zoomTransform;
+      viewRestoreRef.current = { key: holdKey, transform: d3.zoomIdentity.translate(x, y).scale(k), until: Date.now() + 5000 };
+      userInteractedRef.current = true;
+    }
+    const hadNetworkFocus = !!networkFocusRef.current;
+    networkFocusRef.current = view.renderer === 'webgl' ? view.networkFocus ?? null : null;
+    networkLinkUsedRef.current = false;
+    if (view.renderer === 'webgl' && view.networkCamera && view.networkPositions?.length) {
+      setNetworkLinkView({ positions: new Map(view.networkPositions), camera: view.networkCamera });
+      setNetworkLinkViewToken(token => token + 1);
+    } else {
+      setNetworkLinkView(null);
+      if (view.renderer === 'webgl' && (hadNetworkFocus || networkFocusRef.current)) {
+        setNetworkLinkViewToken(token => token + 1);
+      }
+    }
+    restoreFetchIdsRef.current = new Set(view.lazyParents || []);
+    const appliedHierarchy: HierarchyState = {
       visible: new Set(view.hierarchy.visible),
       expanded: new Set(view.hierarchy.expanded)
-    }));
+    };
+    appliedHierarchyRef.current = appliedHierarchy;
+    setHierarchyState(appliedHierarchy);
 
-    window.setTimeout(() => applySavedZoomTransform(view.zoomTransform), 150);
-  }, [applySavedZoomTransform, savedViews, updateHierarchyState]);
+    window.setTimeout(() => {
+      if (view.renderer === 'webgl' && view.networkCamera) {
+        webglCamRef.current?.setCamera(view.networkCamera);
+      } else {
+        applySavedZoomTransform(view.zoomTransform);
+      }
+    }, 150);
+  }, [applySavedZoomTransform]);
+
+  useEffect(() => {
+    const id = linkDetailsIdRef.current;
+    if (!id) return;
+    const node = allNodes.find(n => n.id === id);
+    if (!node) return;
+    linkDetailsIdRef.current = null;
+    setSelectedNodeInfo(node);
+    setShowPropertyPanel(true);
+  }, [allNodes, selectedNodes]);
+
+  const applyView = useCallback((view: SavedGraphView) => {
+    pendingViewRef.current = view;
+    if (view.assertionView) setAssertionView(view.assertionView);
+    setPendingViewToken(token => token + 1);
+  }, []);
+
+  useEffect(() => {
+    const view = pendingViewRef.current;
+    if (!view || loading || !assertedGraphRef.current) return;
+    if (view.assertionView && view.assertionView !== assertionView) return;
+    if (assertionView !== 'asserted' && (inferredGraphStatus === 'idle' || inferredGraphStatus === 'loading')) return;
+    pendingViewRef.current = null;
+    applyGraphForAssertionView(assertionView, assertedGraphRef.current, inferredGraphRef.current);
+    applyViewState(view);
+  }, [allNodes, applyGraphForAssertionView, applyViewState, assertionView, inferredGraphStatus, loading, pendingViewToken]);
+
+  useEffect(() => {
+    const pending = restoreFetchIdsRef.current;
+    if (pending.size === 0 || restoreFetchBusyRef.current || loading) return;
+    const loadedIds = new Set(allNodes.map(node => node.id));
+    const ready = Array.from(pending).filter(id => loadedIds.has(id));
+    if (ready.length === 0) {
+      pending.clear();
+      return;
+    }
+    ready.forEach(id => pending.delete(id));
+    restoreFetchBusyRef.current = true;
+    Promise.all(ready.map(id => fetchMissingChildren(id)))
+      .then(results => {
+        if (restoreFetchIdsRef.current !== pending) return;
+        const nodes = results.flatMap(result => result.nodes);
+        const edges = results.flatMap(result => result.edges);
+        setAllNodes(prev => {
+          const known = new Set(prev.map(node => node.id));
+          return [...prev, ...nodes.filter(node => !known.has(node.id) && known.add(node.id))];
+        });
+        setAllEdges(prev => {
+          const known = new Set(prev.map(edge => edge.id));
+          return [...prev, ...edges.filter(edge => !known.has(edge.id) && known.add(edge.id))];
+        });
+      })
+      .finally(() => {
+        restoreFetchBusyRef.current = false;
+      });
+  }, [allNodes, allEdges, loading, fetchMissingChildren]);
+
+  const shareLinkSupported = typeof window !== 'undefined'
+    && (/^https?:$/.test(window.location.protocol) || !!(window as any).vscode)
+    && !(window as any).electronAPI;
+
+  const handleCreateShareLink = useCallback(async (): Promise<ShareViewLink> => {
+    try {
+      const { id, name, createdAt, nodePositions, ...state } = collectCurrentView('');
+      const shownIds = new Set(filteredNodes.map(node => node.id));
+      const visiblePositions = nodePositions
+        .filter(([nodeId]) => (visualizationType === 'vowl' && !webglActive) || shownIds.has(nodeId))
+        .map(([nodeId, pos]) => [nodeId, { x: Math.round(pos.x), y: Math.round(pos.y) }]);
+      const networkState = webglActive ? webglCamRef.current?.getViewState() : null;
+      const networkPositions = networkState
+        ? Array.from(networkState.positions.entries())
+          .filter(([nodeId]) => shownIds.has(nodeId))
+          .map(([nodeId, pos]) => [nodeId, { x: Math.round(pos.x * 10) / 10, y: Math.round(pos.y * 10) / 10 }])
+        : [];
+      const apiBaseUrl = (window as any).__DESKTOP_API_URL__ || (window as any).API_BASE_URL;
+      const treeExpanded = showPropertyPanel && treeExpandedRef.current.length > 0 ? treeExpandedRef.current : undefined;
+      const saved = await saveSharedView(apiBaseUrl, projectId, localStorage.getItem('authToken'), { ...state, nodePositions: visiblePositions, networkPositions, treeExpanded });
+      const link = saved.link ?? (/^https?:$/.test(window.location.protocol) ? buildShareLink(window.location.href, projectId, saved.shareCode) : null);
+      if (!link) throw new Error('Sharing is not set up on this server');
+      const modeLabel = webglActive ? 'Network' : visualizationType === 'vowl' ? 'VOWL' : visualizationType === 'ontograph' ? 'Tree' : 'Network';
+      const expandedCount = state.hierarchy.expanded.length;
+      const parts = [`${modeLabel} layout`, 'filters', `${expandedCount} expanded node${expandedCount === 1 ? '' : 's'}`];
+      if (state.focusedNodeId || state.networkFocus) parts.push('focus');
+      return { link, summary: `Includes ${parts.join(', ')} and zoom` };
+    } catch (error) {
+      console.warn('[GraphView] Failed to create share link', error);
+      throw new Error(error instanceof Error && error.message === 'Sharing is not set up on this server' ? error.message : 'Could not create the link. Please try again.');
+    }
+  }, [collectCurrentView, filteredNodes, projectId, showPropertyPanel, visualizationType, webglActive]);
+
+  const appliedLinkViewRef = useRef<string | null>(null);
+  const [shareLinkLoadFailed, setShareLinkLoadFailed] = useState(false);
+  useEffect(() => {
+    const shareCode = context?.initialGraphCode;
+    if (!shareCode || !projectId || appliedLinkViewRef.current === shareCode) return;
+    appliedLinkViewRef.current = shareCode;
+    const apiBaseUrl = (window as any).__DESKTOP_API_URL__ || (window as any).API_BASE_URL;
+    loadSharedView<Omit<SavedGraphView, 'id' | 'name' | 'createdAt'>>(apiBaseUrl, projectId, localStorage.getItem('authToken'), shareCode).then(state => {
+      if (!state) {
+        console.warn('[GraphView] Shared graph view link could not be loaded');
+        setShareLinkLoadFailed(true);
+        return;
+      }
+      applyView({ ...state, nodePositions: state.nodePositions || [], id: SHARED_LINK_VIEW_ID, name: 'Shared link', createdAt: new Date().toISOString() });
+    });
+  }, [applyView, context?.initialGraphCode, projectId]);
+
+  const handleLoadSavedView = useCallback((viewId: string) => {
+    const view = savedViews.find(item => item.id === viewId);
+    if (!view) return;
+    setSelectedSavedViewId(view.id);
+    applyView(view);
+  }, [applyView, savedViews]);
 
   const handleDeleteSavedView = useCallback((viewId: string) => {
     if (!viewId) return;
@@ -6176,7 +6449,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     setSelectedSavedViewId('');
   }, [persistSavedViews, savedViews]);
 
-  const handleExport = async (format: ExportFormat) => {
+  const handleExport = async (format: ExportFormat, dark?: boolean) => {
+    const exportChoiceDark = dark ?? isDarkTheme;
     if (format === 'webvowl-json') {
       const apiBaseUrl = graphApiBaseUrl();
       const authToken = localStorage.getItem('authToken');
@@ -6185,12 +6459,11 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       const nodes = allNodes.filter(n => !isInferredEntity(n));
       const edges = allEdges.filter(e => !isInferredEntity(e));
       const doc = buildWebVowlJson(nodes, edges, header);
-      const baseName = (header.title || (header.iri || '').split(/[#/]/).filter(Boolean).pop() || projectId).replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'ontology-graph';
       const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `${baseName}${draftMode ? '-draft' : ''}.json`;
+      link.download = `${exportBaseName(header.title, header.iri, projectId)}${draftMode ? '-draft' : ''}.json`;
       link.click();
       URL.revokeObjectURL(url);
       return;
@@ -6213,13 +6486,12 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         allEdges: allEdges.filter(matchesAssertion),
         header
       });
-      const baseName = (header.title || (header.iri || '').split(/[#/]/).filter(Boolean).pop() || projectId).replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'ontology-graph';
       const blob = new Blob([text], { type: 'text/turtle' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
       const viewName = isVowl ? 'vowl' : isTree ? 'tree' : 'network';
-      link.download = `${baseName}-${viewName}${draftMode ? '-draft' : ''}.ttl`;
+      link.download = `${exportBaseName(header.title, header.iri, projectId)}-${viewName}${draftMode ? '-draft' : ''}.ttl`;
       link.click();
       URL.revokeObjectURL(url);
       return;
@@ -6229,7 +6501,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       if (format === 'svg') {
         console.info('[Graph Export] WebGL has no SVG export — downloading PNG instead.');
       }
-      const blob = await webglCamRef.current?.capturePng();
+      const blob = await webglCamRef.current?.capturePng(exportChoiceDark);
       if (!blob) {
         console.error('[Graph Export] WebGL PNG capture failed');
         return;
@@ -6244,8 +6516,16 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     }
 
     uncullForExportRef.current();
+    const applyExportTheme = (root: SVGSVGElement) => {
+      if (exportChoiceDark !== isDarkTheme) swapThemeColours(root, themePairsRef.current);
+    };
     if (format === 'svg' && svgRef.current) {
-      const svgData = new XMLSerializer().serializeToString(svgRef.current);
+      const svgClone = svgRef.current.cloneNode(true) as SVGSVGElement;
+      applyExportTheme(svgClone);
+      if (!svgClone.style.backgroundColor && !svgClone.style.background) {
+        svgClone.style.backgroundColor = exportChoiceDark ? '#111827' : '#ffffff';
+      }
+      const svgData = new XMLSerializer().serializeToString(svgClone);
       const blob = new Blob([svgData], { type: 'image/svg+xml' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -6288,6 +6568,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
           }
         };
         inlineComputedStyles(svgElement, clonedSvg);
+        applyExportTheme(clonedSvg);
         
         const svgData = new XMLSerializer().serializeToString(clonedSvg);
         
@@ -6313,7 +6594,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         img.onload = () => {
           URL.revokeObjectURL(url);
           
-          ctx.fillStyle = '#ffffff';
+          ctx.fillStyle = exportChoiceDark ? '#111827' : '#ffffff';
           ctx.fillRect(0, 0, width, height);
           
           ctx.drawImage(img, 0, 0);
@@ -6517,9 +6798,9 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     const isExpanded = expandedNodeIds.has(node.id);
     const { hasChildren: hasChildNodes, hasParents } = relations;
     const parentIds = getParents(node.id, allEdges, allNodes);
-    const canAddChild = canEdit && !classActionLoading;
-    const canAddSibling = canEdit && parentIds.length > 0 && !classActionLoading;
-    const canDeleteNode = canEdit && !classActionLoading;
+    const canAddChild = showEditActions && !classActionLoading;
+    const canAddSibling = showEditActions && parentIds.length > 0 && !classActionLoading;
+    const canDeleteNode = showEditActions && !classActionLoading;
 
     return (
       <div 
@@ -6653,7 +6934,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
              node.type.substring(0, 4)}
           </span>
           
-          {canEdit && (
+          {showEditActions && (
             <div style={{ display: 'flex', gap: '4px', marginLeft: '6px', opacity: 0.7 }}
               onMouseEnter={(e) => e.currentTarget.style.opacity = '1'}
               onMouseLeave={(e) => e.currentTarget.style.opacity = '0.7'}
@@ -6816,7 +7097,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         )}
       </div>
     );
-  }, [nodeRelationsMap, allNodes, allEdges, expandedNodeIds, selectedNodes, handleExpandParents, handleDialogExpand, startCreateClassAction, startDeleteClassAction, canEdit, classActionLoading]);
+  }, [nodeRelationsMap, allNodes, allEdges, expandedNodeIds, selectedNodes, handleExpandParents, handleDialogExpand, startCreateClassAction, startDeleteClassAction, showEditActions, classActionLoading]);
 
   const hierarchyNavigatorHeader = hierarchyRootNode ? (
         <div
@@ -6886,7 +7167,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         </div>
       </>
     );
-  }, [hierarchyRootNode, expandedNodeIds, selectedNodes, classActionFeedback, canEdit, classActionLoading, renderHierarchyTree]);
+  }, [hierarchyRootNode, expandedNodeIds, selectedNodes, classActionFeedback, canEdit, showEditActions, classActionLoading, renderHierarchyTree]);
 
   return (
     <div
@@ -7000,7 +7281,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             edgeTypeFilters={filters.edgeTypes}
             savedViews={savedViews}
             selectedSavedViewId={selectedSavedViewId}
-            canEdit={canEdit}
+            canEdit={showEditActions}
             editMode={editMode}
             focusedNodeId={focusedNodeId}
             selectedNodeInfo={selectedNodeInfo}
@@ -7062,6 +7343,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             onSaveView={handleSaveCurrentView}
             onLoadView={handleLoadSavedView}
             onDeleteView={handleDeleteSavedView}
+            onCreateShareLink={handleCreateShareLink}
+            showShareLink={shareLinkSupported}
             onZoomIn={handleZoomIn}
             onZoomOut={handleZoomOut}
             onFit={handleFit}
@@ -7177,6 +7460,36 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                 onChange={applyVowlDegree}
               />
             )}
+            {shareLinkLoadFailed && (
+              <div
+                data-testid="graph-share-link-error"
+                role="alert"
+                style={{
+                  position: 'absolute',
+                  top: 12,
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  zIndex: 40,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 12,
+                  padding: '8px 12px',
+                  borderRadius: 6,
+                  border: '1px solid #f59e0b',
+                  backgroundColor: '#fffbeb',
+                  color: '#92400e',
+                  fontSize: 13
+                }}
+              >
+                <span>This graph view link could not be opened. It may be wrong or no longer available.</span>
+                <button
+                  onClick={() => setShareLinkLoadFailed(false)}
+                  style={{ border: 'none', background: 'transparent', color: '#92400e', cursor: 'pointer', fontWeight: 600 }}
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
             {!showPropertyPanel && (
               <button
                 data-testid="graph-explorer-rail"
@@ -7204,12 +7517,15 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             )}
             {webglActive && (
               <WebGLGraphView
+                key={`network-${networkLinkViewToken}`}
                 ref={webglCamRef}
+                positions={networkLinkView && networkLinkUsable ? networkLinkView.positions : undefined}
                 nodes={benchData?.nodes ?? filteredNodes}
                 edges={benchData?.edges ?? filteredEdges}
                 dark={isDarkTheme}
                 nodeSize={settings.nodeSize}
                 selectedNodeIds={selectedNodes}
+                restoredSelectionIds={restoredSelectionRef.current}
                 projectId={projectId}
                 draftMode={draftScope}
                 showGrid={showGrid}
@@ -7245,7 +7561,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                 isNodeExpanded={(id) => expandedNodeIds.has(id)}
                 onToggleNodeChildren={(id) => handleToggleExpansion(id)}
                 onGoToEntity={onNodeClick ? (id) => onNodeClickRef.current?.(id) : undefined}
-                canEdit={canEdit && !readonly}
+                canEdit={showEditActions}
+                onViewOnlyAction={viewOnly ? announceViewOnly : undefined}
                 onRenameNode={renameClassLabel}
                 onDeleteNode={startDeleteClassAction}
                 onAddChildNode={(id) => startCreateClassAction('child', id)}
@@ -7332,17 +7649,17 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                     },
                     {
                       label: '✏️ Rename',
-                      show: canEdit && !readonly && svgHoverCard.type === 'class' && svgRenaming?.id !== svgHoverCard.id,
-                      onClick: () => setSvgRenaming({ id: svgHoverCard.id, value: svgHoverCard.label })
+                      show: showEditActions && svgHoverCard.type === 'class' && svgRenaming?.id !== svgHoverCard.id,
+                      onClick: () => (viewOnly ? announceViewOnly() : setSvgRenaming({ id: svgHoverCard.id, value: svgHoverCard.label }))
                     },
                     {
                       label: '🌱 Sub',
-                      show: canEdit && !readonly && svgHoverCard.type === 'class',
+                      show: showEditActions && svgHoverCard.type === 'class',
                       onClick: () => startCreateClassAction('child', svgHoverCard.id)
                     },
                     {
                       label: '🗑 Delete',
-                      show: canEdit && !readonly && svgHoverCard.type === 'class',
+                      show: showEditActions && svgHoverCard.type === 'class',
                       onClick: () => startDeleteClassAction(svgHoverCard.id)
                     }
                   ].filter((a) => a.show).map((action) => (
@@ -7856,6 +8173,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             projectId={projectId}
             draftScope={draftScope}
             isExternalNode={isExternalNode}
+            treeExpandedIds={linkTreeExpanded}
+            onTreeExpandedChange={(ids) => { treeExpandedRef.current = ids; }}
             viewMode={visualizationType}
             showFilterSidebar={showFilters}
             showSettings={showSettings}

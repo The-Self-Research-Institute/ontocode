@@ -541,7 +541,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onLogout
                                                 type="checkbox"
                                                 checked={settings.notifications}
                                                 onChange={(e) => setSettings({ ...settings, notifications: e.target.checked })}
-                                                className="w-5 h-5 text-purple-600 rounded focus:ring-purple-500"
+                                                className="w-5 h-5 text-purple-600 rounded-sm focus:ring-purple-500"
                                             />
                                         </label>
                                         <label className="flex items-center justify-between p-4 bg-gray-50 rounded-lg cursor-pointer">
@@ -553,7 +553,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onLogout
                                                 type="checkbox"
                                                 checked={settings.emailNotifications}
                                                 onChange={(e) => setSettings({ ...settings, emailNotifications: e.target.checked })}
-                                                className="w-5 h-5 text-purple-600 rounded focus:ring-purple-500"
+                                                className="w-5 h-5 text-purple-600 rounded-sm focus:ring-purple-500"
                                             />
                                         </label>
                                     </div>
@@ -800,7 +800,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onLogout
         onCancel={() => setShowDeleteConfirm(false)}
       />
       {showOwnershipModal && deletionImpact && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center">
+        <div className="fixed inset-0 z-9999 flex items-center justify-center">
           <div className="absolute inset-0 bg-black bg-opacity-50" onClick={() => setShowOwnershipModal(false)} />
           <div className="relative bg-white rounded-lg shadow-xl max-w-lg w-full mx-4 p-6 max-h-[85vh] overflow-y-auto">
             <h3 className="text-lg font-semibold text-gray-900 mb-2">This is what deleting your account removes</h3>

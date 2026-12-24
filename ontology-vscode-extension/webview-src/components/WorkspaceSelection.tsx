@@ -468,7 +468,7 @@ const WorkspaceSelection: React.FC<WorkspaceSelectionProps> = ({
 
     return (
       <span
-        className={`px-2 py-1 rounded text-xs border ${roleColors[member.role as keyof typeof roleColors] || roleColors.MEMBER}`}
+        className={`px-2 py-1 rounded-sm text-xs border ${roleColors[member.role as keyof typeof roleColors] || roleColors.MEMBER}`}
       >
         {member.role}
       </span>
@@ -502,9 +502,9 @@ const WorkspaceSelection: React.FC<WorkspaceSelectionProps> = ({
 
   if (loading) {
     return (
-      <div className="min-h-screen overflow-y-auto bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center p-4">
+      <div className="min-h-screen overflow-y-auto bg-linear-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center p-4">
         <div className="text-center">
-          <div className="w-20 h-20 rounded-2xl flex items-center justify-center shadow-lg mx-auto mb-6 bg-gradient-to-br from-purple-500 to-indigo-600">
+          <div className="w-20 h-20 rounded-2xl flex items-center justify-center shadow-lg mx-auto mb-6 bg-linear-to-br from-purple-500 to-indigo-600">
             <Loader2 size={40} className="text-white animate-spin" />
           </div>
           <h2 className="text-2xl font-bold text-white mb-3">Loading Workspaces</h2>
@@ -515,7 +515,7 @@ const WorkspaceSelection: React.FC<WorkspaceSelectionProps> = ({
   }
 
   return (
-    <div className="dark-surface min-h-[100dvh] overflow-y-auto bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex flex-col items-center justify-start py-12 px-4">
+    <div className="dark-surface min-h-dvh overflow-y-auto bg-linear-to-br from-slate-900 via-purple-900 to-slate-900 flex flex-col items-center justify-start py-12 px-4">
 
       <div className="absolute inset-0 overflow-hidden">
         <div className="absolute -top-40 -right-40 w-80 h-80 bg-purple-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse"></div>
@@ -536,7 +536,7 @@ const WorkspaceSelection: React.FC<WorkspaceSelectionProps> = ({
                     onManageAccountBilling();
                   }
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-medium text-white transition-colors backdrop-blur-sm"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-medium text-white transition-colors backdrop-blur-xs"
                 title={`${accountSubscription.planName} plan — manage billing`}
               >
                 <CreditCard size={14} />
@@ -546,7 +546,7 @@ const WorkspaceSelection: React.FC<WorkspaceSelectionProps> = ({
               <button
                 type="button"
                 onClick={onUpgradeAccountPlan}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-600/80 hover:bg-purple-600 border border-purple-500/50 text-xs font-medium text-white transition-colors backdrop-blur-sm"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-600/80 hover:bg-purple-600 border border-purple-500/50 text-xs font-medium text-white transition-colors backdrop-blur-xs"
                 title={accountSubscription?.planName && accountSubscription.planName !== "FREE" ? "Renew or upgrade your account plan" : "Upgrade your account to PRO or ENTERPRISE"}
               >
                 <CreditCard size={14} />
@@ -557,7 +557,7 @@ const WorkspaceSelection: React.FC<WorkspaceSelectionProps> = ({
           <button
             type="button"
             onClick={() => openFeedbackPage("bug")}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-medium text-white transition-colors backdrop-blur-sm"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-medium text-white transition-colors backdrop-blur-xs"
             title="Report a bug"
           >
             <Bug size={14} />
@@ -566,7 +566,7 @@ const WorkspaceSelection: React.FC<WorkspaceSelectionProps> = ({
           <button
             type="button"
             onClick={() => openFeedbackPage("feature")}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-medium text-white transition-colors backdrop-blur-sm"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-medium text-white transition-colors backdrop-blur-xs"
             title="Request a feature"
           >
             <ListOrdered size={14} />
@@ -576,7 +576,7 @@ const WorkspaceSelection: React.FC<WorkspaceSelectionProps> = ({
           <button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent('navigate-desktop-download'))}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/30 text-xs font-medium text-purple-200 transition-colors backdrop-blur-sm"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/30 text-xs font-medium text-purple-200 transition-colors backdrop-blur-xs"
             title="Download OntoCode Studio"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="3" width="20" height="14" rx="2" /><path d="M8 21h8M12 17v4" /></svg>
@@ -601,7 +601,7 @@ const WorkspaceSelection: React.FC<WorkspaceSelectionProps> = ({
         </div>
 
         {error && (
-          <div className="bg-red-500/10 border border-red-400/30 text-red-400 px-4 py-3 rounded-lg mb-6 text-sm backdrop-blur-sm">
+          <div className="bg-red-500/10 border border-red-400/30 text-red-400 px-4 py-3 rounded-lg mb-6 text-sm backdrop-blur-xs">
             {error}
           </div>
         )}
@@ -618,7 +618,7 @@ const WorkspaceSelection: React.FC<WorkspaceSelectionProps> = ({
                   message together with an "Upgrade Account" CTA). */}
               <button
                 onClick={() => setShowCreateDialog(true)}
-                className="px-6 py-3 bg-gradient-to-r from-purple-500 to-indigo-600 text-white font-medium rounded-lg hover:from-purple-600 hover:to-indigo-700 transition-all shadow-lg hover:shadow-purple-500/50"
+                className="px-6 py-3 bg-linear-to-r from-purple-500 to-indigo-600 text-white font-medium rounded-lg hover:from-purple-600 hover:to-indigo-700 transition-all shadow-lg hover:shadow-purple-500/50"
               >
                 <Plus size={20} className="inline mr-2" />
                 Create Your First Workspace
@@ -635,7 +635,7 @@ const WorkspaceSelection: React.FC<WorkspaceSelectionProps> = ({
                   <div
                     key={workspace.id}
                     onClick={() => !selecting && !disabled && handleSelectWorkspace(workspace.workspaceId)}
-                    className={`bg-white/5 backdrop-blur-sm border rounded-xl p-6 transition-all group ${disabled
+                    className={`bg-white/5 backdrop-blur-xs border rounded-xl p-6 transition-all group ${disabled
                       ? "opacity-60 cursor-not-allowed border-white/10"
                       : isPending
                         ? "hover:bg-amber-500/5 hover:border-amber-400/50 cursor-pointer border-amber-500/30"
@@ -644,17 +644,17 @@ const WorkspaceSelection: React.FC<WorkspaceSelectionProps> = ({
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                       <div className="flex items-start space-x-4 flex-1 min-w-0">
-                        <div className={`w-12 h-12 rounded-lg flex items-center justify-center flex-shrink-0 ${isPending ? "bg-gradient-to-br from-amber-500 to-orange-600" : "bg-gradient-to-br from-purple-500 to-indigo-600"}`}>
+                        <div className={`w-12 h-12 rounded-lg flex items-center justify-center shrink-0 ${isPending ? "bg-linear-to-br from-amber-500 to-orange-600" : "bg-linear-to-br from-purple-500 to-indigo-600"}`}>
                           {isPending ? <Mail size={24} className="text-white" /> : <Building2 size={24} className="text-white" />}
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center flex-wrap gap-2 mb-1 min-w-0">
-                            <h3 className="text-xl font-semibold text-white truncate flex-shrink min-w-0" title={workspace.name}>
+                            <h3 className="text-xl font-semibold text-white truncate shrink min-w-0" title={workspace.name}>
                               {workspace.name}
                             </h3>
-                            <div className="flex-shrink-0 flex items-center gap-1">
+                            <div className="shrink-0 flex items-center gap-1">
                               {isPending ? (
-                                <span className="px-2 py-1 rounded text-xs border bg-amber-500/20 text-amber-300 border-amber-500/30">
+                                <span className="px-2 py-1 rounded-sm text-xs border bg-amber-500/20 text-amber-300 border-amber-500/30">
                                   Invitation Pending
                                 </span>
                               ) : (
@@ -683,7 +683,7 @@ const WorkspaceSelection: React.FC<WorkspaceSelectionProps> = ({
                           )}
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 self-end sm:self-auto flex-shrink-0">
+                      <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
                         {(!isPending && selfMember?.role?.toUpperCase() === "OWNER") && (
                           <button
                             onClick={(e) => confirmDelete(workspace, e)}
@@ -696,14 +696,14 @@ const WorkspaceSelection: React.FC<WorkspaceSelectionProps> = ({
                         {!disabled && (
                           <ChevronRight
                             size={24}
-                            className={`transition-colors flex-shrink-0 ${isPending ? "text-amber-400/60 group-hover:text-amber-400" : "text-gray-400 group-hover:text-purple-400"}`}
+                            className={`transition-colors shrink-0 ${isPending ? "text-amber-400/60 group-hover:text-amber-400" : "text-gray-400 group-hover:text-purple-400"}`}
                           />
                         )}
                       </div>
                     </div>
                     {errMsg && (
                       <div className="mt-3 pt-3 border-t border-red-500/20 flex items-center gap-1.5 text-xs text-red-400">
-                        <AlertTriangle size={12} className="flex-shrink-0" />
+                        <AlertTriangle size={12} className="shrink-0" />
                         <span>{errMsg}</span>
                       </div>
                     )}
@@ -740,7 +740,7 @@ const WorkspaceSelection: React.FC<WorkspaceSelectionProps> = ({
 
       {/* Create Workspace Dialog */}
       {showCreateDialog && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
           <div className="bg-slate-800 border border-white/20 rounded-2xl shadow-2xl p-8 w-full max-w-md">
             <h3 className="text-2xl font-bold text-gray-200 mb-6 text-center">
               Create New Workspace
@@ -748,7 +748,7 @@ const WorkspaceSelection: React.FC<WorkspaceSelectionProps> = ({
 
             <>
               {createDialogError && (
-                <div className="bg-red-500/10 border border-red-400/30 text-red-400 px-4 py-3 rounded-lg mb-4 text-sm backdrop-blur-sm">
+                <div className="bg-red-500/10 border border-red-400/30 text-red-400 px-4 py-3 rounded-lg mb-4 text-sm backdrop-blur-xs">
                   <p>{createDialogError}</p>
                   {createDialogError.includes("Workspace limit reached") && (
                     <button
@@ -779,7 +779,7 @@ const WorkspaceSelection: React.FC<WorkspaceSelectionProps> = ({
                     required
                     disabled={creating}
                     maxLength={255}
-                    className="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-lg text-gray-200 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    className="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-lg text-gray-200 placeholder-gray-400 focus:outline-hidden focus:ring-2 focus:ring-purple-500"
                     placeholder="My Ontology Workspace"
                   />
                   <p className={`text-xs mt-1 ${newWorkspaceName.length >= 255 ? 'text-red-400 font-medium' : newWorkspaceName.length > 240 ? 'text-orange-400 font-medium' : 'text-gray-400'}`}>
@@ -798,7 +798,7 @@ const WorkspaceSelection: React.FC<WorkspaceSelectionProps> = ({
                     disabled={creating}
                     rows={3}
                     maxLength={1000}
-                    className="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500 resize-none"
+                    className="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-lg text-white placeholder-gray-400 focus:outline-hidden focus:ring-2 focus:ring-purple-500 resize-none"
                     placeholder="A workspace for my ontology projects..."
                   />
                   <div className="flex justify-between text-xs text-gray-400 mt-1">
@@ -825,7 +825,7 @@ const WorkspaceSelection: React.FC<WorkspaceSelectionProps> = ({
                   <button
                     type="submit"
                     disabled={creating || !newWorkspaceName.trim() || newWorkspaceName.length >= 255}
-                    className="flex-1 px-4 py-3 bg-gradient-to-r from-purple-500 to-indigo-600 text-white font-medium rounded-lg hover:from-purple-600 hover:to-indigo-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
+                    className="flex-1 px-4 py-3 bg-linear-to-r from-purple-500 to-indigo-600 text-white font-medium rounded-lg hover:from-purple-600 hover:to-indigo-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
                   >
                     {creating ? (
                       <>
@@ -848,9 +848,9 @@ const WorkspaceSelection: React.FC<WorkspaceSelectionProps> = ({
 
       {/* Selection Loading Overlay */}
       {selecting && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50">
           <div className="text-center">
-            <div className="w-20 h-20 rounded-2xl flex items-center justify-center shadow-lg mx-auto mb-6 bg-gradient-to-br from-purple-500 to-indigo-600">
+            <div className="w-20 h-20 rounded-2xl flex items-center justify-center shadow-lg mx-auto mb-6 bg-linear-to-br from-purple-500 to-indigo-600">
               <Loader2 size={40} className="text-white animate-spin" />
             </div>
             <h2 className="text-2xl font-bold text-white mb-3">Entering Workspace</h2>
@@ -861,7 +861,7 @@ const WorkspaceSelection: React.FC<WorkspaceSelectionProps> = ({
 
       {/* In-App Confirm Dialog (replaces window.confirm) */}
       {confirmDialog && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
           <div className="bg-slate-800 border border-white/20 rounded-2xl shadow-2xl p-8 w-full max-w-md">
             <div className="text-center mb-6">
               <div className="w-16 h-16 bg-amber-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -892,7 +892,7 @@ const WorkspaceSelection: React.FC<WorkspaceSelectionProps> = ({
 
       {/* Delete Confirmation Dialog */}
       {showDeleteConfirm && workspaceToDelete && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
           <div className="bg-slate-800 border border-white/20 rounded-2xl shadow-2xl p-8 w-full max-w-md">
             <div className="text-center mb-6">
               <div className="w-16 h-16 bg-red-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -906,7 +906,7 @@ const WorkspaceSelection: React.FC<WorkspaceSelectionProps> = ({
             </div>
 
             {error && (
-              <div className="bg-red-500/10 border border-red-400/30 text-red-400 px-4 py-3 rounded-lg mb-4 text-sm backdrop-blur-sm">
+              <div className="bg-red-500/10 border border-red-400/30 text-red-400 px-4 py-3 rounded-lg mb-4 text-sm backdrop-blur-xs">
                 {error}
               </div>
             )}
@@ -949,7 +949,7 @@ const WorkspaceSelection: React.FC<WorkspaceSelectionProps> = ({
 
       {/* Invitation Accept / Decline Dialog */}
       {invitationDialog && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
           <div className="bg-slate-800 border border-white/20 rounded-2xl shadow-2xl p-8 w-full max-w-md">
             <div className="text-center mb-6">
               <div className="w-16 h-16 bg-amber-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -981,7 +981,7 @@ const WorkspaceSelection: React.FC<WorkspaceSelectionProps> = ({
                 type="button"
                 onClick={handleAcceptInvitation}
                 disabled={invitationAction !== null}
-                className="flex-1 px-4 py-3 bg-gradient-to-r from-purple-500 to-indigo-600 text-white font-medium rounded-lg hover:from-purple-600 hover:to-indigo-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                className="flex-1 px-4 py-3 bg-linear-to-r from-purple-500 to-indigo-600 text-white font-medium rounded-lg hover:from-purple-600 hover:to-indigo-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
                 {invitationAction === "accepting" ? (
                   <><Loader2 size={18} className="animate-spin" /><span>Accepting...</span></>

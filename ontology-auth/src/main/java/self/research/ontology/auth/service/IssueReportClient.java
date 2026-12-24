@@ -24,7 +24,7 @@ public class IssueReportClient {
     private final String internalToken;
 
     public IssueReportClient(@Value("${ONTOLOGY_EDITOR_URL:http://localhost:8083}") String editorServiceUrl,
-                              @Value("${ontocode.internal.token:ontocode-internal}") String internalToken) {
+                              @Value("${ontocode.internal.token:}") String internalToken) {
         this.editorServiceUrl = editorServiceUrl.endsWith("/")
                 ? editorServiceUrl.substring(0, editorServiceUrl.length() - 1)
                 : editorServiceUrl;

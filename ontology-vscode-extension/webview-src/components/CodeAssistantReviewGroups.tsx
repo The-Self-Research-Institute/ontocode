@@ -53,7 +53,7 @@ const ReviewGroupsHeader: React.FC<{
         onClick={onApplyAll}
         disabled={applyLocked}
         title={applyBlockedReason ?? undefined}
-        className="px-3 py-1.5 text-xs font-semibold text-white bg-green-700 rounded-md hover:bg-green-800 disabled:opacity-50 flex-shrink-0"
+        className="px-3 py-1.5 text-xs font-semibold text-white bg-green-700 rounded-md hover:bg-green-800 disabled:opacity-50 shrink-0"
       >
         Apply All ({pendingCount})
       </button>
@@ -63,7 +63,7 @@ const ReviewGroupsHeader: React.FC<{
 
 const ApplyBlockedNotice: React.FC<{ reason: string }> = ({ reason }) => (
   <div className="flex items-start gap-2 px-3 py-2 bg-amber-50 border border-amber-200 rounded-md text-xs text-amber-900">
-    <AlertCircle size={14} className="flex-shrink-0 mt-0.5" />
+    <AlertCircle size={14} className="shrink-0 mt-0.5" />
     <span>{reason}</span>
   </div>
 );

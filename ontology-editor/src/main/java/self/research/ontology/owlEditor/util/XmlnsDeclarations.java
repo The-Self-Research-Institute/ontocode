@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 @Slf4j
 public final class XmlnsDeclarations {
 
-    private static final Pattern DECLARATION = Pattern.compile("xmlns:?([a-zA-Z0-9_-]*)\\s*=\\s*\"([^\"]*)\"");
+    private static final Pattern DECLARATION = Pattern.compile("xmlns:?([\\p{L}\\p{N}_.\\u00B7-]*)\\s*=\\s*\"([^\"]*)\"");
 
     private XmlnsDeclarations() {
     }

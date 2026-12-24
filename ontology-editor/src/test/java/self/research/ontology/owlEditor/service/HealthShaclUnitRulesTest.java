@@ -221,7 +221,7 @@ class HealthShaclUnitRulesTest {
     }
 
     @Test
-    void unnamedPropertyShapesStillFindProblemsButMarkTheIdentityUnverified() {
+    void unnamedPropertyShapesStillFindProblemsAndAreIdentifiedByTheirContent() {
         String text = """
                 @prefix sh: <http://www.w3.org/ns/shacl#> .
                 @prefix ex: <http://example.org/vitals#> .
@@ -230,8 +230,9 @@ class HealthShaclUnitRulesTest {
                 """;
         var result = HealthShaclTrial.validate(text, load(owl).getGraph(), deadline(), 1_000);
         assertEquals("COMPLETE", result.check().status());
-        assertEquals("SHACL_IDENTITY_UNVERIFIED", result.check().reason());
+        assertNull(result.check().reason());
         assertEquals(2, result.findings().size());
+        assertEquals(2, result.findings().stream().map(HealthReportService.Issue::id).distinct().count());
     }
 
     @Test

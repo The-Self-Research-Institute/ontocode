@@ -63,7 +63,7 @@ export const ExplainDetail: React.FC<{ projectId: string; axiom: InferredAxiom; 
     <div className="space-y-2">
       <div aria-live="polite" className="space-y-1">
         {phase === 'running' && <div className="text-xs" style={rt.label}>{EXPLAIN_TEXT.working}</div>}
-        {phase === 'error' && <div className="text-xs rounded p-2" style={rt.bannerError}>{failure}</div>}
+        {phase === 'error' && <div className="text-xs rounded-sm p-2" style={rt.bannerError}>{failure}</div>}
         {display && phase !== 'running' && (
           <div className="text-xs space-y-1" style={rt.value}>
             <div className={display.kind === 'explained' ? 'font-medium' : ''}>{display.headline}</div>

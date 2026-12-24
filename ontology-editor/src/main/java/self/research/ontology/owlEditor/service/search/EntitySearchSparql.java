@@ -1,5 +1,6 @@
 package self.research.ontology.owlEditor.service.search;
 
+import self.research.ontology.owlEditor.service.CitationVisibility;
 import self.research.ontology.owlEditor.service.search.EntitySearch.EntityType;
 import self.research.ontology.owlEditor.service.search.EntitySearch.AnnotationValue;
 import self.research.ontology.owlEditor.service.search.EntitySearch.SearchRequest;
@@ -57,6 +58,9 @@ public class EntitySearchSparql {
         }
         for (EntityType type : request.types()) {
             List<String> iris = findCandidates(projectId, type, request);
+            if (javaNarrows(request) && iris.size() >= MAX_CANDIDATES) {
+                out.markTruncated();
+            }
             if (iris.isEmpty()) {
                 continue;
             }
@@ -111,6 +115,10 @@ public class EntitySearchSparql {
             q.append("  FILTER(!STRSTARTS(STR(?e), \"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"))\n");
             q.append("  FILTER(!STRSTARTS(STR(?e), \"http://org.semanticweb.owlapi/error#\"))\n");
             q.append("  FILTER(?e != owl:Nothing)\n");
+            q.append("  ").append(CitationVisibility.notHiddenClass("?e")).append('\n');
+        }
+        if (type == EntityType.INDIVIDUAL) {
+            q.append("  ").append(CitationVisibility.notRecord("?e")).append('\n');
         }
         if (request.hideBuiltins() && !BuiltInEntities.of(type).isEmpty()) {
             String list = BuiltInEntities.of(type).stream().map(i -> "<" + i + ">").collect(Collectors.joining(", "));
@@ -125,9 +133,12 @@ public class EntitySearchSparql {
         return q.toString();
     }
 
+    private static boolean javaNarrows(SearchRequest request) {
+        return request.matcher().isWholeWords() || request.matcher().isRegex() || !request.searchIris();
+    }
+
     private static int candidateLimit(SearchRequest request) {
-        boolean javaNarrows = request.matcher().isWholeWords() || !request.searchIris();
-        return javaNarrows ? MAX_CANDIDATES : request.limitPerType() + 1;
+        return javaNarrows(request) ? MAX_CANDIDATES : request.limitPerType() + 1;
     }
 
     static String typePattern(EntityType type) {
@@ -142,6 +153,11 @@ public class EntitySearchSparql {
     }
 
     static String matchExpression(String target, SearchMatcher matcher) {
+        if (matcher.isRegex()) {
+            String needle = matcher.regexNeedle();
+            return needle == null ? "true"
+                    : "CONTAINS(LCASE(" + target + "), \"" + SparqlText.escape(needle) + "\")";
+        }
         String flags = matcher.isCaseSensitive() ? "" : ", \"i\"";
         if (matcher.prefilterRegex() != null) {
             return "REGEX(" + target + ", \"" + SparqlText.escape(matcher.prefilterRegex()) + "\"" + flags + ")";

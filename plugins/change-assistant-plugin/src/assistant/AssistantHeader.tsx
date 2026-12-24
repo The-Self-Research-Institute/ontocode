@@ -29,7 +29,7 @@ const AssistantHeader: React.FC<AssistantHeaderProps> = ({ isLoading, lastRefres
         <button
           onClick={() => onRefresh()}
           disabled={isLoading}
-          className="px-3 py-1 text-sm bg-purple-600 text-white rounded hover:bg-purple-700 disabled:opacity-50"
+          className="px-3 py-1 text-sm bg-purple-600 text-white rounded-sm hover:bg-purple-700 disabled:opacity-50"
         >
           Refresh
         </button>

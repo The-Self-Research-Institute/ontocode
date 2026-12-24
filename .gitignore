@@ -130,6 +130,7 @@ electron-app/resources/backend/plugin-bundles/
 !/CHANGELOG.md
 !/ontology-vscode-extension/CHANGELOG.md
 !/licenses/licence-decisions.md
+!/.github/codeql/triage.md
 !/THIRD_PARTY_NOTICES.md
 
 # One-off personal/ops scripts (account admin, diagnostics, cleanup) — not part of the product

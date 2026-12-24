@@ -19,7 +19,7 @@ const secondaryButton =
 
 const RecoveryIntro: React.FC<{ state: RecoveryState; lockedAt: string | null }> = ({ state, lockedAt }) => (
   <div className="flex items-start gap-2">
-    <ShieldAlert size={16} className="flex-shrink-0 mt-0.5" />
+    <ShieldAlert size={16} className="shrink-0 mt-0.5" />
     <div className="space-y-1">
       <p className="font-semibold text-sm">This project may be inconsistent</p>
       <p>

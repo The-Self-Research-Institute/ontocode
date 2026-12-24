@@ -1,6 +1,8 @@
 package self.research.ontology.owlEditor.config;
 
-import io.jsonwebtoken.Jwts;
+import com.auth0.jwt.algorithms.Algorithm;
+import com.auth0.jwt.JWT;
+import self.research.ontology.owlEditor.TestKeys;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -17,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SparqlQueryContextInterceptorTest {
 
-    private final SecretKey key = Jwts.SIG.HS256.key().build();
+    private final SecretKey key = TestKeys.fresh();
 
     @AfterEach
     void clear() {
@@ -31,7 +33,7 @@ class SparqlQueryContextInterceptorTest {
     }
 
     private String token(Map<String, Object> claims) {
-        return "Bearer " + Jwts.builder().claims(claims).signWith(key).compact();
+        return "Bearer " + JWT.create().withPayload(claims).sign(Algorithm.HMAC256(key.getEncoded()));
     }
 
     private MockHttpServletRequest draftRequest() {

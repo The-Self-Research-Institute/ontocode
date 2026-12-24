@@ -27,9 +27,9 @@ const WorkspacePlanControls: React.FC<WorkspacePlanControlsProps> = ({
       <button
         onClick={onShowPlanDetails}
         className={`h-9 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-semibold rounded-lg transition-all hover:shadow-lg cursor-pointer ${subscription.isEnterprise
-            ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white hover:from-amber-600 hover:to-orange-600"
+            ? "bg-linear-to-r from-amber-500 to-orange-500 text-white hover:from-amber-600 hover:to-orange-600"
             : subscription.isPro
-              ? "bg-gradient-to-r from-purple-500 to-blue-500 text-white hover:from-purple-600 hover:to-blue-600"
+              ? "bg-linear-to-r from-purple-500 to-blue-500 text-white hover:from-purple-600 hover:to-blue-600"
               : "bg-gray-100 text-gray-700 hover:bg-gray-200"
           }`}
         title={`Workspace Plan: ${planText}${endedNote} - Click for current plan details`}
@@ -55,7 +55,7 @@ const WorkspacePlanControls: React.FC<WorkspacePlanControlsProps> = ({
     {!isDesktop() && isWorkspaceOwner && onOpenSubscriptionPlans && !subscription.isEnterprise && (
       <button
         onClick={onOpenSubscriptionPlans}
-        className="h-9 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-semibold rounded-lg transition-all hover:shadow-lg bg-gradient-to-r from-emerald-500 to-teal-500 text-white hover:from-emerald-600 hover:to-teal-600"
+        className="h-9 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-semibold rounded-lg transition-all hover:shadow-lg bg-linear-to-r from-emerald-500 to-teal-500 text-white hover:from-emerald-600 hover:to-teal-600"
         title="Upgrade your account plan"
       >
         <Crown size={14} />

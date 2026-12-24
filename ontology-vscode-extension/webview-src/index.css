@@ -1,6 +1,29 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+
+@source '../../plugins/*/src/**/*.{ts,tsx}';
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
 
 /* Semantic Theme Tokens - Professional Design System */
 :root {
@@ -1476,4 +1499,34 @@ body.health-panel-dragging .health-resize-handle::after {
   }
   .swrl-workspace aside:has(+ main) > [role="separator"] { display: none; }
   .swrl-workspace aside + main { width: 100%; min-height: 24rem; }
+}
+
+.health-dock-grip {
+  position: relative;
+  flex: none;
+  height: 14px;
+  cursor: row-resize;
+  touch-action: none;
+}
+
+.health-dock-grip::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  width: 36px;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--text-tertiary);
+  opacity: 0.6;
+  transform: translateX(-50%);
+}
+
+.health-dock-grip:hover::before,
+.health-dock-grip:focus-visible::before {
+  opacity: 1;
+}
+
+.health-controls-dock:not(:has(.health-dock-body > *)) {
+  display: none;
 }

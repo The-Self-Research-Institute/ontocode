@@ -435,7 +435,7 @@ const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({ isOpen, onClose
                                     <p className="text-sm font-medium text-gray-700 mb-2">
                                         Individual emails allowed during maintenance
                                     </p>
-                                    <div className="flex flex-wrap gap-2 mb-3 min-h-[2rem]">
+                                    <div className="flex flex-wrap gap-2 mb-3 min-h-8">
                                         {(settings.maintenanceAllowedEmails ?? []).length === 0 && (
                                             <span className="text-sm text-gray-400 italic">No emails added yet</span>
                                         )}
@@ -472,7 +472,7 @@ const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({ isOpen, onClose
                                     <p className="text-sm font-medium text-gray-700 mb-2">
                                         Domains that can still access during maintenance
                                     </p>
-                                    <div className="flex flex-wrap gap-2 mb-3 min-h-[2rem]">
+                                    <div className="flex flex-wrap gap-2 mb-3 min-h-8">
                                         {settings.maintenanceAllowedDomains.length === 0 && (
                                             <span className="text-sm text-gray-400 italic">No domains added yet</span>
                                         )}
@@ -520,7 +520,7 @@ const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({ isOpen, onClose
                                 </p>
 
                                 <p className="text-sm font-medium text-gray-700 mb-2">Individual emails</p>
-                                <div className="flex flex-wrap gap-2 mb-3 min-h-[2rem]">
+                                <div className="flex flex-wrap gap-2 mb-3 min-h-8">
                                     {(settings.enterpriseEmails || []).length === 0 && (
                                         <span className="text-sm text-gray-400 italic">No partner emails added yet</span>
                                     )}
@@ -552,7 +552,7 @@ const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({ isOpen, onClose
                                 </div>
 
                                 <p className="text-sm font-medium text-gray-700 mb-2">Email domains</p>
-                                <div className="flex flex-wrap gap-2 mb-3 min-h-[2rem]">
+                                <div className="flex flex-wrap gap-2 mb-3 min-h-8">
                                     {settings.enterpriseDomains.length === 0 && (
                                         <span className="text-sm text-gray-400 italic">No enterprise domains added yet</span>
                                     )}

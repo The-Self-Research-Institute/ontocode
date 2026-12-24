@@ -70,7 +70,7 @@ const UpdateCardForm: React.FC<{
                 <div className="bg-red-500/10 border border-red-400/30 text-red-400 px-4 py-3 rounded-xl text-sm">{error}</div>
             )}
             <div className="flex items-center gap-2 text-xs text-slate-400">
-                <Shield size={13} className="text-green-400 flex-shrink-0" />
+                <Shield size={13} className="text-green-400 shrink-0" />
                 <span>Secured by Stripe — existing card replaced immediately</span>
             </div>
             <div className="flex gap-3">
@@ -79,7 +79,7 @@ const UpdateCardForm: React.FC<{
                     Back
                 </button>
                 <button type="submit" disabled={submitting || !stripe || !elements}
-                    className="flex-[2] py-3 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-semibold hover:from-violet-500 hover:to-indigo-500 transition-all disabled:opacity-50 flex items-center justify-center gap-2">
+                    className="flex-2 py-3 rounded-xl bg-linear-to-r from-violet-600 to-indigo-600 text-white font-semibold hover:from-violet-500 hover:to-indigo-500 transition-all disabled:opacity-50 flex items-center justify-center gap-2">
                     {submitting
                         ? <><Loader2 size={18} className="animate-spin" /> Saving…</>
                         : <><CheckCircle size={18} /> Save new card</>
@@ -253,11 +253,11 @@ const PlanDetailsModal: React.FC<PlanDetailsModalProps> = ({
     };
 
     return (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-            <div className="bg-gradient-to-br from-slate-900 via-violet-950/40 to-slate-900 border border-white/10 rounded-2xl shadow-2xl max-w-5xl w-full h-[90vh] max-h-[760px] flex flex-col overflow-hidden">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+            <div className="bg-linear-to-br from-slate-900 via-violet-950/40 to-slate-900 border border-white/10 rounded-2xl shadow-2xl max-w-5xl w-full h-[90vh] max-h-[760px] flex flex-col overflow-hidden">
 
                 {/* ── Header ── */}
-                <div className="flex items-center justify-between px-6 py-4 border-b border-white/10 flex-shrink-0">
+                <div className="flex items-center justify-between px-6 py-4 border-b border-white/10 shrink-0">
                     <div className="flex items-center gap-3">
                         {view !== 'plans' && (
                             <button
@@ -298,7 +298,7 @@ const PlanDetailsModal: React.FC<PlanDetailsModalProps> = ({
                                         onClick={() => setBillingInterval('monthly')}
                                         className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${
                                             billingInterval === 'monthly'
-                                                ? 'bg-violet-600 text-white shadow-sm'
+                                                ? 'bg-violet-600 text-white shadow-xs'
                                                 : 'text-slate-400 hover:text-white'
                                         }`}
                                     >
@@ -308,7 +308,7 @@ const PlanDetailsModal: React.FC<PlanDetailsModalProps> = ({
                                         onClick={() => setBillingInterval('annual')}
                                         className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-2 ${
                                             billingInterval === 'annual'
-                                                ? 'bg-violet-600 text-white shadow-sm'
+                                                ? 'bg-violet-600 text-white shadow-xs'
                                                 : 'text-slate-400 hover:text-white'
                                         }`}
                                     >
@@ -327,11 +327,11 @@ const PlanDetailsModal: React.FC<PlanDetailsModalProps> = ({
                             </div>}
 
                             {/* Current plan stats card */}
-                            <div className={`rounded-xl bg-gradient-to-br ${currentPlan.gradient} p-px`}>
+                            <div className={`rounded-xl bg-linear-to-br ${currentPlan.gradient} p-px`}>
                                 <div className="rounded-xl bg-slate-900/90 p-5">
                                     <div className="flex items-center justify-between mb-4">
                                         <div className="flex items-center gap-3">
-                                            <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${currentPlan.gradient} flex items-center justify-center text-white shadow-lg`}>
+                                            <div className={`w-10 h-10 rounded-xl bg-linear-to-br ${currentPlan.gradient} flex items-center justify-center text-white shadow-lg`}>
                                                 {currentPlan.icon}
                                             </div>
                                             <div>
@@ -392,7 +392,7 @@ const PlanDetailsModal: React.FC<PlanDetailsModalProps> = ({
                                     <ul className="grid md:grid-cols-2 gap-2">
                                         {orderPlanFeatures(currentPlan.features).map((feature, index) => (
                                             <li key={index} className="flex items-start gap-2">
-                                                <Check size={13} className="text-green-400 flex-shrink-0 mt-0.5" />
+                                                <Check size={13} className="text-green-400 shrink-0 mt-0.5" />
                                                 <span className={`text-xs leading-relaxed ${isInheritedPlanFeature(feature) ? 'font-semibold text-white' : 'text-slate-300'}`}>
                                                     {feature}
                                                 </span>
@@ -405,7 +405,7 @@ const PlanDetailsModal: React.FC<PlanDetailsModalProps> = ({
                             {/* No-Downgrade Policy Warning */}
                             {!currentPlanOnly && subscription.plan && subscription.plan.toLowerCase() !== 'free' && (
                                 <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 flex items-start gap-3">
-                                    <Shield size={18} className="text-amber-400 flex-shrink-0 mt-0.5" />
+                                    <Shield size={18} className="text-amber-400 shrink-0 mt-0.5" />
                                     <div>
                                         <p className="text-sm font-semibold text-amber-200">Strict Plan Policy</p>
                                         <p className="text-xs text-amber-200/80 mt-1 leading-relaxed">
@@ -416,7 +416,7 @@ const PlanDetailsModal: React.FC<PlanDetailsModalProps> = ({
                             )}
 
                             {!currentPlanOnly && <div className="bg-white/5 border border-white/10 rounded-xl p-4 flex items-start gap-3">
-                                <Shield size={18} className="text-violet-300 flex-shrink-0 mt-0.5" />
+                                <Shield size={18} className="text-violet-300 shrink-0 mt-0.5" />
                                 <p className="text-xs text-slate-300 leading-relaxed">
                                     Paid plans renew automatically on the selected interval. Renewal reminders are sent 15, 7, and 1 day before renewal. Expired or canceled paid subscriptions block workspace access until renewed.
                                 </p>
@@ -447,7 +447,7 @@ const PlanDetailsModal: React.FC<PlanDetailsModalProps> = ({
                                             >
                                                 {plan.badge && (
                                                     <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                                                        <span className={`bg-gradient-to-r ${plan.gradient} text-white px-3 py-0.5 rounded-full text-xs font-bold shadow-lg`}>
+                                                        <span className={`bg-linear-to-r ${plan.gradient} text-white px-3 py-0.5 rounded-full text-xs font-bold shadow-lg`}>
                                                             {plan.badge}
                                                         </span>
                                                     </div>
@@ -459,7 +459,7 @@ const PlanDetailsModal: React.FC<PlanDetailsModalProps> = ({
                                                 )}
 
                                                 <div className="flex items-center gap-2.5 mb-3">
-                                                    <div className={`w-8 h-8 rounded-lg bg-gradient-to-br ${plan.gradient} flex items-center justify-center text-white shadow-md`}>
+                                                    <div className={`w-8 h-8 rounded-lg bg-linear-to-br ${plan.gradient} flex items-center justify-center text-white shadow-md`}>
                                                         {plan.icon}
                                                     </div>
                                                     <div>
@@ -501,7 +501,7 @@ const PlanDetailsModal: React.FC<PlanDetailsModalProps> = ({
                                                 <ul className="space-y-1.5 mb-4 flex-1">
                                                     {orderPlanFeatures(plan.features).map((f, i) => (
                                                         <li key={i} className="flex items-start gap-1.5">
-                                                            <Check size={12} className="text-green-400 flex-shrink-0 mt-0.5" />
+                                                            <Check size={12} className="text-green-400 shrink-0 mt-0.5" />
                                                             <span className={`text-xs leading-relaxed ${isInheritedPlanFeature(f) ? 'font-semibold text-white' : 'text-slate-300'}`}>{f}</span>
                                                         </li>
                                                     ))}
@@ -542,7 +542,7 @@ const PlanDetailsModal: React.FC<PlanDetailsModalProps> = ({
                                                                 }
                                                             }}
                                                             disabled={isUpgrading}
-                                                            className={`w-full py-2 bg-gradient-to-r ${plan.gradient} text-white rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2`}
+                                                            className={`w-full py-2 bg-linear-to-r ${plan.gradient} text-white rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2`}
                                                         >
                                                             {isUpgrading && selectedPlan === plan.id
                                                                 ? <><Loader2 size={14} className="animate-spin" /> Processing…</>
@@ -591,7 +591,7 @@ const PlanDetailsModal: React.FC<PlanDetailsModalProps> = ({
                             </div>
                             <button
                                 onClick={handleClose}
-                                className="px-6 py-2.5 bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white rounded-xl font-semibold text-sm transition-all"
+                                className="px-6 py-2.5 bg-linear-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white rounded-xl font-semibold text-sm transition-all"
                             >
                                 Done
                             </button>

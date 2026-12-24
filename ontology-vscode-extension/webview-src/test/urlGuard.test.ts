@@ -52,6 +52,8 @@ describe('urlGuard', () => {
 
   it('does not treat login lookalikes as public endpoints', () => {
     expect(isPublicGatewayPath('/api/auth/login')).toBe(true);
+    expect(isPublicGatewayPath('/api/auth/verify-email')).toBe(true);
+    expect(isPublicGatewayPath('/api/auth/verify-email-extra')).toBe(false);
     expect(isPublicGatewayPath('/api/invitations/details/abc')).toBe(true);
     expect(isPublicGatewayPath('/api/projects/x?next=/api/auth/login')).toBe(false);
     expect(isPublicGatewayPath('/api/users/api/auth/login')).toBe(false);

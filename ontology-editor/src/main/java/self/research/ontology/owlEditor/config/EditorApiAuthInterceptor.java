@@ -1,6 +1,6 @@
 package self.research.ontology.owlEditor.config;
 
-import io.jsonwebtoken.Claims;
+import self.research.ontology.common.SessionJwt.Claims;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
@@ -85,7 +85,7 @@ public class EditorApiAuthInterceptor implements HandlerInterceptor {
             if (!requireJwt) {
                 return true;
             }
-            log.debug("Editor auth required: {} {}", method, path);
+            log.debug("Editor authentication required");
             writeError(response, HttpServletResponse.SC_UNAUTHORIZED, "{\"error\":\"Authentication required\"}");
             return false;
         }
@@ -103,7 +103,7 @@ public class EditorApiAuthInterceptor implements HandlerInterceptor {
             String uploadOwner = uploadOwnerEmail(request, method, path);
             if (uploadOwner != null && !uploadOwner.equalsIgnoreCase(jwtEmail)
                     && !Boolean.TRUE.equals(claims.get("isAdmin", Boolean.class))) {
-                log.warn("Denied {} {} - {} tried to upload on behalf of {}", method, path, jwtEmail, uploadOwner);
+                log.warn("Editor access denied");
                 writeError(response, HttpServletResponse.SC_FORBIDDEN,
                         "{\"error\":\"You can only upload on your own behalf\"}");
                 return false;
@@ -120,7 +120,7 @@ public class EditorApiAuthInterceptor implements HandlerInterceptor {
             for (String scoped : new String[]{projectId, jobProjectId}) {
                 if (scoped != null && lacksAccess(scoped, jwtUserId, jwtEmail)
                         && !(scoped.equals(projectId) && isNewProjectUpload(uploadOwner, scoped))) {
-                    log.warn("Denied {} {} — {} has no access to project {}", method, path, jwtEmail, scoped);
+                    log.warn("Editor access denied");
                     writeError(response, HttpServletResponse.SC_FORBIDDEN,
                             "{\"error\":\"You do not have access to this project\"}");
                     return false;
@@ -129,7 +129,7 @@ public class EditorApiAuthInterceptor implements HandlerInterceptor {
 
             return true;
         } catch (Exception e) {
-            log.debug("Invalid JWT for {} {}: {}", method, path, e.getMessage());
+            log.debug("Invalid JWT");
             writeError(response, HttpServletResponse.SC_UNAUTHORIZED, "{\"error\":\"Invalid or expired token\"}");
             return false;
         }

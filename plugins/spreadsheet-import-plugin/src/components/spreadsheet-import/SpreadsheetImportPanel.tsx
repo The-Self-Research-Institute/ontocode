@@ -537,7 +537,7 @@ const SpreadsheetImportPanel: React.FC<SpreadsheetImportPanelProps> = ({
           <button
             onClick={openFilePicker}
             disabled={uploading}
-            className="flex items-center gap-1.5 px-3 py-1 text-xs rounded bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3 py-1 text-xs rounded-sm bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-50"
           >
             {uploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
             {workbook ? "Upload another file" : "Upload spreadsheet"}
@@ -546,7 +546,7 @@ const SpreadsheetImportPanel: React.FC<SpreadsheetImportPanelProps> = ({
       </div>
 
       {imported && (
-        <div className="mx-4 mt-2 px-3 py-2 text-xs rounded bg-green-50 text-green-800 border border-green-200 flex items-center gap-2">
+        <div className="mx-4 mt-2 px-3 py-2 text-xs rounded-sm bg-green-50 text-green-800 border border-green-200 flex items-center gap-2">
           <CheckCircle2 size={14} />
           <span>
             Imported {imported.axiomCount.toLocaleString()} axioms from {imported.fileName}
@@ -554,7 +554,7 @@ const SpreadsheetImportPanel: React.FC<SpreadsheetImportPanelProps> = ({
             {imported.alreadyPresent > 0 && <> {imported.alreadyPresent.toLocaleString()} were already in the ontology and were left as they were.</>}
             {" "}It is one entry in Change Assistant; Ctrl+Z (or Rollback there) removes the whole import.
           </span>
-          <button onClick={() => setImported(null)} className="ml-auto p-0.5 rounded hover:bg-green-100" aria-label="Dismiss">
+          <button onClick={() => setImported(null)} className="ml-auto p-0.5 rounded-sm hover:bg-green-100" aria-label="Dismiss">
             <X size={12} />
           </button>
         </div>
@@ -562,7 +562,7 @@ const SpreadsheetImportPanel: React.FC<SpreadsheetImportPanelProps> = ({
 
       {restoredAt && workbook && (
         <div
-          className="mx-4 mt-2 px-3 py-2 text-xs rounded flex items-center gap-2"
+          className="mx-4 mt-2 px-3 py-2 text-xs rounded-sm flex items-center gap-2"
           style={{ background: "rgba(147, 51, 234, 0.12)", border: "1px solid rgba(147, 51, 234, 0.35)" }}
         >
           <FolderOpen size={14} className="text-purple-600" />
@@ -570,17 +570,17 @@ const SpreadsheetImportPanel: React.FC<SpreadsheetImportPanelProps> = ({
             Restored your unsaved import of {workbook.fileName} from {new Date(restoredAt).toLocaleString()}. It stays here
             until you add it to the ontology or discard it.
           </span>
-          <button onClick={discardWork} className="ml-auto px-2 py-0.5 rounded border hover:bg-gray-50">
+          <button onClick={discardWork} className="ml-auto px-2 py-0.5 rounded-sm border hover:bg-gray-50">
             Discard
           </button>
-          <button onClick={() => setRestoredAt(null)} className="p-0.5 rounded hover:bg-gray-100" aria-label="Dismiss">
+          <button onClick={() => setRestoredAt(null)} className="p-0.5 rounded-sm hover:bg-gray-100" aria-label="Dismiss">
             <X size={12} />
           </button>
         </div>
       )}
 
       {uploadError && (
-        <div className="mx-4 mt-2 px-3 py-2 text-xs rounded bg-red-50 text-red-700 border border-red-200 flex items-center gap-2">
+        <div className="mx-4 mt-2 px-3 py-2 text-xs rounded-sm bg-red-50 text-red-700 border border-red-200 flex items-center gap-2">
           <AlertCircle size={14} /> {uploadError}
         </div>
       )}
@@ -601,7 +601,7 @@ const SpreadsheetImportPanel: React.FC<SpreadsheetImportPanelProps> = ({
           <p className="text-xs text-gray-400 mb-3">or</p>
           <button
             onClick={openFilePicker}
-            className="px-3 py-1 text-xs rounded border hover:bg-gray-50"
+            className="px-3 py-1 text-xs rounded-sm border hover:bg-gray-50"
             disabled={uploading}
           >
             Choose a file
@@ -609,7 +609,7 @@ const SpreadsheetImportPanel: React.FC<SpreadsheetImportPanelProps> = ({
         </div>
       ) : (
         <div className="flex-1 min-h-0 flex flex-col gap-2 p-4">
-          <section className="flex-1 min-h-[160px] flex flex-col bg-theme-surface border rounded" style={{ borderColor: "var(--color-border)" }}>
+          <section className="flex-1 min-h-[160px] flex flex-col bg-theme-surface border rounded-sm" style={{ borderColor: "var(--color-border)" }}>
             <div className="flex items-center gap-1 px-2 pt-1 border-b" style={{ borderColor: "var(--color-border)" }}>
               <span className="text-xs font-semibold mr-2">Workbook</span>
               {workbook.sheets.map((s) => (
@@ -628,30 +628,30 @@ const SpreadsheetImportPanel: React.FC<SpreadsheetImportPanelProps> = ({
             <div className="flex-1 min-h-0 p-2">{sheet && <SheetGrid sheet={sheet} highlight={highlight} />}</div>
           </section>
 
-          <section className="flex-1 min-h-[180px] flex flex-col bg-theme-surface border rounded" style={{ borderColor: "var(--color-border)" }}>
+          <section className="flex-1 min-h-[180px] flex flex-col bg-theme-surface border rounded-sm" style={{ borderColor: "var(--color-border)" }}>
             <div className="flex items-center gap-2 px-2 py-1.5 border-b" style={{ borderColor: "var(--color-border)" }}>
               <span className="text-xs font-semibold mr-2">Transformation Rules</span>
-              <button onClick={openNewRule} className="flex items-center gap-1 px-2 py-0.5 text-xs rounded border hover:bg-gray-50">
+              <button onClick={openNewRule} className="flex items-center gap-1 px-2 py-0.5 text-xs rounded-sm border hover:bg-gray-50">
                 <Plus size={12} /> Add
               </button>
               <button
                 onClick={() => selectedRule && setEditing({ rule: selectedRule, isNew: false })}
                 disabled={!selectedRule}
-                className="flex items-center gap-1 px-2 py-0.5 text-xs rounded border hover:bg-gray-50 disabled:opacity-40"
+                className="flex items-center gap-1 px-2 py-0.5 text-xs rounded-sm border hover:bg-gray-50 disabled:opacity-40"
               >
                 <Pencil size={12} /> Edit
               </button>
               <button
                 onClick={() => selectedRule && duplicateRule(selectedRule)}
                 disabled={!selectedRule}
-                className="flex items-center gap-1 px-2 py-0.5 text-xs rounded border hover:bg-gray-50 disabled:opacity-40"
+                className="flex items-center gap-1 px-2 py-0.5 text-xs rounded-sm border hover:bg-gray-50 disabled:opacity-40"
               >
                 <Copy size={12} /> Duplicate
               </button>
               <button
                 onClick={() => selectedRule && setConfirmDelete({ kind: "rule", id: selectedRule.id })}
                 disabled={!selectedRule}
-                className="flex items-center gap-1 px-2 py-0.5 text-xs rounded border hover:bg-gray-50 disabled:opacity-40"
+                className="flex items-center gap-1 px-2 py-0.5 text-xs rounded-sm border hover:bg-gray-50 disabled:opacity-40"
               >
                 <Trash2 size={12} /> Delete
               </button>
@@ -661,7 +661,7 @@ const SpreadsheetImportPanel: React.FC<SpreadsheetImportPanelProps> = ({
                 <select
                   value={ruleSet?.id ?? ""}
                   onChange={(e) => e.target.value && loadRuleSet(e.target.value)}
-                  className="text-xs border rounded px-1.5 py-0.5 bg-theme-surface max-w-[200px]"
+                  className="text-xs border rounded-sm px-1.5 py-0.5 bg-theme-surface max-w-[200px]"
                   title="Load a rule set saved in this project"
                 >
                   <option value="">{savedSets.length === 0 ? "No saved rule sets" : "Load saved rules…"}</option>
@@ -682,14 +682,14 @@ const SpreadsheetImportPanel: React.FC<SpreadsheetImportPanelProps> = ({
                   title={!ownsLoadedSet
                     ? `"${ruleSet?.name}" was saved by someone else. Use Save as to keep your own copy.`
                     : ruleSet ? `Save changes to "${ruleSet.name}"` : "Save these rules in the project"}
-                  className="flex items-center gap-1 px-2 py-0.5 text-xs rounded border hover:bg-gray-50 disabled:opacity-40"
+                  className="flex items-center gap-1 px-2 py-0.5 text-xs rounded-sm border hover:bg-gray-50 disabled:opacity-40"
                 >
                   {savingSet && !saveDialog ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save
                 </button>
                 <button
                   onClick={() => setSaveDialog("saveAs")}
                   disabled={rules.length === 0}
-                  className="px-2 py-0.5 text-xs rounded border hover:bg-gray-50 disabled:opacity-40"
+                  className="px-2 py-0.5 text-xs rounded-sm border hover:bg-gray-50 disabled:opacity-40"
                 >
                   Save as…
                 </button>
@@ -697,7 +697,7 @@ const SpreadsheetImportPanel: React.FC<SpreadsheetImportPanelProps> = ({
                   onClick={exportRules}
                   disabled={rules.length === 0}
                   title="Download the rules as a JSON file (for sharing or review in a pull request)"
-                  className="p-1 rounded border hover:bg-gray-50 disabled:opacity-40"
+                  className="p-1 rounded-sm border hover:bg-gray-50 disabled:opacity-40"
                   aria-label="Export rules"
                 >
                   <Download size={12} />
@@ -712,7 +712,7 @@ const SpreadsheetImportPanel: React.FC<SpreadsheetImportPanelProps> = ({
                 <button
                   onClick={() => ruleFileInput.current?.click()}
                   title="Read rules from a JSON file (this app's export, or Cellfie's rules file)"
-                  className="p-1 rounded border hover:bg-gray-50"
+                  className="p-1 rounded-sm border hover:bg-gray-50"
                   aria-label="Import rules file"
                 >
                   <FileUp size={12} />
@@ -724,7 +724,7 @@ const SpreadsheetImportPanel: React.FC<SpreadsheetImportPanelProps> = ({
                     title={ownsLoadedSet
                       ? `Delete "${ruleSet.name}" from the project`
                       : `"${ruleSet.name}" was saved by someone else, so you can't delete it.`}
-                    className="p-1 rounded border hover:bg-red-50 text-red-600 disabled:opacity-40"
+                    className="p-1 rounded-sm border hover:bg-red-50 text-red-600 disabled:opacity-40"
                     aria-label="Delete saved rule set"
                   >
                     <Trash2 size={12} />
@@ -747,7 +747,7 @@ const SpreadsheetImportPanel: React.FC<SpreadsheetImportPanelProps> = ({
                     setRuleSetNotice(null);
                     setPendingLoad(null);
                   }}
-                  className="ml-auto p-0.5 rounded hover:bg-black/5"
+                  className="ml-auto p-0.5 rounded-sm hover:bg-black/5"
                   aria-label="Dismiss"
                 >
                   <X size={11} />
@@ -851,7 +851,7 @@ const SpreadsheetImportPanel: React.FC<SpreadsheetImportPanelProps> = ({
                 onClick={runPreview}
                 disabled={previewing || activeRules.length === 0 || !file}
                 title={activeRules.length === 0 ? "Add or tick at least one rule" : "Preview the axioms these rules generate. Nothing is saved."}
-                className={`${previewError ? "" : "ml-auto "}flex items-center gap-1.5 px-3 py-1 text-xs rounded bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed`}
+                className={`${previewError ? "" : "ml-auto "}flex items-center gap-1.5 px-3 py-1 text-xs rounded-sm bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed`}
               >
                 {previewing ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />} Generate axioms
               </button>

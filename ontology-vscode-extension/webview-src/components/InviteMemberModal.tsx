@@ -105,7 +105,7 @@ const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 bg-black/70 backdrop-blur-xs flex items-center justify-center z-50 p-4">
       <div className="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-w-md w-full text-slate-100">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-slate-700">
@@ -153,7 +153,7 @@ const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
                   onClose();
                   onUpgradePlan();
                 }}
-                className="w-full h-11 inline-flex items-center justify-center gap-2 px-6 bg-gradient-to-r from-purple-600 to-blue-600 text-white rounded-lg hover:from-purple-700 hover:to-blue-700 font-medium transition-all shadow-lg hover:shadow-xl"
+                className="w-full h-11 inline-flex items-center justify-center gap-2 px-6 bg-linear-to-r from-purple-600 to-blue-600 text-white rounded-lg hover:from-purple-700 hover:to-blue-700 font-medium transition-all shadow-lg hover:shadow-xl"
               >
                 <Crown size={20} />
                 Upgrade Subscription Plan
@@ -165,7 +165,7 @@ const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
             {!isWorkspaceOwner && (
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                 <div className="flex items-start gap-2">
-                  <AlertCircle size={18} className="text-blue-600 flex-shrink-0 mt-0.5" />
+                  <AlertCircle size={18} className="text-blue-600 shrink-0 mt-0.5" />
                   <p className="text-sm text-blue-800">
                     Only the workspace owner can upgrade the subscription plan. Please contact the workspace owner to
                     add more members.
@@ -225,7 +225,7 @@ const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
             {errorMessage && (
               <div className="bg-red-50 border border-red-200 rounded-lg p-4">
                 <div className="flex items-start gap-2">
-                  <AlertCircle size={20} className="text-red-600 flex-shrink-0 mt-0.5" />
+                  <AlertCircle size={20} className="text-red-600 shrink-0 mt-0.5" />
                   <div>
                     <p className="text-sm font-medium text-red-800">Invitation Failed</p>
                     <p className="text-xs text-red-700 mt-1">{errorMessage}</p>

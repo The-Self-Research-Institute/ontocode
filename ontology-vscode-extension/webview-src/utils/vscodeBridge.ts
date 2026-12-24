@@ -1,3 +1,4 @@
+import { profileFor } from './clientSession';
 import { localStorage } from "./appStorage";
 /**
  * vscodeBridge.ts
@@ -44,7 +45,7 @@ function getWorkspaceIdFromToken(): string | undefined {
         if (!token) return undefined;
         const parts = token.split('.');
         if (parts.length !== 3) return undefined;
-        const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+        const payload = profileFor(token) ?? JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
         const ws = payload.workspaceId;
         return typeof ws === 'string' && ws.trim() ? ws.trim() : undefined;
     } catch {

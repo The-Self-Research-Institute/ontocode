@@ -122,6 +122,17 @@ public class ReasoningJobController {
         if (job.getResult() != null) {
             response.putAll(job.getResult());
         }
+        if (job.getJobType() == ReasoningJob.JobType.PROFILE_CHECK) {
+            boolean draft = job.getOwnerEmail() != null && !job.getOwnerEmail().isBlank();
+            response.put("scope", draft ? "draft" : "saved");
+            if (draft) {
+                response.put("privateOwner", job.getOwnerEmail());
+            }
+            Object requester = job.getParams() == null ? null : job.getParams().get("requesterId");
+            if (requester != null) {
+                response.put("requester", requester);
+            }
+        }
         if (job.getError() != null) {
             response.put("success", false);
             response.put("error", ReasoningFriendlyErrors.forUser(job.getError()));

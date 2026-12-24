@@ -1,3 +1,4 @@
+import { localStorage } from '../utils/appStorage';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MissingUserIdError, resolveMutationActor, userIdFromAuthToken } from '../utils/mutationActor';
 

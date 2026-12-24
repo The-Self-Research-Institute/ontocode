@@ -55,13 +55,14 @@ const ZoteroSettingsDialog: React.FC<ZoteroSettingsDialogProps> = ({ isOpen, onC
         window.vscode.postMessage({ type: 'requestZoteroConfig' });
       } else {
         // In web/standalone: load from localStorage
-        const cfg = sci2CodeBrowserService.getConfig();
-        if (cfg) {
-          setApiKey(cfg.apiKey);
-          setUserId(cfg.userId);
-          setLibraryType(cfg.libraryType);
-          setGroupId(cfg.groupId || '');
-        }
+        sci2CodeBrowserService.loadConfig().then((cfg) => {
+          if (cfg) {
+            setApiKey(cfg.apiKey);
+            setUserId(cfg.userId);
+            setLibraryType(cfg.libraryType);
+            setGroupId(cfg.groupId || '');
+          }
+        });
       }
       setTestResult(null);
       setTestError('');
@@ -128,13 +129,6 @@ const ZoteroSettingsDialog: React.FC<ZoteroSettingsDialogProps> = ({ isOpen, onC
         return;
       }
       setUserId(resolvedUserId);
-      // Save temporarily for test
-      sci2CodeBrowserService.saveConfig({
-        apiKey: apiKey.trim(),
-        userId: resolvedUserId,
-        libraryType,
-        groupId: libraryType === 'group' ? groupId.trim() : undefined,
-      });
       if (isRealVSCode()) {
         window.vscode!.postMessage({
           type: 'saveZoteroConfig',
@@ -146,7 +140,12 @@ const ZoteroSettingsDialog: React.FC<ZoteroSettingsDialogProps> = ({ isOpen, onC
           },
         });
       }
-      const ok = await sci2CodeBrowserService.testConnection();
+      const ok = await sci2CodeBrowserService.testConnection({
+        apiKey: apiKey.trim(),
+        userId: resolvedUserId,
+        libraryType,
+        groupId: libraryType === 'group' ? groupId.trim() : undefined,
+      });
       setTestResult(ok ? 'success' : 'error');
       if (!ok) setTestError('Connection failed. Check your credentials.');
     } catch (err: any) {
@@ -222,7 +221,7 @@ const ZoteroSettingsDialog: React.FC<ZoteroSettingsDialogProps> = ({ isOpen, onC
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
               placeholder="Enter your Zotero API key"
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 text-sm"
             />
           </div>
 
@@ -240,7 +239,7 @@ const ZoteroSettingsDialog: React.FC<ZoteroSettingsDialogProps> = ({ isOpen, onC
             <select
               value={libraryType}
               onChange={(e) => setLibraryType(e.target.value as 'user' | 'group')}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 text-sm"
             >
               <option value="user">Personal Library</option>
               <option value="group">Group Library</option>
@@ -256,7 +255,7 @@ const ZoteroSettingsDialog: React.FC<ZoteroSettingsDialogProps> = ({ isOpen, onC
                 value={groupId}
                 onChange={(e) => setGroupId(e.target.value)}
                 placeholder="Enter your group ID"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 text-sm"
               />
             </div>
           )}

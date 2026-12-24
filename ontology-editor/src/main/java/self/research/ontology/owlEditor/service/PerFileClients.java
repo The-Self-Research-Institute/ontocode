@@ -1,9 +1,8 @@
 package self.research.ontology.owlEditor.service;
 
-import org.apache.http.impl.client.CloseableHttpClient;
+import org.eclipse.rdf4j.http.client.spi.RDF4JHttpClient;
 import org.eclipse.rdf4j.repository.Repository;
 
-import java.io.IOException;
 import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -18,7 +17,7 @@ final class PerFileClients {
 
     static final Duration GRACE = Duration.ofMinutes(2);
 
-    private final Map<Repository, CloseableHttpClient> clients = new ConcurrentHashMap<>();
+    private final Map<Repository, RDF4JHttpClient> clients = new ConcurrentHashMap<>();
     private final Function<Duration, Executor> later;
 
     PerFileClients() {
@@ -29,7 +28,7 @@ final class PerFileClients {
         this.later = later;
     }
 
-    void register(Repository repository, CloseableHttpClient client) {
+    void register(Repository repository, RDF4JHttpClient client) {
         clients.put(repository, client);
     }
 
@@ -42,11 +41,11 @@ final class PerFileClients {
         } catch (RuntimeException e) {
             log.debug("[PerFileDS] Repository did not shut down cleanly: {}", e.getMessage());
         }
-        CloseableHttpClient client = clients.remove(repository);
+        RDF4JHttpClient client = clients.remove(repository);
         if (client != null) {
             try {
                 client.close();
-            } catch (IOException e) {
+            } catch (RuntimeException e) {
                 log.debug("[PerFileDS] Connection pool did not close cleanly: {}", e.getMessage());
             }
         }

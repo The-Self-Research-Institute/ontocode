@@ -41,7 +41,7 @@ const ThemeSettings: React.FC<ThemeSettingsProps> = ({ isOpen, onClose }) => {
         {/* Header */}
         <div className="p-6 border-b flex items-center justify-between" style={{ borderColor: 'var(--border)' }}>
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-lg bg-linear-to-br from-purple-500 to-indigo-600 flex items-center justify-center">
               <Palette size={20} className="text-white" />
             </div>
             <div>
@@ -166,7 +166,7 @@ const ThemeSettings: React.FC<ThemeSettingsProps> = ({ isOpen, onClose }) => {
 
               <div className="mt-6 p-4 rounded-lg" style={{ backgroundColor: 'var(--info-tint)', borderColor: 'var(--info)', border: '1px solid' }}>
                 <div className="flex items-start gap-3">
-                  <div className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5" style={{ backgroundColor: 'var(--info)' }}>
+                  <div className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5" style={{ backgroundColor: 'var(--info)' }}>
                     <span className="text-white text-xs font-bold">i</span>
                   </div>
                   <div>
@@ -215,7 +215,7 @@ const ThemeSettings: React.FC<ThemeSettingsProps> = ({ isOpen, onClose }) => {
                         <div className="font-medium text-sm flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
                           {option.label}
                           {option.key === 'accent' && (
-                            <span className="text-xs px-2 py-0.5 rounded" style={{ 
+                            <span className="text-xs px-2 py-0.5 rounded-sm" style={{ 
                               backgroundColor: 'var(--accent-tint)', 
                               color: 'var(--accent)' 
                             }}>
@@ -237,7 +237,7 @@ const ThemeSettings: React.FC<ThemeSettingsProps> = ({ isOpen, onClose }) => {
                       type="color"
                       value={theme.colors[option.key]}
                       onChange={(e) => handleColorChange(option.key, e.target.value)}
-                      className="w-full h-10 rounded cursor-pointer"
+                      className="w-full h-10 rounded-sm cursor-pointer"
                       style={{ borderColor: 'var(--border)', border: '1px solid' }}
                     />
                   </div>
@@ -250,7 +250,7 @@ const ThemeSettings: React.FC<ThemeSettingsProps> = ({ isOpen, onClose }) => {
                 border: '1px solid'
               }}>
                 <div className="flex items-start gap-3">
-                  <div className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5" style={{ backgroundColor: 'var(--warning)' }}>
+                  <div className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5" style={{ backgroundColor: 'var(--warning)' }}>
                     <span className="text-white text-xs font-bold">!</span>
                   </div>
                   <div>

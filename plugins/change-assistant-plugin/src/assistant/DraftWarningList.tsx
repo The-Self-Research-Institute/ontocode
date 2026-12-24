@@ -10,18 +10,18 @@ function warningClass(severity: ChangeWarning['severity']): string {
 
 const SeverityIcon: React.FC<{ severity: ChangeWarning['severity'] }> = ({ severity }) => (
   severity === 'error' ? (
-    <XCircle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
+    <XCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
   ) : severity === 'warning' ? (
-    <AlertTriangle className="w-4 h-4 text-orange-500 flex-shrink-0 mt-0.5" />
+    <AlertTriangle className="w-4 h-4 text-orange-500 shrink-0 mt-0.5" />
   ) : (
-    <Info className="w-4 h-4 text-blue-500 flex-shrink-0 mt-0.5" />
+    <Info className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
   )
 );
 
 const DraftWarningList: React.FC<{ warnings: ChangeWarning[] }> = ({ warnings }) => (
   <div className="mt-3 space-y-2">
     {warnings.map((warning, idx) => (
-      <div key={idx} className={`p-2 rounded border ${warningClass(warning.severity)}`}>
+      <div key={idx} className={`p-2 rounded-sm border ${warningClass(warning.severity)}`}>
         <div className="flex items-start gap-2">
           <SeverityIcon severity={warning.severity} />
           <div className="flex-1">

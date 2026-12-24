@@ -1,10 +1,9 @@
-
-
 export const DEFAULT_JSONLD_CONTEXT: Record<string, string> = {
   rdf: "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
   rdfs: "http://www.w3.org/2000/01/rdf-schema#",
   owl: "http://www.w3.org/2002/07/owl#",
   dc: "http://purl.org/dc/elements/1.1/",
+  dcterms: "http://purl.org/dc/terms/",
   bibo: "http://purl.org/ontology/bibo/",
   foaf: "http://xmlns.com/foaf/0.1/",
   prov: "http://www.w3.org/ns/prov#",
@@ -46,55 +45,18 @@ export function validateJsonLdSyntax(content: string): string | null {
   }
 }
 
-export interface ZoteroCitationFields {
-  key: string;
-  title: string;
-  authors: string;
-  year?: string;
-  doi?: string;
-  url?: string;
-  abstractNote?: string;
-  publicationTitle?: string;
-  volume?: string;
-  issue?: string;
-  pages?: string;
-  publisher?: string;
-  itemType?: string;
-  tags?: string[];
-  isbn?: string;
-  issn?: string;
-  language?: string;
-  rights?: string;
-}
-
-export function buildZoteroCitationNode(fields: ZoteroCitationFields): Record<string, any> {
-  const citationKey = fields.key.replace(/[^a-zA-Z0-9]/g, "");
-  const node: Record<string, any> = {
-    "@id": `urn:citation:${citationKey}`,
-    "@type": ["owl:NamedIndividual", "prov:Entity"],
-    "dc:title": fields.title,
-    "dc:creator": fields.authors,
-  };
-  if (fields.year) node["dc:date"] = { "@value": fields.year, "@type": "xsd:gYear" };
-  if (fields.publicationTitle) node["dc:source"] = fields.publicationTitle;
-  if (fields.publisher) node["dc:publisher"] = fields.publisher;
-  if (fields.doi) {
-    node["dc:identifier"] = `doi:${fields.doi}`;
-    node["bibo:doi"] = fields.doi;
+function withCitationPrefixes(context: unknown): unknown {
+  if (!context) return { ...DEFAULT_JSONLD_CONTEXT };
+  if (typeof context === "string") return [context, { ...DEFAULT_JSONLD_CONTEXT }];
+  if (Array.isArray(context)) {
+    const index = context.findIndex((entry) => entry && typeof entry === "object" && !Array.isArray(entry));
+    if (index < 0) return [...context, { ...DEFAULT_JSONLD_CONTEXT }];
+    const copy = [...context];
+    copy[index] = { ...DEFAULT_JSONLD_CONTEXT, ...(context[index] as object) };
+    return copy;
   }
-  if (fields.isbn) node["bibo:isbn"] = fields.isbn;
-  if (fields.issn) node["bibo:issn"] = fields.issn;
-  if (fields.url) node["foaf:homepage"] = { "@id": fields.url };
-  if (fields.volume) node["bibo:volume"] = fields.volume;
-  if (fields.issue) node["bibo:issue"] = fields.issue;
-  if (fields.pages) node["bibo:pages"] = fields.pages;
-  if (fields.language) node["dc:language"] = fields.language;
-  if (fields.rights) node["dc:rights"] = fields.rights;
-  if (fields.itemType) node["dc:type"] = fields.itemType;
-  if (fields.tags && fields.tags.length > 0) node["dc:subject"] = fields.tags;
-  if (fields.abstractNote) node["dc:description"] = fields.abstractNote;
-  node["rdfs:comment"] = "Zotero citation";
-  return node;
+  if (typeof context === "object") return { ...DEFAULT_JSONLD_CONTEXT, ...(context as object) };
+  return context;
 }
 
 export function insertCitationNodeIntoJsonLd(
@@ -118,7 +80,8 @@ export function insertCitationNodeIntoJsonLd(
 
   let graphArray: any[];
   if (Array.isArray(parsed)) {
-    graphArray = parsed;
+    parsed = { "@context": { ...DEFAULT_JSONLD_CONTEXT }, "@graph": parsed };
+    graphArray = parsed["@graph"];
   } else if (parsed && typeof parsed === "object") {
     if (Array.isArray(parsed["@graph"])) {
       graphArray = parsed["@graph"];
@@ -132,6 +95,8 @@ export function insertCitationNodeIntoJsonLd(
     graphArray = [];
     parsed = { "@context": DEFAULT_JSONLD_CONTEXT, "@graph": graphArray };
   }
+
+  parsed["@context"] = withCitationPrefixes(parsed["@context"]);
 
   if (typeof afterIndex === "number" && afterIndex >= 0 && afterIndex < graphArray.length) {
     graphArray.splice(afterIndex + 1, 0, node);
@@ -225,32 +190,4 @@ export function findGraphInsertionIndex(content: string, clickedLine: number): n
 
   if (lastElementEndLine >= 0 && clickedLine > lastElementEndLine) return index;
   return null;
-}
-
-export function removeCitationNodeFromJsonLd(
-  content: string,
-  citationUri: string,
-): { content: string; removed: boolean } {
-  const fullId = `urn:citation:${citationUri}`;
-  let parsed: any;
-  try {
-    parsed = JSON.parse(content);
-  } catch {
-    return { content, removed: false };
-  }
-
-  let removed = false;
-
-  if (Array.isArray(parsed)) {
-    const before = parsed.length;
-    parsed = parsed.filter((n: any) => !(n && n["@id"] === fullId));
-    removed = parsed.length !== before;
-  } else if (parsed && Array.isArray(parsed["@graph"])) {
-    const before = parsed["@graph"].length;
-    parsed["@graph"] = parsed["@graph"].filter((n: any) => !(n && n["@id"] === fullId));
-    removed = parsed["@graph"].length !== before;
-  }
-
-  if (!removed) return { content, removed: false };
-  return { content: JSON.stringify(parsed, null, 2), removed: true };
 }

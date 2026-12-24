@@ -54,7 +54,7 @@ const DiffText: React.FC<{ text: string }> = ({ text }) => {
         seg.label ? (
           <span key={i} className="group relative inline-block border-b border-dotted border-current cursor-default">
             {seg.label}
-            <span className="pointer-events-none absolute left-0 bottom-full z-10 mb-1 hidden whitespace-nowrap rounded bg-gray-900 px-1.5 py-0.5 text-[10px] font-mono font-normal text-white group-hover:block">
+            <span className="pointer-events-none absolute left-0 bottom-full z-10 mb-1 hidden whitespace-nowrap rounded-sm bg-gray-900 px-1.5 py-0.5 text-[10px] font-mono font-normal text-white group-hover:block">
               {seg.text}
             </span>
           </span>
@@ -74,7 +74,7 @@ export const CodeAssistantDiffEntry: React.FC<CodeAssistantDiffEntryProps> = ({ 
   const hidden = Math.max(before.hidden, after.hidden);
 
   return (
-    <div className="text-xs font-mono bg-gray-50 rounded p-2 space-y-1">
+    <div className="text-xs font-mono bg-gray-50 rounded-sm p-2 space-y-1">
       <div className="flex items-center gap-2 text-gray-500">
         <span>
           {formatName(entry.targetPath)}

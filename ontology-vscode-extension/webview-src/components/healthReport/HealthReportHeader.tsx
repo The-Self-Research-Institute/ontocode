@@ -34,14 +34,14 @@ export default function HealthReportHeader(props: HealthReportHeaderProps) {
             <span className="hidden min-[380px]:inline">Back</span>
           </button>
         )}
-        <div className="grow basis-0 min-w-[7rem]">
-          <h2 id="health-report-title" ref={headingRef} tabIndex={-1} className="m-0 text-base font-semibold outline-none">
+        <div className="grow basis-0 min-w-28">
+          <h2 id="health-report-title" ref={headingRef} tabIndex={-1} className="m-0 text-base font-semibold outline-hidden">
             {checksScreen ? "Choose checks" : "Health report"}
           </h2>
           <div className="text-xs mt-0.5" style={{ color: "var(--text-tertiary)" }}>
             {checksScreen
               ? selectedText
-              : `${scope === "PR" ? "This pull request" : scope === "DRAFT" ? "My draft" : "Saved version"}${checkedAgo ? ` · ${checkedAgo}` : ""}`}
+              : `${scope === "PR" ? "This pull request" : scope === "DRAFT" ? "My draft" : scope === "EDITS" ? "Current edits" : scope === "SAVED_EDIT_RULES" ? "Saved file, with your current rules" : "Saved version"}${checkedAgo ? ` · ${checkedAgo}` : ""}`}
           </div>
         </div>
         {!full && <button

@@ -155,9 +155,9 @@ public class OntologyQueryService {
         String anyClassAsk = PREFIXES + """
             ASK {
               ?c a owl:Class .
-              FILTER(isIRI(?c) && ?c != <http://www.w3.org/2002/07/owl#Thing>)
+              FILTER(isIRI(?c) && ?c != <http://www.w3.org/2002/07/owl#Thing>) %s
             }
-            """;
+            """.formatted(CitationVisibility.notHiddenClass("?c"));
         try {
             if (datasetService.execAsk(projectId, anyClassAsk)) {
                 return 1;
@@ -300,9 +300,10 @@ public class OntologyQueryService {
             SELECT DISTINCT ?c WHERE {
               ?c a owl:Class .
               FILTER(isIRI(?c) && ?c != <http://www.w3.org/2002/07/owl#Thing>)
-              FILTER NOT EXISTS { ?c owl:deprecated true }
+              %s
+              %s
             }
-            """;
+            """.formatted(largeGraph ? "FILTER NOT EXISTS { ?c owl:deprecated true }" : "", CitationVisibility.notHiddenClass("?c"));
         String hasParentQueryStr = PREFIXES + """
             SELECT DISTINCT ?c WHERE {
               ?c rdfs:subClassOf ?p .
@@ -490,7 +491,7 @@ public class OntologyQueryService {
               FILTER(!STRSTARTS(STR(?c), "http://www.w3.org/2001/XMLSchema#"))
               FILTER(!STRSTARTS(STR(?c), "http://www.w3.org/2000/01/rdf-schema#"))
               FILTER(!STRSTARTS(STR(?c), "http://www.w3.org/1999/02/22-rdf-syntax-ns#"))
-              FILTER NOT EXISTS { ?c a rdfs:Datatype }
+              FILTER NOT EXISTS { ?c a rdfs:Datatype } %s
               OPTIONAL { ?c rdfs:label ?label }
               OPTIONAL { ?c rdfs:comment ?description }
               OPTIONAL {
@@ -510,7 +511,7 @@ public class OntologyQueryService {
             }
             ORDER BY COALESCE(LCASE(?label), STR(?c))
             LIMIT %d
-            """.formatted(Math.max(1, limit));
+            """.formatted(CitationVisibility.notHiddenClass("?c"), Math.max(1, limit));
 
         TupleQueryResult rs = datasetService.execSelect(projectId, query);
         Map<String, OntologyDto.TreeNode> nodeMap = new LinkedHashMap<>();
@@ -1283,7 +1284,7 @@ public class OntologyQueryService {
             SELECT ?ind (SAMPLE(?lbl) AS ?label) (SAMPLE(?cmt) AS ?description)
                    (GROUP_CONCAT(DISTINCT ?type; SEPARATOR="|") AS ?types)
             WHERE {
-              ?ind a owl:NamedIndividual .
+              ?ind a owl:NamedIndividual . %s
               OPTIONAL { ?ind rdfs:label ?lbl }
               OPTIONAL { ?ind rdfs:comment ?cmt }
               OPTIONAL {
@@ -1294,7 +1295,7 @@ public class OntologyQueryService {
             GROUP BY ?ind
             ORDER BY COALESCE(LCASE(?label), STR(?ind))
             LIMIT %d OFFSET %d
-            """.formatted(Math.max(1, limit), Math.max(0, offset));
+            """.formatted(CitationVisibility.notRecord("?ind"), Math.max(1, limit), Math.max(0, offset));
 
         TupleQueryResult rs = datasetService.execSelect(projectId, query);
         List<IndividualDto> individuals = new ArrayList<>();
@@ -1325,8 +1326,8 @@ public class OntologyQueryService {
         long startTime = System.currentTimeMillis();
         String query = PREFIXES + """
             SELECT (COUNT(DISTINCT ?ind) AS ?count)
-            WHERE { ?ind a owl:NamedIndividual . }
-            """;
+            WHERE { ?ind a owl:NamedIndividual . %s }
+            """.formatted(CitationVisibility.notRecord("?ind"));
         TupleQueryResult rs = datasetService.execSelect(projectId, query);
         long count = 0;
         if (rs.hasNext()) {
@@ -1479,11 +1480,12 @@ public class OntologyQueryService {
             WHERE {
               ?subject <%s> ?value .
               FILTER(?subject != <%s>)
+              %s
               OPTIONAL { ?subject rdfs:label ?subjectLabel }
             }
             ORDER BY STR(?subject)
             LIMIT 1000
-            """.formatted(propertyIri, propertyIri);
+            """.formatted(propertyIri, propertyIri, CitationVisibility.notRecord("?subject"));
 
         TupleQueryResult rs = datasetService.execSelect(projectId, query);
         while (rs.hasNext()) {
@@ -2333,6 +2335,24 @@ public class OntologyQueryService {
         );
     }
 
+    public List<String> deprecatedIris(String projectId) {
+        String query = PREFIXES + """
+            SELECT DISTINCT ?entity WHERE {
+              ?entity owl:deprecated ?flag .
+              FILTER(isIRI(?entity) && LCASE(STR(?flag)) = "true")
+            }
+            """;
+        List<String> iris = new ArrayList<>();
+        TupleQueryResult result = datasetService.execSelect(projectId, query);
+        while (result.hasNext()) {
+            String iri = resource(result.next(), "entity");
+            if (iri != null) {
+                iris.add(iri);
+            }
+        }
+        return iris;
+    }
+
     public List<Map<String, String>> classUsage(String projectId, String classIri) {
         safeIri(classIri);
         List<Map<String, String>> usages = new ArrayList<>();
@@ -2403,7 +2423,36 @@ public class OntologyQueryService {
                 usages.add(usage);
             }
         }
-        
+
+        String disjointGroupQuery = PREFIXES + """
+            SELECT DISTINCT ?group ?member ?label WHERE {
+              ?group a owl:AllDisjointClasses ;
+                     owl:members ?list .
+              ?list rdf:rest*/rdf:first <%s> .
+              ?list rdf:rest*/rdf:first ?member .
+              FILTER(isIRI(?member) && ?member != <%s>)
+              OPTIONAL { ?member rdfs:label ?label }
+            }
+            """.formatted(classIri, classIri);
+        Map<String, Map<String, String>> groupMembers = new LinkedHashMap<>();
+        TupleQueryResult disjointGroups = datasetService.execSelect(projectId, disjointGroupQuery);
+        while (disjointGroups.hasNext()) {
+            BindingSet sol = disjointGroups.next();
+            String memberIri = resource(sol, "member");
+            if (memberIri == null) continue;
+            String groupKey = sol.getValue("group").stringValue();
+            String memberLabel = sol.hasBinding("label") ? literal(sol, "label") : localName(memberIri);
+            groupMembers.computeIfAbsent(groupKey, k -> new java.util.TreeMap<>()).putIfAbsent(memberLabel, memberIri);
+        }
+        for (Map<String, String> members : groupMembers.values()) {
+            Map<String, String> usage = new LinkedHashMap<>();
+            usage.put("type", "disjoint");
+            usage.put("subject", members.values().iterator().next());
+            usage.put("subjectLabel", String.join(", ", members.keySet()));
+            usage.put("context", "DisjointClasses");
+            usages.add(usage);
+        }
+
         // 4. Find named superclasses
         String superclassQuery = PREFIXES + """
             SELECT DISTINCT ?superclass ?label WHERE {
@@ -3152,6 +3201,10 @@ WHERE {
     {
       ?subExpr owl:complementOf ?member . BIND("complement" AS ?exprType)
     }
+    UNION
+    {
+      ?subExpr owl:onProperty ?soloProperty . BIND(?subExpr AS ?member) BIND("restriction" AS ?exprType)
+    }
     OPTIONAL { ?member rdfs:label ?memberLabel }
     OPTIONAL {
       ?member owl:onProperty ?memberOnProp .
@@ -3591,17 +3644,9 @@ while (gciRs.hasNext()) {
 Map<String, String> membersByIdentity = (Map<String, String>) group.get("membersByIdentity");
 List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream().map(t -> gciFillers.resolve(t, this::formatIriWithPrefix)).toList());
             java.util.Collections.sort(sortedMembers);
-            String subManchester = null;
-            if (exprType != null && !sortedMembers.isEmpty()) {
-                if ("intersection".equals(exprType)) subManchester = String.join(" and ", sortedMembers);
-                else if ("union".equals(exprType)) subManchester = String.join(" or ", sortedMembers);
-                else if ("complement".equals(exprType) && sortedMembers.size() == 1) subManchester = "not " + sortedMembers.get(0);
-            }
-            String definition = (subManchester != null && !subManchester.isBlank())
-        ? "(" + subManchester + ") SubClassOf " + superClassLabel
-        : "GCA SubClassOf " + superClassLabel;
-            if (seenGciDefinitions.contains(definition)) continue;
-            seenGciDefinitions.add(definition);
+            String left = GciText.left(exprType, sortedMembers);
+            String definition = GciText.definition(left, superClassLabel);
+            if (left != null && !seenGciDefinitions.add(definition)) continue;
             Map<String, String> axiom = new LinkedHashMap<>();
             axiom.put("id", subExpr);
             axiom.put("type", "GCI");
@@ -3859,6 +3904,10 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
             {
               ?subExpr owl:complementOf ?member . BIND("complement" AS ?exprType)
             }
+            UNION
+            {
+              ?subExpr owl:onProperty ?soloProperty . BIND(?subExpr AS ?member) BIND("restriction" AS ?exprType)
+            }
             OPTIONAL { ?member rdfs:label ?memberLabel }
             OPTIONAL {
               ?member owl:onProperty ?memberOnProp .
@@ -4113,17 +4162,9 @@ while (gciRs.hasNext()) {
 Map<String, String> membersByIdentity = (Map<String, String>) group.get("membersByIdentity");
 List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream().map(t -> gciFillers.resolve(t, this::formatIriWithPrefix)).toList());
             java.util.Collections.sort(sortedMembers);
-            String subManchester = null;
-            if (exprType != null && !sortedMembers.isEmpty()) {
-                if ("intersection".equals(exprType)) subManchester = String.join(" and ", sortedMembers);
-                else if ("union".equals(exprType)) subManchester = String.join(" or ", sortedMembers);
-                else if ("complement".equals(exprType) && sortedMembers.size() == 1) subManchester = "not " + sortedMembers.get(0);
-            }
-            String definition = (subManchester != null && !subManchester.isBlank())
-        ? "(" + subManchester + ") SubClassOf " + superClassLabel
-        : "GCA SubClassOf " + superClassLabel;
-            if (seenGciDefinitions.contains(definition)) continue;
-            seenGciDefinitions.add(definition);
+            String left = GciText.left(exprType, sortedMembers);
+            String definition = GciText.definition(left, superClassLabel);
+            if (left != null && !seenGciDefinitions.add(definition)) continue;
             Map<String, String> axiom = new LinkedHashMap<>();
             axiom.put("id", subExpr);
             axiom.put("type", "GCI");
@@ -4192,11 +4233,11 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
         String combinedQuery = PREFIXES + """
             SELECT DISTINCT ?individual ?label WHERE {
               ?individual a <%s> .
-              FILTER(isIRI(?individual))
+              FILTER(isIRI(?individual)) %s
               OPTIONAL { ?individual rdfs:label ?label }
             }
             ORDER BY ?label
-            """.formatted(classIri);
+            """.formatted(classIri, CitationVisibility.notRecord("?individual"));
         
         TupleQueryResult rs = datasetService.execSelect(projectId, combinedQuery);
         
@@ -4244,11 +4285,11 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
               FILTER(isIRI(?class))
               FILTER(?class != owl:NamedIndividual)
               FILTER(?class != owl:Class)
-              FILTER(?class != owl:Thing)
+              FILTER(?class != owl:Thing) %s %s
             }
             GROUP BY ?class
             HAVING (COUNT(DISTINCT ?individual) > 0)
-            """;
+            """.formatted(CitationVisibility.notRecord("?individual"), CitationVisibility.notHiddenClass("?class"));
         try {
             TupleQueryResult rs = datasetService.execSelect(projectId, query);
             while (rs.hasNext()) {
@@ -4471,11 +4512,11 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
             SELECT DISTINCT ?class WHERE {
               ?class a owl:Class .
               FILTER(isIRI(?class))
-              FILTER(?class != owl:Thing && ?class != owl:Nothing)
+              FILTER(?class != owl:Thing && ?class != owl:Nothing) %s
             }
             ORDER BY ?class
             LIMIT 1000
-            """;
+            """.formatted(CitationVisibility.notHiddenClass("?class"));
         TupleQueryResult classesResult = datasetService.execSelect(projectId, classesQuery);
         List<String> classes = new ArrayList<>();
         while (classesResult.hasNext()) {

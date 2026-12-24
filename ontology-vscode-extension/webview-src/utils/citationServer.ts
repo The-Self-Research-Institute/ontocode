@@ -37,3 +37,15 @@ export async function recordCitationOnServer(
     username: actor.username || undefined,
   });
 }
+
+export function citationOnLine(line: string): string | null {
+  const ids = new Set(Array.from(line.matchAll(/(?:<(?:IRI>)?|(?:rdf:about|IRI)\s*=\s*["']|"@id"\s*:\s*")urn:citation:([A-Za-z0-9._-]+)(?=>|<|["'])/g), m => m[1]));
+  return ids.size === 1 ? [...ids][0] : null;
+}
+
+export async function removeCitationOnServer(projectId: string, key: string): Promise<void> {
+  if (!/^[A-Za-z0-9._-]+$/.test(key)) throw new Error("Invalid citation");
+  const iri = encodeURIComponent("urn:citation:" + key);
+  const result = await apiClient.delete(withDraftAndUser(`/api/citations/${encodeURIComponent(projectId)}/${iri}`));
+  if ((result?.data ?? result)?.success !== true) throw new Error("Removal was not confirmed");
+}

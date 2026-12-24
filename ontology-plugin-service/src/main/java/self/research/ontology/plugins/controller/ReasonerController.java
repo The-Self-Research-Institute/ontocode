@@ -25,9 +25,6 @@ import jakarta.annotation.PreDestroy;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -57,7 +54,7 @@ public class ReasonerController {
     @Value("${ontology.editor.url:http://owl-editor:8083}")
     private String editorServiceUrl;
 
-    @Value("${ontocode.internal.token:ontocode-internal}")
+    @Value("${ontocode.internal.token:}")
     private String internalToken;
 
     private final RestTemplate restTemplate = buildRestTemplate();
@@ -172,7 +169,7 @@ public class ReasonerController {
         }
     }
 
-    private void endDraftUse(OWLOntology ontology) {
+    void endDraftUse(OWLOntology ontology) {
         if (ontology == null) {
             return;
         }
@@ -264,7 +261,7 @@ public class ReasonerController {
      */
     private final ThreadLocal<Throwable> lastLoadFailure = new ThreadLocal<>();
 
-    private OWLOntology loadOntology(String projectId, String clientSuppliedUserId) throws Exception {
+    OWLOntology loadOntology(String projectId, String clientSuppliedUserId) throws Exception {
         lastLoadFailure.remove();
         try {
             String userId = RequestUserIds.resolve(clientSuppliedUserId);
@@ -477,12 +474,6 @@ public class ReasonerController {
                 }
             }
 
-            OWLOntology filesystemOntology = loadOntologyFromFilesystem(lookupId);
-            if (filesystemOntology != null) {
-                ontologyCache.put(lookupId, filesystemOntology);
-                return filesystemOntology;
-            }
-
             return null;
         }
     }
@@ -670,37 +661,6 @@ public class ReasonerController {
         }
     }
 
-    private OWLOntology loadOntologyFromFilesystem(String projectId) {
-        List<Path> candidateFiles = Arrays.asList(
-            Paths.get("..", "ontology-editor", "data", "projects", projectId, "ontology.current.owl"),
-            Paths.get("..", "ontology-editor", "data", "projects", projectId, "ontology.original.owl"),
-            Paths.get("ontology-editor", "data", "projects", projectId, "ontology.current.owl"),
-            Paths.get(projectId + ".owl"),
-            Paths.get("test-reasoner-ontology.owl"),
-            Paths.get("..", "test-reasoner-ontology.owl")
-        );
-
-        for (Path candidate : candidateFiles) {
-            Path absolute = candidate.toAbsolutePath().normalize();
-            if (!Files.exists(absolute)) {
-                continue;
-            }
-
-            log.info("Attempting to load ontology from filesystem path: {}", absolute);
-            try (InputStream inputStream = Files.newInputStream(absolute)) {
-                OWLOntology ontology = loadOntologyFromStream(projectId, inputStream, "filesystem path " + absolute);
-                if (ontology != null) {
-                    return ontology;
-                }
-            } catch (Exception e) {
-                log.error("Failed to read ontology file at {}", absolute, e);
-            }
-        }
-
-        log.warn("No filesystem ontology file found for project: {}", projectId);
-        return null;
-    }
-
     /**
      * Check ontology consistency
      * POST /api/reasoner/{projectId}/consistency
@@ -881,7 +841,7 @@ public class ReasonerController {
 
             String taskId = UUID.randomUUID().toString();
 
-            Map<String, Object> taskInfo = new ConcurrentHashMap<>();
+            Map<String, Object> taskInfo = new ConcurrentHashMap<>(Map.of(ClassifyTaskScope.PROJECT_KEY, projectId));
             taskInfo.put("status", "RUNNING");
             taskInfo.put("startedAt", System.currentTimeMillis());
             taskInfo.put("reasonerType", type.getDisplayName());
@@ -955,8 +915,8 @@ public class ReasonerController {
             @PathVariable String projectId,
             @PathVariable String taskId
     ) {
-        ClassifyRun run = classifyRuns.remove(taskId);
-        Map<String, Object> taskInfo = classifyTasks.get(taskId);
+        Map<String, Object> taskInfo = ClassifyTaskScope.ownedBy(classifyTasks.get(taskId), projectId);
+        ClassifyRun run = taskInfo == null ? null : classifyRuns.remove(taskId);
         if (run == null) {
             boolean alreadyTerminal = taskInfo != null
                     && ("COMPLETED".equals(taskInfo.get("status")) || "FAILED".equals(taskInfo.get("status")));
@@ -983,11 +943,11 @@ public class ReasonerController {
             @PathVariable String projectId,
             @PathVariable String taskId
     ) {
-        Map<String, Object> taskInfo = classifyTasks.get(taskId);
+        Map<String, Object> taskInfo = ClassifyTaskScope.ownedBy(classifyTasks.get(taskId), projectId);
         if (taskInfo == null) {
             if (reasonerWorkerEnabled && reasonerWorkerClient != null) {
                 Map<String, Object> remote = reasonerWorkerClient.getJob(taskId);
-                if (remote != null && remote.get("jobId") != null) {
+                if (remote != null && remote.get("jobId") != null && projectId.equals(remote.get("projectId"))) {
                     return mapWorkerJobToClassifyStatus(taskId, remote);
                 }
             }

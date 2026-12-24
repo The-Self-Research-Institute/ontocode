@@ -6,11 +6,11 @@ function clip(value: string, limit: number): string {
 }
 
 const ModifiedValue: React.FC<{ draft: OntologyChange }> = ({ draft }) => (
-  <div className="mt-2 p-2 bg-white rounded border border-yellow-200">
+  <div className="mt-2 p-2 bg-white rounded-sm border border-yellow-200">
     <div className="text-xs text-gray-500 mb-1 font-medium">Value Change:</div>
     <div className="flex items-center gap-2 text-sm">
       {draft.oldValue && (
-        <span className="px-2 py-1 bg-red-100 text-red-700 rounded line-through">
+        <span className="px-2 py-1 bg-red-100 text-red-700 rounded-sm line-through">
           {clip(draft.oldValue, 50)}
         </span>
       )}
@@ -18,7 +18,7 @@ const ModifiedValue: React.FC<{ draft: OntologyChange }> = ({ draft }) => (
         <span className="text-gray-400">→</span>
       )}
       {draft.newValue && (
-        <span className="px-2 py-1 bg-green-100 text-green-700 rounded font-medium">
+        <span className="px-2 py-1 bg-green-100 text-green-700 rounded-sm font-medium">
           {clip(draft.newValue, 50)}
         </span>
       )}
@@ -27,9 +27,9 @@ const ModifiedValue: React.FC<{ draft: OntologyChange }> = ({ draft }) => (
 );
 
 const AddedValue: React.FC<{ value: string }> = ({ value }) => (
-  <div className="mt-2 p-2 bg-white rounded border border-yellow-200">
+  <div className="mt-2 p-2 bg-white rounded-sm border border-yellow-200">
     <div className="text-xs text-gray-500 mb-1 font-medium">New Value:</div>
-    <span className="text-sm px-2 py-1 bg-green-100 text-green-700 rounded">
+    <span className="text-sm px-2 py-1 bg-green-100 text-green-700 rounded-sm">
       {clip(value, 80)}
     </span>
   </div>

@@ -15,6 +15,7 @@ import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.parameters.Imports;
 import self.research.ontology.owlEditor.hierarchy.HierarchySnapshotBuilder;
 import self.research.ontology.owlEditor.service.ClassSearchResult;
+import self.research.ontology.owlEditor.service.CitationVisibility;
 import self.research.ontology.owlEditor.service.owlapi.OwlApiQuerySupport;
 
 import java.util.ArrayDeque;
@@ -93,14 +94,17 @@ public final class EntitySearchOwlApi {
     private static List<OWLEntity> entities(OWLOntology ont, EntityType type, Imports imports) {
         return switch (type) {
             case CLASS -> ont.getClassesInSignature(imports).stream()
-                    .filter(c -> !HierarchySnapshotBuilder.isBuiltInOrPlaceholder(c) && !c.isOWLNothing())
+                    .filter(c -> !HierarchySnapshotBuilder.isBuiltInOrPlaceholder(c) && !c.isOWLNothing() && !CitationVisibility.isHiddenClass(ont, c))
                     .map(OWLEntity.class::cast)
                     .toList();
             case OBJECT_PROPERTY -> new ArrayList<OWLEntity>(ont.getObjectPropertiesInSignature(imports));
             case DATA_PROPERTY -> new ArrayList<OWLEntity>(ont.getDataPropertiesInSignature(imports));
             case ANNOTATION_PROPERTY -> new ArrayList<OWLEntity>(ont.getAnnotationPropertiesInSignature(imports));
             case DATATYPE -> new ArrayList<OWLEntity>(ont.getDatatypesInSignature(imports));
-            case INDIVIDUAL -> new ArrayList<OWLEntity>(ont.getIndividualsInSignature(imports));
+            case INDIVIDUAL -> ont.getIndividualsInSignature(imports).stream()
+                    .filter(i -> !CitationVisibility.isHiddenIndividual(i))
+                    .map(OWLEntity.class::cast)
+                    .toList();
         };
     }
 

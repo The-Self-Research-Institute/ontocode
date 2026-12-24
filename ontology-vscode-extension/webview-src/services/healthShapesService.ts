@@ -113,3 +113,21 @@ export async function fetchShapeSummary(projectId: string, text: string): Promis
   }
   return body as ShapeSummary;
 }
+
+export interface SavedShapes {
+  known: boolean;
+  text: string | null;
+}
+
+export async function fetchSavedShapes(projectId: string): Promise<SavedShapes | null> {
+  try {
+    const response: any = await apiClient.get(`/api/ontology/${encodeURIComponent(projectId)}/health-shapes/saved`);
+    const body = response?.data ?? response;
+    if (!body || typeof body.known !== "boolean") {
+      return null;
+    }
+    return { known: body.known, text: typeof body.text === "string" ? body.text : null };
+  } catch {
+    return null;
+  }
+}

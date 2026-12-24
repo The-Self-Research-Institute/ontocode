@@ -88,7 +88,7 @@ final class OntologyMetrics {
         String typeCounts = PREFIXES + """
             SELECT ?type (COUNT(DISTINCT ?s) AS ?count) WHERE {
               ?s a ?type .
-              FILTER(isIRI(?s))
+              FILTER(isIRI(?s)) FILTER(?type != owl:Class || %s) FILTER(?type != owl:NamedIndividual || %s)
               VALUES ?type {
                 owl:Class owl:ObjectProperty owl:DatatypeProperty
                 owl:AnnotationProperty owl:NamedIndividual
@@ -99,7 +99,7 @@ final class OntologyMetrics {
               }
             }
             GROUP BY ?type
-            """;
+            """.formatted(CitationVisibility.visibleClass("?s"), CitationVisibility.notRecordExpr("?s"));
         Map<String, Integer> typeCountMap = new HashMap<>();
         boolean typeCountsFailed = false;
         try {
@@ -348,10 +348,10 @@ final class OntologyMetrics {
         ontologyCache.get(projectId).ifPresent(cached -> {
             OWLOntology ontology = cached.ontology();
             Imports imp = Imports.INCLUDED;
-            int classes = (int) ontology.classesInSignature(imp).filter(c -> !c.isBuiltIn()).count();
+            int classes = (int) ontology.classesInSignature(imp).filter(c -> !c.isBuiltIn() && !CitationVisibility.isHiddenClass(ontology, c)).count();
             int objectProps = (int) ontology.objectPropertiesInSignature(imp).filter(p -> !p.isBuiltIn()).count();
             int dataProps = (int) ontology.dataPropertiesInSignature(imp).filter(p -> !p.isBuiltIn()).count();
-            int individuals = (int) ontology.individualsInSignature(imp).filter(i -> !i.isBuiltIn()).count();
+            int individuals = (int) ontology.individualsInSignature(imp).filter(i -> !i.isBuiltIn() && !CitationVisibility.isHiddenIndividual(i)).count();
 
             metadata.put("classCount", classes);
             metadata.put("objectPropertyCount", objectProps);

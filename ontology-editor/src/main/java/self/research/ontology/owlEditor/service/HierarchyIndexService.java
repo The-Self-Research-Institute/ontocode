@@ -74,16 +74,18 @@ public class HierarchyIndexService {
         body.put("hierarchySnapshotEnabled", snapshotEnabled);
 
         snapshotRepository.findById(projectId).ifPresentOrElse(doc -> {
-            body.put("hierarchyReady", doc.getStatus() == HierarchySnapshotDoc.Status.READY);
+            boolean current = doc.getStatus() == HierarchySnapshotDoc.Status.READY
+                    && HierarchyAlgorithmVersion.CURRENT.equals(doc.getAlgorithmVersion());
+            body.put("hierarchyReady", current);
             body.put("hierarchyStatus", doc.getStatus().name());
-            body.put("hierarchyEngine", doc.getStatus() == HierarchySnapshotDoc.Status.READY ? "snapshot" : "none");
+            body.put("hierarchyEngine", current ? "snapshot" : "none");
             body.put("hierarchyAlgorithmVersion", doc.getAlgorithmVersion());
             body.put("hierarchyRevision", doc.getRevision());
             body.put("hierarchyBuiltAt", doc.getBuiltAt());
             if (doc.getErrorMessage() != null) {
                 body.put("hierarchyError", doc.getErrorMessage());
             }
-            if (doc.getMeta() != null) {
+            if (current && doc.getMeta() != null) {
                 body.putAll(doc.getMeta());
             }
         }, () -> {
@@ -126,6 +128,7 @@ public class HierarchyIndexService {
     public Optional<List<OntologyDto.TreeNode>> children(String projectId, String parentIri, int limit, int offset) {
         return snapshotRepository.findById(projectId)
                 .filter(d -> d.getStatus() == HierarchySnapshotDoc.Status.READY)
+                .filter(d -> HierarchyAlgorithmVersion.CURRENT.equals(d.getAlgorithmVersion()))
                 .map(doc -> {
                     Map<String, List<OntologyDto.TreeNode>> index = doc.getChildrenByParent();
                     if (index == null) {

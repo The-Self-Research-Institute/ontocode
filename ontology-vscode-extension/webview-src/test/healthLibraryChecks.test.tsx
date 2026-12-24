@@ -12,40 +12,40 @@ import LibraryHealthCheckAll from "../components/healthReport/LibraryHealthCheck
 import { HEALTH_CHECK_ORDER, loadCheckChoice, saveCheckChoice } from "../utils/healthCheckChoice";
 import { libraryChecksLine } from "../utils/healthLibraryChecksText";
 
-const EIGHT = [...HEALTH_CHECK_ORDER, "SHACL_SHAPES"];
+const NINE = [...HEALTH_CHECK_ORDER, "SHACL_SHAPES"];
 
 describe("library checks sentence", () => {
   it("says all of them will run, in words", () => {
-    expect(libraryChecksLine(EIGHT, EIGHT, 12, 50)).toEqual({
+    expect(libraryChecksLine(NINE, NINE, 12, 50)).toEqual({
       kind: "all",
-      text: "Runs all 8 health checks on 12 files, one after another.",
+      text: "Runs all 9 health checks on 12 files, one after another.",
     });
   });
 
   it("uses the singular for one file and for a single available check", () => {
-    expect(libraryChecksLine(EIGHT, EIGHT, 1, 50).text).toBe("Runs all 8 health checks on 1 file, one after another.");
+    expect(libraryChecksLine(NINE, NINE, 1, 50).text).toBe("Runs all 9 health checks on 1 file, one after another.");
     expect(libraryChecksLine(["MISSING_LABEL"], ["MISSING_LABEL"], 3, 50).text).toBe("Runs the health check on 3 files, one after another.");
   });
 
   it("names the checks that are switched off", () => {
-    const picked = EIGHT.filter((code) => !["IMPORT_RESOLUTION", "ISOLATED_CLASS", "SHACL_SHAPES"].includes(code));
-    expect(libraryChecksLine(EIGHT, picked, 12, 50)).toEqual({
+    const picked = NINE.filter((code) => !["IMPORT_RESOLUTION", "ISOLATED_CLASS", "SHACL_SHAPES"].includes(code));
+    expect(libraryChecksLine(NINE, picked, 12, 50)).toEqual({
       kind: "some",
-      text: "Runs 5 of 8 health checks (not: Broken imports, Isolated classes, Shape rules) on 12 files, one after another.",
+      text: "Runs 6 of 9 health checks (not: Broken imports, Isolated classes, Shape rules) on 12 files, one after another.",
     });
   });
 
   it("shortens a long list of switched off checks", () => {
-    const text = libraryChecksLine(EIGHT, ["MISSING_LABEL", "SUBCLASS_CYCLE"], 4, 50).text;
-    expect(text).toBe("Runs 2 of 8 health checks (not: Broken imports, Deprecated but used, Unused properties and 3 more) on 4 files, one after another.");
+    const text = libraryChecksLine(NINE, ["MISSING_LABEL", "SUBCLASS_CYCLE"], 4, 50).text;
+    expect(text).toBe("Runs 2 of 9 health checks (not: Broken imports, Deprecated but used, Unused properties and 4 more) on 4 files, one after another.");
   });
 
   it("says when only the first files will be checked", () => {
-    expect(libraryChecksLine(EIGHT, EIGHT, 70, 50).text).toBe("Runs all 8 health checks on the first 50 of 70 files, one after another.");
+    expect(libraryChecksLine(NINE, NINE, 70, 50).text).toBe("Runs all 9 health checks on the first 50 of 70 files, one after another.");
   });
 
   it("says there is nothing to run when nothing is selected", () => {
-    expect(libraryChecksLine(EIGHT, [], 12, 50)).toEqual({ kind: "none", text: "No checks selected, so there is nothing to run." });
+    expect(libraryChecksLine(NINE, [], 12, 50)).toEqual({ kind: "none", text: "No checks selected, so there is nothing to run." });
   });
 });
 
@@ -74,7 +74,7 @@ describe("library check all files: choosing checks", () => {
     get.mockReset();
     post.mockReset();
     localStorage.clear();
-    get.mockImplementation(async (url: string) => (url.endsWith("/checks") ? { checks: EIGHT } : ""));
+    get.mockImplementation(async (url: string) => (url.endsWith("/checks") ? { checks: NINE } : ""));
   });
 
   afterEach(() => {
@@ -84,7 +84,7 @@ describe("library check all files: choosing checks", () => {
 
   it("shows what will run in words, with no fold-away", async () => {
     await render();
-    expect(host.textContent).toContain("Runs all 8 health checks on 3 files, one after another.");
+    expect(host.textContent).toContain("Runs all 9 health checks on 3 files, one after another.");
     expect(host.textContent).not.toContain("Health checks to run");
     expect(host.querySelectorAll("details")).toHaveLength(0);
     expect(button("Choose checks ›", host)).toBeDefined();
@@ -96,8 +96,8 @@ describe("library check all files: choosing checks", () => {
     link.focus();
     await act(async () => link.click());
     expect(dialog()).not.toBeNull();
-    expect(dialog()!.textContent).toContain("8 of 8 selected");
-    expect(dialog()!.querySelectorAll("input[type=checkbox]")).toHaveLength(8);
+    expect(dialog()!.textContent).toContain("9 of 9 selected");
+    expect(dialog()!.querySelectorAll("input[type=checkbox]")).toHaveLength(9);
     await act(async () => button("Done", dialog()!)!.click());
     expect(dialog()).toBeNull();
     expect(document.activeElement).toBe(link);
@@ -114,10 +114,10 @@ describe("library check all files: choosing checks", () => {
     await render();
     await act(async () => button("Choose checks ›", host)!.click());
     await act(async () => dialog()!.querySelectorAll<HTMLInputElement>("input[type=checkbox]")[2].click());
-    expect(dialog()!.textContent).toContain("7 of 8 selected");
+    expect(dialog()!.textContent).toContain("8 of 9 selected");
     await act(async () => button("Done", dialog()!)!.click());
-    expect(host.textContent).toContain("Runs 7 of 8 health checks (not: Broken imports) on 3 files, one after another.");
-    expect(loadCheckChoice("u1")).toHaveLength(7);
+    expect(host.textContent).toContain("Runs 8 of 9 health checks (not: Broken imports) on 3 files, one after another.");
+    expect(loadCheckChoice("u1")).toHaveLength(8);
   });
 
   it("starts with only the ticked checks", async () => {
@@ -144,7 +144,7 @@ describe("library check all files: choosing checks", () => {
 
   it("hides the sentence and the link while a check of all files is running", async () => {
     get.mockImplementation(async (url: string) => (url.endsWith("/checks")
-      ? { checks: EIGHT }
+      ? { checks: NINE }
       : { batchId: "b1", state: "RUNNING", batchesAhead: 0, items: [{ projectId: "p--a", state: "CHECKING", reason: null }, { projectId: "p--b", state: "WAITING", reason: null }] }));
     await render(["a", "b"]);
     expect(host.textContent).toContain("Checking 1 of 2");

@@ -34,7 +34,7 @@ public class ProjectShareService {
     @Value("${auth.service.url:http://localhost:8086}")
     private String authServiceUrl;
 
-    @Value("${ontocode.internal.token:ontocode-internal}")
+    @Value("${ontocode.internal.token:}")
     private String internalToken;
 
     private static final String SHARE_QUEUE = "/queue/shares";
@@ -60,14 +60,18 @@ public class ProjectShareService {
      * Get user email from auth service by username
      */
     private String getEmailFromUsername(String username) {
+        if (username == null || username.isBlank() || username.length() > 254
+                || username.chars().anyMatch(Character::isISOControl)) {
+            return username;
+        }
         try {
-            java.net.URI url = org.springframework.web.util.UriComponentsBuilder.fromUriString(authServiceUrl)
-                    .path("/api/internal/users/email").queryParam("username", username).build().encode().toUri();
+            String url = authServiceUrl + "/api/internal/users/email";
             org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
             headers.set("X-Ontocode-Internal-Token", internalToken);
+            headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
             @SuppressWarnings("unchecked")
-            Map<String, String> response = restTemplate.exchange(url, org.springframework.http.HttpMethod.GET,
-                    new org.springframework.http.HttpEntity<>(headers), Map.class).getBody();
+            Map<String, String> response = restTemplate.exchange(url, org.springframework.http.HttpMethod.POST,
+                    new org.springframework.http.HttpEntity<>(Map.of("username", username), headers), Map.class).getBody();
             if (response != null && response.containsKey("email")) {
                 return response.get("email");
             }

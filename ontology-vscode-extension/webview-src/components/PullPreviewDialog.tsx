@@ -126,7 +126,7 @@ const PullPreviewDialog: React.FC<PullPreviewDialogProps> = ({
       >
         {/* Header */}
         <div
-          className="flex items-center justify-between px-4 py-3 border-b flex-shrink-0"
+          className="flex items-center justify-between px-4 py-3 border-b shrink-0"
           style={{ borderColor: "var(--color-border)" }}
         >
           <div className="flex items-center gap-2 font-semibold text-sm">
@@ -185,7 +185,7 @@ const PullPreviewDialog: React.FC<PullPreviewDialogProps> = ({
               <p className="opacity-70 text-center max-w-sm">{errorMsg}</p>
               <button
                 onClick={analyze}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded border transition-colors"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm border transition-colors"
                 style={{ borderColor: "var(--color-border)" }}
               >
                 <RefreshCw size={12} /> Retry
@@ -200,7 +200,7 @@ const PullPreviewDialog: React.FC<PullPreviewDialogProps> = ({
                   className="flex items-start gap-2 rounded-md px-3 py-2 border"
                   style={{ borderColor: "rgba(59,130,246,0.4)", backgroundColor: "rgba(59,130,246,0.08)" }}
                 >
-                  <AlertTriangle size={14} className="text-blue-500 flex-shrink-0 mt-0.5" />
+                  <AlertTriangle size={14} className="text-blue-500 shrink-0 mt-0.5" />
                   <div className="opacity-90">
                     {directNote}
                     {draftOnlyCount > 0 && (
@@ -217,7 +217,7 @@ const PullPreviewDialog: React.FC<PullPreviewDialogProps> = ({
                   className="flex items-start gap-2 rounded-md px-3 py-2 border"
                   style={{ borderColor: "rgba(234,179,8,0.4)", backgroundColor: "rgba(234,179,8,0.08)" }}
                 >
-                  <AlertTriangle size={14} className="text-amber-500 flex-shrink-0 mt-0.5" />
+                  <AlertTriangle size={14} className="text-amber-500 shrink-0 mt-0.5" />
                   <div className="text-amber-600 dark:text-amber-400">
                     {directNote ? (
                       <>
@@ -237,7 +237,7 @@ const PullPreviewDialog: React.FC<PullPreviewDialogProps> = ({
                   className="flex items-start gap-2 rounded-md px-3 py-2 border"
                   style={{ borderColor: "var(--color-border)", backgroundColor: "rgba(34,197,94,0.06)" }}
                 >
-                  <CheckCircle size={14} className="text-green-500 flex-shrink-0 mt-0.5" />
+                  <CheckCircle size={14} className="text-green-500 shrink-0 mt-0.5" />
                   <span className="opacity-80">
                     No conflicts — {safeChanges.length} public change{safeChanges.length !== 1 ? "s" : ""} will
                     be merged into your draft automatically. Your draft edits are kept as-is.
@@ -261,7 +261,7 @@ const PullPreviewDialog: React.FC<PullPreviewDialogProps> = ({
                       style={{ borderColor: "var(--color-border)" }}
                     >
                       <div className="text-[11px] font-medium">{row.entityLabel}</div>
-                      <p className="opacity-70 leading-relaxed whitespace-pre-wrap break-words">{row.publicAxioms}</p>
+                      <p className="opacity-70 leading-relaxed whitespace-pre-wrap wrap-break-word">{row.publicAxioms}</p>
                     </div>
                   ))}
                 </div>
@@ -289,7 +289,7 @@ const PullPreviewDialog: React.FC<PullPreviewDialogProps> = ({
                             )}
                           </span>
                           {resolution && (
-                            <span className="flex items-center gap-1 text-green-500 flex-shrink-0">
+                            <span className="flex items-center gap-1 text-green-500 shrink-0">
                               <CheckCircle size={10} /> Resolved
                             </span>
                           )}
@@ -305,7 +305,7 @@ const PullPreviewDialog: React.FC<PullPreviewDialogProps> = ({
                             <div className="text-[10px] font-semibold text-blue-500 mb-1 uppercase tracking-wide">
                               Keep mine (your draft)
                             </div>
-                            <p className="opacity-70 leading-relaxed whitespace-pre-wrap break-words max-h-32 overflow-y-auto">
+                            <p className="opacity-70 leading-relaxed whitespace-pre-wrap wrap-break-word max-h-32 overflow-y-auto">
                               {c.yourAxioms || "Nothing different on this side"}
                             </p>
                           </button>
@@ -319,7 +319,7 @@ const PullPreviewDialog: React.FC<PullPreviewDialogProps> = ({
                             <div className="text-[10px] font-semibold text-purple-500 mb-1 uppercase tracking-wide">
                               Use Public's version
                             </div>
-                            <p className="opacity-70 leading-relaxed whitespace-pre-wrap break-words max-h-32 overflow-y-auto">
+                            <p className="opacity-70 leading-relaxed whitespace-pre-wrap wrap-break-word max-h-32 overflow-y-auto">
                               {c.publicAxioms || "Nothing different on this side"}
                             </p>
                           </button>
@@ -353,12 +353,12 @@ const PullPreviewDialog: React.FC<PullPreviewDialogProps> = ({
 
         {/* Footer */}
         <div
-          className="flex justify-end gap-2 px-4 py-3 border-t flex-shrink-0"
+          className="flex justify-end gap-2 px-4 py-3 border-t shrink-0"
           style={{ borderColor: "var(--color-border)" }}
         >
           <button
             onClick={onClose}
-            className="text-xs px-3 py-1.5 rounded border transition-colors"
+            className="text-xs px-3 py-1.5 rounded-sm border transition-colors"
             style={{ borderColor: "var(--color-border)" }}
           >
             Cancel
@@ -367,7 +367,7 @@ const PullPreviewDialog: React.FC<PullPreviewDialogProps> = ({
             <button
               onClick={applyPull}
               disabled={!allResolved}
-              className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded font-medium bg-blue-600 text-white hover:bg-blue-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-sm font-medium bg-blue-600 text-white hover:bg-blue-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <GitMerge size={12} />
               {conflicts.length > 0 ? "Apply my choices" : "Pull changes into my draft"}

@@ -205,10 +205,10 @@ const IndividualSelectorDialog: React.FC<IndividualSelectorDialogProps> = ({
                 {selectedIndividuals.map(ind => (
                   <span 
                     key={ind.id}
-                    className="inline-flex items-center gap-1.5 px-2 py-1 bg-purple-100 text-purple-800 rounded text-xs cursor-pointer hover:bg-purple-200"
+                    className="inline-flex items-center gap-1.5 px-2 py-1 bg-purple-100 text-purple-800 rounded-sm text-xs cursor-pointer hover:bg-purple-200"
                     onClick={() => handleIndividualSelect(ind)}
                   >
-                    <div className="w-3 h-3 rotate-45 rounded-sm bg-purple-400 border border-purple-600 flex items-center justify-center flex-shrink-0">
+                    <div className="w-3 h-3 rotate-45 rounded-xs bg-purple-400 border border-purple-600 flex items-center justify-center shrink-0">
                       <User size={7} className="text-white -rotate-45" />
                     </div>
                     {ind.label}
@@ -222,7 +222,7 @@ const IndividualSelectorDialog: React.FC<IndividualSelectorDialogProps> = ({
           </div>
 
           {/* Search and toolbar - matches EntityHierarchy style */}
-          <div className="flex items-center gap-1 mb-3 bg-slate-100 p-1.5 rounded border border-slate-200">
+          <div className="flex items-center gap-1 mb-3 bg-slate-100 p-1.5 rounded-sm border border-slate-200">
             <div className="relative flex-1">
               <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400" />
               <input
@@ -230,7 +230,7 @@ const IndividualSelectorDialog: React.FC<IndividualSelectorDialogProps> = ({
                 placeholder="Search individuals..."
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                className="w-full pl-7 pr-2 py-1 text-sm bg-white border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-purple-500"
+                className="w-full pl-7 pr-2 py-1 text-sm bg-white border border-slate-300 rounded-sm focus:outline-hidden focus:ring-1 focus:ring-purple-500"
               />
             </div>
             {/* Toolbar icons like EntityHierarchy */}
@@ -240,7 +240,7 @@ const IndividualSelectorDialog: React.FC<IndividualSelectorDialogProps> = ({
                   onClick={() => setShowInlineCreate(true)}
                   title="Add individual"
                   aria-label="Add individual"
-                  className="p-0.5 rounded text-gray-600 hover:text-purple-600"
+                  className="p-0.5 rounded-sm text-gray-600 hover:text-purple-600"
                 >
                   <PlusCircle size={14} />
                 </button>
@@ -259,7 +259,7 @@ const IndividualSelectorDialog: React.FC<IndividualSelectorDialogProps> = ({
                   title="Delete selected individual"
                   aria-label="Delete selected individual"
                   disabled={selectedIndividuals.length === 0}
-                  className="p-0.5 rounded text-gray-600 hover:text-red-600 disabled:text-gray-400 disabled:opacity-80"
+                  className="p-0.5 rounded-sm text-gray-600 hover:text-red-600 disabled:text-gray-400 disabled:opacity-80"
                 >
                   <Trash2 size={14} />
                 </button>
@@ -269,9 +269,9 @@ const IndividualSelectorDialog: React.FC<IndividualSelectorDialogProps> = ({
 
           {/* Inline Individual Creation Form */}
           {showInlineCreate && (
-            <div className="p-3 bg-purple-50 border border-purple-200 rounded mb-3">
+            <div className="p-3 bg-purple-50 border border-purple-200 rounded-sm mb-3">
               {!onAddIndividual && (
-                <div className="mb-2 p-2 bg-red-50 border border-red-200 rounded">
+                <div className="mb-2 p-2 bg-red-50 border border-red-200 rounded-sm">
                   <p className="text-xs text-red-600">Cannot create individual: handler not available</p>
                 </div>
               )}
@@ -291,19 +291,19 @@ const IndividualSelectorDialog: React.FC<IndividualSelectorDialogProps> = ({
                     }
                   }}
                   placeholder="Enter individual name..."
-                  className="flex-1 px-2 py-1 text-sm border border-purple-300 rounded focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  className="flex-1 px-2 py-1 text-sm border border-purple-300 rounded-sm focus:outline-hidden focus:ring-2 focus:ring-purple-500"
                   autoFocus
                 />
                 <button
                   onClick={handleInlineCreate}
                   disabled={!inlineIndividualName.trim() || isCreating}
-                  className="px-3 py-1 text-xs font-semibold text-white bg-purple-600 rounded hover:bg-purple-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
+                  className="px-3 py-1 text-xs font-semibold text-white bg-purple-600 rounded-sm hover:bg-purple-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
                 >
                   {isCreating ? 'Creating...' : 'Create'}
                 </button>
                 <button
                   onClick={handleInlineCreateCancel}
-                  className="px-3 py-1 text-xs font-semibold text-purple-800 bg-white border border-purple-300 rounded hover:bg-purple-100"
+                  className="px-3 py-1 text-xs font-semibold text-purple-800 bg-white border border-purple-300 rounded-sm hover:bg-purple-100"
                 >
                   Cancel
                 </button>
@@ -335,7 +335,7 @@ const IndividualSelectorDialog: React.FC<IndividualSelectorDialogProps> = ({
                     >
                       <div className="flex items-center gap-2">
                         {/* Diamond-shaped icon like in EntityHierarchy */}
-                        <div className={`w-4 h-4 rotate-45 rounded-sm border flex items-center justify-center flex-shrink-0 ${
+                        <div className={`w-4 h-4 rotate-45 rounded-xs border flex items-center justify-center shrink-0 ${
                           isAlreadyAdded
                             ? 'bg-gray-300 border-gray-400'
                             : isSelected ? 'bg-purple-600 border-purple-600' : 'bg-purple-400 border-purple-600'
@@ -354,7 +354,7 @@ const IndividualSelectorDialog: React.FC<IndividualSelectorDialogProps> = ({
                         {onDeleteIndividual && !isAlreadyAdded && (
                           <button
                             onClick={(e) => handleDeleteClick(e, individual)}
-                            className="p-1 rounded hover:bg-red-100 text-gray-400 hover:text-red-600 opacity-0 group-hover:opacity-100 transition-all"
+                            className="p-1 rounded-sm hover:bg-red-100 text-gray-400 hover:text-red-600 opacity-0 group-hover:opacity-100 transition-all"
                             title="Delete individual"
                           >
                             <Trash2 size={14} />
@@ -386,13 +386,13 @@ const IndividualSelectorDialog: React.FC<IndividualSelectorDialogProps> = ({
               : ''}
           </div>
           <div className="flex gap-2">
-            <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50">
+            <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-sm hover:bg-gray-50">
               Cancel
             </button>
             <button 
               onClick={handleConfirm} 
               disabled={selectedIndividuals.length < minSelection}
-              className="px-4 py-2 text-sm font-medium text-white bg-purple-600 rounded hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-4 py-2 text-sm font-medium text-white bg-purple-600 rounded-sm hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Add ({selectedIndividuals.length})
             </button>

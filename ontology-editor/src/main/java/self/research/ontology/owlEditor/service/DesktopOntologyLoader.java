@@ -415,7 +415,7 @@ public class DesktopOntologyLoader {
         }
     }
 
-    private Optional<Path> findFastestParseSource(String projectId) {
+    Optional<Path> findFastestParseSource(String projectId) {
         Path dir = storageManager.projectDir(projectId);
 
         // Crash / unsaved-exit recovery: a leftover draft holds edits newer than
@@ -430,10 +430,14 @@ public class DesktopOntologyLoader {
         // Mutations since the last import live only in Fuseki — the on-disk artifacts
         // are stale. Export fresh before parsing, or a re-warm would resurrect
         // pre-mutation data into the OWLAPI fast path.
+        Optional<Path> keptSave = SavedOntologyFiles.newestWhileTripleStoreIsBehind(dir);
+        if (keptSave.isPresent()) {
+            return keptSave;
+        }
         Path dirtyMarker = dir.resolve("ontology.dirty");
         if (java.nio.file.Files.exists(dirtyMarker)) {
             try {
-                Path fresh = storageManager.exportOntology(projectId, "rdfxml");
+                Path fresh = storageManager.refreshOriginal(projectId);
                 for (String stale : List.of("ontology.original.ofn", "ontology.original.ttl",
                         "ontology.original.nt", "ontology.current.ttl", "ontology.current.owl")) {
                     Path p = dir.resolve(stale);
@@ -546,7 +550,7 @@ public class DesktopOntologyLoader {
             );
             OWLFormatConverter.blockRemoteImports(manager);
 
-            OWLOntology ontology = manager.loadOntologyFromOntologyDocument(self.research.ontology.owlEditor.util.SharedFileDocumentSource.of(owlFilePath));
+            OWLOntology ontology = self.research.ontology.owlEditor.util.NamedSwrlRules.load(manager, owlFilePath);
             long parseMs = System.currentTimeMillis() - start;
             long classCount = ontology.classesInSignature().count();
             log.info("[Desktop] OWLAPI parsed {} classes in {}ms", classCount, parseMs);

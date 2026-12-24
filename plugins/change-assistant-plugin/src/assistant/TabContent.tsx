@@ -52,7 +52,7 @@ const TabContent: React.FC<TabContentProps> = (props) => (
               type="button"
               onClick={props.onLoadOlder}
               disabled={props.isLoadingOlder}
-              className="px-3 py-1.5 text-sm border rounded hover:bg-gray-50 disabled:opacity-50"
+              className="px-3 py-1.5 text-sm border rounded-sm hover:bg-gray-50 disabled:opacity-50"
             >
               {props.isLoadingOlder ? 'Loading…' : 'Load older changes'}
             </button>

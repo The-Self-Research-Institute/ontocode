@@ -34,7 +34,7 @@ public class StoredFileRollbackActions implements RollbackActionRunner {
             return;
         }
         try {
-            Path exported = storageManager.exportOntology(projectId, "rdfxml");
+            Path exported = storageManager.refreshOriginal(projectId);
             Path current = storageManager.findCurrentOntology(projectId).orElse(null);
             if (current == null || !Files.exists(exported)) {
                 return;

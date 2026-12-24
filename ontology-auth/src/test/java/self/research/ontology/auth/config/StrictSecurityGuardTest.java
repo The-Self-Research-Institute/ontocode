@@ -18,12 +18,22 @@ class StrictSecurityGuardTest {
     }
 
     @Test
-    void theDefaultsStillStartAsBefore() {
-        assertDoesNotThrow(() -> new StrictSecurityGuard(false, false, "ontocode-internal"));
+    void thePublicDefaultTokenIsRefusedEvenWithoutStrictMode() {
+        assertThrows(IllegalStateException.class, () -> new StrictSecurityGuard(false, false, "ontocode-internal"));
     }
 
     @Test
-    void theDesktopAppIsNeverBlocked() {
-        assertDoesNotThrow(() -> new StrictSecurityGuard(true, true, "ontocode-internal"));
+    void theDesktopAppAlsoNeedsARealToken() {
+        assertThrows(IllegalStateException.class, () -> new StrictSecurityGuard(true, true, "ontocode-internal"));
+    }
+
+    @Test
+    void aRealTokenStartsWithoutStrictMode() {
+        assertDoesNotThrow(() -> new StrictSecurityGuard(false, false, "custom-token"));
+    }
+
+    @Test
+    void aRealTokenStartsTheDesktopApp() {
+        assertDoesNotThrow(() -> new StrictSecurityGuard(true, true, "custom-token"));
     }
 }

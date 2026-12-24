@@ -24,6 +24,10 @@ const classByName = (doc: WebVowlDocument, name: string) => {
 const propertyByName = (doc: WebVowlDocument, name: string) =>
   doc.propertyAttribute.filter(a => a.iri === P + name);
 const typesOf = (doc: WebVowlDocument, type: string) => doc.property.filter(p => p.type === type);
+const membersOf = (doc: WebVowlDocument, id?: string) => {
+  const lines = new Set(typesOf(doc, 'setOperatorProperty').map(p => p.id));
+  return doc.propertyAttribute.filter(p => lines.has(p.id) && p.domain === id).map(p => p.range);
+};
 
 describe('buildWebVowlJson', () => {
   it('writes every WebVOWL section', () => {
@@ -74,7 +78,9 @@ describe('buildWebVowlJson', () => {
     expect(props).toHaveLength(1);
     const domain = doc.classAttribute.find(a => a.id === props[0].domain);
     expect(doc.class.find(c => c.id === domain?.id)?.type).toBe('owl:unionOf');
-    expect(domain?.union).toHaveLength(2);
+    expect(membersOf(doc, domain?.id)).toHaveLength(2);
+    expect(domain?.union).toBeUndefined();
+    expect(domain?.attributes).toEqual(['union', 'anonymous']);
   });
 
   it('writes some restrictions as someValuesFrom lines with the inverse', () => {
@@ -127,6 +133,22 @@ describe('buildWebVowlJson', () => {
     expect(doc.property).toHaveLength(2);
   });
 
+  it('writes a data property with two ranges as an anonymous node linked to each datatype', () => {
+    const doc = buildWebVowlJson([cls('Place')], [
+      edge(P + 'Place', P + 'IndoorOutdoorCode', 'propertyRelation', { propertyIri: P + 'status', propertyType: 'dataProperty' }, 'status'),
+      edge(P + 'Place', XSD_STRING, 'propertyRelation', { propertyIri: P + 'status', propertyType: 'dataProperty' }, 'status')
+    ]);
+    const [status] = propertyByName(doc, 'status');
+    expect(doc.class.find(c => c.id === status.range)?.type).toBe('owl:Class');
+    expect(doc.classAttribute.find(a => a.id === status.range)?.attributes).toEqual(['union', 'anonymous']);
+    const links = doc.propertyAttribute.filter(p => p.domain === status.range);
+    expect(links).toHaveLength(2);
+    links.forEach(link => expect(doc.property.find(p => p.id === link.id)?.type).toBe('setOperatorProperty'));
+    const iris = links.map(link => doc.datatypeAttribute.find(d => d.id === link.range)?.iri).sort();
+    expect(iris).toEqual([P + 'IndoorOutdoorCode', XSD_STRING].sort());
+    expect(doc.datatypeAttribute.some(d => d.iri.endsWith('rdf-schema#Literal'))).toBe(false);
+  });
+
   it('writes a data property with a datatype range', () => {
     const doc = buildWebVowlJson([cls('A')], [
       edge(P + 'A', XSD_STRING, 'propertyRelation', { propertyIri: P + 'name', propertyType: 'dataProperty' }, 'name')
@@ -144,7 +166,8 @@ describe('buildWebVowlJson', () => {
     const { attr, type } = classByName(doc, 'Cheesy');
     expect(type).toBe('owl:intersectionOf');
     expect(attr?.attributes).toEqual(['intersection']);
-    expect(attr?.intersection).toEqual([classByName(doc, 'Pizza').attr?.id]);
+    expect(membersOf(doc, attr?.id)).toEqual([classByName(doc, 'Pizza').attr?.id]);
+    expect(attr?.intersection).toBeUndefined();
     expect(doc.classAttribute.filter(a => !a.iri)).toHaveLength(0);
   });
 
@@ -172,8 +195,7 @@ describe('buildWebVowlJson', () => {
     ]);
     const { attr, type } = classByName(doc, 'Veg');
     expect(type).toBe('owl:intersectionOf');
-    expect(attr?.union).toHaveLength(2);
-    expect(attr?.intersection).toHaveLength(1);
+    expect(membersOf(doc, attr?.id)).toHaveLength(3);
   });
 
   it('writes a class equal to a list of individuals as a plain class listing all of them', () => {
@@ -197,7 +219,7 @@ describe('buildWebVowlJson', () => {
     expect(doc.classAttribute.filter(a => !a.iri)).toHaveLength(0);
   });
 
-  it('reuses one node for identical groups', () => {
+  it('draws a separate group node for each use, like WebVOWL', () => {
     const doc = buildWebVowlJson([
       cls('A'), cls('B'), cls('C'), group('_:1', 'unionOf'), group('_:2', 'unionOf')
     ], [
@@ -206,8 +228,13 @@ describe('buildWebVowlJson', () => {
       objectRelation('_:1', P + 'C', 'p1'),
       objectRelation('_:2', P + 'C', 'p2')
     ]);
-    expect(propertyByName(doc, 'p1')[0].domain).toBe(propertyByName(doc, 'p2')[0].domain);
-    expect(doc.class.filter(c => c.type === 'owl:unionOf')).toHaveLength(1);
+    const first = propertyByName(doc, 'p1')[0].domain;
+    const second = propertyByName(doc, 'p2')[0].domain;
+    expect(first).not.toBe(second);
+    const unions = doc.classAttribute.filter(a => a.id === first || a.id === second);
+    expect(unions).toHaveLength(2);
+    expect(membersOf(doc, unions[0].id).sort()).toEqual(membersOf(doc, unions[1].id).sort());
+    expect(doc.class.filter(c => c.type === 'owl:unionOf')).toHaveLength(2);
   });
 
   it('borrows a missing domain and range from the inverse property', () => {
@@ -222,6 +249,19 @@ describe('buildWebVowlJson', () => {
     expect(is.range).toBe(has.domain);
     expect(is.inverse).toBe(has.id);
     expect(doc.class.filter(c => c.type === 'owl:Thing')).toHaveLength(0);
+  });
+
+  it('shares one group node between a property and the inverse that borrows its end', () => {
+    const doc = buildWebVowlJson([cls('A'), cls('B'), cls('Person')], [
+      objectRelation(P + 'A', P + 'Person', 'hasPerson'),
+      objectRelation(P + 'B', P + 'Person', 'hasPerson'),
+      objectRelation(P + 'Person', THING, 'hasRecord'),
+      edge(P + 'hasPerson', P + 'hasRecord', 'inverseOf')
+    ]);
+    const [person] = propertyByName(doc, 'hasPerson');
+    const [record] = propertyByName(doc, 'hasRecord');
+    expect(record.range).toBe(person.domain);
+    expect(doc.class.filter(c => c.type === 'owl:unionOf')).toHaveLength(1);
   });
 
   it('uses one Thing for an inverse pair with no domain or range', () => {
@@ -379,8 +419,38 @@ describe('fetchWebVowlHeader', () => {
     expect(header.comments).toEqual({ undefined: 'License text' });
     expect(header.other).toEqual({
       license: [{ identifier: 'license', language: 'undefined', value: 'https://creativecommons.org/licenses/by/4.0/', type: 'iri' }],
-      issued: [{ identifier: 'issued', language: 'undefined', value: '2026-08-27', type: 'label' }]
+      issued: [{ identifier: 'issued', language: 'undefined', value: '2026-08-27', type: 'label' }],
+      title: [{ identifier: 'title', language: 'en', value: 'Title', type: 'label' }]
     });
+  });
+
+  it('keeps creator, version and title in the other list as well', async () => {
+    const DC = 'http://purl.org/dc/elements/1.1/';
+    vi.stubGlobal('fetch', respond({ ontologyIRI: 'http://ex.org/p' }, [
+      { propertyIri: DC + 'creator', value: 'Team', language: 'en' },
+      { propertyIri: 'http://www.w3.org/2002/07/owl#versionInfo', value: '1.0.0' },
+      { propertyIri: DC + 'description', value: 'About' }
+    ]));
+    const header = await fetchWebVowlHeader('http://api', 'proj', null, false);
+    expect(header.authors).toEqual(['Team']);
+    expect(header.version).toBe('1.0.0');
+    expect(Object.keys(header.other || {}).sort()).toEqual(['creator', 'versionInfo']);
+  });
+
+  it('reads the prefixes and writes them as prefixList', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: url.includes('/prefixes')
+          ? [{ prefix: 'peo', namespace: 'https://w3id.org/peo/' }, { prefix: 'owl', namespace: 'http://www.w3.org/2002/07/owl#' }, { prefix: 'bad' }]
+          : url.includes('/annotations') ? [] : { ontologyIRI: 'http://ex.org/p' }
+      })
+    })));
+    const header = await fetchWebVowlHeader('http://api', 'proj', null, false);
+    expect(header.prefixes).toEqual({ peo: 'https://w3id.org/peo/', owl: 'http://www.w3.org/2002/07/owl#' });
+    const doc = buildWebVowlJson([], [], header);
+    expect(doc.header.prefixList).toEqual(header.prefixes);
   });
 
   it('returns an empty header when the APIs fail', async () => {

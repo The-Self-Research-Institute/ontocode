@@ -110,7 +110,7 @@ export const IssueReportForm: React.FC<IssueReportFormProps> = ({
         <div className="space-y-6 min-w-0">
           {!online && (
             <div className="px-4 py-3 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-sm flex items-start gap-2">
-              <AlertCircle size={18} className="flex-shrink-0 mt-0.5" />
+              <AlertCircle size={18} className="shrink-0 mt-0.5" />
               <span>
                 <strong>Offline.</strong> Reports are sent to our servers when you are online.
                 {desktop ? " Your ontology work continues locally." : " Reconnect, then submit."}

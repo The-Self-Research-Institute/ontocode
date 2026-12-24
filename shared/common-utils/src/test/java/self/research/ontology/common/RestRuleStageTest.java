@@ -58,12 +58,12 @@ class RestRuleStageTest {
     }
 
     @Test
-    void theDefaultTokenIsUsedWhenNoneIsConfigured() throws Exception {
+    void noTokenIsInventedWhenNoneIsConfigured() throws Exception {
         RestRuleStage stage = new RestRuleStage(start(200), Duration.ofSeconds(5), null);
 
         stage.infer(empty(), List.of());
 
-        assertEquals("ontocode-internal", tokenSeen.get());
+        assertTrue(tokenSeen.get() == null || tokenSeen.get().isEmpty());
     }
 
     @Test

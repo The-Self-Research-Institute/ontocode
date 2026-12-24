@@ -20,7 +20,7 @@ const desktopGroups: Record<string, string> = {
   rangeOf: 'range', instances: 'instance', annotations: 'annotation',
 };
 
-function usageRows(data: unknown): UsageItem[] {
+export function usageRows(data: unknown): UsageItem[] {
   if (Array.isArray(data)) return data;
   if (!data || typeof data !== 'object' || !Object.keys(data).some(key => key in desktopGroups)) {
     throw new Error('Unexpected Class Usage response');
@@ -146,7 +146,7 @@ const ClassUsageTab: React.FC<{
             <button
               onClick={loadUsages}
               data-testid="load-usage-btn"
-              className="px-4 py-2 text-sm rounded bg-amber-600 text-white hover:bg-amber-700"
+              className="px-4 py-2 text-sm rounded-sm bg-amber-600 text-white hover:bg-amber-700"
             >
               Retry
             </button>
@@ -177,7 +177,7 @@ const ClassUsageTab: React.FC<{
               placeholder="Filter usages..."
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              className="w-full pl-7 pr-2 py-1 text-xs rounded focus:outline-none theme-input"
+              className="w-full pl-7 pr-2 py-1 text-xs rounded-sm focus:outline-hidden theme-input"
             />
           </div>
         </div>
@@ -240,7 +240,7 @@ const ClassUsageTab: React.FC<{
         ) : (
           <div className="space-y-1">
             {filteredUsages.map((usage, idx) => (
-              <div key={idx} className="p-2 bg-gray-50 rounded border border-gray-200 hover:bg-gray-100">
+              <div key={idx} className="p-2 bg-gray-50 rounded-sm border border-gray-200 hover:bg-gray-100">
                 <div className="flex items-start gap-2">
                   <span className="text-xs font-semibold text-orange-600 uppercase min-w-[80px]">{usage.type}</span>
                   <div className="flex-1 text-xs">

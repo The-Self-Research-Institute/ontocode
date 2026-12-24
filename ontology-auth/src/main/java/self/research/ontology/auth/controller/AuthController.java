@@ -42,6 +42,9 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
+    @org.springframework.beans.factory.annotation.Autowired
+    private self.research.ontology.auth.service.AuthSessions sessions;
+
 
     private static final Logger log = LoggerFactory.getLogger(AuthController.class);
 
@@ -154,7 +157,7 @@ public class AuthController {
             if (admin.getRoles() == null || !admin.getRoles().contains("ROLE_ADMIN")) {
                 admin.setRoles(Set.of("ROLE_ADMIN"));
                 needsSave = true;
-                log.warn("✓ Admin user roles corrected to ROLE_ADMIN (email={})", adminEmail);
+                log.warn("✓ Admin user roles corrected to ROLE_ADMIN");
             }
             if (admin.getSubscriptionPlanName() == null) {
                 admin.setSubscriptionPlanName("FREE");
@@ -164,7 +167,7 @@ public class AuthController {
                     && (admin.getPassword() == null || !passwordEncoder.matches(adminPassword, admin.getPassword()))) {
                 admin.setPassword(passwordEncoder.encode(adminPassword));
                 needsSave = true;
-                log.warn("✓ Desktop admin password replaced with the generated one (email={})", adminEmail);
+                log.warn("✓ Desktop admin password replaced with the generated one");
             }
             if (needsSave) userRepository.save(admin);
         }, () -> {
@@ -180,7 +183,7 @@ public class AuthController {
             admin.setSubscriptionPlanName("FREE");
             admin.setEnabled(true);
             userRepository.save(admin);
-            log.warn("✓ Default admin user created (email={})", adminEmail);
+            log.warn("✓ Default admin user created");
         });
 
         // Desktop mode: strip ROLE_ADMIN from any user who is NOT the designated admin email.
@@ -192,7 +195,7 @@ public class AuthController {
                     && user.getRoles().contains("ROLE_ADMIN")) {
                 user.setRoles(Set.of("ROLE_USER"));
                 userRepository.save(user);
-                log.warn("✓ Desktop: removed ROLE_ADMIN from non-admin user (email={})", user.getEmail());
+                log.warn("✓ Desktop: removed ROLE_ADMIN from non-admin user");
             }
         });
     }
@@ -206,6 +209,9 @@ public class AuthController {
             @Valid @RequestBody LoginRequest request,
             HttpServletRequest httpRequest
     ) {
+        if (!sessions.validSessionClient()) {
+            return ResponseEntity.status(403).build();
+        }
         String clientIp = getClientIP(httpRequest);
         String loginIdentifier = request.getUsername() == null ? "" : request.getUsername().trim();
 
@@ -237,7 +243,7 @@ public class AuthController {
         // Maintenance mode — checked first, before any account-state errors.
         // Bypass list is the DB-managed maintenanceAllowedDomains (admin UI).
         if (systemSettingsService.isBlockedByMaintenance(user.getEmail())) {
-            log.warn("Login blocked — maintenance mode active for: {}", user.getEmail());
+            log.warn("Login blocked — maintenance mode active");
             return ResponseEntity.status(503).body(Map.of(
                 "error", "The system is currently under maintenance. Please try again later.",
                 "maintenance", true,
@@ -313,6 +319,7 @@ public class AuthController {
 
         Map<String, Object> loginResp = new HashMap<>();
         loginResp.put("jwt", jwt);
+        loginResp.put("profile", jwtUtil.issuedProfile());
         loginResp.put("username", user.getUsername());
         loginResp.put("email", user.getEmail());
         loginResp.put("roles", loginRoles);
@@ -325,22 +332,18 @@ public class AuthController {
      * Refresh JWT token endpoint
      * Generates a fresh token with current roles and subscription status
      */
-    @GetMapping("/refresh")
+    @org.springframework.beans.factory.annotation.Autowired
+    private self.research.ontology.auth.service.WorkspaceRefresh workspaceRefresh;
+
+    @PostMapping("/refresh")
     public ResponseEntity<?> refreshToken(HttpServletRequest request) {
         try {
-            String authHeader = request.getHeader("Authorization");
-            if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-                return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
-            }
-
-            String token = authHeader.substring(7);
-            // Allow slightly-expired tokens: race condition between the 15s subscription poll
-            // and the 60s client-side expiry check means the token may have just expired.
-            String email = jwtUtil.extractEmailAllowExpired(token);
-            
-            Optional<User> userOpt = userRepository.findByEmailIgnoreCase(email);
+            Map<String, Object> profile = sessions.beginRefresh();
+            String email = (String) profile.get("email");
+            Optional<User> userOpt = userRepository.findById((String) profile.get("userId"))
+                    .filter(account -> account.getEmail().equalsIgnoreCase(email));
             if (userOpt.isEmpty()) {
-                log.warn("Token refresh: no user for email from token (subject={})", email);
+                log.warn("Session refresh rejected");
                 return ResponseEntity.status(401).body(Map.of("error", "User not found for this session"));
             }
 
@@ -352,7 +355,7 @@ public class AuthController {
             // Maintenance mode: block token refresh.
             // Bypass list is the DB-managed maintenanceAllowedDomains (admin UI).
             if (systemSettingsService.isBlockedByMaintenance(user.getEmail())) {
-                log.warn("Token refresh blocked — maintenance mode active for: {}", user.getEmail());
+                log.warn("Session refresh blocked by maintenance");
                 return ResponseEntity.status(503).body(Map.of(
                     "error", "The system is currently under maintenance. Please try again later.",
                     "maintenance", true,
@@ -370,11 +373,15 @@ public class AuthController {
             String planName = user.getSubscriptionPlanName() != null ? user.getSubscriptionPlanName() : "FREE";
             boolean isAdmin = roles.contains("ROLE_ADMIN");
 
-            // Generate fresh token with current subscription plan
+            if (profile.get("workspaceId") instanceof String workspaceId) {
+                return workspaceRefresh.select(workspaceId, email, userDetails.getAuthorities());
+            }
+
             String newJwt = jwtUtil.generateToken(userDetails, user.getEmail(), user.getId(), planName);
 
             Map<String, Object> resp = new HashMap<>();
             resp.put("jwt", newJwt);
+            resp.put("profile", jwtUtil.issuedProfile());
             resp.put("username", user.getUsername());
             resp.put("email", user.getEmail());
             resp.put("roles", roles);
@@ -383,9 +390,8 @@ public class AuthController {
             resp.put("enterpriseDomainBypass", systemSettingsService.isEnterpriseBypass(user.getEmail()));
             return ResponseEntity.ok(resp);
         } catch (Exception e) {
-            log.error("Token refresh failed", e);
-            String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
-            return ResponseEntity.status(401).body(Map.of("error", "Failed to refresh session: " + msg));
+            log.warn("Session refresh failed");
+            return ResponseEntity.status(401).body(Map.of("error", "Invalid or expired session token"));
         }
     }
 
@@ -414,7 +420,7 @@ public class AuthController {
 
         // Maintenance mode check — bypass list is the DB-managed maintenanceAllowedDomains (admin UI).
         if (systemSettingsService.isBlockedByMaintenance(email)) {
-            log.warn("Signup blocked — maintenance mode active for: {}", email);
+            log.warn("Signup blocked — maintenance mode active");
             return ResponseEntity.status(503).body(Map.of(
                 "error", "Registration is currently restricted to authorised users only. Please contact support.",
                 "maintenance", true,
@@ -457,58 +463,7 @@ public class AuthController {
         ));
     }
 
-    /**
-     * Email verification endpoint.
-     * Mapped to both /verify and /verify-email so the gateway public allowlist
-     * and older deployments stay compatible.
-     */
-    @GetMapping({"/verify", "/verify-email"})
-    public ResponseEntity<?> verify(@RequestParam("token") String token) {
-        Optional<User> userOpt = userRepository.findByVerificationToken(token);
 
-        if (userOpt.isEmpty()) {
-            return ResponseEntity.badRequest().body(Map.of(
-                "error", "Invalid verification token"
-            ));
-        }
-
-        User user = userOpt.get();
-
-        // Check if token is expired
-        if (user.isVerificationTokenExpired()) {
-            return ResponseEntity.badRequest().body(Map.of(
-                "error", "Verification token has expired. Please request a new verification link.",
-                "email", user.getEmail()
-            ));
-        }
-
-        // Enable account
-        user.setEnabled(true);
-        user.clearVerificationToken();
-        user.setLastLoginAt(LocalDateTime.now());
-        userRepository.save(user);
-
-        enterpriseBypassService.applyBypassIfEligible(user);
-        user = userRepository.findByEmailIgnoreCase(user.getEmail()).orElse(user);
-
-        auditService.logEmailVerified(user.getEmail());
-
-        // Generate JWT for auto-login
-        UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
-        String jwt = jwtUtil.generateToken(userDetails, user.getEmail(), user.getId(), user.getSubscriptionPlanName());
-
-        Set<String> verifyRoles = user.getRoles() != null ? user.getRoles() : Set.of();
-        boolean isAdmin = verifyRoles.contains("ROLE_ADMIN");
-
-        Map<String, Object> verifyResp = new HashMap<>();
-        verifyResp.put("message", "Email verified successfully!");
-        verifyResp.put("jwt", jwt);
-        verifyResp.put("username", user.getUsername());
-        verifyResp.put("email", user.getEmail());
-        verifyResp.put("roles", verifyRoles);
-        verifyResp.put("isAdmin", isAdmin);
-        return ResponseEntity.ok(verifyResp);
-    }
 
     /**
      * Resend verification email
@@ -647,7 +602,7 @@ public class AuthController {
             String token = authHeader.replace("Bearer ", "");
             String email = jwtUtil.extractEmail(token);
             
-            log.info("Change password request for user email: {}", email);
+            log.info("Change password request");
 
             Optional<User> userOpt = userRepository.findByEmail(email);
             if (userOpt.isEmpty()) {
@@ -660,7 +615,7 @@ public class AuthController {
 
             // Verify current password
             if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
-                log.warn("Invalid current password for user: {}", user.getUsername());
+                log.warn("Invalid current password");
                 return ResponseEntity.badRequest().body(Map.of(
                     "error", "Current password is incorrect"
                 ));
@@ -681,14 +636,14 @@ public class AuthController {
             // Send email notification
             try {
                 emailService.sendPasswordChangeEmail(user.getEmail(), user.getUsername());
-                log.info("Password change notification email sent to: {}", user.getEmail());
+                log.info("Password change notification email sent");
             } catch (Exception e) {
                 log.error("Failed to send password change email", e);
                 // Don't fail the password change if email fails
             }
 
             auditService.logPasswordChange(user.getUsername());
-            log.info("Password changed successfully for user: {}", user.getUsername());
+            log.info("Password changed successfully");
 
             return ResponseEntity.ok(Map.of(
                 "message", "Password changed successfully! You will be logged out for security."
@@ -811,7 +766,7 @@ public class AuthController {
                 try {
                     stripeService.cancelSubscriptionImmediately(user);
                 } catch (Exception e) {
-                    log.error("Failed to cancel Stripe subscription during account deletion for {}", email, e);
+                    log.error("Failed to cancel subscription during account deletion");
                 }
             }
 
@@ -837,8 +792,7 @@ public class AuthController {
                         projectService.hardDeleteProjectCompletely(project.getProjectId(), userId);
                     }
                 } catch (SecurityException | IllegalStateException e) {
-                    log.warn("Skipping project {} during account deletion for {}: {}",
-                            project.getProjectId(), email, e.getMessage());
+                    log.warn("Skipped project during account deletion");
                 }
             }
 
@@ -892,7 +846,6 @@ public class AuthController {
             String username = request.get("username");
             String deploymentType = request.get("deploymentType");
 
-            log.info("Update role request for the signed-in user, deploymentType: {}", deploymentType);
 
             if (username == null || deploymentType == null) {
                 return ResponseEntity.badRequest().body(Map.of(
@@ -903,32 +856,31 @@ public class AuthController {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN)
                         .body(Map.of("error", "You can only update your own role"));
             }
-            log.info("Current user roles: {}", user.getRoles());
+
             
             Set<String> currentRoles = user.getRoles() != null ? user.getRoles() : new HashSet<>();
             if (user.getEmail().equalsIgnoreCase(adminEmail) && currentRoles.contains("ROLE_ADMIN")) {
-                log.info("Skipping role update — user {} is designated admin", username);
+                log.info("Skipping role update for designated admin");
             } else {
                 user.setRoles(Set.of("ROLE_USER"));
-                log.info("Setting {} roles (ROLE_USER) for user: {}",
-                        "self-hosted".equalsIgnoreCase(deploymentType) ? "desktop" : "cloud", username);
             }
             
             userRepository.save(user);
-            log.info("User roles saved. New roles: {}", user.getRoles());
+
             
             UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
             String jwt = jwtUtil.generateToken(userDetails, user.getEmail(), user.getId(), user.getSubscriptionPlanName());
-            log.info("Successfully updated role for user: {} to deployment type: {}", username, deploymentType);
+            log.info("Successfully updated role");
             return ResponseEntity.ok(Map.of(
                     "jwt", jwt,
+                    "profile", java.util.Objects.requireNonNullElse(jwtUtil.issuedProfile(), Map.of()),
                     "username", user.getUsername(),
                     "email", user.getEmail(),
                     "roles", user.getRoles(),
                     "isAdmin", user.getRoles().contains("ROLE_ADMIN"),
                     "message", "Role updated successfully"));
         } catch (Exception e) {
-            log.error("Failed to update user role for username: {}", request.get("username"), e);
+            log.error("User role update failed");
             return ResponseEntity.internalServerError().body(Map.of(
                 "error", "Failed to update role: " + e.getMessage()
             ));
