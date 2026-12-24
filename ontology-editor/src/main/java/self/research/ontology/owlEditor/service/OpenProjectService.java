@@ -1,10 +1,18 @@
 package self.research.ontology.owlEditor.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import lombok.extern.slf4j.Slf4j;
+
+
+import java.io.UncheckedIOException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
@@ -16,14 +24,16 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
-import reactor.util.retry.Retry;
+import org.springframework.web.util.UriComponentsBuilder;
 
-import java.io.UncheckedIOException;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.util.Base64;
-import java.util.Map;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import lombok.extern.slf4j.Slf4j;
+import reactor.util.retry.Retry;
 
 @Slf4j
 @Service
@@ -74,8 +84,13 @@ public class OpenProjectService {
         this.objectMapper = objectMapper;
     }
 
-    public boolean isEnabled() {
-        return enabled && !host.isEmpty() && !apiKey.isEmpty() && !projectId.isEmpty();
+     public boolean isEnabled() {
+        return isConnectionConfigured() && !projectId.isEmpty();
+    }
+
+   
+    public boolean isConnectionConfigured() {
+        return enabled && !host.isEmpty() && !apiKey.isEmpty();
     }
 
     public OpenProjectValidationResult validateConnection() {
@@ -108,18 +123,43 @@ public class OpenProjectService {
         }
     }
 
-    public OpenProjectIssueResult createIssue(String summary, String description, String priority, String issueType) {
+        public OpenProjectIssueResult createIssue(String summary, String description, String priority, String issueType) {
         if (!isEnabled()) {
             throw new IllegalStateException("OpenProject integration is not enabled");
         }
-        try {
-            ObjectNode payload = buildIssuePayload(summary, description, priority, issueType);
+        log.info("Creating OpenProject work package in project {} with type {}", projectId, issueType);
+        return postWorkPackage(projectId, () -> buildIssuePayload(summary, description, priority, issueType));
+    }
 
-            log.info("Creating OpenProject work package in project {} with type {}", projectId, issueType);
+    
+       public OpenProjectIssueResult createWorkPackage(String projectRef, String subject, String description, String type,
+                                                   String parentRef) {
+        return createWorkPackage(projectRef, subject, description, type, parentRef, Map.of());
+    }
+
+   
+    public OpenProjectIssueResult createWorkPackage(String projectRef, String subject, String description, String type,
+                                                   String parentRef, Map<String, ?> customFields) {
+        if (!isConnectionConfigured()) {
+            throw new IllegalStateException("OpenProject integration is not enabled");
+        }
+        log.info("Creating OpenProject work package in project {} with type {}", projectRef, type);
+        return postWorkPackage(projectRef, () -> {
+            ObjectNode payload = basePayload(subject, description, resolver.resolveTypeHref(projectRef, type));
+            setParent(payload, resolver.resolveParentId(parentRef));
+            customFields.forEach((name, value) -> payload.set(name, objectMapper.valueToTree(value)));
+            return payload;
+        });
+    }
+
+   
+    private OpenProjectIssueResult postWorkPackage(String projectRef, Supplier<ObjectNode> payloadBuilder) {
+        try {
+            ObjectNode payload = payloadBuilder.get();
             log.debug("OpenProject work package payload: {}", payload.toPrettyString());
 
             JsonNode response = webClient.post()
-                    .uri(hostUrl() + "/api/v3/projects/" + encode(projectId) + "/work_packages?notify=false")
+                    .uri(hostUrl() + "/api/v3/projects/" + encode(projectRef) + "/work_packages?notify=false")
                     .headers(this::setAuthHeaders)
                     .contentType(MediaType.APPLICATION_JSON)
                     .bodyValue(objectMapper.writeValueAsString(payload))
@@ -144,7 +184,7 @@ public class OpenProjectService {
                     .build();
 
         } catch (Exception e) {
-            String errorMsg = describeError(e);
+            String errorMsg = describeError(e, projectRef);
             log.error(errorMsg, e);
             return OpenProjectIssueResult.builder()
                     .success(false)
@@ -153,9 +193,10 @@ public class OpenProjectService {
         }
     }
 
-    private ObjectNode buildIssuePayload(String summary, String description, String priority, String issueType) {
+    
+    private ObjectNode basePayload(String subject, String description, String typeHref) {
         ObjectNode payload = objectMapper.createObjectNode();
-        payload.put("subject", summary);
+        payload.put("subject", subject);
 
         ObjectNode descriptionNode = objectMapper.createObjectNode();
         descriptionNode.put("format", "markdown");
@@ -163,7 +204,21 @@ public class OpenProjectService {
         payload.set("description", descriptionNode);
 
         ObjectNode links = objectMapper.createObjectNode();
-        links.set("type", hrefLink(resolver.resolveTypeHref(issueType)));
+        links.set("type", hrefLink(typeHref));
+        payload.set("_links", links);
+        return payload;
+    }
+
+   private void setParent(ObjectNode payload, String parentId) {
+        if (parentId != null) {
+            ((ObjectNode) payload.get("_links")).set("parent", hrefLink("/api/v3/work_packages/" + parentId));
+        }
+    }
+
+    private ObjectNode buildIssuePayload(String summary, String description, String priority, String issueType) {
+        ObjectNode payload = basePayload(summary, description, resolver.resolveTypeHref(issueType));
+        ObjectNode links = (ObjectNode) payload.get("_links");
+
 
         if (priority != null && !priority.isBlank()) {
             String priorityHref = resolver.resolvePriorityHref(priority);
@@ -172,10 +227,7 @@ public class OpenProjectService {
             }
         }
 
-        String parentId = resolver.resolveParentId();
-        if (parentId != null) {
-            links.set("parent", hrefLink("/api/v3/work_packages/" + parentId));
-        }
+        setParent(payload, resolver.resolveParentId());
 
         String statusHref = resolver.resolveStatusHref();
         if (statusHref != null) {
@@ -186,7 +238,7 @@ public class OpenProjectService {
             links.set("assignee", hrefLink("/api/v3/users/" + assigneeId.trim()));
         }
 
-        payload.set("_links", links);
+      
         return payload;
     }
 
@@ -196,8 +248,47 @@ public class OpenProjectService {
         return link;
     }
 
+      
+     
+    public List<WorkPackageSummary> findWorkPackagesByCustomField(String projectRef, String fieldName, String value,
+                                                                  int limit) {
+        if (!isConnectionConfigured()) {
+            throw new IllegalStateException("OpenProject connection is not configured");
+        }
+
+        ArrayNode filters = objectMapper.createArrayNode();
+        filters.addObject().putObject("status").put("operator", "*").putArray("values");
+        filters.addObject().putObject(fieldName).put("operator", "=").putArray("values").add(value);
+        String sortBy = "[[\"createdAt\",\"desc\"]]";
+
+        URI uri = UriComponentsBuilder.fromUriString(hostUrl() + "/api/v3/projects/{project}/work_packages")
+                .queryParam("filters", "{filters}")
+                .queryParam("sortBy", "{sortBy}")
+                .queryParam("pageSize", limit)
+                .encode()
+                .buildAndExpand(Map.of("project", projectRef, "filters", filters.toString(), "sortBy", sortBy))
+                .toUri();
+
+        JsonNode page = fetch(uri);
+        if (page == null) {
+            throw new IllegalStateException("OpenProject returned an empty answer");
+        }
+        List<WorkPackageSummary> found = new ArrayList<>();
+        for (JsonNode workPackage : page.path("_embedded").path("elements")) {
+            String id = workPackage.path("id").asText();
+            found.add(new WorkPackageSummary(id,
+                    workPackage.path("subject").asText(""),
+                    workPackage.path("_links").path("status").path("title").asText(""),
+                    hostUrl() + "/work_packages/" + id,
+                    workPackage.path("createdAt").asText("")));
+        }
+        return found;
+    }
+
+
+
     public boolean uploadAttachment(String issueKey, String fileName, byte[] fileData) {
-        if (!isEnabled()) {
+        if (!isConnectionConfigured()) {
             log.warn("OpenProject not enabled, skipping attachment upload");
             return false;
         }
@@ -260,8 +351,16 @@ public class OpenProjectService {
     }
 
     JsonNode fetch(String url) {
-        return webClient.get()
-                .uri(url)
+        return fetch(webClient.get().uri(url));
+    }
+
+    
+    JsonNode fetch(URI uri) {
+        return fetch(webClient.get().uri(uri));
+    }
+
+    private JsonNode fetch(WebClient.RequestHeadersSpec<?> request) {
+        return request
                 .headers(this::setAuthHeaders)
                 .retrieve()
                 .bodyToMono(String.class)
@@ -286,11 +385,16 @@ public class OpenProjectService {
         return false;
     }
 
-    String describeError(Throwable error) {
+        String describeError(Throwable error) {
+        return describeError(error, projectId);
+    }
+
+   
+    String describeError(Throwable error, String projectRef) {
         if (error instanceof WebClientResponseException webEx) {
             int status = webEx.getStatusCode().value();
             if (status == 404) {
-                return "OpenProject returned 404. The API user most likely is not a member of project \"" + projectId
+                return "OpenProject returned 404. The API user most likely is not a member of project \"" + projectRef
                         + "\", or its role lacks \"View work packages\". Add the API user to the project with a role that grants view + add work packages + add attachments.";
             }
             if (status == 401 || status == 403) {
@@ -316,6 +420,9 @@ public class OpenProjectService {
         private boolean success;
         private String message;
         private String projectName;
+    }
+
+   public record WorkPackageSummary(String id, String subject, String status, String url, String createdAt) {
     }
 
     @lombok.Data

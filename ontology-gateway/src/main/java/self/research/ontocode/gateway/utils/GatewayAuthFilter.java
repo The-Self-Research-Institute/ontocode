@@ -42,6 +42,7 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
             "/api/billing/plans",
             "/api/billing/webhook",
             "/api/v1/issues/report",
+            "/api/v1/sci2code/submissions",
             "/api/maintenance/status"
     );
 

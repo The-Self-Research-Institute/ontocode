@@ -28,12 +28,14 @@ public class UploadSettings {
         PATTERNS.put("rule-import", List.of("/api/ontology/*/rules/import"));
         PATTERNS.put("merge", List.of("/api/projects/*/merge/**"));
         PATTERNS.put("issue", List.of("/api/v1/issues/report"));
+        PATTERNS.put("sci2code", List.of("/api/v1/sci2code/submissions"));
         DEFAULTS.put("chunk", 32 * MIB);
         DEFAULTS.put("project", 1024 * MIB);
         DEFAULTS.put("spreadsheet", 25 * MIB);
         DEFAULTS.put("rule-import", 8 * MIB);
         DEFAULTS.put("merge", 1024 * MIB);
         DEFAULTS.put("issue", 50 * MIB);
+        DEFAULTS.put("sci2code", 25 * MIB);
     }
 
     private final Environment env;
