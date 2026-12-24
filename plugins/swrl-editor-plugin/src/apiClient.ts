@@ -20,6 +20,12 @@ function announcePublicEditDisabled(err: any): void {
   }
 }
 
+function appSignInToken(): string | null {
+  const read = (window as any).getAuthHeaders;
+  const header = typeof read === 'function' ? read()?.get?.('Authorization') : null;
+  return typeof header === 'string' && header.startsWith('Bearer ') ? header.slice('Bearer '.length) : null;
+}
+
 class ApiClient {
   private isVSCode = typeof window !== 'undefined' && !!window.vscode;
   private pending = new Map<string, { resolve: (v: any) => void; reject: (r?: any) => void }>();
@@ -27,6 +33,11 @@ class ApiClient {
 
   configureScopedHost(baseUrl: string, storage: Pick<Storage, 'getItem'>): void {
     this.scopedConfig = { baseUrl, storage };
+  }
+
+  private signInToken(): string | null {
+    if (this.scopedConfig) return this.scopedConfig.storage.getItem('authToken');
+    return appSignInToken() ?? localStorage.getItem('authToken');
   }
 
   constructor() {
@@ -86,7 +97,7 @@ class ApiClient {
     const fullUrl = url.startsWith('http') ? url : `${baseUrl}${url}`;
 
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    const token = (this.scopedConfig?.storage ?? localStorage).getItem('authToken');
+    const token = this.signInToken();
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
     const response = await fetch(fullUrl, {
@@ -130,7 +141,7 @@ class ApiClient {
     const baseUrl = this.scopedConfig?.baseUrl ?? ((window as any).__DESKTOP_API_URL__ || (window as any).__ONTOCODE_CONFIG__?.CLOUD_GATEWAY_URL || window.API_BASE_URL || '');
     const fullUrl = url.startsWith('http') ? url : `${baseUrl}${url}`;
     const headers: Record<string, string> = {};
-    const token = (this.scopedConfig?.storage ?? localStorage).getItem('authToken');
+    const token = this.signInToken();
     if (token) headers['Authorization'] = `Bearer ${token}`;
     const response = await fetch(fullUrl, { method, headers, body });
     if (!response.ok) {
