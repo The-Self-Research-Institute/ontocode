@@ -10,6 +10,12 @@ export function isScopedGraphHost(): boolean {
   return !!host;
 }
 
+function appSignInToken(): string | null {
+  const read = (window as any).getAuthHeaders;
+  const header = typeof read === 'function' ? read()?.get?.('Authorization') : null;
+  return typeof header === 'string' && header.startsWith('Bearer ') ? header.slice('Bearer '.length) : null;
+}
+
 function storage(type: 'local' | 'session'): Storage {
   if (host) return host[type];
   return type === 'local' ? window.localStorage : window.sessionStorage;
@@ -19,7 +25,10 @@ function storageFacade(type: 'local' | 'session'): Storage {
   return {
     get length() { return storage(type).length; },
     key(index: number) { return storage(type).key(index); },
-    getItem(key: string) { return storage(type).getItem(key); },
+    getItem(key: string) {
+      const signIn = !host && type === 'local' && key === 'authToken' ? appSignInToken() : null;
+      return signIn ?? storage(type).getItem(key);
+    },
     setItem(key: string, value: string) { storage(type).setItem(key, value); },
     removeItem(key: string) { storage(type).removeItem(key); },
     clear() { storage(type).clear(); },
