@@ -15,6 +15,8 @@ describe('SWRL sign-in', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     delete (window as any).getAuthHeaders;
+    delete (window as any).API_BASE_URL;
+    delete (window as any).__ONTOCODE_CONFIG__;
     window.localStorage.clear();
   });
 
@@ -40,5 +42,18 @@ describe('SWRL sign-in', () => {
   it('still reads browser storage in an app without the helper', async () => {
     window.localStorage.setItem('authToken', 'stored');
     expect(await authorization()).toBe('Bearer stored');
+  });
+
+  it('asks the server the person chose, and the cloud only when none is set', async () => {
+    (window as any).getAuthHeaders = signedInAs('mine');
+    (window as any).__ONTOCODE_CONFIG__ = { CLOUD_GATEWAY_URL: 'https://cloud.example' };
+    (window as any).API_BASE_URL = 'http://my-own-server:80';
+    await authorization();
+    expect(sent.mock.lastCall[0]).toBe('http://my-own-server:80/api/swrl/rules');
+    await (client as any).rawRequest('POST', '/api/swrl/import', new FormData());
+    expect(sent.mock.lastCall[0]).toBe('http://my-own-server:80/api/swrl/import');
+    delete (window as any).API_BASE_URL;
+    await authorization();
+    expect(sent.mock.lastCall[0]).toBe('https://cloud.example/api/swrl/rules');
   });
 });
