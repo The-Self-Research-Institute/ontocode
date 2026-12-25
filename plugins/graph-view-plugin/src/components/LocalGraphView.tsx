@@ -9,17 +9,23 @@ import React, {
   useState
 } from 'react';
 import * as d3 from 'd3';
-import {
-  Crosshair,
-  PauseCircle,
-  PlayCircle,
-  RotateCcw,
-  Eye,
-  EyeOff
-} from 'lucide-react';
-import type { OntologyNode, OntologyEdge, NodeType } from '../types';
+import type { OntologyNode, OntologyEdge } from '../types';
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import { nodeAccent } from '../utils/nodePalette';
+import {
+  CROWDED_LINKS,
+  MAX_LINKS_WITH_WORDS,
+  edgePoint,
+  fitTransform,
+  nameForce,
+  nearby,
+  placeWords,
+  showsWord,
+  touches,
+  wordPoint
+} from './localGraphLayout';
+import type { SimLink, SimNode } from './localGraphLayout';
+import { LocalGraphLegend, LocalGraphToolbar } from './LocalGraphToolbar';
 
 interface LocalGraphViewProps {
   nodes: OntologyNode[];
@@ -40,25 +46,11 @@ interface LocalGraphViewProps {
   height?: number | string;
 }
 
-interface SimNode extends d3.SimulationNodeDatum {
-  id: string;
-  label: string;
-  type: NodeType;
-  depthFromFocus: number;
-  degree: number;
-}
-
-interface SimLink extends d3.SimulationLinkDatum<SimNode> {
-  id: string;
-  type: string;
-  source: string | SimNode;
-  target: string | SimNode;
-}
-
 const NODE_RADIUS_BASE = 6;
 const NODE_RADIUS_SCALE = 1.6;
 const FOCUS_RADIUS_BONUS = 6;
 const LABEL_FONT_SIZE = 11;
+const LINK_OPACITY = 0.75;
 
 export const LocalGraphView: React.FC<LocalGraphViewProps> = ({
   nodes,
@@ -98,69 +90,7 @@ export const LocalGraphView: React.FC<LocalGraphViewProps> = ({
     return () => obs.disconnect();
   }, []);
 
-  const subgraph = useMemo(() => {
-    if (!focusNodeId) {
-      return { nodes: [] as SimNode[], links: [] as SimLink[] };
-    }
-
-    const nodeMap = new Map<string, OntologyNode>();
-    for (const n of nodes) nodeMap.set(n.id, n);
-    if (!nodeMap.has(focusNodeId)) {
-      return { nodes: [], links: [] };
-    }
-
-    const adjacency = new Map<string, Array<{ neighbor: string; edge: OntologyEdge }>>();
-    for (const edge of edges) {
-      pushAdj(adjacency, edge.from, edge.to, edge);
-      pushAdj(adjacency, edge.to, edge.from, edge);
-    }
-
-    const depthOf = new Map<string, number>([[focusNodeId, 0]]);
-    const queue: string[] = [focusNodeId];
-    while (queue.length > 0) {
-      const cur = queue.shift() as string;
-      const curDepth = depthOf.get(cur) ?? 0;
-      if (curDepth >= depth) continue;
-      const neighbors = adjacency.get(cur) ?? [];
-      for (const { neighbor } of neighbors) {
-        if (depthOf.has(neighbor)) continue;
-        depthOf.set(neighbor, curDepth + 1);
-        queue.push(neighbor);
-      }
-    }
-
-    const degree = new Map<string, number>();
-    const includedEdges: OntologyEdge[] = [];
-    for (const edge of edges) {
-      if (depthOf.has(edge.from) && depthOf.has(edge.to)) {
-        includedEdges.push(edge);
-        degree.set(edge.from, (degree.get(edge.from) ?? 0) + 1);
-        degree.set(edge.to, (degree.get(edge.to) ?? 0) + 1);
-      }
-    }
-
-    const simNodes: SimNode[] = [];
-    for (const [id, d] of depthOf) {
-      const node = nodeMap.get(id);
-      if (!node) continue;
-      simNodes.push({
-        id,
-        label: node.label || (id.split('#').pop() || id),
-        type: node.type,
-        depthFromFocus: d,
-        degree: degree.get(id) ?? 0
-      });
-    }
-
-    const simLinks: SimLink[] = includedEdges.map(e => ({
-      id: e.id,
-      type: e.type,
-      source: e.from,
-      target: e.to
-    }));
-
-    return { nodes: simNodes, links: simLinks };
-  }, [nodes, edges, focusNodeId, depth]);
+  const subgraph = useMemo(() => nearby(nodes, edges, focusNodeId, depth), [nodes, edges, focusNodeId, depth]);
 
   useEffect(() => {
     if (!svgRef.current) return;
@@ -185,7 +115,10 @@ export const LocalGraphView: React.FC<LocalGraphViewProps> = ({
     svg.call(zoom);
     zoomRef.current = zoom;
 
+    const lineColor = isDark ? '#94a3b8' : '#64748b';
+    addArrow(svg, lineColor);
     const linkLayer = root.append('g').attr('class', 'lg-links');
+    const wordLayer = root.append('g').attr('class', 'lg-words');
     const nodeLayer = root.append('g').attr('class', 'lg-nodes');
     const labelLayer = root.append('g').attr('class', 'lg-labels');
 
@@ -194,9 +127,29 @@ export const LocalGraphView: React.FC<LocalGraphViewProps> = ({
       .data(subgraph.links, d => d.id)
       .enter()
       .append('line')
-      .attr('stroke', isDark ? '#64748b' : '#94a3b8')
-      .attr('stroke-opacity', 0.6)
-      .attr('stroke-width', 1);
+      .attr('stroke', lineColor)
+      .attr('stroke-opacity', LINK_OPACITY)
+      .attr('stroke-width', 1.2)
+      .attr('stroke-dasharray', d => (d.type === 'disjointWith' ? '4 3' : null))
+      .attr('marker-end', d => (d.type === 'disjointWith' ? null : 'url(#lg-arrow)'));
+
+    const linkCount = subgraph.links.length;
+    const crowded = linkCount > CROWDED_LINKS;
+    const wordSelection = wordLayer
+      .selectAll<SVGTextElement, SimLink>('text')
+      .data(linkCount <= MAX_LINKS_WITH_WORDS ? subgraph.links : [], d => d.id)
+      .enter()
+      .append('text')
+      .attr('font-size', LABEL_FONT_SIZE - 1)
+      .attr('font-style', 'italic')
+      .attr('font-family', 'system-ui, sans-serif')
+      .attr('fill', isDark ? '#cbd5e1' : '#334155')
+      .attr('paint-order', 'stroke')
+      .attr('stroke', isDark ? '#1e1e1e' : '#ffffff')
+      .attr('stroke-width', 3)
+      .attr('text-anchor', 'middle')
+      .text(d => d.word)
+      .attr('opacity', d => (showsWord(d, linkCount, focusNodeId) ? 1 : 0));
 
     const focusedRadius = (d: SimNode): number =>
       NODE_RADIUS_BASE +
@@ -267,28 +220,47 @@ export const LocalGraphView: React.FC<LocalGraphViewProps> = ({
         'link',
         d3.forceLink<SimNode, SimLink>(subgraph.links)
           .id(d => d.id)
-          .distance(d => 50 + 30 * Math.max(1, edgeWeight(d)))
-          .strength(0.6)
+          .distance(d => 70 + 34 * Math.max(1, edgeWeight(d)) + (crowded ? Math.min(60, subgraph.nodes.length * 3) : 0))
+          .strength(crowded ? 0.3 : 0.6)
       )
-      .force('charge', d3.forceManyBody<SimNode>().strength(d => -90 - 18 * d.degree))
+      .force('charge', d3.forceManyBody<SimNode>().strength(d => (crowded ? -300 : -90) - 18 * d.degree))
       .force('center', d3.forceCenter(width / 2, h / 2).strength(0.05))
       .force(
         'collide',
         d3.forceCollide<SimNode>().radius(d => focusedRadius(d) + 4).strength(0.9)
       )
       .force('focus', focusForce(focusNodeId, width, h))
+      .force('names', nameForce())
+      .force('narrow', d3.forceX<SimNode>(width / 2).strength(Math.max(0, Math.min(0.3, 0.16 * (h / Math.max(1, width) - 0.8)))))
       .alpha(1)
       .alphaDecay(0.045);
 
     simulationRef.current = simulation;
     if (paused) simulation.stop();
 
+    let arranged = false;
+    const moveWords = (): void => {
+      wordSelection.attr('x', d => wordPoint(d)[0]).attr('y', d => wordPoint(d)[1]);
+    };
+    const arrange = (duration: number): void => {
+      arranged = true;
+      placeWords(subgraph.nodes, subgraph.links.filter(d => showsWord(d, linkCount, focusNodeId)), focusedRadius);
+      moveWords();
+      const box = svgRef.current?.getBoundingClientRect();
+      if (!box || !box.width || !box.height) return;
+      svg.transition().duration(duration)
+        .call(zoom.transform, fitTransform(subgraph.nodes, box.width, box.height, focusedRadius));
+    };
+    simulation.on('end', () => arrange(200));
+
     simulation.on('tick', () => {
       linkSelection
-        .attr('x1', d => (d.source as SimNode).x ?? 0)
-        .attr('y1', d => (d.source as SimNode).y ?? 0)
-        .attr('x2', d => (d.target as SimNode).x ?? 0)
-        .attr('y2', d => (d.target as SimNode).y ?? 0);
+        .attr('x1', d => edgePoint(d, 'source', focusedRadius)[0])
+        .attr('y1', d => edgePoint(d, 'source', focusedRadius)[1])
+        .attr('x2', d => edgePoint(d, 'target', focusedRadius)[0])
+        .attr('y2', d => edgePoint(d, 'target', focusedRadius)[1]);
+      moveWords();
+      if (!arranged && simulation.alpha() < 0.25) arrange(250);
       nodeSelection.attr('cx', d => d.x ?? 0).attr('cy', d => d.y ?? 0);
       labelSelection?.attr('x', d => d.x ?? 0).attr('y', d => d.y ?? 0);
     });
@@ -306,7 +278,9 @@ export const LocalGraphView: React.FC<LocalGraphViewProps> = ({
     if (!hoveredId) {
       sel.selectAll<SVGCircleElement, SimNode>('.lg-nodes circle').attr('opacity', 1);
       sel.selectAll<SVGTextElement, SimNode>('.lg-labels text').attr('opacity', 1);
-      sel.selectAll<SVGLineElement, SimLink>('.lg-links line').attr('stroke-opacity', 0.6);
+      sel.selectAll<SVGLineElement, SimLink>('.lg-links line').attr('stroke-opacity', LINK_OPACITY);
+      sel.selectAll<SVGTextElement, SimLink>('.lg-words text')
+        .attr('opacity', d => (showsWord(d, subgraph.links.length, focusNodeId) ? 1 : 0));
       return;
     }
     const neighbors = new Set<string>([hoveredId]);
@@ -322,12 +296,10 @@ export const LocalGraphView: React.FC<LocalGraphViewProps> = ({
     sel.selectAll<SVGTextElement, SimNode>('.lg-labels text')
       .attr('opacity', d => (neighbors.has(d.id) ? 1 : 0.15));
     sel.selectAll<SVGLineElement, SimLink>('.lg-links line')
-      .attr('stroke-opacity', (d) => {
-        const sourceId = typeof d.source === 'string' ? d.source : d.source.id;
-        const targetId = typeof d.target === 'string' ? d.target : d.target.id;
-        return sourceId === hoveredId || targetId === hoveredId ? 0.95 : 0.08;
-      });
-  }, [hoveredId, subgraph.links]);
+      .attr('stroke-opacity', d => (touches(d, hoveredId) ? 0.95 : 0.08));
+    sel.selectAll<SVGTextElement, SimLink>('.lg-words text')
+      .attr('opacity', d => (touches(d, hoveredId) ? 1 : 0));
+  }, [hoveredId, subgraph.links, focusNodeId]);
 
   useEffect(() => {
     if (!simulationRef.current) return;
@@ -365,63 +337,18 @@ export const LocalGraphView: React.FC<LocalGraphViewProps> = ({
       }}
     >
       {showToolbar && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            padding: '6px 10px',
-            borderBottom: '1px solid var(--border)',
-            backgroundColor: 'var(--surface-1)',
-            fontSize: 12,
-            color: 'var(--text-primary)',
-            flexShrink: 0
-          }}
-        >
-          <Crosshair size={14} />
-          <span style={{ fontWeight: 600 }}>Local graph</span>
-          <span style={{ color: 'var(--text-secondary)', fontSize: 11 }}>OntoCode</span>
-          <span style={{ color: 'var(--text-secondary)' }}>·</span>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-            depth
-            <input
-              type="range"
-              min={1}
-              max={maxDepth}
-              value={depth}
-              onChange={(e) => setDepth(Number.parseInt(e.target.value, 10))}
-              style={{ width: 80 }}
-            />
-            <span style={{ width: 14, textAlign: 'right' }}>{depth}</span>
-          </label>
-          <div style={{ flex: 1 }} />
-          <button
-            type="button"
-            onClick={() => setShowLabels(prev => !prev)}
-            title={showLabels ? 'Hide labels' : 'Show labels'}
-            style={iconBtn}
-          >
-            {showLabels ? <Eye size={14} /> : <EyeOff size={14} />}
-          </button>
-          <button
-            type="button"
-            onClick={() => setPaused(prev => !prev)}
-            title={paused ? 'Resume layout' : 'Pause layout'}
-            style={iconBtn}
-          >
-            {paused ? <PlayCircle size={14} /> : <PauseCircle size={14} />}
-          </button>
-          <button
-            type="button"
-            onClick={handleReset}
-            title="Reset layout & zoom"
-            style={iconBtn}
-          >
-            <RotateCcw size={14} />
-          </button>
-        </div>
+        <LocalGraphToolbar
+          depth={depth}
+          maxDepth={maxDepth}
+          showLabels={showLabels}
+          paused={paused}
+          onDepth={setDepth}
+          onToggleLabels={() => setShowLabels(prev => !prev)}
+          onTogglePaused={() => setPaused(prev => !prev)}
+          onReset={handleReset}
+        />
       )}
-      <div style={{ flex: 1, position: 'relative' }}>
+      <div style={{ flex: 1, position: 'relative', minHeight: 0 }}>
         {!focusNodeId || subgraph.nodes.length === 0 ? (
           <div
             style={{
@@ -452,19 +379,23 @@ export const LocalGraphView: React.FC<LocalGraphViewProps> = ({
           />
         )}
       </div>
+      {subgraph.nodes.length > 0 && <LocalGraphLegend nodes={subgraph.nodes} crowded={subgraph.links.length > CROWDED_LINKS} />}
     </div>
   );
 };
 
-function pushAdj(
-  map: Map<string, Array<{ neighbor: string; edge: OntologyEdge }>>,
-  from: string,
-  to: string,
-  edge: OntologyEdge
-): void {
-  const list = map.get(from);
-  if (list) list.push({ neighbor: to, edge });
-  else map.set(from, [{ neighbor: to, edge }]);
+function addArrow(svg: d3.Selection<SVGSVGElement, unknown, null, undefined>, color: string): void {
+  svg.append('defs').append('marker')
+    .attr('id', 'lg-arrow')
+    .attr('viewBox', '0 0 10 10')
+    .attr('refX', 9)
+    .attr('refY', 5)
+    .attr('markerWidth', 7)
+    .attr('markerHeight', 7)
+    .attr('orient', 'auto-start-reverse')
+    .append('path')
+    .attr('d', 'M0,1 L10,5 L0,9 z')
+    .attr('fill', color);
 }
 
 function edgeWeight(link: SimLink): number {
@@ -501,16 +432,5 @@ function focusForce(focusId: string | null, width: number, height: number) {
   };
   return force;
 }
-
-const iconBtn: React.CSSProperties = {
-  border: '1px solid var(--border)',
-  background: 'var(--surface-1)',
-  borderRadius: 4,
-  padding: '2px 4px',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  cursor: 'pointer'
-};
 
 export default LocalGraphView;
