@@ -10,7 +10,7 @@
     "dev:desktop-e2e": "vite --mode desktop-e2e --port 3002",
     "build": "vite build",
     "build:electron": "vite build --base ./",
-    "build:vscode": "vite build --base ./",
+    "build:vscode": "vite build --base ./ && vite build --config vite.local-graph.config.ts",
     "preview": "vite preview",
     "typecheck": "node node_modules/typescript7/bin/tsc --noEmit",
     "lint": "eslint .",

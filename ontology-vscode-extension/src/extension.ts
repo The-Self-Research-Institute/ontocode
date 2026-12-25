@@ -21,6 +21,7 @@ import { shouldCompressFile, splitIntoChunks } from './utils/uploadOptimizer';
 import { handleFocusContext, registerUndoRouting } from './services/undoRouting';
 import { buildWebviewCsp } from './utils/webviewCsp';
 import { PickedFileRegistry, isPublicGatewayPath, isSafeExternalUrl, isValidBaseUrl, resolveAllowedUrl, resolveGatewayApiUrl } from './utils/urlGuard';
+import { startLocalCheck } from './local';
 
 // This file is bundled for two different runtimes: the desktop extension host
 // (real Node.js, full zlib support) and the web extension (browser web worker,
@@ -269,6 +270,8 @@ type DuplicatePromptResult = { action: DuplicatePromptAction; copyName?: string 
 export async function activate(context: vscode.ExtensionContext) {
     console.log('OntoCode extension is now active!');
     console.log('[OntoCode] Extension can handle URIs like: vscode://SelfResearchInstitute.ontocode-studio/invite?token=xxx');
+
+    startLocalCheck(context);
 
     // Initialize issue report service with default URL
     issueReportService.setEditorUrl(OWL_EDITOR_URL);

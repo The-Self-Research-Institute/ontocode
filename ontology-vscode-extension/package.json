@@ -43,6 +43,7 @@
     "onCommand:ontocode.showCollaborationStatus",
     "onView:ontocode.sidebarView",
     "onLanguage:owl",
+    "onLanguage:turtle",
     "onUri"
   ],
   "main": "./dist/extension.js",
@@ -55,18 +56,156 @@
           "title": "OntoCode Studio",
           "icon": "images/sidebar-icon.svg"
         }
+      ],
+      "secondarySidebar": [
+        {
+          "id": "ontocodeDetails",
+          "title": "OntoCode details",
+          "icon": "images/sidebar-icon.svg"
+        }
       ]
     },
     "views": {
       "ontocodeSidebar": [
         {
+          "id": "ontocode.issues",
+          "name": "Issues",
+          "size": 6,
+          "when": "(!isWeb || remoteName)"
+        },
+        {
+          "id": "ontocode.entities",
+          "name": "Entities",
+          "size": 4,
+          "when": "(!isWeb || remoteName) && ontocode.hasEntities"
+        },
+        {
           "id": "ontocode.sidebarView",
-          "name": "OntoCode Studio",
-          "icon": "images/sidebar-icon.svg"
+          "name": "Full editor and sign-in (optional)",
+          "icon": "images/sidebar-icon.svg",
+          "size": 1,
+          "visibility": "collapsed"
+        }
+      ],
+      "ontocodeDetails": [
+        {
+          "id": "ontocode.details",
+          "name": "Details",
+          "size": 4,
+          "when": "(!isWeb || remoteName)"
+        },
+        {
+          "id": "ontocode.graph",
+          "name": "Graph",
+          "type": "webview",
+          "size": 6,
+          "when": "(!isWeb || remoteName)"
         }
       ]
     },
     "commands": [
+      {
+        "command": "ontocode.check",
+        "title": "Check this file",
+        "category": "OntoCode",
+        "icon": "$(checklist)"
+      },
+      {
+        "command": "ontocode.check.longer",
+        "title": "Let the thorough check run longer",
+        "category": "OntoCode"
+      },
+      {
+        "command": "ontocode.check.folder",
+        "title": "Check every file in this folder",
+        "category": "OntoCode"
+      },
+      {
+        "command": "ontocode.check.closeFolder",
+        "title": "Close the folder list",
+        "category": "OntoCode",
+        "icon": "$(close)"
+      },
+      {
+        "command": "ontocode.check.compareWith",
+        "title": "Show what is new since…",
+        "category": "OntoCode",
+        "icon": "$(history)"
+      },
+      {
+        "command": "ontocode.check.showLog",
+        "title": "Show the log",
+        "category": "OntoCode"
+      },
+      {
+        "command": "ontocode.issues.hideKind",
+        "title": "Hide all of this kind",
+        "category": "OntoCode"
+      },
+      {
+        "command": "ontocode.issues.showAll",
+        "title": "Show the hidden kinds again",
+        "category": "OntoCode"
+      },
+      {
+        "command": "ontocode.issues.save",
+        "title": "Save this list for Excel (CSV)…",
+        "category": "OntoCode"
+      },
+      {
+        "command": "ontocode.find",
+        "title": "Find by name",
+        "category": "OntoCode",
+        "icon": "$(search)"
+      },
+      {
+        "command": "ontocode.findUses",
+        "title": "Find all uses",
+        "category": "OntoCode"
+      },
+      {
+        "command": "ontocode.showDetails",
+        "title": "Show details on the right",
+        "category": "OntoCode",
+        "icon": "$(layout-sidebar-right)"
+      },
+      {
+        "command": "ontocode.openLargeGraph",
+        "title": "Open the graph large",
+        "category": "OntoCode",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "ontocode.fix",
+        "title": "Fix…",
+        "category": "OntoCode",
+        "icon": "$(wrench)"
+      },
+      {
+        "command": "ontocode.removeReason",
+        "title": "Remove this statement…",
+        "category": "OntoCode"
+      },
+      {
+        "command": "ontocode.addLabel",
+        "title": "Add a label…",
+        "category": "OntoCode"
+      },
+      {
+        "command": "ontocode.changeLabel",
+        "title": "Change the label…",
+        "category": "OntoCode"
+      },
+      {
+        "command": "ontocode.addParent",
+        "title": "Add a parent…",
+        "category": "OntoCode"
+      },
+      {
+        "command": "ontocode.rename",
+        "title": "Rename (changes the web address)…",
+        "category": "OntoCode"
+      },
       {
         "command": "ontocode.refreshSidebar",
         "title": "OntoCode Studio: Refresh Sidebar",
@@ -132,12 +271,64 @@
     ],
     "viewsWelcome": [
       {
+        "view": "ontocode.issues",
+        "contents": "Check the open ontology file. Runs on this computer, no account needed.\n[Check this file](command:ontocode.check)"
+      },
+      {
+        "view": "ontocode.details",
+        "contents": "Pick a name in the list on the left. This side then shows more about it."
+      },
+      {
         "view": "ontocode.sidebarView",
         "contents": "Edit OWL, TTL, and RDF ontologies with AI assistance.\n[Open OntoCode Editor](command:ontocode.openWebview)"
       }
     ],
     "menus": {
       "commandPalette": [
+        {
+          "command": "ontocode.check.closeFolder",
+          "when": "false"
+        },
+        {
+          "command": "ontocode.check.longer",
+          "when": "false"
+        },
+        {
+          "command": "ontocode.issues.hideKind",
+          "when": "false"
+        },
+        {
+          "command": "ontocode.issues.showAll",
+          "when": "false"
+        },
+        {
+          "command": "ontocode.findUses",
+          "when": "false"
+        },
+        {
+          "command": "ontocode.fix",
+          "when": "false"
+        },
+        {
+          "command": "ontocode.removeReason",
+          "when": "false"
+        },
+        {
+          "command": "ontocode.addLabel",
+          "when": "false"
+        },
+        {
+          "command": "ontocode.changeLabel",
+          "when": "false"
+        },
+        {
+          "command": "ontocode.addParent",
+          "when": "false"
+        },
+        {
+          "command": "ontocode.rename",
+          "when": "false"
+        },
         {
           "command": "ontocode.edit",
           "when": "resourceLangId == owl"
@@ -169,6 +360,11 @@
       ],
       "editor/title": [
         {
+          "command": "ontocode.check",
+          "when": "resourceScheme == file && resourceExtname =~ /\\.(owl|ttl|rdf)$/i",
+          "group": "navigation"
+        },
+        {
           "command": "ontocode.insertCitation",
           "when": "resourceExtname =~ /\\.(owl|ttl|rdf|n3|jsonld)$/",
           "group": "navigation"
@@ -176,9 +372,111 @@
       ],
       "view/title": [
         {
+          "command": "ontocode.check",
+          "when": "view == ontocode.issues",
+          "group": "navigation"
+        },
+        {
+          "command": "ontocode.check.compareWith",
+          "when": "view == ontocode.issues",
+          "group": "navigation@2"
+        },
+        {
+          "command": "ontocode.issues.save",
+          "when": "view == ontocode.issues",
+          "group": "1_list"
+        },
+        {
+          "command": "ontocode.check.folder",
+          "when": "view == ontocode.issues",
+          "group": "1_list@2"
+        },
+        {
+          "command": "ontocode.check.showLog",
+          "when": "view == ontocode.issues",
+          "group": "2_log"
+        },
+        {
+          "command": "ontocode.find",
+          "when": "view == ontocode.entities",
+          "group": "navigation"
+        },
+        {
+          "command": "ontocode.showDetails",
+          "when": "view == ontocode.entities",
+          "group": "navigation@2"
+        },
+        {
+          "command": "ontocode.openLargeGraph",
+          "when": "view == ontocode.graph",
+          "group": "navigation"
+        },
+        {
           "command": "ontocode.refreshSidebar",
           "when": "view == ontocode.sidebarView",
           "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "ontocode.fix",
+          "when": "view == ontocode.issues && viewItem =~ /fixable/",
+          "group": "inline"
+        },
+        {
+          "command": "ontocode.fix",
+          "when": "view == ontocode.issues && viewItem =~ /fixable/",
+          "group": "0_fix"
+        },
+        {
+          "command": "ontocode.removeReason",
+          "when": "view == ontocode.issues && viewItem =~ /removable/",
+          "group": "1_fix"
+        },
+        {
+          "command": "ontocode.showDetails",
+          "when": "view == ontocode.issues && viewItem =~ /named/",
+          "group": "1_show"
+        },
+        {
+          "command": "ontocode.issues.hideKind",
+          "when": "view == ontocode.issues && viewItem =~ /^issue/",
+          "group": "2_hide"
+        },
+        {
+          "command": "ontocode.check.closeFolder",
+          "when": "view == ontocode.issues && viewItem == folderList",
+          "group": "inline"
+        },
+        {
+          "command": "ontocode.findUses",
+          "when": "view == ontocode.entities && viewItem =~ /^entity/",
+          "group": "0_find"
+        },
+        {
+          "command": "ontocode.showDetails",
+          "when": "view == ontocode.entities && viewItem =~ /^entity/",
+          "group": "0_find@2"
+        },
+        {
+          "command": "ontocode.addLabel",
+          "when": "view == ontocode.entities && viewItem =~ /^entity/",
+          "group": "1_change@1"
+        },
+        {
+          "command": "ontocode.addParent",
+          "when": "view == ontocode.entities && viewItem =~ /class/",
+          "group": "1_change@2"
+        },
+        {
+          "command": "ontocode.changeLabel",
+          "when": "view == ontocode.entities && viewItem =~ /^entity/",
+          "group": "1_change@3"
+        },
+        {
+          "command": "ontocode.rename",
+          "when": "view == ontocode.entities && viewItem =~ /^entity/",
+          "group": "1_change@4"
         }
       ]
     },
@@ -232,6 +530,16 @@
           "application/ld+json"
         ],
         "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "turtle",
+        "aliases": [
+          "Turtle"
+        ],
+        "extensions": [
+          ".ttl"
+        ],
+        "configuration": "./languages/turtle-language-configuration.json"
       }
     ],
     "configuration": {
@@ -263,9 +571,33 @@
           "type": "string",
           "default": "",
           "description": "Group ID if using a group citation library"
+        },
+        "ontocode.check.onSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Check the ontology each time you save it."
+        },
+        "ontocode.check.onOpen": {
+          "type": "boolean",
+          "default": true,
+          "description": "Check a small ontology file (up to 5 MB) when it opens."
+        },
+        "ontocode.check.thoroughSeconds": {
+          "type": "number",
+          "default": 30,
+          "minimum": 0,
+          "maximum": 600,
+          "description": "How long the thorough check may run after the quick check, in seconds. 0 switches it off."
         }
       }
-    }
+    },
+    "grammars": [
+      {
+        "language": "turtle",
+        "scopeName": "source.turtle",
+        "path": "./languages/turtle.tmLanguage.json"
+      }
+    ]
   },
   "scripts": {
     "vscode:prepublish": "npm run bundle:extension",

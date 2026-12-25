@@ -1,0 +1,128 @@
+import * as path from 'path';
+import * as vscode from 'vscode';
+import { localName, suggestLabel } from '../../../webview-src/utils/healthLabelSuggestion';
+import type { CheckedFile } from '../check/checkedFile';
+import type { Session } from '../check/session';
+import type { StatementObject } from '../text/change';
+import { WrittenLabel, addStatement, changeText, commonLabelLanguage, labelsOf, renameEntity } from '../text/edits';
+import { RDFS } from '../text/format';
+import { compareNames } from '../views/outline';
+import type { FileEditor } from './fileEditor';
+
+const LABEL = RDFS + 'label';
+const SAFE_NAME = /^[A-Za-z_][\w-]*(\.[\w-]+)*$/;
+
+export class EntityEdits {
+    constructor(private readonly session: Session, private readonly editor: FileEditor) { }
+
+    async addLabel(iri: string, given?: string): Promise<boolean> {
+        const file = this.editable();
+        if (!file) { return false; }
+        const language = commonLabelLanguage(await textOf(file));
+        const text = (given ?? await vscode.window.showInputBox({
+            title: 'Add a label to ' + localName(iri), value: suggestLabel(iri),
+            prompt: 'Adds one line to ' + path.basename(file.file) + (language ? ' (language: ' + language + ')' : '')
+                + '. Undo and Save work as usual.'
+        }))?.trim();
+        return text ? this.add(iri, LABEL, { text, language }, 'label added', 'MISSING_LABEL') : false;
+    }
+
+    async changeLabel(iri: string, given?: string): Promise<boolean> {
+        const file = this.editable();
+        if (!file) { return false; }
+        const labels = labelsOf(await textOf(file), iri);
+        if (!labels.length) { return this.addLabel(iri, given); }
+        const label = labels.length === 1 || given !== undefined ? labels[0] : await pickLabel(labels);
+        if (!label) { return false; }
+        const text = given ?? await vscode.window.showInputBox({
+            title: 'Change the label of ' + localName(iri), value: label.text, prompt: 'Undo and Save work as usual.'
+        });
+        if (!text || text === label.text) { return false; }
+        return this.editor.apply({
+            action: 'change', subject: iri, predicate: LABEL, object: label, replacement: text,
+            plan: content => changeText(content, iri, LABEL, label, text),
+            done: checked => {
+                const entity = checked.byIri.get(iri);
+                if (entity) { entity.label = text; }
+                return localName(iri) + ': label changed to ' + text;
+            }
+        });
+    }
+
+    async rename(iri: string, given?: string): Promise<boolean> {
+        const file = this.editable();
+        if (!file) { return false; }
+        const oldName = localName(iri);
+        const start = iri.slice(0, iri.length - oldName.length);
+        const name = given ?? await vscode.window.showInputBox({
+            title: 'Rename ' + oldName, value: oldName,
+            prompt: 'Changes the web address everywhere in ' + path.basename(file.file) + '. Other files that use it are not changed. '
+                + 'To change only the visible name, use “Change the label”.',
+            validateInput: value => {
+                if (!SAFE_NAME.test(value)) { return 'Use letters, numbers, - and _ only'; }
+                return value !== oldName && file.byIri.has(start + value) ? 'This name is already used' : undefined;
+            }
+        });
+        return name && name !== oldName
+            ? this.renameTo(iri, start + name, false, () => oldName + ' renamed to ' + name) : false;
+    }
+
+    async useSuggestion(iri: string, suggestion: string): Promise<boolean> {
+        return this.renameTo(iri, suggestion, true, file => {
+            const description = localName(iri) + ' changed to ' + localName(suggestion);
+            markFixed(file, iri, 'NAME', description);
+            return description;
+        });
+    }
+
+    async addParent(iri: string, given?: string): Promise<boolean> {
+        const file = this.editable();
+        if (!file) { return false; }
+        const parent = given ?? await this.pickParent(file, iri);
+        return parent ? this.add(iri, RDFS + 'subClassOf', { iri: parent }, 'parent added') : false;
+    }
+
+    private editable(): CheckedFile | null {
+        const { file } = this.session;
+        return file && this.editor.canEdit(file) ? file : null;
+    }
+
+    private add(iri: string, predicate: string, object: StatementObject, what: string, solves?: string): Promise<boolean> {
+        return this.editor.apply({
+            action: 'add', subject: iri, predicate, object,
+            plan: text => addStatement(text, iri, predicate, object),
+            done: file => {
+                const description = this.session.name(iri) + ': ' + what;
+                if (solves) { markFixed(file, iri, solves, description); }
+                return description;
+            }
+        });
+    }
+
+    private renameTo(iri: string, to: string, allowExisting: boolean, done: (file: CheckedFile) => string): Promise<boolean> {
+        return this.editor.apply({
+            action: 'rename', subject: iri, replacement: to, plan: text => renameEntity(text, iri, to, allowExisting), done
+        });
+    }
+
+    private async pickParent(file: CheckedFile, iri: string): Promise<string | undefined> {
+        const classes = file.entities.filter(e => e.kind === 'class' && e.iri !== iri)
+            .map(e => ({ label: this.session.name(e.iri), detail: e.iri }))
+            .sort((a, b) => compareNames(a.label, b.label));
+        const title = this.session.name(iri) + ' is a kind of';
+        return (await vscode.window.showQuickPick(classes, { title, placeHolder: 'Pick the parent class', matchOnDetail: true }))?.detail;
+    }
+}
+
+function markFixed(file: CheckedFile, iri: string, code: string, description: string): void {
+    for (const issue of file.issues.filter(i => i.iri === iri && i.code === code)) { issue.fixed = description; }
+}
+
+async function textOf(file: CheckedFile): Promise<string> {
+    return (await vscode.workspace.openTextDocument(file.file)).getText();
+}
+
+async function pickLabel(labels: WrittenLabel[]): Promise<WrittenLabel | undefined> {
+    const items = labels.map(label => ({ label: label.text, description: label.language, written: label }));
+    return (await vscode.window.showQuickPick(items, { title: 'Which label?' }))?.written;
+}
