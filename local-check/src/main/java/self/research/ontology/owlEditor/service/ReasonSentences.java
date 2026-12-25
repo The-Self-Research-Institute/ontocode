@@ -1,0 +1,101 @@
+package self.research.ontology.owlEditor.service;
+
+import org.semanticweb.owlapi.manchestersyntax.renderer.ManchesterOWLSyntaxOWLObjectRendererImpl;
+import org.semanticweb.owlapi.model.*;
+import org.semanticweb.owlapi.model.parameters.Imports;
+import org.semanticweb.owlapi.vocab.OWLRDFVocabulary;
+import self.research.ontology.common.owl.ManchesterNames;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+final class ReasonSentences {
+
+    private final OWLOntology ontology;
+    private final ManchesterOWLSyntaxOWLObjectRendererImpl renderer = new ManchesterOWLSyntaxOWLObjectRendererImpl();
+
+    ReasonSentences(OWLOntology ontology) {
+        this.ontology = ontology;
+        renderer.setShortFormProvider(this::entityName);
+    }
+
+    String label(OWLEntity entity) {
+        return ManchesterNames.preferredLabel(ontology, entity.getIRI(), Imports.INCLUDED).map(String::trim).orElse(null);
+    }
+
+    String name(OWLObject object) {
+        if (object instanceof OWLAnonymousIndividual) return "an unnamed entry";
+        return object instanceof OWLEntity entity ? entityName(entity) : formal(object);
+    }
+
+    String formal(OWLObject object) {
+        return renderer.render(object).replaceAll("\\s+", " ");
+    }
+
+    String sentence(OWLAxiom axiom, String about) {
+        return switch (axiom) {
+            case OWLSubClassOfAxiom a -> kindOf(a, about);
+            case OWLDisjointClassesAxiom a -> joined(a.classExpressions(), " and ") + " cannot overlap";
+            case OWLEquivalentClassesAxiom a -> joined(a.classExpressions(), " is the same as ");
+            case OWLClassAssertionAxiom a -> name(a.getIndividual()) + isA(a.getClassExpression());
+            case OWLObjectPropertyDomainAxiom a ->
+                    "anything that " + name(a.getProperty()) + " something" + isA(a.getDomain());
+            case OWLObjectPropertyRangeAxiom a -> "anything reached by " + name(a.getProperty()) + isA(a.getRange());
+            case OWLDataPropertyRangeAxiom a -> "every " + name(a.getProperty()) + " must be of type " + name(a.getRange());
+            case OWLDataPropertyAssertionAxiom a -> name(a.getSubject()) + " has " + name(a.getProperty()) + " " + name(a.getObject());
+            case OWLObjectPropertyAssertionAxiom a -> name(a.getSubject()) + " " + name(a.getProperty()) + " " + name(a.getObject());
+            case OWLFunctionalObjectPropertyAxiom a -> name(a.getProperty()) + " allows only one value";
+            case OWLFunctionalDataPropertyAxiom a -> name(a.getProperty()) + " allows only one value";
+            default -> name(axiom);
+        };
+    }
+
+    static Optional<List<String>> asStatement(OWLAxiom axiom) {
+        if (axiom instanceof OWLSubClassOfAxiom a && a.getSubClass().isNamed() && a.getSuperClass().isNamed()) {
+            return Optional.of(statement(a.getSubClass().asOWLClass(), OWLRDFVocabulary.RDFS_SUBCLASS_OF, a.getSuperClass().asOWLClass()));
+        }
+        if (axiom instanceof OWLClassAssertionAxiom a && a.getIndividual().isNamed() && a.getClassExpression().isNamed()) {
+            return Optional.of(statement(a.getIndividual().asOWLNamedIndividual(), OWLRDFVocabulary.RDF_TYPE, a.getClassExpression().asOWLClass()));
+        }
+        if (axiom instanceof OWLDisjointClassesAxiom a) {
+            List<OWLClassExpression> classes = a.classExpressions().toList();
+            if (classes.size() == 2 && classes.stream().allMatch(OWLClassExpression::isNamed)) {
+                return Optional.of(statement(classes.get(0).asOWLClass(), OWLRDFVocabulary.OWL_DISJOINT_WITH, classes.get(1).asOWLClass()));
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static List<String> statement(OWLEntity subject, OWLRDFVocabulary predicate, OWLEntity object) {
+        return List.of(subject.getIRI().toString(), predicate.getIRI().toString(), object.getIRI().toString());
+    }
+
+    private String entityName(OWLEntity entity) {
+        String label = label(entity);
+        return label == null ? fragment(entity.getIRI()) : label;
+    }
+
+    private String kindOf(OWLSubClassOfAxiom axiom, String about) {
+        boolean same = axiom.getSubClass() instanceof OWLClass named && named.getIRI().toString().equals(about);
+        String subject = same ? "it" : name(axiom.getSubClass());
+        if (axiom.getSuperClass().isNamed()) return subject + " is a kind of " + name(axiom.getSuperClass());
+        return (same ? "it" : "every " + subject) + " must have: " + name(axiom.getSuperClass());
+    }
+
+    private String joined(Stream<? extends OWLObject> objects, String separator) {
+        return objects.map(this::name).collect(Collectors.joining(separator));
+    }
+
+    private String isA(OWLObject object) {
+        String word = name(object);
+        boolean vowel = !word.isEmpty() && "aeiouAEIOU".indexOf(word.charAt(0)) >= 0;
+        return (vowel ? " is an " : " is a ") + word;
+    }
+
+    private static String fragment(IRI iri) {
+        String text = iri.toString();
+        return text.substring(Math.max(text.lastIndexOf('#'), text.lastIndexOf('/')) + 1);
+    }
+}

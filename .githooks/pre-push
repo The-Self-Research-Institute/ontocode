@@ -49,7 +49,7 @@ java_modules=$(echo "$changed_files" | grep -E '\.java$' | sed -E 's#^(([^/]+/)?
 for module in $java_modules; do
     [ -d "$module" ] || continue
     echo "pre-push: compiling $module (Java fast typecheck proxy)..." >&2
-    mvn -q -o -pl "$module" compile || status=1
+    mvn -q -o -Plocal-check -pl "$module" -am compile || status=1
 done
 
 if command -v python3 >/dev/null 2>&1; then

@@ -15,6 +15,9 @@ import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.OWLOntologyManager;
 import org.semanticweb.owlapi.model.parameters.Imports;
 
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -145,6 +148,22 @@ class ManchesterNamesTest {
     }
 
     @Test
+    void equallyGoodLabelsAlwaysGiveTheSameName() throws Exception {
+        OWLOntology farm = ontologyWithTwentyClasses("rdfs:label \"zebra %1$d\" , \"ant %1$d\"");
+        for (int i = 0; i < 20; i++) {
+            assertEquals("ant " + i, labelOf(farm, i));
+        }
+    }
+
+    @Test
+    void withoutEnglishEveryNameComesFromTheSameLanguage() throws Exception {
+        OWLOntology farm = ontologyWithTwentyClasses("rdfs:label \"ane %1$d\"@fr , \"Ziege %1$d\"@de");
+        for (int i = 0; i < 20; i++) {
+            assertEquals("Ziege " + i, labelOf(farm, i));
+        }
+    }
+
+    @Test
     void anAmbiguousLabelGivesAClearErrorInsteadOfAGuess() {
         ManchesterNames names = ManchesterNames.of(ontology);
         assertThrows(ParserException.class, () -> names.parser("Person").parseClassExpression());
@@ -181,5 +200,17 @@ class ManchesterNamesTest {
         assertEquals("obo:OBI_0001937", hints.caseMatch("obo:obi_0001937").orElseThrow());
         assertEquals("Wearable", hints.closeMatch("Wearabel").orElseThrow());
         assertTrue(hints.closeMatch("Persn").isEmpty());
+    }
+
+    private static OWLOntology ontologyWithTwentyClasses(String labels) throws Exception {
+        String classes = IntStream.range(0, 20)
+                .mapToObj(("cvs:Class%1$d a owl:Class ; " + labels + " .\n")::formatted)
+                .collect(Collectors.joining());
+        return OWLManager.createOWLOntologyManager()
+                .loadOntologyFromOntologyDocument(new StringDocumentSource(PREFIXES + classes));
+    }
+
+    private static String labelOf(OWLOntology farm, int number) {
+        return ManchesterNames.preferredLabel(farm, IRI.create(CVS + "Class" + number), Imports.EXCLUDED).orElseThrow();
     }
 }

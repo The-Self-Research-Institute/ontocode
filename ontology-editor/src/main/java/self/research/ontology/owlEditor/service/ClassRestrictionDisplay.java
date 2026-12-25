@@ -7,7 +7,6 @@ import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.vocab.OWLFacet;
 import self.research.ontology.common.owl.ManchesterNames;
 
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
@@ -45,7 +44,7 @@ final class ClassRestrictionDisplay {
         return rows.stream()
                 .map(row -> row.getValue(variable) instanceof Literal literal ? literal : null)
                 .filter(Objects::nonNull)
-                .min(Comparator.comparingInt(literal -> ManchesterNames.languageRank(literal.getLanguage().orElse(""))))
+                .min(ManchesterNames.bestLabelFirst(literal -> literal.getLanguage().orElse(""), Literal::getLabel))
                 .map(literal -> name(literal.getLabel()))
                 .orElse(null);
     }

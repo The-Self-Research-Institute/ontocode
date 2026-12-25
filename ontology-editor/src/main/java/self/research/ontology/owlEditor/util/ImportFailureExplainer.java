@@ -56,13 +56,17 @@ public final class ImportFailureExplainer {
     }
 
     private static String describe(RdfSourceDiagnostics.Issue issue) {
+        return "Line " + issue.line() + ": " + advice(issue);
+    }
+
+    public static String advice(RdfSourceDiagnostics.Issue issue) {
         Matcher undeclared = UNDECLARED.matcher(issue.message());
         if (undeclared.find()) {
             String prefix = undeclared.group(1);
             String namespace = KNOWN.containsKey(prefix) ? "<" + KNOWN.get(prefix) + ">" : "<namespace IRI>";
-            return "Line " + issue.line() + ": the prefix '" + prefix + ":' is used but never declared. "
+            return "the prefix '" + prefix + ":' is used but never declared. "
                     + "Add this near the top of the file: @prefix " + prefix + ": " + namespace + " .";
         }
-        return "Line " + issue.line() + ": " + issue.message();
+        return issue.message();
     }
 }

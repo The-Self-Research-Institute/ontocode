@@ -195,4 +195,24 @@ class RdfSourceDiagnosticsTest {
         assertTrue(capped.capped());
         assertEquals(2, capped.lines().size());
     }
+
+    @Test
+    void aStrictReaderRefusesAPrefixThatIsNeverDeclared() throws IOException {
+        Path file = write("@prefix ex: <http://ex.org/> .\nex:A a ex:B ;\n    rdfs:label \"A\" .\n");
+
+        assertTrue(collect(file, RDFFormat.TURTLE).issues().isEmpty());
+        RdfSourceDiagnostics.Issue refusal =
+                RdfSourceDiagnostics.firstRefusal(file, RDFFormat.TURTLE, Duration.ofSeconds(20)).orElseThrow();
+        assertEquals(RdfSourceDiagnostics.Level.FATAL, refusal.level());
+        assertEquals(3, refusal.line());
+    }
+
+    @Test
+    void aWrongValueIsNoReasonToRefuseAFile() throws IOException {
+        Path file = write("@prefix ex: <http://ex.org/> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n"
+                + "ex:A ex:n \"abc\"^^xsd:integer .\n");
+
+        assertEquals(1, collect(file, RDFFormat.TURTLE).issues().size());
+        assertTrue(RdfSourceDiagnostics.firstRefusal(file, RDFFormat.TURTLE, Duration.ofSeconds(20)).isEmpty());
+    }
 }

@@ -5,9 +5,7 @@ import org.semanticweb.owlapi.expression.OWLEntityChecker;
 import org.semanticweb.owlapi.model.AxiomType;
 import org.semanticweb.owlapi.model.EntityType;
 import org.semanticweb.owlapi.model.IRI;
-import org.semanticweb.owlapi.model.OWLAnnotationAssertionAxiom;
 import org.semanticweb.owlapi.model.OWLAnnotationProperty;
-import org.semanticweb.owlapi.model.OWLAnnotationValue;
 import org.semanticweb.owlapi.model.OWLClass;
 import org.semanticweb.owlapi.model.OWLDataFactory;
 import org.semanticweb.owlapi.model.OWLDataProperty;
@@ -32,6 +30,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -156,11 +155,15 @@ public final class ManchesterNames implements OWLEntityChecker {
     public static Optional<String> preferredLabel(OWLOntology ontology, IRI iri, Imports imports) {
         return ontology.annotationAssertionAxioms(iri, imports)
                 .filter(axiom -> axiom.getProperty().getIRI().equals(RDFS_LABEL))
-                .map(OWLAnnotationAssertionAxiom::getValue)
-                .filter(value -> value.asLiteral().isPresent())
-                .min(Comparator.comparingInt(ManchesterNames::languageRank))
-                .flatMap(OWLAnnotationValue::asLiteral)
+                .flatMap(axiom -> axiom.getValue().asLiteral().stream())
+                .min(bestLabelFirst(OWLLiteral::getLang, OWLLiteral::getLiteral))
                 .map(OWLLiteral::getLiteral);
+    }
+
+    public static <T> Comparator<T> bestLabelFirst(Function<T, String> language, Function<T, String> text) {
+        return Comparator.<T>comparingInt(label -> languageRank(language.apply(label)))
+                .thenComparing(language)
+                .thenComparing(text);
     }
 
     public static int languageRank(String lang) {
@@ -168,10 +171,6 @@ public final class ManchesterNames implements OWLEntityChecker {
             return 0;
         }
         return lang.toLowerCase(Locale.ROOT).startsWith("en") ? 1 : 2;
-    }
-
-    private static int languageRank(OWLAnnotationValue value) {
-        return value.asLiteral().map(literal -> languageRank(literal.getLang())).orElse(3);
     }
 
     public static String unquote(String typed) {

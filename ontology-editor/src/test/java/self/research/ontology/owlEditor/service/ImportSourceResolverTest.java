@@ -12,6 +12,7 @@ import self.research.ontology.common.owl.OntologyImports;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -96,5 +97,22 @@ class ImportSourceResolverTest {
         ProjectImportService.ImportFetchResult result = resolver.fetchImportContent("proj-1", "file:///etc/passwd");
 
         assertThat(result.status()).isEqualTo(ProjectImportService.ImportFetchStatus.DECLARED_ONLY);
+    }
+
+    @Test
+    void aProjectCatalogPointsAtTheRightFileButNeverOutsideTheProject() throws IOException {
+        Path project = Files.createDirectories(dir.resolve("proj-1/parts")).getParent();
+        Files.writeString(dir.resolve("secret.ttl"), "<urn:s> a <urn:S> .");
+        Path wanted = Files.writeString(project.resolve("parts/toppings.ttl"), "<urn:t> a <urn:T> .");
+        Files.writeString(project.resolve("catalog-v001.xml"), """
+                <catalog xmlns="urn:oasis:names:tc:entity:xmlns:xml:catalog">
+                    <uri name="toppings" uri="../secret.ttl"/>
+                    <uri name="toppings" uri="parts/toppings.ttl"/>
+                    <uri name="secret" uri="../secret.ttl"/>
+                </catalog>
+                """);
+
+        assertThat(resolver.resolveImportToTemp("proj-1", "toppings", project)).hasSameTextualContentAs(wanted);
+        assertThat(resolver.resolveImportToTemp("proj-1", "secret", project)).isNull();
     }
 }

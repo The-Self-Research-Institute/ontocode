@@ -187,28 +187,21 @@ final class ImportSourceResolver {
 
     private Path resolveFromCatalog(String projectId, String importUri, Path projectDir, Path baseDirectory) {
         List<Path> catalogs = new ArrayList<>();
-        catalogs.add(projectDir.resolve("catalog-v001.xml"));
+        catalogs.add(projectDir.resolve(OntologyCatalog.FILE_NAME));
         if (baseDirectory != null && !baseDirectory.equals(projectDir)) {
-            catalogs.add(baseDirectory.resolve("catalog-v001.xml"));
+            catalogs.add(baseDirectory.resolve(OntologyCatalog.FILE_NAME));
         }
-        catalogs.add(projectDir.resolve("ontology-library").resolve("catalog-v001.xml"));
+        catalogs.add(projectDir.resolve("ontology-library").resolve(OntologyCatalog.FILE_NAME));
 
         for (Path catalog : catalogs) {
             if (!Files.isRegularFile(catalog)) {
                 continue;
             }
             try {
-            javax.xml.parsers.DocumentBuilderFactory factory = javax.xml.parsers.DocumentBuilderFactory.newInstance();
-            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-            factory.setNamespaceAware(true);
-            org.w3c.dom.Document doc = factory.newDocumentBuilder().parse(catalog.toFile());
             Path catalogBase = catalog.getParent() != null ? catalog.getParent().toAbsolutePath().normalize() : projectDir;
-            org.w3c.dom.NodeList uriNodes = doc.getElementsByTagNameNS("*", "uri");
-            for (int i = 0; i < uriNodes.getLength(); i++) {
-                org.w3c.dom.Element entry = (org.w3c.dom.Element) uriNodes.item(i);
-                String name = entry.getAttribute("name");
-                String uri = entry.getAttribute("uri");
-                if (!importUri.equals(name) || uri == null || uri.isBlank()) {
+            for (OntologyCatalog.Entry entry : OntologyCatalog.entries(catalog)) {
+                String uri = entry.uri();
+                if (!importUri.equals(entry.name())) {
                     continue;
                 }
 

@@ -33,6 +33,15 @@
         <module>ontology-reasoner-worker</module>
     </modules>
 
+    <profiles>
+        <profile>
+            <id>local-check</id>
+            <modules>
+                <module>local-check</module>
+            </modules>
+        </profile>
+    </profiles>
+
     <properties>
         <!-- ✅ LATEST VERSIONS -->
         <java.version>25</java.version>
