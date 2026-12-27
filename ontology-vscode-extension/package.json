@@ -297,7 +297,7 @@
     "@types/node": "^26.6.12",
     "@types/vscode": "^1.150.0",
     "@types/ws": "^8.5.13",
-    "@typescript-eslint/eslint-plugin": "^8.76.0",
+    "@typescript-eslint/eslint-plugin": "^8.77.0",
     "@typescript-eslint/parser": "^8.76.0",
     "@vscode/test-web": "^0.0.81",
     "@vscode/vsce": "^4.1.1",
@@ -317,9 +317,9 @@
     "typescript7": "npm:typescript@^7.0.2",
     "url": "^0.11.4",
     "util": "^0.12.5",
-    "webpack": "^5.103.0",
+    "webpack": "^5.114.3",
     "webpack-bundle-analyzer": "^5.0.1",
-    "webpack-cli": "^7.3.1"
+    "webpack-cli": "^7.3.4"
   },
   "dependencies": {
     "@stomp/stompjs": "^7.0.0",
