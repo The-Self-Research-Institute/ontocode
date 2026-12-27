@@ -50,7 +50,7 @@
         <!-- OWLAPI 5.5.0 for main services (Java 21 compatible) -->
         <owlapi.version>5.5.1</owlapi.version>
         <!-- SWRLAPI versions - only used by ontology-swrl module which has its own OWLAPI -->
-        <swrlapi.version>2.1.4</swrlapi.version>
+        <swrlapi.version>3.0.0</swrlapi.version>
         <lombok.version>1.18.48</lombok.version>
     </properties>
 
