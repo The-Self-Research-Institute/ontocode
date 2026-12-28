@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.stereotype.Service;
+import self.research.ontology.common.owl.ManchesterNames;
 import self.research.ontology.owlEditor.cache.ProjectOntologyCache;
 import self.research.ontology.owlEditor.config.FastOpenCondition;
 import self.research.ontology.owlEditor.dto.ClassListPage;
@@ -188,8 +189,7 @@ public class DesktopHierarchyService {
             ax.getValue().asIRI().ifPresent(iri ->
                 AnnotationValueCollector.add(annotations, prop, iri.toString()));
         });
-        String rdfsLabel = "http://www.w3.org/2000/01/rdf-schema#label";
-        String label = annotations.getOrDefault(rdfsLabel, List.of()).stream().findFirst().orElse(cls.getIRI().getShortForm());
+        String label = ManchesterNames.preferredLabel(ont, cls.getIRI(), imp).orElse(cls.getIRI().getShortForm());
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("id", classIri);
         result.put("label", label);
@@ -223,7 +223,7 @@ public class DesktopHierarchyService {
                 annotations.put(prop, values);
             }
         });
-        String label = multiAnnotations.getOrDefault("http://www.w3.org/2000/01/rdf-schema#label", List.of()).stream().findFirst().orElse(null);
+        String label = ManchesterNames.preferredLabel(ont, cls.getIRI(), imp).orElse(null);
         details.put("label", label != null ? label : cls.getIRI().getShortForm());
         details.put("annotations", annotations);
         details.put("annotationLiterals", AnnotationValueCollector.literalsOf(ont.annotationAssertionAxioms(cls.getIRI(), imp)));

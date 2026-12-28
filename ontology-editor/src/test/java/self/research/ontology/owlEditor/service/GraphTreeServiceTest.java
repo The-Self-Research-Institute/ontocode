@@ -239,7 +239,7 @@ class GraphTreeServiceTest {
         for (String name : List.of("heart", "herz", "coeur", "orgaan")) {
             assertEquals(1, graphs.outlineFind(P, false, null, name).matches(), name);
         }
-        assertEquals(List.of("Thing", "Coeur", "Orgaan", "Valve"),
+        assertEquals(List.of("Thing", "Heart", "Organ", "Valve"),
                 graphs.outline(P, false, null, "0-9", false).rows().stream().map(ClassOutlinePages.Row::label).sorted(
                         java.util.Comparator.comparing((String label) -> !label.equals("Thing")).thenComparing(label -> label)).toList());
     }

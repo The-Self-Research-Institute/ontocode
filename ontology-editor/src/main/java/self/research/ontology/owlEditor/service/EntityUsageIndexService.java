@@ -102,7 +102,7 @@ public class EntityUsageIndexService {
             }
             GROUP BY ?parent ?child
             """;
-        try (TupleQueryResult rs = datasetService.execSelect(projectId, q)) {
+        try (TupleQueryResult rs = PreferredNames.select(datasetService, projectId, q)) {
             while (rs.hasNext()) {
                 BindingSet sol = rs.next();
                 String parent = iri(sol, "parent");
@@ -154,7 +154,7 @@ public class EntityUsageIndexService {
             }
             LIMIT 200001
             """;
-        try (TupleQueryResult rs = datasetService.execSelect(projectId, q)) {
+        try (TupleQueryResult rs = PreferredNames.select(datasetService, projectId, q)) {
             int count = 0;
             while (rs.hasNext()) {
                 if (++count > 200000) throw new IllegalStateException("Usage index limit exceeded; live lookup required");
@@ -183,7 +183,7 @@ public class EntityUsageIndexService {
             }
             GROUP BY ?a ?b
             """;
-        try (TupleQueryResult rs = datasetService.execSelect(projectId, q)) {
+        try (TupleQueryResult rs = PreferredNames.select(datasetService, projectId, q)) {
             while (rs.hasNext()) {
                 BindingSet sol = rs.next();
                 String a = iri(sol, "a");
@@ -207,7 +207,7 @@ public class EntityUsageIndexService {
             }
             GROUP BY ?a ?b
             """;
-        try (TupleQueryResult rs = datasetService.execSelect(projectId, q)) {
+        try (TupleQueryResult rs = PreferredNames.select(datasetService, projectId, q)) {
             while (rs.hasNext()) {
                 BindingSet sol = rs.next();
                 String a = iri(sol, "a");
@@ -232,7 +232,7 @@ public class EntityUsageIndexService {
             }
             """;
         Map<String, Map<String, String>> groups = new LinkedHashMap<>();
-        try (TupleQueryResult rs = datasetService.execSelect(projectId, q)) {
+        try (TupleQueryResult rs = PreferredNames.select(datasetService, projectId, q)) {
             while (rs.hasNext()) {
                 BindingSet sol = rs.next();
                 String member = iri(sol, "member");
@@ -264,7 +264,7 @@ public class EntityUsageIndexService {
               OPTIONAL { ?prop rdfs:label ?propLabel }
             }
             """;
-        try (TupleQueryResult rs = datasetService.execSelect(projectId, q)) {
+        try (TupleQueryResult rs = PreferredNames.select(datasetService, projectId, q)) {
             while (rs.hasNext()) {
                 BindingSet sol = rs.next();
                 String cls = iri(sol, "cls");
@@ -288,7 +288,7 @@ public class EntityUsageIndexService {
             }
             LIMIT 100001
             """;
-        try (TupleQueryResult rs = datasetService.execSelect(projectId, q)) {
+        try (TupleQueryResult rs = PreferredNames.select(datasetService, projectId, q)) {
             int count = 0;
             while (rs.hasNext()) {
                 if (++count > 100000) throw new IllegalStateException("Usage index limit exceeded; live lookup required");
@@ -315,7 +315,7 @@ public class EntityUsageIndexService {
             }
             LIMIT 100001
             """;
-        try (TupleQueryResult rs = datasetService.execSelect(projectId, q)) {
+        try (TupleQueryResult rs = PreferredNames.select(datasetService, projectId, q)) {
             int count = 0;
             while (rs.hasNext()) {
                 if (++count > 100000) throw new IllegalStateException("Usage index limit exceeded; live lookup required");
@@ -342,7 +342,7 @@ public class EntityUsageIndexService {
                 }
                 LIMIT 100001
                 """;
-        try (TupleQueryResult rows = datasetService.execSelect(projectId, query)) {
+        try (TupleQueryResult rows = PreferredNames.select(datasetService, projectId, query)) {
             int count = 0;
             while (rows.hasNext()) {
                 if (++count > 100000) throw new IllegalStateException("Usage index limit exceeded; live lookup required");
@@ -366,7 +366,7 @@ public class EntityUsageIndexService {
                 }
                 LIMIT 100001
                 """;
-        try (TupleQueryResult rows = datasetService.execSelect(projectId, query)) {
+        try (TupleQueryResult rows = PreferredNames.select(datasetService, projectId, query)) {
             int count = 0;
             while (rows.hasNext()) {
                 if (++count > 100000) throw new IllegalStateException("Usage index limit exceeded; live lookup required");

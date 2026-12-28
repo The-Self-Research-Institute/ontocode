@@ -1,5 +1,6 @@
 package self.research.ontology.owlEditor.service;
 
+import org.eclipse.rdf4j.model.Literal;
 import org.eclipse.rdf4j.query.BindingSet;
 import org.eclipse.rdf4j.query.TupleQueryResult;
 import self.research.ontology.owlEditor.dto.ClassListPage;
@@ -179,6 +180,7 @@ final class ClassListReader {
     private Declared declared(String projectId) {
         Map<String, String> labels = new HashMap<>();
         Map<String, String> otherNames = new HashMap<>();
+        EntityTextLookup.Names names = new EntityTextLookup.Names(labels, new HashMap<>(), otherNames);
         TupleQueryResult rows = datasetService.execSelectInProjectGraph(projectId, PREFIXES
                 + "SELECT ?c ?text WHERE { ?c a owl:Class . FILTER(isIRI(?c)) OPTIONAL { ?c rdfs:label ?text . FILTER(isLiteral(?text)) } } LIMIT "
                 + maxScanRows);
@@ -190,8 +192,8 @@ final class ClassListReader {
             if (iri == null) {
                 continue;
             }
-            if (row.hasBinding("text")) {
-                EntityTextLookup.keepFirst(labels, otherNames, iri, SparqlRows.literal(row, "text"));
+            if (row.getValue("text") instanceof Literal text) {
+                names.add(iri, text);
             } else {
                 labels.putIfAbsent(iri, null);
             }

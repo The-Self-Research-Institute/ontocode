@@ -154,7 +154,7 @@ public class OntologyQueryService {
     public int topLevelClassCount(String projectId) {
         String countQuery = TopLevelClassSparql.explicitRootCount(PREFIXES);
         try {
-            TupleQueryResult rs = datasetService.execSelect(projectId, countQuery);
+            TupleQueryResult rs = PreferredNames.select(datasetService, projectId, countQuery);
             if (rs.hasNext()) {
                 org.eclipse.rdf4j.query.BindingSet bs = rs.next();
                 if (bs.hasBinding("count")) {
@@ -221,7 +221,7 @@ public class OntologyQueryService {
         String phase1aQuery = TopLevelClassSparql.explicitRoots(PREFIXES, limit);
 
         List<String> p1Iris = new java.util.ArrayList<>();
-        TupleQueryResult p1aRs = datasetService.execSelect(projectId, phase1aQuery);
+        TupleQueryResult p1aRs = PreferredNames.select(datasetService, projectId, phase1aQuery);
         while (p1aRs.hasNext()) {
             Value v = p1aRs.next().getValue("c");
             if (v != null) p1Iris.add(v.stringValue());
@@ -332,14 +332,14 @@ public class OntologyQueryService {
 
         CompletableFuture<Set<String>> allClassesFuture = queryAsync(SparqlQueryContext.wrap(() -> {
             Set<String> s = new java.util.HashSet<>();
-            TupleQueryResult r = datasetService.execSelect(projectId, allClassesQueryStr);
+            TupleQueryResult r = PreferredNames.select(datasetService, projectId, allClassesQueryStr);
             while (r.hasNext()) { Value v = r.next().getValue("c"); if (v != null) s.add(v.stringValue()); }
             return s;
         }), QUERY_POOL);
 
         CompletableFuture<Set<String>> hasParentFuture = queryAsync(SparqlQueryContext.wrap(() -> {
             Set<String> s = new java.util.HashSet<>();
-            TupleQueryResult r = datasetService.execSelect(projectId, hasParentQueryStr);
+            TupleQueryResult r = PreferredNames.select(datasetService, projectId, hasParentQueryStr);
             while (r.hasNext()) { Value v = r.next().getValue("c"); if (v != null) s.add(v.stringValue()); }
             return s;
         }), QUERY_POOL);
@@ -399,7 +399,7 @@ public class OntologyQueryService {
                 """.formatted(complexCheckValues);
             try {
                 Set<String> hasComplexParent = new java.util.HashSet<>();
-                TupleQueryResult complexRs = datasetService.execSelect(projectId, complexParentCheckQuery);
+                TupleQueryResult complexRs = PreferredNames.select(datasetService, projectId, complexParentCheckQuery);
                 while (complexRs.hasNext()) {
                     Value v = complexRs.next().getValue("c");
                     if (v != null) hasComplexParent.add(v.stringValue());
@@ -531,7 +531,7 @@ public class OntologyQueryService {
                         Math.max(1, limit), Math.max(0, offset));
 
             List<String> childIris = new ArrayList<>();
-            TupleQueryResult fetchRs = datasetService.execSelect(projectId, fetchQuery);
+            TupleQueryResult fetchRs = PreferredNames.select(datasetService, projectId, fetchQuery);
             while (fetchRs.hasNext()) {
                 Value v = fetchRs.next().getValue("child");
                 if (v != null) childIris.add(v.stringValue());
@@ -654,7 +654,7 @@ public class OntologyQueryService {
             LIMIT %d OFFSET %d
             """.formatted(filter, Math.max(1, limit), Math.max(0, offset));
 
-        TupleQueryResult rs = datasetService.execSelect(projectId, query);
+        TupleQueryResult rs = PreferredNames.select(datasetService, projectId, query);
         List<PropertyDto> results = new ArrayList<>();
         while (rs.hasNext()) {
             BindingSet sol = rs.next();
@@ -728,7 +728,7 @@ public class OntologyQueryService {
             GROUP BY ?prop
             """.formatted(values);
 
-        TupleQueryResult rs = datasetService.execSelect(projectId, q);
+        TupleQueryResult rs = PreferredNames.select(datasetService, projectId, q);
         Map<String, PropertyDto> byIri = props.stream()
                 .collect(java.util.stream.Collectors.toMap(PropertyDto::getId, p -> p, (a, b) -> a));
         while (rs.hasNext()) {
@@ -778,7 +778,7 @@ public class OntologyQueryService {
             """.formatted(values);
 
         try {
-            TupleQueryResult rs = datasetService.execSelect(projectId, q);
+            TupleQueryResult rs = PreferredNames.select(datasetService, projectId, q);
             Map<String, OntologyDto.ClassExpressionDto> byKey = new LinkedHashMap<>();
             Map<String, List<String>> labelsByKey = new LinkedHashMap<>();
             while (rs.hasNext()) {
@@ -860,7 +860,7 @@ public class OntologyQueryService {
             }
             """.formatted(values);
 
-        TupleQueryResult rs = datasetService.execSelect(projectId, q);
+        TupleQueryResult rs = PreferredNames.select(datasetService, projectId, q);
         Map<String, List<String>> byProp = new java.util.LinkedHashMap<>();
         while (rs.hasNext()) {
             BindingSet sol = rs.next();
@@ -926,7 +926,7 @@ public class OntologyQueryService {
             GROUP BY ?prop ?kind
             """.formatted(propertyIri);
 
-        TupleQueryResult rs = datasetService.execSelect(projectId, query);
+        TupleQueryResult rs = PreferredNames.select(datasetService, projectId, query);
         if (rs.hasNext()) {
             BindingSet sol = rs.next();
             String iri = resource(sol, "prop");
@@ -968,7 +968,7 @@ public class OntologyQueryService {
                   FILTER(isBlank(?r))
                 }
                 """.formatted(propertyIri, propertyIri);
-            TupleQueryResult restrRs = datasetService.execSelect(projectId, restrQuery);
+            TupleQueryResult restrRs = PreferredNames.select(datasetService, projectId, restrQuery);
             List<String> updatedRanges = new java.util.ArrayList<>(dto.getRanges() != null ? dto.getRanges() : List.of());
             List<String> updatedDomains = new java.util.ArrayList<>(dto.getDomains() != null ? dto.getDomains() : List.of());
             while (restrRs.hasNext()) {
@@ -1022,7 +1022,7 @@ public class OntologyQueryService {
                   }
                 }
                 """.formatted(propertyIri);
-            TupleQueryResult annRs = datasetService.execSelect(projectId, annQuery);
+            TupleQueryResult annRs = PreferredNames.select(datasetService, projectId, annQuery);
             Map<String, List<String>> annotations = AnnotationValueCollector.newMap();
             List<Map<String, String>> annotationLiterals = new ArrayList<>();
             while (annRs.hasNext()) {
@@ -1049,7 +1049,7 @@ public class OntologyQueryService {
                   }
                 }
                 """.formatted(propertyIri);
-            TupleQueryResult chainRs = datasetService.execSelect(projectId, chainQuery);
+            TupleQueryResult chainRs = PreferredNames.select(datasetService, projectId, chainQuery);
             java.util.List<String> propertyChains = new java.util.ArrayList<>();
             while (chainRs.hasNext()) {
                 BindingSet cs = chainRs.next();
@@ -1097,7 +1097,7 @@ public class OntologyQueryService {
             LIMIT %d OFFSET %d
             """.formatted(CitationVisibility.notRecord("?ind"), Math.max(1, limit), Math.max(0, offset));
 
-        TupleQueryResult rs = datasetService.execSelect(projectId, query);
+        TupleQueryResult rs = PreferredNames.select(datasetService, projectId, query);
         List<IndividualDto> individuals = new ArrayList<>();
         while (rs.hasNext()) {
             BindingSet sol = rs.next();
@@ -1128,7 +1128,7 @@ public class OntologyQueryService {
             SELECT (COUNT(DISTINCT ?ind) AS ?count)
             WHERE { ?ind a owl:NamedIndividual . %s }
             """.formatted(CitationVisibility.notRecord("?ind"));
-        TupleQueryResult rs = datasetService.execSelect(projectId, query);
+        TupleQueryResult rs = PreferredNames.select(datasetService, projectId, query);
         long count = 0;
         if (rs.hasNext()) {
             BindingSet sol = rs.next();
@@ -1163,7 +1163,7 @@ public class OntologyQueryService {
             LIMIT %d OFFSET %d
             """.formatted(Math.max(1, limit), Math.max(0, offset));
 
-        TupleQueryResult rs = datasetService.execSelect(projectId, query);
+        TupleQueryResult rs = PreferredNames.select(datasetService, projectId, query);
         List<AnnotationPropertyDto> props = new ArrayList<>();
         int count = 0;
         while (rs.hasNext()) {
@@ -1217,7 +1217,7 @@ public class OntologyQueryService {
               }
             }
             """;
-        TupleQueryResult rs = datasetService.execSelect(projectId, query);
+        TupleQueryResult rs = PreferredNames.select(datasetService, projectId, query);
         Map<String, Map<String, List<String>>> annotationsByProperty = new LinkedHashMap<>();
         while (rs.hasNext()) {
             BindingSet sol = rs.next();
@@ -1257,7 +1257,7 @@ public class OntologyQueryService {
               }
             }
             """.formatted(propertyIri);
-        TupleQueryResult selfRs = datasetService.execSelect(projectId, selfQuery);
+        TupleQueryResult selfRs = PreferredNames.select(datasetService, projectId, selfQuery);
         while (selfRs.hasNext()) {
             BindingSet sol = selfRs.next();
             String annProp = resource(sol, "annProp");
@@ -1287,7 +1287,7 @@ public class OntologyQueryService {
             LIMIT 1000
             """.formatted(propertyIri, propertyIri, CitationVisibility.notRecord("?subject"));
 
-        TupleQueryResult rs = datasetService.execSelect(projectId, query);
+        TupleQueryResult rs = PreferredNames.select(datasetService, projectId, query);
         while (rs.hasNext()) {
             BindingSet sol = rs.next();
             String subjectIri = resource(sol, "subject");
@@ -1321,7 +1321,7 @@ public class OntologyQueryService {
               OPTIONAL { ?prop rdfs:label ?label }
             }
             """.formatted(datatypeIri);
-        TupleQueryResult ranges = datasetService.execSelect(projectId, rangeQuery);
+        TupleQueryResult ranges = PreferredNames.select(datasetService, projectId, rangeQuery);
         while (ranges.hasNext()) {
             BindingSet sol = ranges.next();
             Map<String, String> usage = new LinkedHashMap<>();
@@ -1344,7 +1344,7 @@ public class OntologyQueryService {
               OPTIONAL { ?class rdfs:label ?label }
             }
             """.formatted(datatypeIri);
-        TupleQueryResult restrictions = datasetService.execSelect(projectId, restrictionQuery);
+        TupleQueryResult restrictions = PreferredNames.select(datasetService, projectId, restrictionQuery);
         while (restrictions.hasNext()) {
             BindingSet sol = restrictions.next();
             Map<String, String> usage = new LinkedHashMap<>();
@@ -1376,7 +1376,7 @@ public class OntologyQueryService {
             }
             GROUP BY ?subject ?prop
             """.formatted(individualIri);
-        TupleQueryResult assertions = datasetService.execSelect(projectId, assertionQuery);
+        TupleQueryResult assertions = PreferredNames.select(datasetService, projectId, assertionQuery);
         while (assertions.hasNext()) {
             BindingSet sol = assertions.next();
             Map<String, String> usage = new LinkedHashMap<>();
@@ -1411,7 +1411,7 @@ public class OntologyQueryService {
               OPTIONAL { ?other rdfs:label ?label }
             }
             """.formatted(individualIri, individualIri, individualIri, individualIri);
-        TupleQueryResult sameDiffs = datasetService.execSelect(projectId, sameDiffQuery);
+        TupleQueryResult sameDiffs = PreferredNames.select(datasetService, projectId, sameDiffQuery);
         while (sameDiffs.hasNext()) {
             BindingSet sol = sameDiffs.next();
             Map<String, String> usage = new LinkedHashMap<>();
@@ -1441,7 +1441,7 @@ public class OntologyQueryService {
             ORDER BY STR(?dt)
             """;
 
-        TupleQueryResult rs = datasetService.execSelect(projectId, query);
+        TupleQueryResult rs = PreferredNames.select(datasetService, projectId, query);
         Set<String> datatypes = new LinkedHashSet<>();
         while (rs.hasNext()) {
             BindingSet sol = rs.next();
@@ -1498,7 +1498,7 @@ public class OntologyQueryService {
     }
 
     private List<OntologyDto.TreeNode> mapTreeNodes(String projectId, String query, String parentIri) {
-        TupleQueryResult rs = datasetService.execSelect(projectId, query);
+        TupleQueryResult rs = PreferredNames.select(datasetService, projectId, query);
         // Use LinkedHashMap to deduplicate by IRI while preserving query order.
         // Multiple rows for the same IRI arise when a class has several rdfs:label annotations;
         // we keep the first (non-blank) label encountered and merge hasChildren truthfully.
@@ -1564,7 +1564,7 @@ public class OntologyQueryService {
                 .collect(java.util.stream.Collectors.joining(" "));
 
         String q = PREFIXES + """
-            SELECT DISTINCT ?cls ?equiv ?equivLabel WHERE {
+            SELECT DISTINCT ?cls ?equiv ?iriLabel ?equivLabel WHERE {
               VALUES (?cls) { %s }
               {
                 ?cls owl:equivalentClass ?equiv .
@@ -1597,7 +1597,7 @@ public class OntologyQueryService {
             }
             """.formatted(values);
 
-        TupleQueryResult rs = datasetService.execSelectInProjectGraph(projectId, q);
+        TupleQueryResult rs = PreferredNames.selectInProjectGraph(datasetService, projectId, q);
         // Group results by class IRI
         Map<String, List<Map<String, String>>> byClass = new java.util.LinkedHashMap<>();
         while (rs.hasNext()) {
@@ -1605,14 +1605,15 @@ public class OntologyQueryService {
             String cls = resource(sol, "cls");
             String equiv = resourceOrBlank(sol, "equiv");
             if (cls == null || equiv == null) continue;
-            String equivLabel = literal(sol, "equivLabel");
+            String equivLabel = literal(sol, sol.hasBinding("iriLabel") ? "iriLabel" : "equivLabel");
             if (equivLabel.isBlank()) {
                 equivLabel = equiv.startsWith("_:") ? "defined expression" : localName(equiv);
             }
             Map<String, String> entry = new java.util.LinkedHashMap<>();
             entry.put("iri", equiv);
             entry.put("label", equivLabel);
-            byClass.computeIfAbsent(cls, k -> new ArrayList<>()).add(entry);
+            List<Map<String, String>> known = byClass.computeIfAbsent(cls, k -> new ArrayList<>());
+            if (!known.contains(entry)) known.add(entry);
         }
 
         // Attach results back to nodes
@@ -1752,7 +1753,7 @@ public class OntologyQueryService {
 
         if (classIri != null && !classIri.isBlank()) {
             for (String axiomProperty : List.of("owl:equivalentClass", "rdfs:subClassOf")) {
-                try (TupleQueryResult rs = datasetService.execSelect(projectId, buildClassRestrictionSparql(classIri, axiomProperty))) {
+                try (TupleQueryResult rs = PreferredNames.select(datasetService, projectId, buildClassRestrictionSparql(classIri, axiomProperty))) {
                     List<BindingSet> matches = new ArrayList<>();
                     while (rs.hasNext()) {
                         BindingSet sol = rs.next();
@@ -1805,7 +1806,7 @@ public class OntologyQueryService {
             """.formatted(classIri, owlPred);
         List<String> labels = new ArrayList<>();
         try {
-            TupleQueryResult rs = datasetService.execSelect(projectId, query);
+            TupleQueryResult rs = PreferredNames.select(datasetService, projectId, query);
             while (rs.hasNext()) {
                 BindingSet sol = rs.next();
                 if (!blankNodeBindingMatches(sol, "bnode", normalizedBlankId)) continue;
@@ -1840,7 +1841,7 @@ public class OntologyQueryService {
             LIMIT 50
             """.formatted(classIri);
         try {
-            TupleQueryResult rs = datasetService.execSelect(projectId, query);
+            TupleQueryResult rs = PreferredNames.select(datasetService, projectId, query);
             while (rs.hasNext()) {
                 BindingSet sol = rs.next();
                 if (!blankNodeBindingMatches(sol, "bnode", normalizedBlankId)) continue;
@@ -1920,7 +1921,7 @@ public class OntologyQueryService {
         long startTime = System.currentTimeMillis();
         // Count all triples
         String countQuery = "SELECT (COUNT(*) AS ?count) WHERE { ?s ?p ?o }";
-        TupleQueryResult rs1 = datasetService.execSelect(projectId, countQuery);
+        TupleQueryResult rs1 = PreferredNames.select(datasetService, projectId, countQuery);
         long totalTriples = 0;
         if (rs1.hasNext()) {
             BindingSet sol = rs1.next();
@@ -1940,7 +1941,7 @@ public class OntologyQueryService {
               UNION { ?any rdfs:subClassOf ?c }
             }
             """;
-        TupleQueryResult rs2 = datasetService.execSelect(projectId, classQuery);
+        TupleQueryResult rs2 = PreferredNames.select(datasetService, projectId, classQuery);
         long classCount = 0;
         if (rs2.hasNext()) {
             BindingSet sol = rs2.next();
@@ -1954,7 +1955,7 @@ public class OntologyQueryService {
 
         // Count annotation properties
         String annQuery = PREFIXES + "SELECT (COUNT(DISTINCT ?p) AS ?count) WHERE { ?p a owl:AnnotationProperty }";
-        TupleQueryResult rs3 = datasetService.execSelect(projectId, annQuery);
+        TupleQueryResult rs3 = PreferredNames.select(datasetService, projectId, annQuery);
         long annCount = 0;
         if (rs3.hasNext()) {
             BindingSet sol = rs3.next();
@@ -1968,7 +1969,7 @@ public class OntologyQueryService {
 
         // Sample some triples
         String sampleQuery = "SELECT ?s ?p ?o WHERE { ?s ?p ?o } LIMIT 10";
-        TupleQueryResult rs4 = datasetService.execSelect(projectId, sampleQuery);
+        TupleQueryResult rs4 = PreferredNames.select(datasetService, projectId, sampleQuery);
         List<String> sampleTriples = new ArrayList<>();
         while (rs4.hasNext()) {
             BindingSet sol = rs4.next();
@@ -1993,7 +1994,7 @@ public class OntologyQueryService {
             }
             """;
         List<String> iris = new ArrayList<>();
-        TupleQueryResult result = datasetService.execSelect(projectId, query);
+        TupleQueryResult result = PreferredNames.select(datasetService, projectId, query);
         while (result.hasNext()) {
             String iri = resource(result.next(), "entity");
             if (iri != null) {
@@ -2014,7 +2015,7 @@ public class OntologyQueryService {
               OPTIONAL { ?subclass rdfs:label ?label }
             }
             """.formatted(classIri);
-        TupleQueryResult subclasses = datasetService.execSelect(projectId, subclassQuery);
+        TupleQueryResult subclasses = PreferredNames.select(datasetService, projectId, subclassQuery);
         while (subclasses.hasNext()) {
             BindingSet sol = subclasses.next();
             Map<String, String> usage = new LinkedHashMap<>();
@@ -2035,7 +2036,7 @@ public class OntologyQueryService {
               OPTIONAL { ?individual rdfs:label ?label }
             }
             """.formatted(classIri);
-        TupleQueryResult instances = datasetService.execSelect(projectId, instanceQuery);
+        TupleQueryResult instances = PreferredNames.select(datasetService, projectId, instanceQuery);
         while (instances.hasNext()) {
             BindingSet sol = instances.next();
             Map<String, String> usage = new LinkedHashMap<>();
@@ -2060,7 +2061,7 @@ public class OntologyQueryService {
               OPTIONAL { ?disjoint rdfs:label ?label }
             }
             """.formatted(classIri, classIri);
-        TupleQueryResult disjoints = datasetService.execSelect(projectId, disjointQuery);
+        TupleQueryResult disjoints = PreferredNames.select(datasetService, projectId, disjointQuery);
         while (disjoints.hasNext()) {
             BindingSet sol = disjoints.next();
             Map<String, String> usage = new LinkedHashMap<>();
@@ -2085,7 +2086,7 @@ public class OntologyQueryService {
             }
             """.formatted(classIri, classIri);
         Map<String, Map<String, String>> groupMembers = new LinkedHashMap<>();
-        TupleQueryResult disjointGroups = datasetService.execSelect(projectId, disjointGroupQuery);
+        TupleQueryResult disjointGroups = PreferredNames.select(datasetService, projectId, disjointGroupQuery);
         while (disjointGroups.hasNext()) {
             BindingSet sol = disjointGroups.next();
             String memberIri = resource(sol, "member");
@@ -2111,7 +2112,7 @@ public class OntologyQueryService {
               OPTIONAL { ?superclass rdfs:label ?label }
             }
             """.formatted(classIri);
-        TupleQueryResult superclasses = datasetService.execSelect(projectId, superclassQuery);
+        TupleQueryResult superclasses = PreferredNames.select(datasetService, projectId, superclassQuery);
         while (superclasses.hasNext()) {
             BindingSet sol = superclasses.next();
             Map<String, String> usage = new LinkedHashMap<>();
@@ -2132,7 +2133,7 @@ public class OntologyQueryService {
               OPTIONAL { ?prop rdfs:label ?label }
             }
             """.formatted(classIri);
-        TupleQueryResult domains = datasetService.execSelect(projectId, domainQuery);
+        TupleQueryResult domains = PreferredNames.select(datasetService, projectId, domainQuery);
         while (domains.hasNext()) {
             BindingSet sol = domains.next();
             Map<String, String> usage = new LinkedHashMap<>();
@@ -2153,7 +2154,7 @@ public class OntologyQueryService {
               OPTIONAL { ?prop rdfs:label ?label }
             }
             """.formatted(classIri);
-        TupleQueryResult ranges = datasetService.execSelect(projectId, rangeQuery);
+        TupleQueryResult ranges = PreferredNames.select(datasetService, projectId, rangeQuery);
         while (ranges.hasNext()) {
             BindingSet sol = ranges.next();
             Map<String, String> usage = new LinkedHashMap<>();
@@ -2209,7 +2210,7 @@ public class OntologyQueryService {
             }
             LIMIT 500
             """.formatted(classIri, classIri, classIri, classIri);
-        TupleQueryResult restrictions = datasetService.execSelect(projectId, restrictionQuery);
+        TupleQueryResult restrictions = PreferredNames.select(datasetService, projectId, restrictionQuery);
         while (restrictions.hasNext()) {
             BindingSet sol = restrictions.next();
             Map<String, String> usage = new LinkedHashMap<>();
@@ -2239,7 +2240,7 @@ public class OntologyQueryService {
               OPTIONAL { ?equiv rdfs:label ?label }
             }
             """.formatted(classIri, classIri);
-        TupleQueryResult equivs = datasetService.execSelect(projectId, equivQuery);
+        TupleQueryResult equivs = PreferredNames.select(datasetService, projectId, equivQuery);
         while (equivs.hasNext()) {
             BindingSet sol = equivs.next();
             Map<String, String> usage = new LinkedHashMap<>();
@@ -2268,7 +2269,7 @@ public class OntologyQueryService {
               OPTIONAL { ?owner rdfs:label ?label }
             }
             """.formatted(classIri, classIri);
-        TupleQueryResult unionIntersections = datasetService.execSelect(projectId, unionIntersectionQuery);
+        TupleQueryResult unionIntersections = PreferredNames.select(datasetService, projectId, unionIntersectionQuery);
         while (unionIntersections.hasNext()) {
             BindingSet sol = unionIntersections.next();
             Map<String, String> usage = new LinkedHashMap<>();
@@ -2296,7 +2297,7 @@ public class OntologyQueryService {
               OPTIONAL { ?subject rdfs:label ?subjectLabel }
             }
             """.formatted(classIri);
-        TupleQueryResult annotationUsages = datasetService.execSelect(projectId, annotationUsageQuery);
+        TupleQueryResult annotationUsages = PreferredNames.select(datasetService, projectId, annotationUsageQuery);
         while (annotationUsages.hasNext()) {
             BindingSet sol = annotationUsages.next();
             Map<String, String> usage = new LinkedHashMap<>();
@@ -2326,7 +2327,7 @@ public class OntologyQueryService {
               OPTIONAL { ?prop rdfs:label ?propLabel }
             }
             """.formatted(classIri);
-        TupleQueryResult classAnnotations = datasetService.execSelect(projectId, classAnnotationsQuery);
+        TupleQueryResult classAnnotations = PreferredNames.select(datasetService, projectId, classAnnotationsQuery);
         while (classAnnotations.hasNext()) {
             BindingSet sol = classAnnotations.next();
             Map<String, String> usage = new LinkedHashMap<>();
@@ -2369,7 +2370,7 @@ public class OntologyQueryService {
               OPTIONAL { ?domain rdfs:label ?label }
             }
             """.formatted(propertyIri);
-        TupleQueryResult domains = datasetService.execSelect(projectId, domainQuery);
+        TupleQueryResult domains = PreferredNames.select(datasetService, projectId, domainQuery);
         while (domains.hasNext()) {
             BindingSet sol = domains.next();
             Map<String, String> usage = new LinkedHashMap<>();
@@ -2391,7 +2392,7 @@ public class OntologyQueryService {
               OPTIONAL { ?range rdfs:label ?label }
             }
             """.formatted(propertyIri);
-        TupleQueryResult ranges = datasetService.execSelect(projectId, rangeQuery);
+        TupleQueryResult ranges = PreferredNames.select(datasetService, projectId, rangeQuery);
         while (ranges.hasNext()) {
             BindingSet sol = ranges.next();
             Map<String, String> usage = new LinkedHashMap<>();
@@ -2413,7 +2414,7 @@ public class OntologyQueryService {
               OPTIONAL { ?sub rdfs:label ?label }
             }
             """.formatted(propertyIri, propertyIri);
-        TupleQueryResult subProps = datasetService.execSelect(projectId, subPropQuery);
+        TupleQueryResult subProps = PreferredNames.select(datasetService, projectId, subPropQuery);
         while (subProps.hasNext()) {
             BindingSet sol = subProps.next();
             Map<String, String> usage = new LinkedHashMap<>();
@@ -2435,7 +2436,7 @@ public class OntologyQueryService {
               OPTIONAL { ?super rdfs:label ?label }
             }
             """.formatted(propertyIri, propertyIri);
-        TupleQueryResult superProps = datasetService.execSelect(projectId, superPropQuery);
+        TupleQueryResult superProps = PreferredNames.select(datasetService, projectId, superPropQuery);
         while (superProps.hasNext()) {
             BindingSet sol = superProps.next();
             Map<String, String> usage = new LinkedHashMap<>();
@@ -2457,7 +2458,7 @@ public class OntologyQueryService {
             }
             LIMIT 1000
             """.formatted(propertyIri);
-        TupleQueryResult assertions = datasetService.execSelect(projectId, assertionQuery);
+        TupleQueryResult assertions = PreferredNames.select(datasetService, projectId, assertionQuery);
         while (assertions.hasNext()) {
             BindingSet sol = assertions.next();
             Map<String, String> usage = new LinkedHashMap<>();
@@ -2481,7 +2482,7 @@ public class OntologyQueryService {
               OPTIONAL { ?class rdfs:label ?label }
             }
             """.formatted(propertyIri);
-        TupleQueryResult restrictions = datasetService.execSelect(projectId, restrictionQuery);
+        TupleQueryResult restrictions = PreferredNames.select(datasetService, projectId, restrictionQuery);
         while (restrictions.hasNext()) {
             BindingSet sol = restrictions.next();
             Map<String, String> usage = new LinkedHashMap<>();
@@ -2515,7 +2516,7 @@ public class OntologyQueryService {
             GROUP BY ?annProp ?value
             """.formatted(entityIri, entityIri);
         String entityLabel = null;
-        TupleQueryResult rs = datasetService.execSelect(projectId, query);
+        TupleQueryResult rs = PreferredNames.select(datasetService, projectId, query);
         while (rs.hasNext()) {
             BindingSet sol = rs.next();
             String annProp = resource(sol, "annProp");
@@ -2575,7 +2576,7 @@ public class OntologyQueryService {
         List<Map<String, String>> annotationLiterals = new ArrayList<>();
         String label = null;
         try {
-            TupleQueryResult annRs = datasetService.execSelect(projectId, annQuery);
+            TupleQueryResult annRs = PreferredNames.select(datasetService, projectId, annQuery);
             while (annRs.hasNext()) {
                 BindingSet sol = annRs.next();
                 String propIri = resource(sol, "prop");
@@ -2624,7 +2625,7 @@ public class OntologyQueryService {
 
         Map<String, String> result = new LinkedHashMap<>();
         try {
-            TupleQueryResult rs = datasetService.execSelect(projectId, query);
+            TupleQueryResult rs = PreferredNames.select(datasetService, projectId, query);
             while (rs.hasNext()) {
                 BindingSet sol = rs.next();
                 String entityIri = resource(sol, "entity");
@@ -2669,7 +2670,7 @@ public class OntologyQueryService {
                   }
                 }
                 """.formatted(classIri);
-            return datasetService.execSelect(projectId, annQuery);
+            return PreferredNames.select(datasetService, projectId, annQuery);
         }), queryPool);
         
         // --- Named targets: subClassOf + equivalentClass + disjointWith in ONE query ---
@@ -2717,12 +2718,12 @@ public class OntologyQueryService {
                   }
                 }
                 """.formatted(classIri);
-            return datasetService.execSelect(projectId, q);
+            return PreferredNames.select(datasetService, projectId, q);
         }), queryPool);
 
         // --- Restrictions via subClassOf AND equivalentClass in ONE query (?rel discriminates) ---
         CompletableFuture<TupleQueryResult> restrictionsFuture = queryAsync(SparqlQueryContext.wrap(() ->
-            datasetService.execSelect(projectId, buildClassRestrictionSparqlBothAxes(classIri))),
+            PreferredNames.select(datasetService, projectId, buildClassRestrictionSparqlBothAxes(classIri))),
             queryPool);
 
         // --- Anonymous expressions via subClassOf AND equivalentClass in ONE query ---
@@ -2782,7 +2783,7 @@ public class OntologyQueryService {
         }
         LIMIT 1000
         """.formatted(classIri, BlankFillerText.pattern("?memberFiller"));
-    return datasetService.execSelect(projectId, q);
+    return PreferredNames.select(datasetService, projectId, q);
 }), queryPool);
         
          // --- DisjointUnionOf + HasKey merged ---
@@ -2801,7 +2802,7 @@ public class OntologyQueryService {
                 }
                 LIMIT 500
                 """.formatted(classIri, classIri);
-            return datasetService.execSelect(projectId, q);
+            return PreferredNames.select(datasetService, projectId, q);
         }, queryPool);
         // --- Inferred axioms (equivalent + superclass + disjoint) in ONE query ---
         // GraphDB-only graphs: on Fuseki/TDB2 these graphs don't exist, so this
@@ -2854,7 +2855,7 @@ public class OntologyQueryService {
                   }
                 }
                 """.formatted(classIri);
-            return datasetService.execSelect(projectId, q);
+            return PreferredNames.select(datasetService, projectId, q);
         }, queryPool);
         
         // --- GCI axioms ---
@@ -2926,7 +2927,7 @@ WHERE {
         }
         LIMIT 500
         """.formatted(classIri, classIri, BlankFillerText.pattern("?memberFiller"));
-    return datasetService.execSelect(projectId, q);
+    return PreferredNames.select(datasetService, projectId, q);
 }, queryPool);
 
 
@@ -2997,7 +2998,7 @@ WHERE {
                 }
                 LIMIT 500
                 """.formatted(classIri);
-            return datasetService.execSelect(projectId, q);
+            return PreferredNames.select(datasetService, projectId, q);
         }, queryPool);
         
         // ===== Wait for all queries to complete =====
@@ -3464,7 +3465,7 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
                   }
                 }
                 """.formatted(classIri);
-            return datasetService.execSelect(projectId, annQuery);
+            return PreferredNames.select(datasetService, projectId, annQuery);
         }), queryPool);
 
         CompletableFuture<TupleQueryResult> disjointFuture = queryAsync(() -> {
@@ -3486,7 +3487,7 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
                 }
                 ORDER BY ?label
                 """.formatted(classIri, classIri, classIri, classIri, classIri);
-            return datasetService.execSelect(projectId, q);
+            return PreferredNames.select(datasetService, projectId, q);
         }, queryPool);
 
         CompletableFuture<TupleQueryResult> disjointUnionFuture = queryAsync(() -> {
@@ -3496,7 +3497,7 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
                   ?list rdf:rest*/rdf:first ?member .
                 }
                 """.formatted(classIri);
-            return datasetService.execSelect(projectId, q);
+            return PreferredNames.select(datasetService, projectId, q);
         }, queryPool);
 
         CompletableFuture<TupleQueryResult> hasKeyFuture = queryAsync(() -> {
@@ -3506,7 +3507,7 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
                   ?keyList rdf:rest*/rdf:first ?prop .
                 }
                 """.formatted(classIri);
-            return datasetService.execSelect(projectId, q);
+            return PreferredNames.select(datasetService, projectId, q);
         }, queryPool);
 
         CompletableFuture<TupleQueryResult> inferredEquivFuture = queryAsync(() -> {
@@ -3524,7 +3525,7 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
                   OPTIONAL { ?equiv rdfs:label ?label }
                 }
                 """.formatted(classIri, classIri, classIri);
-            return datasetService.execSelect(projectId, q);
+            return PreferredNames.select(datasetService, projectId, q);
         }, queryPool);
 
         CompletableFuture<TupleQueryResult> inferredSuperFuture = queryAsync(() -> {
@@ -3542,7 +3543,7 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
                   OPTIONAL { ?super rdfs:label ?label }
                 }
                 """.formatted(classIri, classIri, classIri);
-            return datasetService.execSelect(projectId, q);
+            return PreferredNames.select(datasetService, projectId, q);
         }, queryPool);
 
         CompletableFuture<TupleQueryResult> inferredDisjointFuture = queryAsync(() -> {
@@ -3568,7 +3569,7 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
                   OPTIONAL { ?disjoint rdfs:label ?label }
                 }
                 """.formatted(classIri, classIri, classIri, classIri, classIri);
-            return datasetService.execSelect(projectId, q);
+            return PreferredNames.select(datasetService, projectId, q);
         }, queryPool);
 
         CompletableFuture<TupleQueryResult> gciFuture = queryAsync(() -> {
@@ -3629,7 +3630,7 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
         }
         LIMIT 500
         """.formatted(classIri, classIri, BlankFillerText.pattern("?memberFiller"));
-    return datasetService.execSelect(projectId, q);
+    return PreferredNames.select(datasetService, projectId, q);
 }, queryPool);
 
         CompletableFuture<TupleQueryResult> ancestorFuture = queryAsync(() -> {
@@ -3645,7 +3646,7 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
                 }
                 LIMIT 500
                 """.formatted(classIri);
-            return datasetService.execSelect(projectId, q);
+            return PreferredNames.select(datasetService, projectId, q);
         }, queryPool);
 
         CompletableFuture.allOf(
@@ -3930,7 +3931,7 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
             ORDER BY ?label
             """.formatted(classIri, CitationVisibility.notRecord("?individual"));
         
-        TupleQueryResult rs = datasetService.execSelect(projectId, combinedQuery);
+        TupleQueryResult rs = PreferredNames.select(datasetService, projectId, combinedQuery);
         
         while (rs.hasNext()) {
             BindingSet sol = rs.next();
@@ -3982,7 +3983,7 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
             HAVING (COUNT(DISTINCT ?individual) > 0)
             """.formatted(CitationVisibility.notRecord("?individual"), CitationVisibility.notHiddenClass("?class"));
         try {
-            TupleQueryResult rs = datasetService.execSelect(projectId, query);
+            TupleQueryResult rs = PreferredNames.select(datasetService, projectId, query);
             while (rs.hasNext()) {
                 BindingSet sol = rs.next();
                 String classIri = resource(sol, "class");
@@ -4016,9 +4017,9 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
         String labelQuery = PREFIXES + """
             SELECT ?label WHERE {
               <%s> rdfs:label ?label
-            } LIMIT 1
+            }
             """.formatted(individualIri);
-        TupleQueryResult labelRs = datasetService.execSelect(projectId, labelQuery);
+        TupleQueryResult labelRs = PreferredNames.select(datasetService, projectId, labelQuery);
         if (labelRs.hasNext()) {
             BindingSet labelSol = labelRs.next();
             details.put("label", literal(labelSol, "label"));
@@ -4034,7 +4035,7 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
               OPTIONAL { ?type rdfs:label ?typeLabel }
             }
             """.formatted(individualIri);
-        TupleQueryResult typesRs = datasetService.execSelect(projectId, typesQuery);
+        TupleQueryResult typesRs = PreferredNames.select(datasetService, projectId, typesQuery);
         List<String> types = new ArrayList<>();
         while (typesRs.hasNext()) {
             BindingSet sol = typesRs.next();
@@ -4061,7 +4062,7 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
               }
             }
             """.formatted(individualIri);
-        TupleQueryResult annRs = datasetService.execSelect(projectId, annQuery);
+        TupleQueryResult annRs = PreferredNames.select(datasetService, projectId, annQuery);
         Map<String, List<String>> annotations = AnnotationValueCollector.newMap();
         List<Map<String, String>> annotationLiterals = new ArrayList<>();
         while (annRs.hasNext()) {
@@ -4090,7 +4091,7 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
               OPTIONAL { ?obj rdfs:label ?objLabel }
             }
             """.formatted(individualIri);
-        TupleQueryResult propsRs = datasetService.execSelect(projectId, propsQuery);
+        TupleQueryResult propsRs = PreferredNames.select(datasetService, projectId, propsQuery);
         List<Map<String, Object>> propertyAssertions = new ArrayList<>();
         while (propsRs.hasNext()) {
             BindingSet sol = propsRs.next();
@@ -4128,7 +4129,7 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
               OPTIONAL { ?npa owl:targetValue ?targetValue . }
             }
             """.formatted(individualIri);
-        TupleQueryResult negRs = datasetService.execSelect(projectId, negativePropsQuery);
+        TupleQueryResult negRs = PreferredNames.select(datasetService, projectId, negativePropsQuery);
         while (negRs.hasNext()) {
             BindingSet sol = negRs.next();
             String propIri = resource(sol, "prop");
@@ -4164,7 +4165,7 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
               <%s> owl:sameAs ?same .
             }
             """.formatted(individualIri);
-        TupleQueryResult sameRs = datasetService.execSelect(projectId, sameAsQuery);
+        TupleQueryResult sameRs = PreferredNames.select(datasetService, projectId, sameAsQuery);
         List<String> sameAs = new ArrayList<>();
         while (sameRs.hasNext()) {
             BindingSet sol = sameRs.next();
@@ -4181,7 +4182,7 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
               <%s> owl:differentFrom ?diff .
             }
             """.formatted(individualIri);
-        TupleQueryResult diffRs = datasetService.execSelect(projectId, diffQuery);
+        TupleQueryResult diffRs = PreferredNames.select(datasetService, projectId, diffQuery);
         List<String> differentFrom = new ArrayList<>();
         while (diffRs.hasNext()) {
             BindingSet sol = diffRs.next();
@@ -4208,7 +4209,7 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
             ORDER BY ?class
             LIMIT 1000
             """.formatted(CitationVisibility.notHiddenClass("?class"));
-        TupleQueryResult classesResult = datasetService.execSelect(projectId, classesQuery);
+        TupleQueryResult classesResult = PreferredNames.select(datasetService, projectId, classesQuery);
         List<String> classes = new ArrayList<>();
         while (classesResult.hasNext()) {
             BindingSet sol = classesResult.next();
@@ -4228,7 +4229,7 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
             ORDER BY ?prop
             LIMIT 1000
             """;
-        TupleQueryResult objResult = datasetService.execSelect(projectId, objectPropsQuery);
+        TupleQueryResult objResult = PreferredNames.select(datasetService, projectId, objectPropsQuery);
         List<String> objectProperties = new ArrayList<>();
         while (objResult.hasNext()) {
             BindingSet sol = objResult.next();
@@ -4248,7 +4249,7 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
             ORDER BY ?prop
             LIMIT 1000
             """;
-        TupleQueryResult dataResult = datasetService.execSelect(projectId, dataPropsQuery);
+        TupleQueryResult dataResult = PreferredNames.select(datasetService, projectId, dataPropsQuery);
         List<String> dataProperties = new ArrayList<>();
         while (dataResult.hasNext()) {
             BindingSet sol = dataResult.next();

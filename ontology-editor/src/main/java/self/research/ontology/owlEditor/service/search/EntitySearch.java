@@ -1,5 +1,7 @@
 package self.research.ontology.owlEditor.service.search;
 
+import self.research.ontology.common.owl.ManchesterNames;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -50,7 +52,10 @@ public final class EntitySearch {
         ANNOTATION
     }
 
-    public record AnnotationValue(String property, String value, boolean literal) {
+    public record AnnotationValue(String property, String value, boolean literal, String language) {
+        public AnnotationValue(String property, String value, boolean literal) {
+            this(property, value, literal, "");
+        }
     }
 
     public record SearchRequest(
@@ -173,15 +178,13 @@ public final class EntitySearch {
             if (!iriRanges.isEmpty()) {
                 matches.add(EntityMatch.iri(iri, iriRanges));
             }
-            String label = null;
+            String label = values.stream().filter(value -> value.literal() && RDFS_LABEL.equals(value.property()))
+                    .min(ManchesterNames.bestLabelFirst(AnnotationValue::language, AnnotationValue::value)).map(AnnotationValue::value).orElse(null);
             boolean deprecated = false;
             for (AnnotationValue annotation : values) {
                 String property = annotation.property();
                 String value = annotation.value();
                 boolean isLabel = RDFS_LABEL.equals(property);
-                if (isLabel && annotation.literal() && label == null) {
-                    label = value;
-                }
                 if (OWL_DEPRECATED.equals(property) && "true".equalsIgnoreCase(value.trim())) {
                     deprecated = true;
                 }

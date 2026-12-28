@@ -78,7 +78,7 @@ final class ClassSetExpressionReader {
             """.replace("%s", nodeMap.size() > OWNER_LIMIT ? "" : ownedBy(nodeMap));
 
         try {
-            TupleQueryResult rs = datasetService.execSelectInProjectGraph(projectId, query);
+            TupleQueryResult rs = PreferredNames.selectInProjectGraph(datasetService, projectId, query);
             Map<String, OntologyDto.ClassExpressionDto> byKey = new LinkedHashMap<>();
             Map<String, List<String>> operandLabelsByKey = new LinkedHashMap<>();
 
