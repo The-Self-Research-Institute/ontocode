@@ -45,7 +45,7 @@ interface EntityHierarchyProps {
   onMakeSiblingsDisjoint?: () => void;
   onMoveClass?: (classId: string, newParentId: string) => void;
   onOpenPreferences?: () => void;
-  onRenameItem?: (itemId: string, newLabel: string) => void;
+  onRenameItem?: (itemId: string, newLabel: string, oldLabel: string) => void;
   onChangeEntityIri?: (item: SelectableItem) => void;
   onQuickSetParent?: (item: SelectableItem) => void;
   onQuickAddNote?: (item: SelectableItem) => void;
@@ -329,9 +329,9 @@ const EntityHierarchy = ({
     setDraggedItem(null);
   };
 
-  const handleRenameConfirm = (newLabel: string) => {
+  const handleRenameConfirm = (newLabel: string, oldLabel: string) => {
     if (renamingItemId && onRenameItem) {
-      onRenameItem(renamingItemId, newLabel);
+      onRenameItem(renamingItemId, newLabel, oldLabel);
     }
     setRenamingItemId(null);
   };
@@ -518,7 +518,7 @@ const EntityHierarchy = ({
         {renamingItemId === item.id ? (
           <InlineRenameInput
             initialValue={item.label}
-            onConfirm={handleRenameConfirm}
+            onConfirm={(newLabel) => handleRenameConfirm(newLabel, item.label)}
             onCancel={handleRenameCancel}
           />
         ) : (

@@ -263,6 +263,7 @@ type OntologyMutationOp = {
   parent?: string;
   property?: string;
   value?: string;
+  oldValue?: string;
   target?: string;
   classIri?: string;
 };
@@ -6049,6 +6050,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   }, [allNodes, allEdges, classById, announceViewOnly, canEdit, classActionLoading, projectId, readonly, viewOnly]);
 
   const lastRename = useRef(Promise.resolve());
+  const renaming = useRef(new Map<string, string>());
   const renameClassLabel = useCallback(async (nodeId: string, newLabel: string) => {
     if (viewOnly) {
       announceViewOnly();
@@ -6057,11 +6059,13 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     if (readonly || !projectId || !canEdit) return;
     const node = classById(nodeId);
     const label = newLabel.trim();
-    if (!node || !label || label === node.label) return;
+    const oldValue = renaming.current.get(nodeId) ?? node?.label;
+    if (!node || !label || label === oldValue) return;
+    renaming.current.set(nodeId, label);
     const save = async () => {
       setClassActionLoading(true);
       const iri = resolveNodeIri(node) || node.id;
-      await applyOntologyMutations([{ type: 'updateClassLabel', iri, label }]);
+      await applyOntologyMutations([{ type: 'updateClassLabel', iri, label, oldValue }]);
       setAllNodes(prev => prev.map(n => n.id === nodeId ? { ...n, label } : n));
       outlineStoreRef.current?.change(nodeId, () => ({ label }));
       setClassActionFeedback({ type: 'success', message: `Renamed to "${label}"` });
@@ -6070,7 +6074,10 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       const message = actionError instanceof Error ? actionError.message : 'Rename failed';
       setClassActionFeedback({ type: 'error', message });
       console.error('[Graph Dialog] Rename failed:', actionError);
-    }).finally(() => setClassActionLoading(false));
+    }).finally(() => {
+      if (renaming.current.get(nodeId) === label) renaming.current.delete(nodeId);
+      setClassActionLoading(false);
+    });
     await lastRename.current;
   }, [classById, announceViewOnly, applyOntologyMutations, canEdit, projectId, readonly, viewOnly]);
 

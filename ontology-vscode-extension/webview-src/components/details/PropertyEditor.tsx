@@ -3,6 +3,7 @@ import { Plus, Trash2, CheckSquare, Square, Edit3, Search } from 'lucide-react';
 import { AnnotationsDisplay, MultiSelectSection, CollaboratorPresenceBar } from './common';
 import { annotationLiteralsOf } from '../../utils/annotationLiterals';
 import { ManchesterSyntaxEditor, PropertyChainDialog, IRIEditorDialog } from '../dialogs';
+import { saveIriAndLabel } from '../../utils/saveIriAndLabel';
 import apiClient from '../../services/apiClient';
 import ontologyMutationService from '../../services/ontologyMutationService';
 import { notificationService } from '../../services/notificationService';
@@ -309,23 +310,7 @@ const PropertyEditor: React.FC<{
     const annotationCount = Object.keys(item.annotations || {}).length;
 const handleSaveIRI = async (newIRI: string, newLabel: string) => {
   try {
-    const iriChanged = newIRI !== item.id;
-    const labelChanged = newLabel !== item.label;
-    const previousId = item.id;
-    const targetIri = iriChanged ? newIRI : item.id;
-
-    if (iriChanged) {
-      await ontologyMutationService.renameEntity(
-        projectId, item.id, newIRI,
-        user?.email || "anonymous", user?.username || "Anonymous",
-      );
-    }
-    if (iriChanged || labelChanged) {
-      await ontologyMutationService.updateClassLabel(projectId, targetIri, newLabel);
-    }
-    if (iriChanged || labelChanged) {
-      onUpdate({ ...item, id: newIRI, label: newLabel }, true, iriChanged ? previousId : undefined);
-    }
+    await saveIriAndLabel({ projectId, item, newIRI, newLabel, userId: user?.email, username: user?.username, onUpdate });
   } catch (error) {
     console.error("Failed to update property:", error);
     notificationService.error("Rename Failed", error instanceof Error ? error.message : "Failed to rename entity.");

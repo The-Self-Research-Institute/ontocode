@@ -8,6 +8,7 @@ import { shortDatatype } from '../../utils/assertionLiteral';
 import type { Individual, Property, PropertyAssertion, TreeNode } from '../../types';
 import { Plus, Trash2, Loader2, Search, Edit3 } from 'lucide-react';
 import { ManchesterSyntaxEditor, IndividualSelectorDialog, PropertyAssertionDialog, ClassExpressionDialog, IRIEditorDialog } from '../dialogs';
+import { saveIriAndLabel } from '../../utils/saveIriAndLabel';
 import ontologyMutationService from '../../services/ontologyMutationService';
 import { notificationService } from '../../services/notificationService';
 import expressionService, { isManchesterClassExpression } from '../../services/expressionService';
@@ -605,23 +606,7 @@ const IndividualEditor: React.FC<{
   };
   const handleSaveIRI = async (newIRI: string, newLabel: string) => {
   try {
-    const iriChanged = newIRI !== item.id;
-    const labelChanged = newLabel !== item.label;
-    const targetIri = iriChanged ? newIRI : item.id;
-    const previousId = item.id;
-    if (iriChanged) {
-      await ontologyMutationService.renameEntity(
-        projectId, item.id, newIRI,
-        userId || "anonymous", username || "Anonymous",
-      );
-    }
-    if (iriChanged || labelChanged) {
-      await ontologyMutationService.updateClassLabel(projectId, targetIri, newLabel, userId, username);
-    }
-    if (iriChanged || labelChanged) {
-      const updatedItem = { ...item, id: newIRI, iri: newIRI, label: newLabel };
-      onUpdate(updatedItem as Individual, true, iriChanged ? previousId : undefined);
-    }
+    await saveIriAndLabel({ projectId, item, newIRI, newLabel, userId, username, onUpdate });
   } catch (error) {
     console.error("Failed to update individual:", error);
     notificationService.error("Rename Failed", error instanceof Error ? error.message : "Failed to rename entity.");

@@ -19,6 +19,7 @@ let server: FakeOutline;
 let offersOutline = true;
 let requests: string[] = [];
 let sent: any[] = [];
+let saving: Promise<void> | null = null;
 let container: HTMLDivElement;
 let root: Root;
 
@@ -52,7 +53,10 @@ async function reply(address: string, init?: RequestInit): Promise<any> {
     const body = JSON.parse(String(init!.body));
     return server.places(body.classes, body.revision ?? "", signal);
   }
-  if (url.pathname.includes("/mutations/")) sent.push(...JSON.parse(String(init!.body)).ops);
+  if (url.pathname.includes("/mutations/")) {
+    sent.push(...JSON.parse(String(init!.body)).ops);
+    await saving;
+  }
   return { success: true, data: [], total: 0 };
 }
 
@@ -279,7 +283,27 @@ describe("the scrollable outline in Graph View", () => {
     const input = container.querySelector<HTMLInputElement>("input.oc-rename, .oc-rename input")!;
     await type(input, label);
     await act(async () => { input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); });
-    await waitFor(() => expect(sent).toEqual([{ type: "updateClassLabel", iri: id, label }]));
+    await waitFor(() => expect(sent).toEqual([{ type: "updateClassLabel", iri: id, label, oldValue: `${label}x` }]));
+  }, 15_000);
+
+  it("names the result of the first rename when the same class is renamed again before it is saved", async () => {
+    await show({}, "quick");
+    await outlineIsOpen();
+    const { id, label } = server.rows[3];
+    const rename = async (name: string) => {
+      await choose(label, "Rename… (F2)");
+      await type(container.querySelector<HTMLInputElement>("input.oc-rename, .oc-rename input")!, name);
+      await act(async () => { container.querySelector("input.oc-rename, .oc-rename input")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); });
+    };
+    let finish = () => {};
+    saving = new Promise((done) => { finish = done; });
+    await rename("First");
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await rename("Second");
+    finish();
+    saving = null;
+    await waitFor(() => expect(sent.map((op) => [op.oldValue, op.label])).toEqual([[label, "First"], ["First", "Second"]]));
+    expect(sent[1].iri).toBe(id);
   }, 15_000);
 
   it("lets the row menu be used with the keyboard alone", async () => {

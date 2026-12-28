@@ -11406,42 +11406,20 @@ const updateItemInState = useCallback(
   );
 
   const handleRenameItem = useCallback(
-    async (itemId: string, newLabel: string) => {
+    async (itemId: string, newLabel: string, oldLabel: string) => {
       if (isViewOnlyMember) { handleViewOnlyAction(); return; }
       console.log("[DEBUG] handleRenameItem called for itemId:", itemId, "newLabel:", newLabel);
       if (!projectId || !newLabel.trim()) return;
 
       try {
-
-        try {
-          await ontologyMutationService.updateClassLabel(
-            projectId,
-            itemId,
-            newLabel,
-            user?.email || "anonymous",
-            user?.username || "Anonymous",
-          );
-        } catch (classError) {
-          const currentLabel = selectedItem?.id === itemId
-            ? selectedItem.label
-            : itemId.split(/[#/]/).pop() ?? itemId;
-          await ontologyMutationService.deleteAnnotation(
-            projectId,
-            itemId,
-            "http://www.w3.org/2000/01/rdf-schema#label",
-            currentLabel,
-            user?.email || "anonymous",
-            user?.username || "Anonymous",
-          );
-          await ontologyMutationService.addAnnotation(
-            projectId,
-            itemId,
-            "http://www.w3.org/2000/01/rdf-schema#label",
-            newLabel,
-            user?.email || "anonymous",
-            user?.username || "Anonymous",
-          );
-        }
+        await ontologyMutationService.updateClassLabel(
+          projectId,
+          itemId,
+          newLabel,
+          user?.email || "anonymous",
+          user?.username || "Anonymous",
+          oldLabel,
+        );
 
         const updatedItem = {
           ...(selectedItem || { id: itemId, label: newLabel }),
@@ -11459,7 +11437,7 @@ const updateItemInState = useCallback(
         showNotification(`Renamed to "${newLabel}"`, "info");
       } catch (error) {
         console.error("Failed to rename item:", error);
-        showNotification("Failed to rename item. See console for details.", "error");
+        showNotification(error instanceof Error ? error.message : "Failed to rename item.", "error");
       }
     },
     [projectId, selectedItem, updateItemInState, hierarchyAnnotationPropIri],

@@ -21,6 +21,9 @@ public final class MutationIriGuard {
             if (op == null) {
                 continue;
             }
+            if (LabelRenames.TYPE.equals(op.type()) && op.label() != null && op.label().isBlank()) {
+                return Optional.of("The new name is empty.");
+            }
             if (op.type() != null && op.type().startsWith("create") && op.iri() != null) {
                 Optional<String> problem = problem(op.iri());
                 if (problem.isPresent()) {
