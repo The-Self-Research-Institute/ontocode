@@ -7,7 +7,7 @@
       "DOM" // Include DOM for browser APIs like FormData and File
     ],
     "sourceMap": true,
-    "rootDir": "src", // Only compile files under 'src'
+    "rootDir": ".",
     "strict": true,
     "esModuleInterop": true,
     "types": ["node"],

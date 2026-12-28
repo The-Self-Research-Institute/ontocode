@@ -1,0 +1,176 @@
+import * as vscode from 'vscode';
+import { localName } from '../../../webview-src/utils/healthLabelSuggestion';
+import type { OntologyText } from '../documents';
+import { holdsOnlyData, holdsOnlyShaclRules } from '../fileKind';
+import { unknownNames } from '../names';
+import { blocksOf, findEntity, findLine, findStatement, findUse, headerOf } from '../places';
+import type { Entity, Finding, Reason, Reasoning } from '../report';
+import { escapeForPattern } from '../text/format';
+import { dataFileIssue, healthIssue, undeclaredNames } from './healthIssues';
+import { Issue, IssueDraft, IssueReason, Severity, finishIssue } from './issue';
+
+export interface IssueSource extends Reasoning {
+    text: OntologyText | null;
+    nearby: OntologyText[];
+    withPlaces: boolean;
+    entities: Entity[];
+    findings: Finding[];
+    deprecated: string[];
+    missing: string[];
+    allImportsFound: boolean;
+    checkNames: boolean;
+}
+
+export function buildIssues(source: IssueSource): { issues: Issue[]; leftOut: number } {
+    return new IssueBuilder(source).build();
+}
+
+class IssueBuilder {
+    private readonly drafts: IssueDraft[] = [];
+    private readonly byIri: Map<string, Entity>;
+    private readonly deprecated: Set<string>;
+    private leftOut = 0;
+
+    constructor(private readonly source: IssueSource) {
+        this.byIri = new Map(source.entities.map(e => [e.iri, e]));
+        this.deprecated = new Set(source.deprecated);
+    }
+
+    build(): { issues: Issue[]; leftOut: number } {
+        this.addReasoning();
+        this.addMissingImports();
+        this.addFindings(this.addUnknownNames());
+        this.addSharedLabels();
+        const { text, withPlaces } = this.source;
+        const header = text && withPlaces ? headerOf(text) : undefined;
+        return { issues: this.drafts.map(d => finishIssue({ ...d, range: d.range ?? header })), leftOut: this.leftOut };
+    }
+
+    private addReasoning(): void {
+        const why = new Map((this.source.why ?? []).map(w => [w.iri, w.because]));
+        if (this.source.consistent === false) {
+            const because = why.get('') ?? [];
+            const head = because[0]?.iris[0];
+            this.drafts.push({
+                severity: Severity.Serious, code: 'CONTRADICTION', iri: head, text: 'The ontology contradicts itself',
+                reasons: this.reasons(because), range: this.place(head)
+            });
+        }
+        for (const iri of this.source.impossible ?? []) {
+            this.drafts.push({
+                severity: Severity.Serious, code: 'IMPOSSIBLE', iri, text: this.name(iri) + ' can\'t have members',
+                reasons: this.reasons(why.get(iri) ?? []), range: this.place(iri)
+            });
+        }
+    }
+
+    private addMissingImports(): void {
+        const document = this.located();
+        for (const iri of this.source.missing) {
+            this.drafts.push({
+                severity: Severity.Problem, code: 'IMPORT', key: iri, text: 'Import not found in this folder: ' + iri,
+                short: 'Not found: ' + localName(iri.replace(/[/#]$/, '')),
+                range: (document && findLine(document, new RegExp('imports.*' + escapeForPattern(iri)))) ?? undefined
+            });
+        }
+    }
+
+    private addUnknownNames(): Set<string> {
+        const { text, nearby, checkNames, missing, withPlaces } = this.source;
+        if (!text || !checkNames || missing.length) { return new Set(); }
+        const described = new Set([text, ...nearby].flatMap(d => [...blocksOf(d).keys()]));
+        const unknown = unknownNames(this.source.entities.map(e => e.iri), described)
+            .map(u => ({ ...u, range: withPlaces ? findUse(text, u.iri) : null }))
+            .filter(u => u.range || !withPlaces);
+        for (const { iri, suggestion, range } of unknown) {
+            this.drafts.push({
+                severity: suggestion ? Severity.Problem : Severity.Hint, code: 'NAME', iri, suggestion,
+                text: localName(iri) + ' is described nowhere' + (suggestion ? '. Did you mean ' + localName(suggestion) + '?' : ''),
+                range: range ?? undefined
+            });
+        }
+        return new Set(unknown.map(u => localName(u.iri)));
+    }
+
+    private addFindings(unknown: Set<string>): void {
+        const nearbyNames = new Set(this.source.nearby.flatMap(d => [...blocksOf(d).keys()].map(localName)));
+        const content = this.source.text?.getText() ?? '';
+        const undeclaredIsFine = this.source.allImportsFound || holdsOnlyShaclRules(content);
+        const undeclaredElsewhere: Finding[] = [];
+        for (const finding of this.source.findings) {
+            const undeclared = undeclaredNames(finding);
+            if (finding.code === 'IMPORT_NOT_CHECKED') { continue; }
+            if (undeclared) {
+                const all = (names: Set<string>): boolean => names.size > 0 && undeclared.names.every(n => names.has(n));
+                if (undeclaredIsFine || all(nearbyNames) || all(unknown)) { continue; }
+                if (holdsOnlyData(content)) {
+                    undeclaredElsewhere.push(finding);
+                    continue;
+                }
+            }
+            this.addFinding(finding, unknown);
+        }
+        if (undeclaredElsewhere.length) { this.drafts.push(dataFileIssue(undeclaredElsewhere)); }
+    }
+
+    private addFinding(finding: Finding, unknown: Set<string>): void {
+        const iri = finding.iri ?? '';
+        const aboutLabel = finding.code === 'MISSING_LABEL';
+        if (aboutLabel && unknown.has(localName(iri))) { return; }
+        if ((aboutLabel || finding.code === 'ISOLATED_CLASS') && this.deprecated.has(iri)) {
+            this.leftOut++;
+            return;
+        }
+        this.drafts.push({ ...healthIssue(finding, i => this.name(i)), range: this.place(iri) });
+    }
+
+    private addSharedLabels(): void {
+        const groups = new Map<string, Entity[]>();
+        for (const entity of this.source.entities) {
+            if (!entity.label || this.deprecated.has(entity.iri)) { continue; }
+            const key = entity.kind + '|' + entity.label;
+            groups.set(key, [...(groups.get(key) ?? []), entity]);
+        }
+        for (const group of groups.values()) {
+            if (group.length < 2) { continue; }
+            this.drafts.push({
+                severity: Severity.Problem, code: 'SAME', iri: group[1].iri,
+                text: group.length + ' entities are called "' + group[0].label + '"',
+                reasons: group.map(e => ({ text: localName(e.iri), range: this.place(e.iri) })),
+                reasonsAreExamples: true, range: this.place(group[1].iri)
+            });
+        }
+    }
+
+    private reasons(because: Reason[]): IssueReason[] {
+        const telling = (reason: Reason): number => Number(/cannot overlap$|must be of type|only one value/.test(reason.text));
+        return [...because].sort((a, b) => telling(b) - telling(a)).map(reason => this.reason(reason));
+    }
+
+    private reason({ text, formal, iris, rm }: Reason): IssueReason {
+        const short = text.replace(/^(.+) and (.+) cannot overlap$/, 'no overlap: $1, $2').replace(/^it is a kind of /, 'a kind of ');
+        const base = { text, formal, short, statement: rm };
+        const document = this.located();
+        if (!document) { return base; }
+        const range = findStatement(document, iris);
+        if (range) { return { ...base, range }; }
+        for (const other of this.source.nearby) {
+            const found = findStatement(other, iris);
+            if (found) { return { ...base, range: found, uri: other.uri }; }
+        }
+        return { ...base, statement: undefined, range: iris.map(iri => this.place(iri)).find(Boolean) };
+    }
+
+    private name(iri: string): string {
+        return this.byIri.get(iri)?.label || localName(iri);
+    }
+
+    private located(): OntologyText | null {
+        return this.source.withPlaces ? this.source.text : null;
+    }
+
+    private place(iri: string | undefined | null): vscode.Range | undefined {
+        const document = this.located();
+        return (document && iri ? findEntity(document, iri) : null) ?? undefined;
+    }
+}
