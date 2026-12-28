@@ -4,7 +4,7 @@ import { appPath, isScopedDemo } from "../config/demoPrefix";
 import { formatSkippedImports, formatUpdatedImports, type SkippedImport, type UpdatedImport } from "../utils/importWarnings";
 import React, { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
 import { scrollToEntityDetails } from "../utils/scrollToEntityDetails";
-import { clearGraphShareLink, GRAPH_SHARE_LINK_EVENT, peekGraphShareLink } from "../utils/graphShareLink";
+import { clearGraphShareLink, GRAPH_SHARE_LINK_EVENT, peekGraphShareLink, type GraphShareLink } from "../utils/graphShareLink";
 import {
   ChevronRight,
   ChevronDown,
@@ -297,6 +297,8 @@ import {
 import PRsModal from "./PRsModal";
 import DraftPRPanel from "./DraftPRPanel";
 import HealthReport from "./healthReport/HealthReport";
+import { extractLocalName } from "../utils/draftChangeHelpers";
+import { findGraphEntity, plainAddress } from "../utils/graphEntity";
 import { sendNativeNotification } from "../utils/nativeNotification";
 import { DEFAULT_REPLACED_BY, deprecationNote, deprecationSettingsUrl } from "../utils/deprecationRelease";
 import DeprecateResultDialog, { type DeprecatedKind } from "./dialogs/DeprecateResultDialog";
@@ -1419,13 +1421,13 @@ const Dashboard: React.FC<DashboardProps> = ({
     datatype?: string;
   } | null>(null);
   const [mainTab, setMainTab] = useState("Entities");
-  const [pendingGraphCode, setPendingGraphCode] = useState<string | null>(null);
+  const [openedGraphLink, setOpenedGraphLink] = useState<GraphShareLink | null>(null);
   useEffect(() => {
     const takeLink = () => {
       const link = peekGraphShareLink();
       if (!link || !projectId || link.ontologyProjectId !== projectId) return;
       clearGraphShareLink();
-      setPendingGraphCode(link.shareCode);
+      setOpenedGraphLink(link);
       setMainTab("Graph");
     };
     takeLink();
@@ -6954,6 +6956,7 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
                 clearTimeout(metadataBackupTimerRef.current);
                 metadataBackupTimerRef.current = null;
               }
+              window.dispatchEvent(new CustomEvent("ontology:mutated", { detail: { projectId, ops: ["imported"] } }));
               void silentRefreshMetadataRef.current();
             }
           }
@@ -6969,6 +6972,9 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
             const isCurrentProject = message.status.projectId === projectId;
             const isPendingImport = message.status.projectId === pendingImportProjectIdRef.current;
             const userChoice = userLoadingChoice.current;
+            if (isCurrentProject) {
+              window.dispatchEvent(new CustomEvent("ontology:mutated", { detail: { projectId, ops: ["imported"] } }));
+            }
 
             if (isCurrentProject || isPendingImport) {
               console.log("[Dashboard] Should auto-load:", isPendingImport ? "pending import" : "current project");
@@ -11508,24 +11514,6 @@ const updateItemInState = useCallback(
       const flatten = (nodes: TreeNode[]): TreeNode[] =>
         nodes.flatMap((n) => [n, ...(n.children ? flatten(n.children) : [])]);
 
-      const normalizeIri = (value: string) => {
-        try {
-          return decodeURIComponent(String(value || "").trim());
-        } catch {
-          return String(value || "").trim();
-        }
-      };
-      const localName = (value: string) => {
-        const n = normalizeIri(value);
-        const hash = n.lastIndexOf("#");
-        const slash = n.lastIndexOf("/");
-        const cut = Math.max(hash, slash);
-        return cut >= 0 ? n.slice(cut + 1) : n;
-      };
-
-      const target = normalizeIri(nodeId);
-      const targetLocal = localName(target);
-
       const pools: Array<{ tab: string; items: SelectableItem[] }> = [
         { tab: "Classes", items: flatten(classHierarchy) },
         { tab: "Individuals", items: individuals },
@@ -11535,24 +11523,17 @@ const updateItemInState = useCallback(
         { tab: "Datatypes", items: datatypes },
       ];
 
-      const matchItem = (items: SelectableItem[]) =>
-        items.find((i) => normalizeIri(i.id) === target) ||
-        items.find((i) => localName(i.id) === targetLocal && targetLocal.length > 0) ||
-        null;
-
-      for (const pool of pools) {
-        const item = matchItem(pool.items);
-        if (item) {
-          setEntitiesTab(pool.tab);
-          setSelectedItem(item);
-          setMainTab("Entities");
-          return;
-        }
+      const found = findGraphEntity(pools, nodeId);
+      if (found) {
+        setEntitiesTab(found.tab);
+        setSelectedItem(found.item);
+        setMainTab("Entities");
+        return;
       }
 
-      const label = targetLocal || target;
+      const label = extractLocalName(plainAddress(nodeId));
       const synthetic = {
-        id: target,
+        id: nodeId,
         label,
         children: [],
         hasChildren: false,
@@ -12163,6 +12144,7 @@ const updateItemInState = useCallback(
             codeViewDirtyRef.current = false;
             fetchData(projectId, false);
             void fetchCodeViewContent(codeViewFormat, false, true);
+            window.dispatchEvent(new CustomEvent("ontology:mutated", { detail: { projectId, ops: ["draftDiscarded"] } }));
             notificationService.success("Draft discarded", "Your draft now matches the current Public version.");
           },
           onFailed: (message) => notificationService.error("Discard failed", message),
@@ -13920,7 +13902,7 @@ const updateItemInState = useCallback(
                 projectId,
                 apiBaseUrl: getBaseUrl(),
                 draftMode: pluginDraftMode,
-                initialGraphCode: pendingGraphCode,
+                initialGraphCode: openedGraphLink?.ontologyProjectId === projectId ? openedGraphLink?.shareCode : null,
                 userId: graphActor.userId,
                 username: graphActor.username,
                 assistantKey: assistantKeyBridge,

@@ -17,7 +17,7 @@ export class GraphLoadError extends Error {}
 export const isAbort = (error: unknown): boolean =>
   error instanceof Error && error.name === 'AbortError';
 
-const pause = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
+export const pause = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
   const stop = () => {
     clearTimeout(timer);
     reject(new DOMException('The load was cancelled', 'AbortError'));
@@ -59,7 +59,7 @@ export async function fetchGraphJson(url: string, headers: Record<string, string
   return body;
 }
 
-const count = (value: number) => value.toLocaleString('en-US');
+export const count = (value: number) => value.toLocaleString('en-US');
 
 export function graphLoadNotice(summary: GraphLoadSummary | null | undefined): string | null {
   if (!summary) return null;

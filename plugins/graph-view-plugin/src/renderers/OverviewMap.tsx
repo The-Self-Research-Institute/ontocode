@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState, type RefObject } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type Graph from 'graphology';
 import type Sigma from 'sigma';
-import { boxOf, toCamera, type Frame } from './networkFrame';
+import { boxOf } from './networkFrame';
+import type { Point } from './steadyLayout';
 
 const WIDTH = 150;
 const HEIGHT = 104;
@@ -11,11 +12,11 @@ const MIN_STAGE = 640;
 interface Props {
   graph: Graph;
   renderer: Sigma | null;
-  frameRef: RefObject<Frame>;
+  onPick: (point: Point) => void;
   dark: boolean;
 }
 
-export function OverviewMap({ graph, renderer, frameRef, dark }: Props) {
+export function OverviewMap({ graph, renderer, onPick, dark }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const toGraphRef = useRef<(x: number, y: number) => { x: number; y: number }>(() => ({ x: 0, y: 0 }));
   const [needed, setNeeded] = useState(false);
@@ -74,8 +75,7 @@ export function OverviewMap({ graph, renderer, frameRef, dark }: Props) {
       aria-label="Overview map of the whole graph. Click to move there."
       onClick={e => {
         const area = e.currentTarget.getBoundingClientRect();
-        const point = toGraphRef.current(e.clientX - area.left, e.clientY - area.top);
-        renderer?.getCamera().animate(toCamera(frameRef.current, point), { duration: 300 });
+        onPick(toGraphRef.current(e.clientX - area.left, e.clientY - area.top));
       }}
       style={{
         display: needed ? 'block' : 'none',

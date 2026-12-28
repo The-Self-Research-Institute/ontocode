@@ -1,6 +1,5 @@
 import type { OntologyEdge, OntologyNode } from '../types';
-import { authHeaders } from '../utils/authHeaders';
-import { fetchGraphBody, fetchGraphJson } from './graphLoad';
+import { GraphRequests } from './graphRequests';
 
 export const FULL_LOAD_LIMIT = 2000;
 export const PER_CLICK = 20;
@@ -27,7 +26,7 @@ export type GraphOf = (rows: ClassRow[], topClasses: Set<string>) => { nodes: On
 interface Page { parent: string; offset: number; total: number; revision: string; classes: ClassRow[] }
 interface Named { revision: string; classes: ClassRow[]; missing: string[]; notReturned?: string[] }
 
-const chunks = <T>(items: T[], size: number): T[][] =>
+export const chunks = <T>(items: T[], size: number): T[][] =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
 
 async function inTurns<T, R>(items: T[], run: (item: T) => Promise<R>, together = 4): Promise<R[]> {
@@ -42,12 +41,12 @@ async function inTurns<T, R>(items: T[], run: (item: T) => Promise<R>, together 
   return results;
 }
 
-export class GraphTooLargeError extends Error {}
-
 export interface Newcomer { parent: string; id: string }
 
 export class GraphBranches {
   total = 0;
+  hasOutline = false;
+  private readonly requests: GraphRequests;
   private newcomers: Newcomer[] = [];
   private revision = '';
   private rows = new Map<string, ClassRow>();
@@ -55,27 +54,8 @@ export class GraphBranches {
   private topClasses = new Set<string>();
   private queue: Promise<unknown> = Promise.resolve();
 
-  constructor(
-    private readonly apiBaseUrl: string,
-    private readonly projectId: string,
-    private readonly token: string | null,
-    private readonly draft: boolean,
-    private readonly signal: AbortSignal
-  ) {}
-
-  private url(path: string, params: Record<string, string> = {}): string {
-    const query = new URLSearchParams({ ...params, ...(this.draft ? { draft: 'true' } : {}) }).toString();
-    return `${this.apiBaseUrl}/api/ontology/${path}${query ? `?${query}` : ''}`;
-  }
-
-  private async ask<T>(url: string, init: RequestInit): Promise<T> {
-    const body = await fetchGraphBody(url, init, this.signal);
-    if (body.tooLarge === true) throw new GraphTooLargeError('This ontology is too large to open class by class.');
-    return body as T;
-  }
-
-  private get<T>(path: string, params?: Record<string, string>): Promise<T> {
-    return this.ask(this.url(path, params), { headers: authHeaders(this.token) });
+  constructor(apiBaseUrl: string, projectId: string, token: string | null, draft: boolean, signal: AbortSignal) {
+    this.requests = new GraphRequests(apiBaseUrl, projectId, token, draft, signal);
   }
 
   private inOrder<T>(work: () => Promise<T>): Promise<T> {
@@ -85,15 +65,11 @@ export class GraphBranches {
   }
 
   private page(parent: string, offset: number, limit: number): Promise<Page> {
-    return this.get(`graph/${encodeURIComponent(this.projectId)}/branch`, { classIri: parent, offset: String(offset), limit: String(limit) });
+    return this.requests.get('branch', { classIri: parent, offset: String(offset), limit: String(limit) });
   }
 
   private named(iris: string[], withPaths: boolean): Promise<Named> {
-    return this.ask(this.url(`graph/${encodeURIComponent(this.projectId)}/nodes`), {
-      method: 'POST',
-      headers: { ...authHeaders(this.token), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ iris, withPaths })
-    });
+    return this.requests.post('nodes', { iris, withPaths });
   }
 
   private keep(classes: ClassRow[]): string[] {
@@ -108,9 +84,11 @@ export class GraphBranches {
   }
 
   async open(): Promise<void> {
-    const start = await this.get<{ total: number; revision: string; classes: ClassRow[]; branches: Array<{ parent: string } & BranchState> }>(
-      `graph/${encodeURIComponent(this.projectId)}/start`);
+    const start = await this.requests.get<{
+      total: number; revision: string; classes: ClassRow[]; branches: Array<{ parent: string } & BranchState>; outline?: boolean
+    }>('start');
     this.total = start.total;
+    this.hasOutline = start.outline === true;
     this.revision = start.revision;
     this.keep(start.classes);
     for (const { parent, shown, total } of start.branches) this.branches.set(parent, { shown, total });
@@ -224,9 +202,7 @@ export class GraphBranches {
   }
 
   async search(text: string): Promise<{ matches: string[]; truncated: boolean }> {
-    const reply = await fetchGraphJson(
-      this.url(`search/${encodeURIComponent(this.projectId)}`, { q: text, types: 'class', limit: String(SEARCH_LIMIT) }),
-      authHeaders(this.token), this.signal);
+    const reply = await this.requests.search({ q: text, types: 'class', limit: String(SEARCH_LIMIT) });
     const hits: Array<{ id: string }> = reply.groups?.CLASS ?? [];
     const matches = hits.slice(0, SEARCH_LIMIT).map(hit => hit.id).filter(id => id !== THING);
     if (matches.length > 0) await this.find(matches, true);
@@ -269,7 +245,7 @@ export class GraphBranches {
       const pages = (await inTurns(opened.flatMap(([parent, { shown }]) =>
         Array.from({ length: Math.ceil(shown / LARGEST_PAGE) }, (_, i) => ({ parent, offset: i * LARGEST_PAGE, limit: Math.min(LARGEST_PAGE, shown - i * LARGEST_PAGE) }))),
       ({ parent, offset, limit }) => this.page(parent, offset, limit)));
-      const { total, revision } = await this.get<{ total: number; revision: string }>(`graph/${encodeURIComponent(this.projectId)}/start`);
+      const { total, revision } = await this.requests.get<{ total: number; revision: string }>('start');
       const steady = [...named, ...pages].every(reply => reply.revision === revision);
       if (!steady && attempt < tries) continue;
 

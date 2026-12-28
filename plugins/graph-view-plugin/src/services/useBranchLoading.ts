@@ -1,8 +1,9 @@
 import { createContext, useCallback, useMemo, useRef, useState } from 'react';
 import type { OntologyEdge, OntologyNode } from '../types';
 import { GraphDataFetchService, NO_OTHERS, type GraphOthers } from './GraphDataFetchService';
-import { FULL_LOAD_LIMIT, GraphBranches, GraphTooLargeError, MOST_AT_ONCE, THING, type BranchState, type Newcomer, type RelationGroup } from './graphBranches';
-import { isAbort, type GraphLoadSummary } from './graphLoad';
+import { FULL_LOAD_LIMIT, GraphBranches, MOST_AT_ONCE, THING, type BranchState, type Newcomer, type RelationGroup } from './graphBranches';
+import { count, isAbort, type GraphLoadSummary } from './graphLoad';
+import { GraphTooLargeError } from './graphRequests';
 
 export interface GraphData { nodes: OntologyNode[]; edges: OntologyEdge[] }
 export interface Reveal { visible?: Iterable<string>; expanded?: Iterable<string>; newcomers?: Newcomer[]; fresh?: boolean }
@@ -23,14 +24,13 @@ interface Options {
 }
 
 interface Live {
+  scope: string;
   branches: GraphBranches;
   service: GraphDataFetchService;
   others: GraphOthers;
   othersReady: Promise<void>;
   controller: AbortController;
 }
-
-const count = (value: number) => value.toLocaleString('en-US');
 
 export function useBranchLoading(options: Options) {
   const liveRef = useRef<Live | null>(null);
@@ -95,7 +95,7 @@ export function useBranchLoading(options: Options) {
       }
       if (branches.total <= FULL_LOAD_LIMIT || controller.signal.aborted) return false;
       const service = new GraphDataFetchService(apiBaseUrl, projectId, token, draft, controller.signal);
-      const live: Live = { branches, service, others: NO_OTHERS, othersReady: Promise.resolve(), controller };
+      const live: Live = { scope: `${projectId}|${draft}`, branches, service, others: NO_OTHERS, othersReady: Promise.resolve(), controller };
       liveRef.current = live;
       show(live, { visible: [THING, ...branches.ids()], expanded: [THING, ...branches.opened()], fresh: true });
       live.othersReady = service.fetchOthers().then(others => {
@@ -161,7 +161,19 @@ export function useBranchLoading(options: Options) {
     return graphOf(live);
   }), [attempt]);
 
+  const ensure = useCallback((id: string) => attempt(async live => {
+    const isGone = !live.branches.state(id) && (await live.branches.find([id], true)).missing.includes(id);
+    if (isGone) {
+      show(live);
+      optionsRef.current.onMessage('error', 'This class could not be found. It may have been deleted.');
+      return null;
+    }
+    const path = live.branches.pathsTo([id]);
+    return show(live, { visible: path, expanded: path.filter(step => step !== id) });
+  }), [attempt, show]);
+
   const around = useCallback((id: string) => attempt(async live => {
+    if (!live.branches.state(id)) await live.branches.find([id], true);
     if (live.branches.state(id)?.shown === 0 && (live.branches.state(id)?.total ?? 0) > 0) await live.branches.more(id);
     await live.branches.find(live.branches.relations(id).flatMap(group => group.targets).slice(0, MOST_AT_ONCE), false);
     return show(live);
@@ -172,6 +184,7 @@ export function useBranchLoading(options: Options) {
   const created = useCallback((id: string) => { createdRef.current.push(id); }, []);
   const total = liveRef.current?.branches.total ?? 0;
   const active = liveRef.current !== null;
+  const outlineFor = liveRef.current?.branches.hasOutline ? liveRef.current.scope : null;
   const isActive = useCallback(() => liveRef.current !== null, []);
 
   const notes = useMemo(() => {
@@ -193,5 +206,5 @@ export function useBranchLoading(options: Options) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [active, version, state, more, search]);
 
-  return { active, isActive, total, notes, access, open, close, refresh, more, below, search, find, withDetails, around, state, relations, created };
+  return { active, isActive, outlineFor, total, notes, access, open, close, refresh, more, below, search, find, ensure, withDetails, around, state, relations, created };
 }

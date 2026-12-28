@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ClassHierarchyContextAction } from './ClassHierarchyPanel';
 
 interface ContextMenuProps {
@@ -6,9 +6,10 @@ interface ContextMenuProps {
   y: number;
   actions: ClassHierarchyContextAction[];
   onSelect: (actionId: string) => void;
+  onClose?: () => void;
 }
 
-export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, actions, onSelect }) => {
+export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, actions, onSelect, onClose }) => {
 
   const ref = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ left: x, top: y });
@@ -28,12 +29,45 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, actions, onSelec
     setPosition({ left, top });
   }, [x, y]);
 
+  useEffect(() => {
+    if (!onClose) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
+    window.addEventListener('click', onClose);
+    window.addEventListener('contextmenu', onClose);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('click', onClose);
+      window.removeEventListener('contextmenu', onClose);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!onClose) return;
+    const before = document.activeElement as HTMLElement | null;
+    ref.current?.querySelector('button')?.focus({ preventScroll: true });
+    return () => {
+      if (!document.activeElement || document.activeElement === document.body) before?.focus({ preventScroll: true });
+    };
+  }, [onClose]);
+
+  const press = (event: React.KeyboardEvent) => {
+    const items = [...ref.current!.querySelectorAll('button')];
+    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+    const targets: Record<string, number> = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: -1 };
+    if (event.key === 'Tab') onClose?.();
+    if (!(event.key in targets)) return;
+    event.preventDefault();
+    items[(targets[event.key] + 2 * items.length) % items.length]?.focus();
+  };
+
   if (actions.length === 0) return null;
 
   return (
     <div
       ref={ref}
       role="menu"
+      onKeyDown={press}
       onClick={(e) => e.stopPropagation()}
       onContextMenu={(e) => e.preventDefault()}
       style={{

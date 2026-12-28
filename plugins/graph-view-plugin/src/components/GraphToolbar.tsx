@@ -30,7 +30,8 @@ import {
 } from 'lucide-react';
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme';
 import { ShareViewDialog, type ShareViewLink } from './ShareViewDialog';
-import type { EdgeType, VisualizationType, OntologyNode } from '../types';
+import { ViewModeSelect, ViewPresets, type ViewPresetsProps } from './ViewPresets';
+import type { EdgeType, OntologyNode } from '../types';
 import { OntographLayoutType, VowlDisplayOptions, DEFAULT_VOWL_OPTIONS } from '../viewMemory';
 
 export const RELATIONSHIP_VISIBILITY_CONTROLS: Array<{
@@ -77,11 +78,9 @@ export const RELATIONSHIP_VISIBILITY_CONTROLS: Array<{
   }
 ];
 
-export interface GraphToolbarProps {
-  styles: Record<string, React.CSSProperties>;
+export interface GraphToolbarProps extends ViewPresetsProps {
   loading: boolean;
   hasNodes: boolean;
-  visualizationType: VisualizationType;
   ontographLayoutType: OntographLayoutType;
   assertionView: 'asserted' | 'inferred' | 'all';
   inferredGraphStatus: 'idle' | 'loading' | 'ready' | 'unavailable';
@@ -106,18 +105,12 @@ export interface GraphToolbarProps {
   statsWarning?: string | null;
   onOptionsOpenChange?: (open: boolean) => void;
   lazyLoadingActive: boolean;
-  webglRenderer: boolean;
-  webglSupported: boolean;
   vowlDisplayOptions: VowlDisplayOptions;
   onChangeVowlOptions: (patch: Partial<VowlDisplayOptions>) => void;
   /** Pulse the overflow button for the first few sessions after the toolbar restructure */
   showOverflowHint: boolean;
 
   onRefresh: () => void;
-  onPresetNetwork: () => void;
-  onPresetTree: () => void;
-  onPresetVowl: () => void;
-  onSetVisualizationType: (t: VisualizationType) => void;
   onSetOntographLayout: (l: OntographLayoutType) => void;
   onSetAssertionView: (v: 'asserted' | 'inferred' | 'all') => void;
   onToggleRelationship: (edgeTypes: EdgeType[]) => void;
@@ -147,7 +140,6 @@ export interface GraphToolbarProps {
   onEnterFocus: () => void;
   onExitFocus: () => void;
   onExport: (format: 'svg' | 'png' | 'webvowl-json' | 'turtle', dark?: boolean) => void;
-  onToggleWebGL: () => void;
 }
 
 /**
@@ -156,12 +148,16 @@ export interface GraphToolbarProps {
  * All controls that existed on the old flat toolbar remain reachable here.
  */
 export const GraphToolbar: React.FC<GraphToolbarProps> = (props) => {
-  const { styles } = props;
+  const { styles, outlineShown } = props;
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [imageFormat, setImageFormat] = useState<'svg' | 'png' | null>(null);
   const screenDark = useIsDarkTheme();
   const [hoverTile, setHoverTile] = useState<'light' | 'dark' | null>(null);
   const openImageExport = (format: 'svg' | 'png') => {
+    if (outlineShown) {
+      props.onExport(format);
+      return;
+    }
     setHoverTile(null);
     setImageFormat(imageFormat === format ? null : format);
   };
@@ -214,33 +210,7 @@ export const GraphToolbar: React.FC<GraphToolbarProps> = (props) => {
 
   return (
     <div style={{ ...styles.toolbar, position: 'relative' }}>
-      {/* MVP view presets — OntoCode Network vs Hierarchy */}
-      <div style={{ display: 'flex', gap: '2px', alignItems: 'center', backgroundColor: 'var(--surface-2)', padding: '2px', borderRadius: '6px', border: '1px solid var(--border)' }}>
-        <button
-          data-testid="graph-preset-network"
-          onClick={props.onPresetNetwork}
-          style={props.webglRenderer ? styles.btnActive : styles.btn}
-          title="Network view — force-directed graph on the WebGL engine (modules, focus, ask)"
-        >
-          Network
-        </button>
-        <button
-          data-testid="graph-preset-vowl"
-          onClick={props.onPresetVowl}
-          style={!props.webglRenderer && props.visualizationType === 'vowl' ? styles.btnActive : styles.btn}
-          title="VOWL view — WebVOWL notation for classes, properties and datatypes"
-        >
-          VOWL
-        </button>
-        <button
-          data-testid="graph-preset-tree"
-          onClick={props.onPresetTree}
-          style={!props.webglRenderer && props.visualizationType === 'ontograph' ? styles.btnActive : styles.btn}
-          title="Tree view — class hierarchy layout (OntoCode hierarchy style)"
-        >
-          Tree
-        </button>
-      </div>
+      <ViewPresets {...props} />
 
       <div style={styles.divider} />
 
@@ -277,7 +247,7 @@ export const GraphToolbar: React.FC<GraphToolbarProps> = (props) => {
         <MinusSquare size={16} />
       </button>
 
-      {props.canEdit && (
+      {props.canEdit && !outlineShown && (
         <>
           <div style={styles.divider} />
           <button
@@ -314,8 +284,6 @@ export const GraphToolbar: React.FC<GraphToolbarProps> = (props) => {
         <TrendingUp size={16} />
         Insights
       </button>
-
-      <div style={{ flex: 1 }} />
 
       {/* Stats */}
       <div
@@ -390,38 +358,9 @@ export const GraphToolbar: React.FC<GraphToolbarProps> = (props) => {
         >
           <div style={sectionTitle}>Visualization</div>
           <div style={sectionRow}>
-            <select
-              data-testid="graph-mode-select"
-              value={props.webglRenderer ? 'webgl' : props.visualizationType}
-              onChange={(e) => {
-                const value = e.target.value;
-                if (value === 'webgl') {
-                  if (!props.webglRenderer) props.onToggleWebGL();
-                } else {
-                  props.onSetVisualizationType(value as VisualizationType);
-                }
-              }}
-              style={{
-                padding: '6px 12px',
-                border: '1px solid var(--border)',
-                borderRadius: '6px',
-                fontSize: '13px',
-                backgroundColor: 'var(--surface-1)',
-                color: 'var(--text-primary)',
-                cursor: 'pointer',
-                width: '100%',
-                fontWeight: 500
-              }}
-              title="Switch layout — Network, VOWL, or Hierarchy (Tree/Radial/Grid/Clustered)"
-            >
-              <option value="webgl" disabled={!props.webglSupported}>
-                Network (WebGL{props.webglSupported ? '' : ' — unavailable'})
-              </option>
-              <option value="vowl">VOWL</option>
-              <option value="ontograph">Hierarchy (Tree Layout)</option>
-            </select>
+            <ViewModeSelect {...props} />
           </div>
-          {props.visualizationType === 'ontograph' && !props.webglRenderer && (
+          {props.visualizationType === 'ontograph' && !props.webglRenderer && !outlineShown && (
             <div style={{ ...sectionRow, marginTop: 6 }}>
               <button onClick={props.onFit} style={styles.toolbarIconBtn} title="Home - Reset View">
                 <Home size={14} />
@@ -474,7 +413,7 @@ export const GraphToolbar: React.FC<GraphToolbarProps> = (props) => {
             </div>
           )}
 
-          {props.visualizationType === 'vowl' && !props.webglRenderer && (
+          {props.visualizationType === 'vowl' && !props.webglRenderer && !outlineShown && (
             <>
               <div style={sectionTitle}>Notation &amp; density</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
@@ -683,7 +622,7 @@ export const GraphToolbar: React.FC<GraphToolbarProps> = (props) => {
               </span>
             )}
           </div>
-          <div style={{ ...styles.relationshipControlsGroup, marginTop: 6 }} title="OntoCode relationship visibility">
+          {!outlineShown && <div style={{ ...styles.relationshipControlsGroup, marginTop: 6 }} title="OntoCode relationship visibility">
             <span style={styles.relationshipControlsLabel}>Relations</span>
             <button onClick={props.onShowAllRelations} style={styles.relationshipMiniAction} title="Show all relationship types">
               All
@@ -705,7 +644,7 @@ export const GraphToolbar: React.FC<GraphToolbarProps> = (props) => {
                 </button>
               );
             })}
-          </div>
+          </div>}
 
           <div style={sectionTitle}>Saved views</div>
           <div style={{ ...styles.savedViewsGroup, ...sectionRow }}>
@@ -762,14 +701,14 @@ export const GraphToolbar: React.FC<GraphToolbarProps> = (props) => {
 
           <div style={sectionTitle}>Panels &amp; toggles</div>
           <div style={sectionRow}>
-            <button onClick={props.onToggleFilters} style={props.showFilters ? styles.btnActive : styles.btn} title="Filters">
+            {!outlineShown && <button onClick={props.onToggleFilters} style={props.showFilters ? styles.btnActive : styles.btn} title="Filters">
               <Filter size={16} />
               <span style={{ marginLeft: 6 }}>Filters</span>
-            </button>
-            <button onClick={props.onToggleSettings} style={props.showSettings ? styles.btnActive : styles.btn} title="Settings">
+            </button>}
+            {!outlineShown && <button onClick={props.onToggleSettings} style={props.showSettings ? styles.btnActive : styles.btn} title="Settings">
               <Settings size={16} />
               <span style={{ marginLeft: 6 }}>Settings</span>
-            </button>
+            </button>}
             <button onClick={props.onToggleExplorer} style={props.showPropertyPanel ? styles.btnActive : styles.btn} title="Graph Explorer Sidebar">
               <FileText size={16} />
               <span style={{ marginLeft: 6 }}>Explorer</span>
@@ -783,20 +722,20 @@ export const GraphToolbar: React.FC<GraphToolbarProps> = (props) => {
               <GitBranch size={16} />
               Navigator
             </button>
-            <button onClick={props.onToggleGrid} style={props.showGrid ? styles.btnActive : styles.btn} title="Grid">
+            {!outlineShown && <button onClick={props.onToggleGrid} style={props.showGrid ? styles.btnActive : styles.btn} title="Grid">
               <Grid size={16} />
               <span style={{ marginLeft: 6 }}>Grid</span>
-            </button>
-            {!props.webglRenderer && (
+            </button>}
+            {!props.webglRenderer && !outlineShown && (
               <button onClick={props.onTogglePhysics} style={props.physicsEnabled ? styles.btnActive : styles.btn} title="Physics">
                 <Zap size={16} />
                 <span style={{ marginLeft: 6 }}>Physics</span>
               </button>
             )}
-            <button onClick={props.onToggleLegend} style={props.showLegend ? styles.btnActive : styles.btn} title="Toggle Legend">
+            {!outlineShown && <button onClick={props.onToggleLegend} style={props.showLegend ? styles.btnActive : styles.btn} title="Toggle Legend">
               <FileText size={16} />
               <span style={{ marginLeft: 6 }}>Legend</span>
-            </button>
+            </button>}
             {!props.focusedNodeId && (
               <button
                 onClick={props.onEnterFocus}

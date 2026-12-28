@@ -31,6 +31,31 @@ export function frameAround(points: Iterable<Point>): Frame {
 
 export const unitOf = (frame: Frame): number => frame.size / STEADY_FRAME.size;
 
+export function reachOf(frame: Frame, points: Iterable<Point>): number {
+  const box = boxOf(points);
+  if (!box) return 1;
+  const middle = { x: frame.x + frame.size / 2, y: frame.y + frame.size / 2 };
+  const farthest = Math.max(box.maxX - middle.x, middle.x - box.minX, box.maxY - middle.y, middle.y - box.minY);
+  return 2 ** Math.max(0, Math.ceil(Math.log2((2 * farthest) / frame.size)));
+}
+
+export const widened = (frame: Frame, reach: number): Frame => ({
+  x: frame.x - (frame.size * (reach - 1)) / 2,
+  y: frame.y - (frame.size * (reach - 1)) / 2,
+  size: frame.size * reach
+});
+
+export const toStage = (camera: CameraState, reach: number): CameraState => ({
+  x: 0.5 + (camera.x - 0.5) / reach,
+  y: 0.5 + (camera.y - 0.5) / reach,
+  ratio: camera.ratio / reach,
+  angle: camera.angle
+});
+
+export const fromStage = (camera: CameraState, reach: number): CameraState => toStage(camera, 1 / reach);
+
+export const nameSpacing = (cell: number, density: number, reach: number) => ({ labelGridCellSize: cell / reach, labelDensity: density / (reach * reach) });
+
 export const toCamera = (frame: Frame, point: Point): Point => ({
   x: (point.x - frame.x) / frame.size,
   y: (point.y - frame.y) / frame.size
@@ -73,11 +98,22 @@ export function nudge(at: Point, { width, height }: Size): Point {
   };
 }
 
-export function openingCamera(frame: Frame, points: Iterable<Point>, width: number, height: number): CameraState {
+const ENOUGH_TO_START = 12;
+
+function startingPoint(points: Point[], reachX: number, reachY: number): Point {
+  const away = ({ x, y }: Point) => Math.max(Math.abs(x) / reachX, Math.abs(y) / reachY);
+  const outside = points.filter(point => away(point) > 1);
+  if (outside.length === 0 || points.length - outside.length >= ENOUGH_TO_START) return { x: 0, y: 0 };
+  return outside.reduce((nearest, point) => (away(point) < away(nearest) ? point : nearest));
+}
+
+export function openingCamera(frame: Frame, points: Point[], width: number, height: number): CameraState {
   const ratio = readableRatio(width, height);
   const box = boxOf(points);
   const fits = box && fittingRatio(frame, box, width, height) <= ratio;
-  const middle = fits ? { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2 } : { x: 0, y: 0 };
+  const middle = fits
+    ? { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2 }
+    : startingPoint(points, (width / 2) * unitOf(frame), (height / 2) * unitOf(frame));
   return { ...toCamera(frame, middle), ratio, angle: 0 };
 }
 

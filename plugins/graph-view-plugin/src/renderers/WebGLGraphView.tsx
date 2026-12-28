@@ -256,7 +256,7 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
     sigmaRef.current?.refresh({ skipIndexation: true });
   }, [colorGroups]);
 
-  const { graph, attach, applyFrame, frameRef, fitAll, fitToNodes, moveTo, zoomBy, reset, getViewState, settle } = useSteadyNetwork({
+  const { graph, attach, applyFrame, cameraNow, setCamera, centreOn, fitAll, fitToNodes, moveTo, zoomBy, reset, getViewState, settle } = useSteadyNetwork({
     nodes, edges, dark, nodeSize, notes, positions, initialViewState, containerRef, sigmaRef, selectedRef
   });
 
@@ -339,11 +339,11 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
       if (zoomFrame != null) return;
       zoomFrame = requestAnimationFrame(() => {
         zoomFrame = null;
-        onZoomChangeRef.current?.(1 / camera.ratio);
+        onZoomChangeRef.current?.(1 / cameraNow(renderer).ratio);
       });
     };
     camera.on('updated', reportZoom);
-    onZoomChangeRef.current?.(1 / camera.ratio);
+    onZoomChangeRef.current?.(1 / cameraNow(renderer).ratio);
 
     return () => {
       camera.off('updated', reportZoom);
@@ -442,10 +442,6 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
       box.remove();
     });
   }, [dark, graph, nodes, edges, nodeSize, snapshotPng, settle]);
-
-  const setCamera = useCallback((camera: NetworkViewState['camera']) => {
-    sigmaRef.current?.getCamera().setState(camera);
-  }, []);
 
   useImperativeHandle(ref, () => ({
     fitAll,
@@ -941,7 +937,7 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
           ]}
         />
       )}
-      <OverviewMap graph={graph} renderer={liveRenderer} frameRef={frameRef} dark={dark} />
+      <OverviewMap graph={graph} renderer={liveRenderer} onPick={centreOn} dark={dark} />
       <div
         ref={containerRef}
         data-testid="graph-webgl-canvas"

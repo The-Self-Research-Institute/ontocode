@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GraphBranches, GraphTooLargeError, MOST_AT_ONCE, THING, type ClassRow } from './graphBranches';
+import { GraphBranches, MOST_AT_ONCE, THING, type ClassRow } from './graphBranches';
 import { GraphDataFetchService, NO_OTHERS } from './GraphDataFetchService';
+import { GraphTooLargeError } from './graphRequests';
 
 const iri = (name: string) => `http://x/${name}`;
 
