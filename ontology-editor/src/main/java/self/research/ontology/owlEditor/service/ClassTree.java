@@ -1,5 +1,7 @@
 package self.research.ontology.owlEditor.service;
 
+import self.research.ontology.common.ResultCells;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
@@ -17,6 +19,8 @@ public final class ClassTree {
 
     static final String THING = "http://www.w3.org/2002/07/owl#Thing";
     private static final long BYTES_PER_CLASS = 160;
+    private static final long OUTLINE_BYTES_PER_CLASS = 16;
+    private static final long BYTES_PER_TEXT = 56;
 
     public record Branch(String parent, int shown, int total) {
     }
@@ -26,6 +30,7 @@ public final class ClassTree {
 
     private final String[] iris;
     private final String[] labels;
+    private final Map<Integer, String> otherNames;
     private final BitSet deprecated;
     private final int[][] children;
     private final int[][] parents;
@@ -33,9 +38,10 @@ public final class ClassTree {
     private final Map<String, Integer> positions;
     private final long total;
     private final long bytes;
+    private volatile ClassOutline outline;
 
-    private ClassTree(String[] iris, String[] labels, BitSet deprecated, int[][] children, int[][] parents, int[] roots,
-                      Map<String, Integer> positions, long total) {
+    private ClassTree(String[] iris, String[] labels, Map<Integer, String> otherNames, BitSet deprecated, int[][] children,
+                      int[][] parents, int[] roots, Map<String, Integer> positions, long total) {
         this.iris = iris;
         this.labels = labels;
         this.deprecated = deprecated;
@@ -46,13 +52,20 @@ public final class ClassTree {
         this.total = total;
         long size = 0;
         for (int i = 0; i < iris.length; i++) {
-            size += BYTES_PER_CLASS + iris[i].length() + 2L * labels[i].length() + 4L * (children[i].length + parents[i].length);
+            size += BYTES_PER_CLASS + iris[i].length() + 2L * labels[i].length() + 4L * (children[i].length + parents[i].length)
+                    + OUTLINE_BYTES_PER_CLASS + (long) ClassOutline.BYTES_PER_ROW * Math.max(1, parents[i].length);
         }
-        this.bytes = size;
+        long names = 0;
+        for (String others : otherNames.values()) {
+            names += 2 * BYTES_PER_TEXT + 2L * others.length();
+        }
+        boolean room = size + names <= ClassTreeCache.MAX_BYTES;
+        this.otherNames = room ? otherNames : Map.of();
+        this.bytes = room ? size + names : size;
     }
 
-    public static ClassTree of(Map<String, String> labelByIri, Map<String, ? extends Collection<String>> parentsByIri,
-                               Set<String> deprecatedIris, long total) {
+    static ClassTree of(Map<String, String> labelByIri, Map<String, String> otherNamesByIri,
+                        Map<String, ? extends Collection<String>> parentsByIri, Set<String> deprecatedIris, long total) {
         Map<String, String> shown = new HashMap<>(labelByIri.size() * 2);
         labelByIri.forEach((iri, label) -> shown.put(iri, label == null || label.isBlank() ? SparqlRows.localName(iri) : label));
         String[] iris = shown.keySet().stream()
@@ -60,11 +73,15 @@ public final class ClassTree {
                 .toArray(String[]::new);
         String[] labels = new String[iris.length];
         Map<String, Integer> positions = new HashMap<>(iris.length * 2);
+        Map<Integer, String> otherNames = new HashMap<>();
         BitSet deprecated = new BitSet(iris.length);
         for (int i = 0; i < iris.length; i++) {
             labels[i] = shown.get(iris[i]);
             positions.put(iris[i], i);
             deprecated.set(i, deprecatedIris.contains(iris[i]));
+            if (otherNamesByIri.containsKey(iris[i])) {
+                otherNames.put(i, otherNamesByIri.get(iris[i]));
+            }
         }
         int[][] parents = new int[iris.length][];
         int[] counts = new int[iris.length];
@@ -87,8 +104,8 @@ public final class ClassTree {
                 children[parent][filled[parent]++] = i;
             }
         }
-        return new ClassTree(iris, labels, deprecated, children, parents, roots(parents, children, deprecated), positions,
-                Math.max(total, iris.length));
+        return new ClassTree(iris, labels, otherNames, deprecated, children, parents, roots(parents, children, deprecated),
+                positions, Math.max(total, iris.length));
     }
 
     private static int[] roots(int[][] parents, int[][] children, BitSet deprecated) {
@@ -146,6 +163,38 @@ public final class ClassTree {
 
     long bytes() {
         return bytes;
+    }
+
+    ClassOutline outline() {
+        ClassOutline built = outline;
+        if (built != null) {
+            return built;
+        }
+        synchronized (this) {
+            if (outline == null) {
+                outline = ClassOutline.of(roots, children, parents, labels, deprecated);
+            }
+            return outline;
+        }
+    }
+
+    String iriAt(int position) {
+        return iris[position];
+    }
+
+    String labelAt(int position) {
+        return labels[position];
+    }
+
+    int positionOf(String iri) {
+        return positions.getOrDefault(iri, -1);
+    }
+
+    boolean isNamed(int position, String wanted, boolean partOfAnAddress) {
+        String iri = iris[position];
+        return ResultCells.containsIgnoreCase(labels[position], 0, wanted)
+                || ResultCells.containsIgnoreCase(partOfAnAddress ? iri : SparqlRows.localName(iri), 0, wanted)
+                || ResultCells.containsIgnoreCase(otherNames.getOrDefault(position, ""), 0, wanted);
     }
 
     public boolean contains(String iri) {

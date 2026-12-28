@@ -9,10 +9,13 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class ClassTreeCacheTest {
 
@@ -23,7 +26,29 @@ class ClassTreeCacheTest {
         for (int i = 0; i < classes; i++) {
             labels.put("http://x/" + i, "Class " + i);
         }
-        return ClassTree.of(labels, Map.of(), Set.of(), classes);
+        return ClassTree.of(labels, Map.of(), Map.of(), Set.of(), classes);
+    }
+
+    @Test
+    void namesInOtherLanguagesAreCountedAndLeftOutBeforeTheyMakeTheTreeTooLarge() {
+        Map<String, String> labels = new HashMap<>();
+        Map<String, String> few = new HashMap<>();
+        Map<String, String> many = new HashMap<>();
+        String long1 = "n".repeat(1_000_000);
+        for (int i = 0; i < 80; i++) {
+            labels.put("http://x/" + i, "Class " + i);
+            few.put("http://x/" + i, "Klasse");
+            many.put("http://x/" + i, long1);
+        }
+        ClassTree plain = ClassTree.of(labels, Map.of(), Map.of(), Set.of(), 80);
+        ClassTree translated = ClassTree.of(labels, few, Map.of(), Set.of(), 80);
+        ClassTree tooMany = ClassTree.of(labels, many, Map.of(), Set.of(), 80);
+
+        assertTrue(translated.bytes() >= plain.bytes() + 80 * 2 * "Klasse".length());
+        assertTrue(translated.isNamed(0, "klasse", false));
+        assertEquals(plain.bytes(), tooMany.bytes());
+        assertFalse(tooMany.isNamed(0, "nnn", false));
+        assertTrue(tooMany.isNamed(0, "class", false));
     }
 
     @Test
@@ -71,6 +96,24 @@ class ClassTreeCacheTest {
         assertEquals(3, cache.size());
         cache.put(new ClassTreeCache.Scope("huge", "public"), "1", tree(1_000));
         assertEquals(3, cache.size());
+    }
+
+    @Test
+    void severalLargeTreesFitOnABiggerServerButOneTreeNeverGetsMore() {
+        long gigabyte = 1024L * 1024 * 1024;
+        ClassTree half = mock(ClassTree.class);
+        when(half.bytes()).thenReturn(ClassTreeCache.MAX_BYTES * 2 / 3);
+        ClassTree over = mock(ClassTree.class);
+        when(over.bytes()).thenReturn(ClassTreeCache.MAX_BYTES + 1);
+
+        for (Map.Entry<Long, Integer> expected : Map.of(gigabyte, 1, 2 * gigabyte, 1, 4 * gigabyte, 3, 64 * gigabyte, 4).entrySet()) {
+            ClassTreeCache cache = ClassTreeCache.forHeap(expected.getKey());
+            for (int i = 0; i < 9; i++) {
+                cache.put(new ClassTreeCache.Scope("p" + i, "public"), "1", half);
+            }
+            assertEquals(expected.getValue(), cache.size(), expected.getKey() + " bytes of heap");
+            assertFalse(cache.canHold(over));
+        }
     }
 
     @Test

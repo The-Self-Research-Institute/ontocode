@@ -16,6 +16,7 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
@@ -30,6 +31,7 @@ public class GraphTreeService {
 
     private static final Logger log = LoggerFactory.getLogger(GraphTreeService.class);
     private static final String PUBLIC = "public";
+    private static final String STARTED = Long.toString(System.currentTimeMillis(), Character.MAX_RADIX);
 
     public static final int FIRST_CLASSES = 35;
     public static final int PER_CLICK = 20;
@@ -39,7 +41,8 @@ public class GraphTreeService {
     private static final long QUIET_MILLIS = 1_500;
     private static final long LONGEST_WAIT_MILLIS = 10_000;
 
-    public record Start(long total, String revision, List<OntologyDto.TreeNode> classes, List<ClassTree.Branch> branches) {
+    public record Start(long total, String revision, List<OntologyDto.TreeNode> classes, List<ClassTree.Branch> branches,
+                        boolean outline) {
     }
 
     public record Page(String parent, int offset, int total, String revision, List<OntologyDto.TreeNode> classes) {
@@ -63,15 +66,21 @@ public class GraphTreeService {
         thread.setDaemon(true);
         return thread;
     });
-    private final ClassTreeCache trees = new ClassTreeCache(ClassTreeCache.MAX_BYTES);
+    private final ClassTreeCache trees;
 
     @Autowired
     public GraphTreeService(OntologyQueryService queries, SparqlDatasetService datasets, InferenceSource revisions,
                             Optional<DesktopClassTree> desktop) {
+        this(queries, datasets, revisions, desktop, ClassTreeCache.forHeap(Runtime.getRuntime().maxMemory()));
+    }
+
+    GraphTreeService(OntologyQueryService queries, SparqlDatasetService datasets, InferenceSource revisions,
+                     Optional<DesktopClassTree> desktop, ClassTreeCache trees) {
         this.queries = queries;
         this.datasets = datasets;
         this.revisions = revisions;
         this.desktop = desktop.orElse(null);
+        this.trees = trees;
     }
 
     @Autowired(required = false)
@@ -82,7 +91,8 @@ public class GraphTreeService {
     public Start start(String projectId, boolean inMemory) {
         View view = view(projectId, inMemory);
         ClassTree.Start first = view.tree().start(FIRST_CLASSES, PER_CLICK);
-        return new Start(view.tree().total(), view.revision(), details(view, first.classes()), first.branches());
+        return new Start(view.tree().total(), view.revision(), details(view, first.classes()), first.branches(),
+                trees.canHold(view.tree()));
     }
 
     public Page branch(String projectId, boolean inMemory, String parent, int offset, int limit) {
@@ -119,6 +129,38 @@ public class GraphTreeService {
         return new Named(view.revision(), details(view, found), branches, missing, notReturned);
     }
 
+    public ClassOutlinePages.Page outline(String projectId, boolean inMemory, String revision, String rows, boolean withTops) {
+        View view = keptView(projectId, inMemory, revision);
+        return ClassOutlinePages.page(view.tree(), view.revision(), rows, withTops);
+    }
+
+    public ClassOutlinePages.Shape outlineShape(String projectId, boolean inMemory, String revision) {
+        View view = keptView(projectId, inMemory, revision);
+        return ClassOutlinePages.shape(view.tree(), view.revision());
+    }
+
+    public ClassOutlinePages.Matches outlineFind(String projectId, boolean inMemory, String revision, String text) {
+        View view = keptView(projectId, inMemory, revision);
+        return ClassOutlinePages.find(view.tree(), view.revision(), text);
+    }
+
+    public ClassOutlinePages.Places outlinePlaces(String projectId, boolean inMemory, String revision, List<ClassOutlinePages.Wanted> wanted) {
+        View view = keptView(projectId, inMemory, revision);
+        return ClassOutlinePages.places(view.tree(), view.revision(), wanted);
+    }
+
+    private View keptView(String projectId, boolean inMemory, String revision) {
+        ClassTree seen = revision == null ? null : trees.cached(inMemory ? memoryScope(projectId) : scope(projectId), revision);
+        if (seen != null) {
+            return new View(seen, revision, nodes -> nodes);
+        }
+        View view = view(projectId, inMemory);
+        if (!trees.canHold(view.tree())) {
+            throw new TreeTooLargeException();
+        }
+        return view;
+    }
+
     private static void requireSafe(String iri) {
         if (iri == null || iri.isBlank() || !SparqlSafety.isSafeIri(iri)) {
             throw new IllegalArgumentException("That is not a valid class address");
@@ -128,7 +170,7 @@ public class GraphTreeService {
     private View view(String projectId, boolean inMemory) {
         if (inMemory) {
             DesktopClassTree.Version version = desktop.version(projectId);
-            ClassTreeCache.Scope scope = new ClassTreeCache.Scope(projectId, "memory");
+            ClassTreeCache.Scope scope = memoryScope(projectId);
             ClassTree tree = trees.get(scope, version.revision(), () -> {
                 ClassTree read = version.read();
                 if (version.revision().equals(desktop.version(projectId).revision())) {
@@ -193,8 +235,10 @@ public class GraphTreeService {
     }
 
     private ClassTree load(String projectId, Source source) {
+        String heldBefore = trees.heldRevision(source.scope());
         ClassTree tree = readOnlyFrom(source, projectId);
-        if (source(projectId).equals(source)) {
+        boolean isNewest = source(projectId).equals(source);
+        if (isNewest || Objects.equals(heldBefore, trees.heldRevision(source.scope()))) {
             trees.put(source.scope(), source.revision(), tree);
         }
         return tree;
@@ -212,14 +256,23 @@ public class GraphTreeService {
         }
     }
 
+    private static ClassTreeCache.Scope memoryScope(String projectId) {
+        return new ClassTreeCache.Scope(projectId, "memory");
+    }
+
+    private ClassTreeCache.Scope scope(String projectId) {
+        boolean draft = !datasets.getGraphUri(projectId).equals(datasets.editableReadGraphUri(projectId));
+        return new ClassTreeCache.Scope(projectId, draft ? "draft:" + SparqlQueryContext.getUserId() : PUBLIC);
+    }
+
     private Source source(String projectId) {
         String userId = SparqlQueryContext.getUserId();
-        String mainGraph = datasets.getGraphUri(projectId);
-        boolean draft = !mainGraph.equals(datasets.editableReadGraphUri(projectId));
-        SparqlQueryScope scope = draft ? SparqlQueryScope.draftScope(projectId, userId)
-                : SparqlQueryScope.publicScope(projectId, mainGraph, List.of());
-        return new Source(new ClassTreeCache.Scope(projectId, draft ? "draft:" + userId : PUBLIC), revisions.revision(scope, userId)
-                + "." + datasets.getPublicReadStamp(projectId));
+        ClassTreeCache.Scope owned = scope(projectId);
+        SparqlQueryScope read = PUBLIC.equals(owned.owner())
+                ? SparqlQueryScope.publicScope(projectId, datasets.getGraphUri(projectId), List.of())
+                : SparqlQueryScope.draftScope(projectId, userId);
+        return new Source(owned, String.join(".", revisions.revision(read, userId),
+                Long.toString(datasets.getPublicReadStamp(projectId)), STARTED));
     }
 
     private static List<OntologyDto.TreeNode> details(View view, Collection<String> iris) {

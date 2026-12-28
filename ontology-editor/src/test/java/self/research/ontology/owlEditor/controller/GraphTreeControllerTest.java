@@ -12,6 +12,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.HandlerMapping;
 import self.research.ontology.common.admission.RefusalReason;
 import self.research.ontology.owlEditor.service.BusyException;
+import self.research.ontology.owlEditor.service.ClassOutlinePages;
 import self.research.ontology.owlEditor.service.GraphMemoryRoute;
 import self.research.ontology.owlEditor.service.GraphTreeService;
 import self.research.ontology.owlEditor.service.TreeTooLargeException;
@@ -68,10 +69,12 @@ class GraphTreeControllerTest {
 
     @Test
     void everyAddressNamesTheProjectForTheAccessCheck() throws Exception {
-        when(graphs.start(anyString(), anyBoolean())).thenReturn(new GraphTreeService.Start(0, "1", List.of(), List.of()));
+        when(graphs.start(anyString(), anyBoolean())).thenReturn(new GraphTreeService.Start(0, "1", List.of(), List.of(), true));
         when(graphs.named(anyString(), anyBoolean(), any(), anyBoolean())).thenReturn(new GraphTreeService.Named("1", List.of(), List.of(), List.of(), List.of()));
         for (var request : List.of(get(BASE + "/start"), get(BASE + "/branch").param("classIri", "http://x/1"),
-                post(BASE + "/nodes").contentType(MediaType.APPLICATION_JSON).content(body(1)))) {
+                post(BASE + "/nodes").contentType(MediaType.APPLICATION_JSON).content(body(1)), get(BASE + "/outline").param("rows", "0-9"),
+                get(BASE + "/outline/shape"), get(BASE + "/outline/find").param("text", "a"),
+                post(BASE + "/outline/places").contentType(MediaType.APPLICATION_JSON).content(places(1)))) {
             projectSeenByTheAccessCheck = null;
             mvc.perform(request).andExpect(status().isOk());
             assertEquals("proj-1--file.v2", projectSeenByTheAccessCheck);
@@ -114,6 +117,40 @@ class GraphTreeControllerTest {
         mvc.perform(get(BASE + "/branch").param("classIri", "http://x/1")).andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.error").value("The graph could not be read. Please try again."))
                 .andExpect(jsonPath("$.classes").doesNotExist());
+    }
+
+    @Test
+    void theOutlineSendsTheRowsAskedForAndRefusesNonsense() throws Exception {
+        mvc.perform(get(BASE + "/outline").param("rows", "0-499").param("tops", "true")).andExpect(status().isOk());
+        verify(graphs).outline("proj-1--file.v2", false, null, "0-499", true);
+        mvc.perform(get(BASE + "/outline").param("rows", "500-999").param("revision", "main:4.1")).andExpect(status().isOk());
+        verify(graphs).outline("proj-1--file.v2", false, "main:4.1", "500-999", false);
+
+        when(graphs.outline(anyString(), anyBoolean(), any(), anyString(), anyBoolean())).thenThrow(new IllegalArgumentException("Name the rows"));
+        mvc.perform(get(BASE + "/outline").param("rows", "x")).andExpect(status().isBadRequest());
+    }
+
+    private static String places(int count) {
+        return "{\"classes\":[" + IntStream.range(0, count).mapToObj(i -> "{\"id\":\"http://x/" + i + "\"}").collect(Collectors.joining(",")) + "]}";
+    }
+
+    @Test
+    void anOutlineSearchWithNothingToLookForAndTooManyPlacesAreRefused() throws Exception {
+        for (var request : List.of(get(BASE + "/outline/find"), get(BASE + "/outline/find").param("text", " "))) {
+            mvc.perform(request).andExpect(status().isBadRequest());
+        }
+        for (String body : List.of(places(ClassOutlinePages.MAX_WANTED + 1), places(0), "{}")) {
+            mvc.perform(post(BASE + "/outline/places").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(graphs);
+    }
+
+    @Test
+    void theShapeIsSentAsCompactText() throws Exception {
+        when(graphs.outlineShape(anyString(), anyBoolean(), any())).thenReturn(new ClassOutlinePages.Shape("7", 2, new byte[]{0, 5, 1, (byte) 131}));
+
+        mvc.perform(get(BASE + "/outline/shape")).andExpect(status().isOk()).andExpect(jsonPath("$.shape").value("AAUBgw=="))
+                .andExpect(jsonPath("$.revision").value("7"));
     }
 
     @Test

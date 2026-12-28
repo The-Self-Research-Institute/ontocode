@@ -1412,8 +1412,12 @@ public class SparqlDatasetService {
         return stamp == null ? 0L : stamp.get();
     }
 
-    public void evictPublicReadCache(String projectId) {
+    public void raisePublicReadStamp(String projectId) {
         publicReadStamps.computeIfAbsent(projectId, key -> new AtomicLong()).incrementAndGet();
+    }
+
+    public void evictPublicReadCache(String projectId) {
+        raisePublicReadStamp(projectId);
         if (projectRepoCache != null) {
             projectRepoCache.evict(projectId);
         }

@@ -28,7 +28,7 @@ class DesktopClassTreeTest {
     private static final String TEXT = """
             @prefix : <http://ex/> . @prefix owl: <http://www.w3.org/2002/07/owl#> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
             <http://ex/o> a owl:Ontology . :partOf a owl:ObjectProperty .
-            :A a owl:Class ; rdfs:label "Animal" ; rdfs:comment "Alive" .
+            :A a owl:Class ; rdfs:label "Animal"@en , "Tier"@de ; rdfs:comment "Alive" .
             :B a owl:Class ; rdfs:subClassOf :A , [ a owl:Restriction ; owl:onProperty :partOf ; owl:someValuesFrom :C ] .
             :C a owl:Class ; rdfs:subClassOf :A ; owl:deprecated true .
             :D a owl:Class ; rdfs:subClassOf :B , :C .
@@ -63,6 +63,15 @@ class DesktopClassTreeTest {
         assertEquals(NS + "A", top.getId());
         assertEquals(2, top.getChildCount());
         assertTrue(start.classes().stream().filter(node -> node.getId().equals(NS + "C")).findFirst().orElseThrow().getDeprecated());
+    }
+
+    @Test
+    void theDesktopOutlineListsTheSameTreeAndFindsNamesInEveryLanguage() {
+        ClassOutlinePages.Page outline = graphs.outline("p", true, null, "0-9", false);
+
+        assertEquals(List.of("Thing", "Animal", "B", "D", "C", "D"), outline.rows().stream().map(ClassOutlinePages.Row::label).toList());
+        assertEquals(1, graphs.outlineFind("p", true, null, "tier").matches());
+        assertEquals(1, graphs.outlineFind("p", true, null, "animal").matches());
     }
 
     @Test

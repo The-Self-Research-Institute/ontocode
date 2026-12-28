@@ -23,7 +23,7 @@ class ClassTreeTest {
     private static ClassTree tree(Map<String, List<String>> parents, String... deprecated) {
         Map<String, String> labels = new HashMap<>();
         parents.keySet().forEach(iri -> labels.put(iri, iri));
-        return ClassTree.of(labels, parents, Set.of(deprecated), labels.size());
+        return ClassTree.of(labels, Map.of(), parents, Set.of(deprecated), labels.size());
     }
 
     private static Set<String> clickThroughEverything(ClassTree tree, int perClick) {
@@ -118,7 +118,7 @@ class ClassTreeTest {
     @Test
     void sameNamesKeepAFixedOrder() {
         Map<String, String> labels = Map.of("http://x/2", "Same", "http://x/1", "same", "http://x/3", "");
-        ClassTree tree = ClassTree.of(labels, Map.of(), Set.of(), 3);
+        ClassTree tree = ClassTree.of(labels, Map.of(), Map.of(), Set.of(), 3);
 
         assertEquals(List.of("http://x/3", "http://x/1", "http://x/2"), tree.children(ClassTree.THING, 0, 10));
         assertEquals("3", tree.label("http://x/3"));

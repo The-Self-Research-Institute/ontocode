@@ -52,6 +52,7 @@ public class FreeViewOnlyInterceptor implements HandlerInterceptor {
         "/api/ontology/*/expression/parse",
         "/api/ontology/annotations/batch/**",
         "/api/ontology/graph/*/nodes",
+        "/api/ontology/graph/*/outline/places",
         "/api/ontology/export-async/**"
     );
 

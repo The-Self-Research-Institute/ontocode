@@ -8,6 +8,7 @@ test('distinguishes known reads, undo and edits', () => {
     ['POST', '/api/ontology/p/health-report'],
     ['POST', '/api/sparql/query/p'],
     ['POST', '/api/ontology/graph/p/nodes'],
+    ['POST', '/api/ontology/graph/p/outline/places'],
     ['POST', '/api/swrl/p/execute'],
     ['POST', '/api/projects/p/merge/analyze'],
     ['POST', '/api/ontology/p/undo'],

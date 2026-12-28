@@ -3,7 +3,7 @@ const reads = {
     /^\/api\/sparql\/query\/[^/]+$/,
     /^\/api\/ontology\/(?:warm|annotations\/batch)\/[^/]+$/,
     /^\/api\/ontology\/validate\/[^/]+$/,
-    /^\/api\/ontology\/graph\/[^/]+\/nodes$/,
+    /^\/api\/ontology\/graph\/[^/]+\/(?:nodes|outline\/places)$/,
     /^\/api\/ontology\/[^/]+\/(?:validate|dl-query|explain-inference|expression\/parse)$/,
     /^\/api\/ontology\/[^/]+\/health-report(?:\/[^/]+\/stop)?$/,
     /^\/api\/ontology\/[^/]+\/health-shapes\/summary$/,

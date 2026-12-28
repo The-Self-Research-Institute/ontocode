@@ -62,8 +62,10 @@ class EditorApiAuthInterceptorTest {
 
     @Test
     void aPersonWithoutAccessCannotReadAProjectsGraph() throws Exception {
-        for (String part : java.util.List.of("start", "branch", "nodes")) {
-            MockHttpServletRequest request = request("nodes".equals(part) ? "POST" : "GET", "/api/ontology/graph/proj-1/" + part, "intruder@x.com");
+        for (String asked : java.util.List.of("GET start", "GET branch", "POST nodes", "GET outline", "GET outline/shape", "GET outline/find",
+                "POST outline/places")) {
+            String[] parts = asked.split(" ");
+            MockHttpServletRequest request = request(parts[0], "/api/ontology/graph/proj-1/" + parts[1], "intruder@x.com");
             request.setAttribute(org.springframework.web.servlet.HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE,
                     java.util.Map.of("projectId", "proj-1"));
             MockHttpServletResponse response = new MockHttpServletResponse();

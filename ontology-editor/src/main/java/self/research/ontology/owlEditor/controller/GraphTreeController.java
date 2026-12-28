@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import self.research.ontology.owlEditor.service.BusyException;
+import self.research.ontology.owlEditor.service.ClassOutlinePages;
 import self.research.ontology.owlEditor.service.GraphMemoryRoute;
 import self.research.ontology.owlEditor.service.GraphTreeService;
 import self.research.ontology.owlEditor.service.TreeTooLargeException;
@@ -26,6 +27,9 @@ public class GraphTreeController {
     private static final Logger log = LoggerFactory.getLogger(GraphTreeController.class);
 
     public record NamedClasses(List<String> iris, Boolean withPaths) {
+    }
+
+    public record WantedPlaces(List<ClassOutlinePages.Wanted> classes, String revision) {
     }
 
     private interface Answer {
@@ -50,6 +54,34 @@ public class GraphTreeController {
                                     @RequestParam(defaultValue = "0") int offset,
                                     @RequestParam(defaultValue = "" + GraphTreeService.PER_CLICK) int limit) {
         return answer(projectId, inMemory -> graphs.branch(projectId, inMemory, classIri, offset, limit));
+    }
+
+    @GetMapping("/{projectId}/outline")
+    public ResponseEntity<?> outline(@PathVariable String projectId, @RequestParam String rows,
+                                     @RequestParam(defaultValue = "false") boolean tops, @RequestParam(required = false) String revision) {
+        return answer(projectId, inMemory -> graphs.outline(projectId, inMemory, revision, rows, tops));
+    }
+
+    @GetMapping("/{projectId}/outline/shape")
+    public ResponseEntity<?> outlineShape(@PathVariable String projectId, @RequestParam(required = false) String revision) {
+        return answer(projectId, inMemory -> graphs.outlineShape(projectId, inMemory, revision));
+    }
+
+    @GetMapping("/{projectId}/outline/find")
+    public ResponseEntity<?> outlineFind(@PathVariable String projectId, @RequestParam String text,
+                                         @RequestParam(required = false) String revision) {
+        if (text.isBlank()) {
+            return refused(HttpStatus.BAD_REQUEST, "Type what to look for");
+        }
+        return answer(projectId, inMemory -> graphs.outlineFind(projectId, inMemory, revision, text));
+    }
+
+    @PostMapping("/{projectId}/outline/places")
+    public ResponseEntity<?> outlinePlaces(@PathVariable String projectId, @RequestBody WantedPlaces wanted) {
+        if (wanted.classes() == null || wanted.classes().isEmpty() || wanted.classes().size() > ClassOutlinePages.MAX_WANTED) {
+            return refused(HttpStatus.BAD_REQUEST, "Ask for 1 to " + ClassOutlinePages.MAX_WANTED + " classes at a time");
+        }
+        return answer(projectId, inMemory -> graphs.outlinePlaces(projectId, inMemory, wanted.revision(), wanted.classes()));
     }
 
     @PostMapping("/{projectId}/nodes")

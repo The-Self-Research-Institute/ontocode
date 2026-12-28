@@ -14,7 +14,9 @@ import java.util.function.Supplier;
 
 final class ClassTreeCache {
 
-    static final long MAX_BYTES = 96L * 1024 * 1024;
+    static final long MAX_BYTES = 120L * 1024 * 1024;
+    private static final int HEAP_SHARE = 16;
+    private static final int MOST_LARGE_TREES = 3;
 
     record Scope(String projectId, String owner) {
     }
@@ -26,13 +28,23 @@ final class ClassTreeCache {
     }
 
     private final long maxBytes;
+    private final long maxTreeBytes;
     private final Map<Scope, Entry> entries = new LinkedHashMap<>(16, 0.75f, true);
     private final Map<Wanted, CompletableFuture<ClassTree>> loading = new ConcurrentHashMap<>();
     private CacheAccount account = RetainedMemory.detachedAccount("graphClassTrees");
     private long bytes;
 
     ClassTreeCache(long maxBytes) {
+        this(maxBytes, maxBytes);
+    }
+
+    ClassTreeCache(long maxBytes, long maxTreeBytes) {
         this.maxBytes = maxBytes;
+        this.maxTreeBytes = maxTreeBytes;
+    }
+
+    static ClassTreeCache forHeap(long heapBytes) {
+        return new ClassTreeCache(Math.clamp(heapBytes / HEAP_SHARE, MAX_BYTES, MOST_LARGE_TREES * MAX_BYTES), MAX_BYTES);
     }
 
     synchronized void bindAccount(CacheAccount shared) {
@@ -93,14 +105,23 @@ final class ClassTreeCache {
         }
     }
 
-    private synchronized ClassTree cached(Scope scope, String revision) {
+    synchronized ClassTree cached(Scope scope, String revision) {
         Entry entry = entries.get(scope);
         return entry != null && entry.revision().equals(revision) ? entry.tree() : null;
     }
 
+    boolean canHold(ClassTree tree) {
+        return tree.bytes() <= maxTreeBytes;
+    }
+
+    synchronized String heldRevision(Scope scope) {
+        Entry entry = entries.get(scope);
+        return entry == null ? null : entry.revision();
+    }
+
     synchronized void put(Scope scope, String revision, ClassTree tree) {
         drop(entries.remove(scope));
-        if (tree.bytes() > maxBytes) {
+        if (!canHold(tree)) {
             return;
         }
         entries.put(scope, new Entry(revision, tree));

@@ -114,7 +114,7 @@ final class ClassListReader {
         defined.forEach((iri, above) -> parents.computeIfAbsent(iri, key -> new TreeSet<>()).addAll(above));
         Set<String> deprecated = iris(projectId, "SELECT DISTINCT ?c WHERE { ?c owl:deprecated ?flag . "
                 + "FILTER(isIRI(?c) && LCASE(STR(?flag)) IN (\"true\", \"1\")) } LIMIT " + maxScanRows);
-        return ClassTree.of(found.labels(), parents, deprecated, found.total());
+        return ClassTree.of(found.labels(), found.otherNames(), parents, deprecated, found.total());
     }
 
     private static void requireWhole(boolean whole) {
@@ -142,10 +142,10 @@ final class ClassListReader {
         return read < maxParentRows;
     }
 
-    private record Found(Map<String, String> labels, long total) {
+    private record Found(Map<String, String> labels, Map<String, String> otherNames, long total) {
     }
 
-    private record Declared(Map<String, String> labels, boolean cutShort, Set<String> withParents) {
+    private record Declared(Map<String, String> labels, Map<String, String> otherNames, boolean cutShort, Set<String> withParents) {
     }
 
     private Found find(String projectId, Executor executor) {
@@ -164,7 +164,7 @@ final class ClassListReader {
         Map<String, String> labels = declared.labels();
         undeclared.addAll(declared.withParents());
         undeclared.removeAll(labels.keySet());
-        Map<String, String> undeclaredLabels = texts.texts(projectId, undeclared, EntityTextLookup.LABEL);
+        Map<String, String> undeclaredLabels = texts.texts(projectId, undeclared, EntityTextLookup.LABEL, declared.otherNames());
         undeclared.forEach(iri -> labels.put(iri, undeclaredLabels.get(iri)));
 
         labels.keySet().removeIf(iri -> (OWL + "Thing").equals(iri) || BUILT_IN.stream().anyMatch(iri::startsWith));
@@ -173,11 +173,12 @@ final class ClassListReader {
         }
         hideCitationClasses(projectId, labels);
         long total = declared.cutShort() ? Math.max(labels.size(), countDeclared(projectId)) : labels.size();
-        return new Found(labels, total);
+        return new Found(labels, declared.otherNames(), total);
     }
 
     private Declared declared(String projectId) {
         Map<String, String> labels = new HashMap<>();
+        Map<String, String> otherNames = new HashMap<>();
         TupleQueryResult rows = datasetService.execSelectInProjectGraph(projectId, PREFIXES
                 + "SELECT ?c ?text WHERE { ?c a owl:Class . FILTER(isIRI(?c)) OPTIONAL { ?c rdfs:label ?text . FILTER(isLiteral(?text)) } } LIMIT "
                 + maxScanRows);
@@ -190,12 +191,12 @@ final class ClassListReader {
                 continue;
             }
             if (row.hasBinding("text")) {
-                EntityTextLookup.keepFirst(labels, iri, SparqlRows.literal(row, "text"));
+                EntityTextLookup.keepFirst(labels, otherNames, iri, SparqlRows.literal(row, "text"));
             } else {
                 labels.putIfAbsent(iri, null);
             }
         }
-        return new Declared(labels, read >= maxScanRows, used(projectId, HAS_PARENT));
+        return new Declared(labels, otherNames, read >= maxScanRows, used(projectId, HAS_PARENT));
     }
 
     private Set<String> used(String projectId, List<String> uses) {

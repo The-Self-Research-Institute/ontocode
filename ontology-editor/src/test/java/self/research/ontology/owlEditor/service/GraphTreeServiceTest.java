@@ -29,6 +29,7 @@ import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -47,18 +48,23 @@ class GraphTreeServiceTest {
     private final AtomicInteger reads = new AtomicInteger();
     private volatile Runnable whileReading = () -> { };
     private volatile boolean draftReady = true;
+    private final SparqlDatasetService data = mock(SparqlDatasetService.class);
     private OntologyQueryService queries;
     private GraphTreeService graphs;
 
     @BeforeEach
     void open() {
-        SparqlDatasetService data = mock(SparqlDatasetService.class);
         when(data.getGraphUri(P)).thenReturn(SparqlGraphUris.mainProjectGraph(P));
         when(data.editableReadGraphUri(P)).thenAnswer(call -> graph());
         when(data.execSelect(anyString(), anyString())).thenAnswer(call -> select(call.getArgument(1)));
         when(data.execSelectInProjectGraph(anyString(), anyString())).thenAnswer(call -> select(call.getArgument(1)));
         queries = new OntologyQueryService(data, mock(TopLevelClassCacheService.class));
-        graphs = new GraphTreeService(queries, data, new InferenceSource() {
+        graphs = graphs(ClassTreeCache.MAX_BYTES);
+        graphs.setQuietMillis(50);
+    }
+
+    private GraphTreeService graphs(long maxBytes) {
+        return new GraphTreeService(queries, data, new InferenceSource() {
             @Override
             public String revision(SparqlQueryScope scope, String userId) {
                 return scope.graphs().get(0) + versions.getOrDefault(scope.graphs().get(0), 0L);
@@ -68,8 +74,7 @@ class GraphTreeServiceTest {
             public List<Statement> read(SparqlQueryScope scope, int maxStatements) {
                 return List.of();
             }
-        }, Optional.empty());
-        graphs.setQuietMillis(50);
+        }, Optional.empty(), new ClassTreeCache(maxBytes));
     }
 
     @AfterEach
@@ -204,6 +209,109 @@ class GraphTreeServiceTest {
         assertEquals(new TreeSet<>(List.of("Shared")), names(graphs.start(P, false).classes()));
     }
 
+    private List<String> outlineNames() {
+        return graphs.outline(P, false, null, "0-99", false).rows().stream()
+                .map(row -> ".".repeat(row.depth()) + row.id().replace(NS, "").replace(ClassTree.THING, "Thing")).toList();
+    }
+
+    @Test
+    void theOutlineOfADraftIsItsOwnersAlone() throws Exception {
+        write(mainGraph(), ":Shared a owl:Class .");
+        write(SparqlGraphUris.userDraftGraph(P, "alice"), ":Shared a owl:Class . :Secret a owl:Class ; rdfs:subClassOf :Shared .");
+
+        as("alice", true);
+        assertEquals(List.of("Thing", ".Shared", "..Secret"), outlineNames());
+        as("bob", true);
+        assertEquals(List.of("Thing", ".Shared"), outlineNames());
+        assertEquals(0, graphs.outlineFind(P, false, null, "secr").matches());
+        assertEquals(3, graphs.outlineShape(P, false, null).total() + 1);
+        assertNull(graphs.outlinePlaces(P, false, null, List.of(new ClassOutlinePages.Wanted(NS + "Secret", null))).places().get(0));
+        as("alice", true);
+        assertEquals(1, graphs.outlineFind(P, false, null, "secr").matches());
+    }
+
+    @Test
+    void namesInEveryLanguageAreFoundEvenForAClassThatIsOnlyMentioned() throws Exception {
+        write(mainGraph(), ":Heart a owl:Class ; rdfs:label \"Heart\"@en , \"Herz\"@de , \"Coeur\"@fr . "
+                + ":Valve a owl:Class ; rdfs:subClassOf :Organ . :Organ rdfs:label \"Organ\"@en , \"Orgaan\"@nl .");
+        as("bob", false);
+
+        for (String name : List.of("heart", "herz", "coeur", "orgaan")) {
+            assertEquals(1, graphs.outlineFind(P, false, null, name).matches(), name);
+        }
+        assertEquals(List.of("Thing", "Coeur", "Orgaan", "Valve"),
+                graphs.outline(P, false, null, "0-9", false).rows().stream().map(ClassOutlinePages.Row::label).sorted(
+                        java.util.Comparator.comparing((String label) -> !label.equals("Thing")).thenComparing(label -> label)).toList());
+    }
+
+    private static List<String> labels(ClassOutlinePages.Page page) {
+        return page.rows().stream().map(ClassOutlinePages.Row::label).toList();
+    }
+
+    @Test
+    void scrollingOnAfterAnEditReadsNothingAndStaysOnTheVersionOnTheScreen() throws Exception {
+        write(mainGraph(), ":A a owl:Class . :B a owl:Class ; rdfs:subClassOf :A .");
+        String seen = graphs.outline(P, false, null, "0-9", false).revision();
+        write(mainGraph(), ":C a owl:Class ; rdfs:subClassOf :A .");
+        int before = reads.get();
+
+        ClassOutlinePages.Page next = graphs.outline(P, false, seen, "0-9", false);
+
+        assertEquals(List.of("Thing", "A", "B"), labels(next));
+        assertEquals(seen, next.revision());
+        assertEquals(seen, graphs.outlineShape(P, false, seen).revision());
+        assertEquals(0, graphs.outlineFind(P, false, seen, "c").matches());
+        assertEquals(before, reads.get());
+        assertEquals(List.of("Thing", "A", "B", "C"), labels(graphs.outline(P, false, null, "0-9", false)));
+        ClassOutlinePages.Page gone = graphs.outline(P, false, seen, "0-9", false);
+        assertEquals(List.of("Thing", "A", "B", "C"), labels(gone));
+        assertFalse(seen.equals(gone.revision()));
+    }
+
+    @Test
+    void knowingTheVersionOfSomebodysDraftDoesNotShowIt() throws Exception {
+        write(mainGraph(), ":Shared a owl:Class .");
+        write(SparqlGraphUris.userDraftGraph(P, "alice"), ":Shared a owl:Class . :Secret a owl:Class .");
+        as("alice", true);
+        String draft = graphs.outline(P, false, null, "0-9", false).revision();
+
+        for (boolean wantsDraft : new boolean[]{true, false}) {
+            as("bob", wantsDraft);
+            assertEquals(List.of("Thing", "Shared"), labels(graphs.outline(P, false, draft, "0-9", false)));
+        }
+    }
+
+    @Test
+    void aTreeTheServerCannotKeepIsNotOfferedAsAnOutlineButStillOpens() throws Exception {
+        write(mainGraph(), ":A a owl:Class . :B a owl:Class ; rdfs:subClassOf :A .");
+        assertTrue(graphs.start(P, false).outline());
+
+        GraphTreeService small = graphs(10);
+
+        assertFalse(small.start(P, false).outline());
+        assertEquals(2, small.start(P, false).classes().size());
+        for (Runnable asked : List.<Runnable>of(() -> small.outline(P, false, null, "0-9", false), () -> small.outlineShape(P, false, null),
+                () -> small.outlineFind(P, false, null, "a"),
+                () -> small.outlinePlaces(P, false, null, List.of(new ClassOutlinePages.Wanted(NS + "A", null))))) {
+            assertThrows(TreeTooLargeException.class, asked::run);
+        }
+    }
+
+    @Test
+    void theOutlineChangesItsRevisionAndItsRowsAfterAnEdit() throws Exception {
+        write(mainGraph(), ":A a owl:Class .");
+        as("bob", false);
+        String before = graphs.outline(P, false, null, "0-9", false).revision();
+        int readsForTheFirstPage = reads.get();
+        graphs.outline(P, false, null, "1-9", true);
+        assertEquals(readsForTheFirstPage, reads.get());
+
+        write(mainGraph(), ":B a owl:Class ; rdfs:subClassOf :A .");
+
+        assertEquals(List.of("Thing", ".A", "..B"), outlineNames());
+        assertFalse(before.equals(graphs.outline(P, false, null, "0-9", false).revision()));
+    }
+
     @Test
     void anEditIsSeenOnTheNextClick() throws Exception {
         write(mainGraph(), ":A a owl:Class .");
@@ -240,7 +348,21 @@ class GraphTreeServiceTest {
     }
 
     @Test
-    void aTreeReadWhileSomeoneEditsIsNotKept() throws Exception {
+    void scrollingGoesOnOnTheFirstVersionWhileOthersNeverStopEditing() throws Exception {
+        write(mainGraph(), ":A a owl:Class . :B a owl:Class .");
+        as("bob", false);
+        whileReading = () -> versions.merge(mainGraph(), 1L, Long::sum);
+        ClassOutlinePages.Page first = graphs.outline(P, false, null, "0-1", false);
+        int readsSoFar = reads.get();
+
+        ClassOutlinePages.Page next = graphs.outline(P, false, first.revision(), "2-3", false);
+
+        assertEquals(first.revision(), next.revision());
+        assertEquals(readsSoFar, reads.get());
+    }
+
+    @Test
+    void aTreeReadWhileSomeoneEditsIsNotShownOnTheNextClick() throws Exception {
         write(mainGraph(), ":A a owl:Class .");
         as("bob", false);
         whileReading = () -> versions.merge(mainGraph(), 1L, Long::sum);

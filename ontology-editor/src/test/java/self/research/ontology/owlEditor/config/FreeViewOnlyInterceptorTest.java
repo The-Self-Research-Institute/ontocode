@@ -80,7 +80,9 @@ class FreeViewOnlyInterceptorTest {
 
     @Test
     void readingNamedGraphClassesIsAllowedForAFreePlanUserButOtherGraphPostsAreNot() throws Exception {
-        assertTrue(interceptor.preHandle(postRequest("/api/ontology/graph/proj-9/nodes", "FREE"), new MockHttpServletResponse(), new Object()));
+        for (String reading : java.util.List.of("nodes", "outline/places")) {
+            assertTrue(interceptor.preHandle(postRequest("/api/ontology/graph/proj-9/" + reading, "FREE"), new MockHttpServletResponse(), new Object()));
+        }
         MockHttpServletResponse other = new MockHttpServletResponse();
         assertFalse(interceptor.preHandle(postRequest("/api/ontology/graph/proj-9/other", "FREE"), other, new Object()));
         assertEquals(403, other.getStatus());
@@ -450,6 +452,8 @@ class FreeViewOnlyInterceptorTest {
         assertTrue(interceptor.preHandle(postRequest("/api/sparql/query/proj-9", "PRO"),
                 new MockHttpServletResponse(), new Object()));
         assertTrue(interceptor.preHandle(postRequest("/api/v1/code-assistant/sessions/s1/provider-call", "PRO"),
+                new MockHttpServletResponse(), new Object()));
+        assertTrue(interceptor.preHandle(postRequest("/api/ontology/graph/proj-9/outline/places", "PRO"),
                 new MockHttpServletResponse(), new Object()));
     }
 

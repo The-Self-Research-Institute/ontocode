@@ -835,6 +835,7 @@ public class ProjectImportService {
             log.info("[Import {}] [TIMING] GraphDB bulk load completed in {} ms (total import so far: {} ms)",
                     projectId, bulkLoadDurationMs, elapsedMillis(importStart));
 
+            datasetService.raisePublicReadStamp(projectId);
             stage = "persist-copy";
             stageStart = System.nanoTime();
             Path current = storageManager.resolveProjectFile(projectId, "ontology.current." + extensionFor(format));

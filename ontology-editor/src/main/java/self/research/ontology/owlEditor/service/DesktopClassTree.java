@@ -3,6 +3,7 @@ package self.research.ontology.owlEditor.service;
 import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.model.OWLClass;
+import org.semanticweb.owlapi.model.OWLLiteral;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.parameters.Imports;
 import org.springframework.context.annotation.Conditional;
@@ -41,17 +42,23 @@ public class DesktopClassTree {
         ClassTree read() {
             Map<OWLClass, String> labels = builder.listedClasses(ontology, Imports.EXCLUDED);
             Map<String, String> named = new HashMap<>();
+            Map<String, String> otherNames = new HashMap<>();
             Map<String, List<String>> parents = new HashMap<>();
             Set<String> deprecated = new HashSet<>();
             labels.forEach((cls, label) -> {
                 String iri = cls.getIRI().toString();
                 named.put(iri, label);
                 parents.put(iri, builder.namedParents(ontology, cls, Imports.EXCLUDED));
-                if (ontology.annotationAssertionAxioms(cls.getIRI()).anyMatch(axiom -> axiom.isDeprecatedIRIAssertion())) {
-                    deprecated.add(iri);
-                }
+                ontology.annotationAssertionAxioms(cls.getIRI()).forEach(axiom -> {
+                    if (axiom.isDeprecatedIRIAssertion()) {
+                        deprecated.add(iri);
+                    } else if (axiom.getProperty().isLabel()) {
+                        axiom.getValue().asLiteral().map(OWLLiteral::getLiteral).filter(name -> !name.equals(label))
+                                .ifPresent(name -> otherNames.merge(iri, name, EntityTextLookup::joined));
+                    }
+                });
             });
-            return ClassTree.of(named, parents, deprecated, named.size());
+            return ClassTree.of(named, otherNames, parents, deprecated, named.size());
         }
 
         List<OntologyDto.TreeNode> fill(List<OntologyDto.TreeNode> nodes) {
