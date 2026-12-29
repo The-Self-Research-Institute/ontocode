@@ -21,16 +21,6 @@ import org.apache.jena.sparql.modify.request.UpdateDropClear;
 import org.apache.jena.sparql.modify.request.UpdateLoad;
 import org.apache.jena.sparql.modify.request.UpdateModify;
 import org.apache.jena.sparql.modify.request.UpdateMove;
-import org.apache.jena.sparql.core.TriplePath;
-import org.apache.jena.sparql.syntax.Element;
-import org.apache.jena.sparql.syntax.ElementGroup;
-import org.apache.jena.sparql.syntax.ElementPathBlock;
-import org.apache.jena.sparql.syntax.ElementTriplesBlock;
-import org.apache.jena.sparql.syntax.syntaxtransform.ElementTransform;
-import org.apache.jena.sparql.syntax.syntaxtransform.ElementTransformCopyBase;
-import org.apache.jena.sparql.syntax.syntaxtransform.ElementTransformer;
-import org.apache.jena.sparql.syntax.syntaxtransform.ExprTransformApplyElementTransform;
-import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.update.Update;
 import org.apache.jena.update.UpdateFactory;
 import org.apache.jena.update.UpdateRequest;
@@ -279,47 +269,6 @@ public final class SparqlUpdateScoper {
         return out;
     }
 
-    private static Element keepListTriplesExplicit(Element where) {
-        if (where == null) {
-            return null;
-        }
-        ElementTransform transform = new ElementTransformCopyBase() {
-            @Override
-            public Element transform(ElementPathBlock block) {
-                return explicit(block.getPattern().iterator());
-            }
-
-            @Override
-            public Element transform(ElementTriplesBlock block) {
-                List<TriplePath> paths = new ArrayList<>();
-                block.getPattern().getList().forEach(t -> paths.add(new TriplePath(t)));
-                return explicit(paths.iterator());
-            }
-        };
-        return ElementTransformer.transform(where, transform, new ExprTransformApplyElementTransform(transform));
-    }
-
-    private static Element explicit(java.util.Iterator<TriplePath> paths) {
-        ElementGroup out = new ElementGroup();
-        ElementPathBlock block = new ElementPathBlock();
-        while (paths.hasNext()) {
-            TriplePath tp = paths.next();
-            if (tp.isTriple() && (RDF.Nodes.first.equals(tp.getPredicate()) || RDF.Nodes.rest.equals(tp.getPredicate()))) {
-                ElementPathBlock single = new ElementPathBlock();
-                single.addTriplePath(tp);
-                ElementGroup wrapped = new ElementGroup();
-                wrapped.addElement(single);
-                out.addElement(wrapped);
-            } else {
-                block.addTriplePath(tp);
-            }
-        }
-        if (!block.isEmpty()) {
-            out.getElements().add(0, block);
-        }
-        return out;
-    }
-
     private static Update scopeModify(UpdateModify modify, Graphs graphs, SparqlUpdateLimits limits) {
         if (modify.getWithIRI() != null || !modify.getUsing().isEmpty() || !modify.getUsingNamed().isEmpty()) {
             throw new SparqlQueryRejectedException(MSG_DATASET);
@@ -341,7 +290,7 @@ public final class SparqlUpdateScoper {
             }
             JenaQueryGuard.checkUpdatePattern(modify.getWherePattern(), new java.util.HashSet<>(graphs.all()));
         }
-        out.setElement(keepListTriplesExplicit(modify.getWherePattern()));
+        out.setElement(ListPatternOrder.keep(modify.getWherePattern()));
         out.addUsing(graphs.target);
         for (String graph : graphs.all()) {
             out.addUsingNamed(NodeFactory.createURI(graph));
