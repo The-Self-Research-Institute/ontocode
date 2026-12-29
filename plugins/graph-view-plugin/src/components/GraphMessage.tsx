@@ -62,9 +62,9 @@ export function GraphMessage({ content, onClose }: { content: GraphMessageConten
         <div style={{ order: 2, flexBasis: '100%', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {choices.map(({ label, run, busy }, i) => (
             <button
-              key={label} type="button" onClick={run} aria-busy={busy || undefined}
+              key={label} type="button" onClick={run} aria-busy={busy || undefined} aria-disabled={busy || undefined}
               style={{
-                padding: '5px 12px', borderRadius: 6, border: '1px solid #1d4ed8', cursor: busy ? 'progress' : 'pointer', font: 'inherit',
+                padding: '5px 12px', borderRadius: 6, border: '1px solid #1d4ed8', cursor: busy ? 'progress' : 'pointer', opacity: busy ? 0.6 : 1, font: 'inherit',
                 display: 'inline-flex', alignItems: 'center', gap: 6,
                 color: i === 0 ? '#ffffff' : '#1d4ed8', backgroundColor: i === 0 ? '#1d4ed8' : 'transparent'
               }}
