@@ -901,6 +901,9 @@ ontology-vscode-extension/test-invitation-helper.js
 
 __pycache__/
 
+# Java checking part, built into the VS Code extension
+/ontology-vscode-extension/checker/
+
 /.env.production
 /.tmp/
 /OntoCodeLauncher.exe

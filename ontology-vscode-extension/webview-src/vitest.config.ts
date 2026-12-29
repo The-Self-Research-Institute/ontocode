@@ -25,6 +25,7 @@ export default defineConfig({
       react: path.resolve(__dirname, 'node_modules/react'),
       'react-dom': path.resolve(__dirname, 'node_modules/react-dom'),
       'lucide-react': path.resolve(__dirname, 'node_modules/lucide-react'),
+      vscode: path.resolve(__dirname, 'test/vscodeStub.ts'),
     },
   },
 });

@@ -8,9 +8,10 @@ import org.eclipse.rdf4j.rio.RDFParser;
 import org.eclipse.rdf4j.rio.Rio;
 import org.eclipse.rdf4j.rio.helpers.AbstractRDFHandler;
 import org.eclipse.rdf4j.rio.helpers.BasicParserSettings;
-import org.eclipse.rdf4j.rio.helpers.XMLParserSettings;
+import self.research.ontology.common.owl.SafeRdfParsing;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -19,11 +20,14 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.LongPredicate;
 
 public final class RdfSourceDiagnostics {
 
     public static final String BASE_URI = "http://ontocode.invalid/source";
+    private static final int MAX_ISSUES_BEFORE_REFUSAL = 1_000;
 
     public enum Level { WARNING, ERROR, FATAL }
 
@@ -47,14 +51,31 @@ public final class RdfSourceDiagnostics {
     public static Result collect(Path file, RDFFormat format, LongPredicate lineFilter, int maxIssues,
                                  Duration timeout) throws IOException {
         Collector collector = new Collector(lineFilter, maxIssues, System.nanoTime() + timeout.toNanos());
-        RDFParser parser = Rio.createParser(format);
+        RDFParser parser = SafeRdfParsing.secure(Rio.createParser(format));
         parser.getParserConfig().set(BasicParserSettings.PRESERVE_BNODE_IDS, true);
         parser.getParserConfig().set(BasicParserSettings.VERIFY_DATATYPE_VALUES, true);
-        parser.getParserConfig().set(XMLParserSettings.SECURE_PROCESSING, true);
-        parser.getParserConfig().set(XMLParserSettings.LOAD_EXTERNAL_DTD, false);
-        parser.getParserConfig().set(XMLParserSettings.EXTERNAL_GENERAL_ENTITIES, false);
-        parser.getParserConfig().set(XMLParserSettings.EXTERNAL_PARAMETER_ENTITIES, false);
         parser.getParserConfig().setNonFatalErrors(new HashSet<>(parser.getSupportedSettings()));
+        try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            return run(parser, collector, () -> parser.parse(reader, BASE_URI));
+        }
+    }
+
+    public static Optional<Issue> firstRefusal(Path file, RDFFormat format, Duration timeout) throws IOException {
+        Collector collector = new Collector(line -> true, MAX_ISSUES_BEFORE_REFUSAL,
+                System.nanoTime() + timeout.toNanos());
+        RDFParser parser = SafeRdfParsing.secure(Rio.createParser(format));
+        parser.getParserConfig().set(BasicParserSettings.NAMESPACES, Set.of());
+        try (InputStream in = Files.newInputStream(file)) {
+            return run(parser, collector, () -> parser.parse(in, BASE_URI)).issues().stream()
+                    .filter(issue -> issue.level() == Level.FATAL).findFirst();
+        }
+    }
+
+    private interface Parse {
+        void run() throws IOException;
+    }
+
+    private static Result run(RDFParser parser, Collector collector, Parse parse) throws IOException {
         parser.setParseErrorListener(collector);
         parser.setRDFHandler(new AbstractRDFHandler() {
             private long statements;
@@ -66,8 +87,8 @@ public final class RdfSourceDiagnostics {
                 }
             }
         });
-        try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-            parser.parse(reader, BASE_URI);
+        try {
+            parse.run();
         } catch (Stop stop) {
             return collector.result();
         } catch (RDFParseException e) {

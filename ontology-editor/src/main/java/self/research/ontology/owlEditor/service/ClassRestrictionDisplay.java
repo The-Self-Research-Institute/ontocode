@@ -68,7 +68,7 @@ final class ClassRestrictionDisplay {
         return rows.stream()
                 .map(row -> row.getValue(variable) instanceof Literal literal ? literal : null)
                 .filter(Objects::nonNull)
-                .min(Comparator.comparingInt(literal -> ManchesterNames.languageRank(literal.getLanguage().orElse(""))))
+                .min(ManchesterNames.bestLabelFirst(literal -> literal.getLanguage().orElse(""), Literal::getLabel))
                 .map(literal -> name(literal.getLabel()))
                 .orElse(null);
     }
