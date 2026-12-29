@@ -54,7 +54,7 @@ describe('changing the file', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    verify.mockResolvedValue(true);
+    verify.mockResolvedValue('as asked');
     document = openDocument(TEXT);
     vscode.window.showWarningMessage = showWarningMessage;
     vscode.workspace.openTextDocument = vi.fn(async () => document);
@@ -95,24 +95,31 @@ describe('changing the file', () => {
   it('has the new text read again before it writes anything', async () => {
     verify.mockImplementation(async () => {
       expect(document.getText()).toBe(TEXT);
-      return true;
+      return 'as asked';
     });
     await editor.apply(addName);
     expect(verify).toHaveBeenCalledWith(['ttl', 'add', DAISY, NAME, 'lit', 'Daisy', 'en', '', ''], TEXT, NAMED);
   });
 
   it('changes nothing when the new text says something else', async () => {
-    verify.mockResolvedValue(false);
+    verify.mockResolvedValue('different');
     expect(await editor.apply(addName)).toBe(false);
     expectNothingChanged();
     expect(showWarningMessage).toHaveBeenCalledOnce();
+  });
+
+  it('does not blame the change when the safety check could not finish', async () => {
+    verify.mockResolvedValue('not finished');
+    expect(await editor.apply(addName)).toBe(false);
+    expectNothingChanged();
+    expect(showWarningMessage).toHaveBeenCalledWith(expect.stringContaining('safety check could not finish'));
   });
 
   it('changes nothing when you typed in the meantime', async () => {
     const typed = TEXT + ':bella a :Cow .\n';
     verify.mockImplementation(async () => {
       document.type(typed);
-      return true;
+      return 'as asked';
     });
     expect(await editor.apply(addName)).toBe(false);
     expectNothingChanged(typed);
@@ -138,6 +145,14 @@ describe('changing the file', () => {
     expectNothingChanged();
   });
 
+  it('changes nothing in a file whose letters were not read correctly', async () => {
+    const damaged = TEXT + ':cafe :name "Caf\uFFFD" .\n';
+    document.type(damaged);
+    expect(await editor.apply(addName)).toBe(false);
+    expect(verify).not.toHaveBeenCalled();
+    expectNothingChanged(damaged);
+  });
+
   it('leaves files alone that are too large for VS Code to change', async () => {
     session.file.large = true;
     expect(await editor.apply(addName)).toBe(false);
@@ -148,7 +163,7 @@ describe('changing the file', () => {
   it('saves the change too when you saved while it was being made', async () => {
     verify.mockImplementation(async () => {
       editor.savedDuringEdit(COWS);
-      return true;
+      return 'as asked';
     });
     await editor.apply(addName);
     expect(document.save).toHaveBeenCalledOnce();

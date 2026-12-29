@@ -14,6 +14,8 @@ export interface HelperEnd {
     detail: string;
 }
 
+export type Verdict = 'as asked' | 'different' | 'not finished';
+
 export interface HelperRun {
     stop: () => void;
     done: Promise<HelperEnd>;
@@ -38,11 +40,12 @@ export class Helper {
         });
     }
 
-    async verify(args: string[], before: string, after: string): Promise<boolean> {
+    async verify(args: string[], before: string, after: string): Promise<Verdict> {
         const lines: string[] = [];
         const input = Buffer.concat([Buffer.from(before), Buffer.from([0]), Buffer.from(after)]);
-        await this.start(['edit', ...args], '512m', line => lines.push(line), input).done;
-        return lines[lines.length - 1] === 'OK';
+        const end = await this.start(['edit', ...args], memoryFor(input.length), line => lines.push(line), input).done;
+        if (end.kind !== 'finished') { return 'not finished'; }
+        return lines[lines.length - 1] === 'OK' ? 'as asked' : 'different';
     }
 
     private start(args: string[], memory: Memory, onLine: (line: string) => void, input?: Buffer): HelperRun {

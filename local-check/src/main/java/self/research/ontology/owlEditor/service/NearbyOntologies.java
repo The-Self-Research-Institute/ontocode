@@ -1,8 +1,11 @@
 package self.research.ontology.owlEditor.service;
 
+import org.semanticweb.owlapi.dlsyntax.parser.DLSyntaxOWLParserFactory;
+import org.semanticweb.owlapi.krss2.parser.KRSS2OWLParserFactory;
 import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.model.OWLOntologyIRIMapper;
 import org.semanticweb.owlapi.model.OWLOntologyManager;
+import org.semanticweb.owlapi.oboformat.OBOFormatOWLAPIParserFactory;
 import self.research.ontology.owlEditor.util.OWLFormatConverter;
 
 import java.io.IOException;
@@ -21,6 +24,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
 
 final class NearbyOntologies {
 
@@ -30,6 +35,8 @@ final class NearbyOntologies {
     private static final List<Pattern> NAMES = List.of(
             Pattern.compile("<([^>]+)>\\s+(?:a|rdf:type)\\s+owl:Ontology"),
             Pattern.compile("<owl:Ontology[^>]*rdf:about=\"([^\"]+)\""));
+    private static final Set<Class<?>> GUESSING_PARSERS = Set.of(OBOFormatOWLAPIParserFactory.class,
+            DLSyntaxOWLParserFactory.class, KRSS2OWLParserFactory.class);
     private static final IRI NOT_HERE = IRI.create("file:///intentionally-missing-import");
     private static final Pattern WITH_SCHEME = Pattern.compile("(?i)[a-z][a-z0-9+.-]+:.*");
 
@@ -62,6 +69,9 @@ final class NearbyOntologies {
         OWLOntologyManager manager = OWLFormatConverter.createManagerWithSilentImports();
         manager.getIRIMappers().clear();
         manager.getIRIMappers().add((OWLOntologyIRIMapper) this::locate);
+        var parsers = StreamSupport.stream(manager.getOntologyParsers().spliterator(), false)
+                .filter(parser -> !GUESSING_PARSERS.contains(parser.getClass())).collect(Collectors.toSet());
+        manager.getOntologyParsers().set(parsers);
         return manager;
     }
 
