@@ -1,9 +1,19 @@
 import React, { useEffect, useRef } from 'react';
 
-interface Choice { label: string; run: () => void }
+interface Choice { label: string; run: () => void; busy?: boolean }
 export interface GraphMessageContent { type: 'success' | 'error' | 'waiting' | 'choice'; message: string; title?: string; choices?: Choice[] }
 
 const SHOWN_MS = 7000;
+
+const Spinner = () => (
+  <>
+    <style>{'@keyframes graphMessageSpin { to { transform: rotate(360deg); } }'}</style>
+    <span
+      aria-hidden="true" data-testid="graph-message-spinner"
+      style={{ width: 12, height: 12, borderRadius: '50%', border: '2px solid currentColor', borderTopColor: 'transparent', animation: 'graphMessageSpin 0.8s linear infinite' }}
+    />
+  </>
+);
 
 export function GraphMessage({ content, onClose }: { content: GraphMessageContent | null; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
@@ -50,14 +60,15 @@ export function GraphMessage({ content, onClose }: { content: GraphMessageConten
       <span style={{ flex: '1 1 0', minWidth: choices ? 'min(100%, 240px)' : 0 }}>{content.message}</span>
       {choices && (
         <div style={{ order: 2, flexBasis: '100%', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {choices.map(({ label, run }, i) => (
+          {choices.map(({ label, run, busy }, i) => (
             <button
-              key={label} type="button" onClick={run}
+              key={label} type="button" onClick={run} aria-busy={busy || undefined}
               style={{
-                padding: '5px 12px', borderRadius: 6, border: '1px solid #1d4ed8', cursor: 'pointer', font: 'inherit',
+                padding: '5px 12px', borderRadius: 6, border: '1px solid #1d4ed8', cursor: busy ? 'progress' : 'pointer', font: 'inherit',
+                display: 'inline-flex', alignItems: 'center', gap: 6,
                 color: i === 0 ? '#ffffff' : '#1d4ed8', backgroundColor: i === 0 ? '#1d4ed8' : 'transparent'
               }}
-            >{label}</button>
+            >{busy && <Spinner />}{label}</button>
           ))}
         </div>
       )}

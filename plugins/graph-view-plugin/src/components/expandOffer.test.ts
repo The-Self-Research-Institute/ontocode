@@ -25,6 +25,7 @@ describe('what Expand All offers on a large ontology', () => {
     expect(adding.choices!.map(choice => choice.label)).toEqual(labels());
     adding.choices![1].run();
     expect(large.addMore).not.toHaveBeenCalled();
+    expect(adding.choices!.map(choice => !!choice.busy)).toEqual([false, true]);
     expect(text({ added: 297, shown: 332 })).toBe('This drawing now shows 332 of 51,986 classes. Zoom or move the picture to see them.');
     expandOffer({ ...large, added: 297 }).choices![1].run();
     expect(large.addMore).toHaveBeenCalledOnce();

@@ -40,7 +40,7 @@ export function expandOffer({ shown, total, hasMore, isNetwork, added, isAdding,
     choices: [
       ...(showList ? [{ label: listHoldsAll ? 'Show all in the list' : 'Show the list', run: showList }] : []),
       ...(mayDrawAll ? [{ label: `Draw all ${count(total)} here`, run: drawAll }]
-        : isFull || !hasMore ? [] : [{ label: `Draw up to ${MOST_AT_ONCE} more`, run: isAdding ? NOTHING_YET : addMore }])
+        : isFull || !hasMore ? [] : [{ label: `Draw up to ${MOST_AT_ONCE} more`, run: isAdding ? NOTHING_YET : addMore, busy: isAdding }])
     ]
   };
 }
@@ -57,7 +57,7 @@ export const allHereOffer = ({ shown, total, showInNetwork, drawAll }: SmallDraw
   ]
 });
 
-export const drawingAll = (total: number): GraphMessageContent => ({ type: 'waiting', message: `Drawing all ${count(total)} nodes…` });
+export const drawingAll =(total: number): GraphMessageContent => ({ type: 'waiting', message: `Drawing all ${count(total)} nodes…` });
 
 export const allDrawn = (total: number): GraphMessageContent => ({
   type: 'success',
