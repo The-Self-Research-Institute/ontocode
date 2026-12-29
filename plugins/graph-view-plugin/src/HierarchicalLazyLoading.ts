@@ -313,6 +313,8 @@ export type SearchVisibilityOptions = {
   includeAncestors?: boolean;
 
   childDepth?: number;
+
+  alsoMatching?: ReadonlySet<string>;
 };
 
 export const searchNodesWithPaths = (
@@ -340,7 +342,8 @@ export const searchNodesWithPaths = (
   const matchingNodes = nodes.filter(node =>
     (node.label?.toLowerCase().includes(queryLower)) ||
     node.id.toLowerCase().includes(queryLower) ||
-    (node.description?.toLowerCase().includes(queryLower))
+    (node.description?.toLowerCase().includes(queryLower)) ||
+    options.alsoMatching?.has(node.id)
   );
 
   const nodesToShow = new Set<string>();
@@ -663,6 +666,26 @@ export const smartInitialGraphVisibility = (
   return initialGraphVisibility(nodes, edges);
 };
 
+export const visibilityAround = (
+  nodes: OntologyNode[],
+  edges: OntologyEdge[],
+  chosen: string | null
+): {
+  visible: Set<string>;
+  expanded: Set<string>;
+} => {
+  const { newVisibleIds: visible, newExpandedIds: expanded } = smartInitialGraphVisibility(nodes, edges);
+  if (!chosen) return { visible, expanded };
+  const path = findPathToNode(chosen, edges, nodes);
+  const kinds = getChildren(chosen, edges, nodes);
+  const isShort = kinds.length <= SMALL_ONTOLOGY_NODE_CAP;
+  [...path, ...getParents(chosen, edges, nodes), chosen, ...(isShort ? kinds : [])].forEach(id => visible.add(id));
+  path.forEach(id => expanded.add(id));
+  if (isShort) expanded.add(chosen);
+  else expanded.delete(chosen);
+  return { visible, expanded };
+};
+
 export const collapseAll = (
   nodes: OntologyNode[],
   edges: OntologyEdge[]
@@ -768,10 +791,8 @@ export const visibilityForDegree = (
 
 export const getExpansionStats = (
   totalNodes: number,
-  visibleNodes: number,
-  expandedNodes: number
+  visibleNodes: number
 ): string => {
   if (totalNodes === 0) return 'No nodes';
-  const visiblePercent = Math.round((visibleNodes / totalNodes) * 100);
-  return `Showing ${visibleNodes}/${totalNodes} nodes (${visiblePercent}%) · ${expandedNodes} expanded`;
+  return `${visibleNodes.toLocaleString('en-US')} of ${totalNodes.toLocaleString('en-US')} nodes`;
 };

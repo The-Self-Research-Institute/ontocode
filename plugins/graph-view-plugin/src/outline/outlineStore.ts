@@ -1,9 +1,11 @@
-import { bisectLeft } from 'd3';
+import { LONGEST_SEARCH } from '../services/graphBranches';
 import { pause } from '../services/graphLoad';
 import type { UnloadedSearch } from '../services/useUnloadedSearch';
 import { ALL_CLOSED, ALL_OPEN, FoldMap, foldMap, isClosed, setClosed, type Folds } from './folds';
 import { Jobs, type Job } from './jobs';
-import type { OutlineApi, OutlinePage, OutlineRow, OutlineWanted } from './outlineApi';
+import { namesAsText, saidAfterCopying, toClipboard } from './copyNames';
+import { countOf, nextFrom, placeOf, rowOf } from './matches';
+import type { OutlineApi, OutlineMatches, OutlinePage, OutlineRow, OutlineWanted } from './outlineApi';
 import { covered, isInView, mostPins, pinsFor, topToShow, type Pins } from './pins';
 import { AHEAD, findAgain, remember, type Arranged, type Kept } from './place';
 import { RowCache, piecesOf, rowsAround, wholeBlocks, type Pieces } from './rowCache';
@@ -23,6 +25,8 @@ const RETRY_MS = 10_000;
 const MOST_RETRIES = 5;
 const TRIES = 3;
 const PAUSE_MS = 500;
+const SAID_MS = 6000;
+const ALREADY_OPEN = 'Every branch is already open. Scroll down, or search for a name.';
 
 export class OutlineStore {
   version = 0;
@@ -35,17 +39,19 @@ export class OutlineStore {
   top = 0;
   rowHeight = NORMAL_ROW;
   cursor = -1;
-  found: { matches: number; rows: number[] } | null = null;
+  found: OutlineMatches | null = null;
   searching: UnloadedSearch = 'idle';
   busy = false;
+  said = '';
   problem: { job: Job; text: string; again: () => void } | null = null;
   private revision = '';
   private pixels = 0;
   private exactRow = NORMAL_ROW;
-  private text = '';
+  text = '';
   private asked: Pieces | null = null;
   private wish: (() => void) | null = null;
   private matchWanted: (() => number) | null = null;
+  private wentToMatch = false;
   private closing = false;
   private again = false;
   private failures = 0;
@@ -53,6 +59,7 @@ export class OutlineStore {
   private shapeWanted = false;
   private shaping: Promise<void> | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private quiet: ReturnType<typeof setTimeout> | null = null;
   private readonly jobs: Jobs;
   private readonly listeners = new Set<() => void>();
 
@@ -96,15 +103,17 @@ export class OutlineStore {
   close(): Kept {
     clearTimeout(this.timer ?? undefined);
     clearTimeout(this.retrying ?? undefined);
+    clearTimeout(this.quiet ?? undefined);
     this.timer = null;
     this.again = false;
     this.jobs.stopAll();
     return this.kept();
   }
 
-  reload(): void {
-    if (this.busy) this.again = true;
-    else void this.load();
+  reload(atOnce = false): void {
+    if (!this.busy) return void this.load();
+    this.again = true;
+    if (atOnce) this.jobs.stop('load');
   }
 
   retry(): void {
@@ -116,14 +125,21 @@ export class OutlineStore {
 
   resize(pixels: number): void {
     if (pixels === this.pixels) return;
+    const wasSeen = this.isCursorSeen();
     this.pixels = pixels;
     if (this.visible > 0) {
       const before = this.rowHeight;
       this.fitRows();
       if (this.rowHeight !== before) return this.jumpTo(this.top);
       this.top = this.within(this.top);
+      if (wasSeen && !this.isCursorSeen()) return this.jumpTo(this.map.toVisible(this.cursor) + 1 - this.height);
     }
     this.moved();
+  }
+
+  private isCursorSeen(): boolean {
+    const depth = this.rows.get(this.cursor)?.depth ?? this.shape?.depth[this.cursor] ?? 0;
+    return this.cursor >= 0 && isInView(this.map.toVisible(this.cursor), depth, this.top, this.height);
   }
 
   scroll(top: number): void {
@@ -174,6 +190,7 @@ export class OutlineStore {
 
   openAll(): void {
     this.closing = false;
+    if (!this.folds.allClosed && this.folds.except.size === 0) return this.say(ALREADY_OPEN);
     this.refold(ALL_OPEN);
     this.jumpTo(this.top);
   }
@@ -208,7 +225,7 @@ export class OutlineStore {
     else if (reply.places[0]) await this.showRow(reply.places[0].row, this.wish ?? undefined);
   }
 
-  async showRow(wanted: number, wish: () => void = () => void this.showRow(wanted)): Promise<void> {
+  async showRow(wanted: number, wish: () => void = () => void this.showRow(wanted), underItsParents = false): Promise<void> {
     const row = Math.min(wanted, this.info.total - 1);
     this.jobs.stop('place');
     this.wish = wish;
@@ -227,7 +244,7 @@ export class OutlineStore {
     const closed = this.rows.parentsOf(shown).filter(parent => this.isClosed(parent));
     if (closed.length > 0) this.refold(setClosed(this.folds, false, closed));
     const at = this.map.toVisible(row);
-    this.jumpTo(isInView(at, shown.depth, this.top, this.height) ? this.top : topToShow(at, shown.depth, this.height));
+    this.jumpTo(!underItsParents && isInView(at, shown.depth, this.top, this.height) ? this.top : topToShow(at, shown.depth, this.height, 0));
   }
 
   async peek(row: number): Promise<void> {
@@ -238,12 +255,35 @@ export class OutlineStore {
     this.changed();
   }
 
+  get isCut(): boolean {
+    return this.info.declared > this.info.classes;
+  }
+
+  async copyNames(row: OutlineRow): Promise<void> {
+    this.say('Copying…');
+    const names = await this.jobs.run('names', signal => this.api.names(row.id, this.revision, signal),
+      () => this.say('The names could not be copied. Please try again.'));
+    if (names) await this.copy(namesAsText(row, names), saidAfterCopying(names));
+  }
+
+  copy(text: string, done = 'Copied.'): Promise<void> {
+    return toClipboard(text).then(() => this.say(done), () => this.say('Nothing was copied. The browser does not allow it on this page.'));
+  }
+
+  private say(text: string): void {
+    clearTimeout(this.quiet ?? undefined);
+    this.quiet = setTimeout(() => { this.said = ''; this.changed(); }, SAID_MS);
+    this.said = text;
+    this.changed();
+  }
+
   search(text: string): Promise<void> {
-    const wanted = text.trim();
+    const wanted = text.trim().slice(0, LONGEST_SEARCH);
     if (wanted === this.text && this.searching !== 'failed') return Promise.resolve();
     this.drop();
     this.text = wanted;
     this.found = null;
+    this.wentToMatch = false;
     return this.find();
   }
 
@@ -262,6 +302,7 @@ export class OutlineStore {
     this.searching = 'idle';
     this.found = reply;
     this.changed();
+    if (this.seeksInUpdate) return;
     const choose = this.matchWanted;
     this.matchWanted = null;
     if (choose) this.showMatch(choose());
@@ -272,34 +313,40 @@ export class OutlineStore {
     this.matchWanted = null;
   }
 
+  get seeksInUpdate(): boolean {
+    return this.busy && this.found?.matches === 0;
+  }
+
   get seeking(): boolean {
     return this.matchWanted !== null;
   }
 
   get match(): number {
-    const rows = this.found?.rows ?? [];
-    const at = bisectLeft(rows, this.cursor);
-    return rows[at] === this.cursor ? at : -1;
+    return this.found ? placeOf(this.found, this.cursor) : -1;
+  }
+
+  private get here(): number {
+    const at = this.cursor < 0 ? -1 : this.map.toVisible(this.cursor);
+    return at >= this.top && at < this.top + this.height ? this.cursor : this.map.toRow(Math.ceil(this.top));
   }
 
   step(by: 1 | -1): void {
     const choose = () => {
-      if (this.match >= 0) return this.match + by;
-      const from = bisectLeft(this.found?.rows ?? [], this.map.toRow(Math.ceil(this.top)));
-      return by > 0 ? from : from - 1;
+      if (!this.found || (!this.wentToMatch && this.found.first?.length)) return 0;
+      return this.match >= 0 ? this.match + by : nextFrom(this.found, this.here, by);
     };
-    if (this.searching === 'idle') return this.showMatch(choose());
+    if (this.searching === 'idle' && !this.seeksInUpdate) return this.showMatch(choose());
     this.matchWanted = choose;
     if (this.searching === 'failed') void this.find();
   }
 
   private showMatch(match: number): void {
-    const rows = this.found?.rows ?? [];
-    if (rows.length === 0) return;
-    void this.showRow(rows[(match + rows.length) % rows.length], () => {
-      this.matchWanted = () => Math.min(match, (this.found?.rows.length ?? 0));
+    if (!this.found?.rows.length) return;
+    this.wentToMatch = true;
+    void this.showRow(rowOf(this.found, match), () => {
+      this.matchWanted = () => Math.min(match, this.found ? countOf(this.found) : 0);
       void this.find();
-    });
+    }, true);
   }
 
   needShape(): Promise<void> {

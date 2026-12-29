@@ -55,11 +55,13 @@ public final class DeltaSparql {
         Model absent = undo ? delta.deleted() : delta.inserted();
         List<String> queries = new ArrayList<>();
         if (!present.isEmpty()) {
-            StringBuilder body = new StringBuilder(pattern(ground(present)));
-            for (Model part : components(present).values()) {
-                body.append(guardedPattern(part));
+            Model ground = ground(present);
+            if (!ground.isEmpty()) {
+                queries.add("ASK FROM <" + graphUri + "> WHERE { " + pattern(ground) + " }");
             }
-            queries.add("ASK FROM <" + graphUri + "> WHERE { " + body + " }");
+            for (List<Model> same : byShape(present)) {
+                queries.add("ASK FROM <" + graphUri + "> WHERE { " + guardedPattern(same.get(0)) + " }");
+            }
         }
         Model mustBeAbsent = new LinkedHashModel();
         for (Statement statement : ground(absent)) {
@@ -118,10 +120,59 @@ public final class DeltaSparql {
             }
             statements.add("DELETE DATA { " + body + "}");
         }
-        for (Model part : components(model).values()) {
-            statements.add("DELETE { " + pattern(part) + " } WHERE { " + guardedPattern(part) + " }");
+        for (List<Model> same : byShape(model)) {
+            statements.add(deletePart(same.get(0), same.size()));
         }
         return statements;
+    }
+
+    private static java.util.Collection<List<Model>> byShape(Model model) {
+        Map<List<String>, List<Model>> shapes = new LinkedHashMap<>();
+        for (Model part : components(model).values()) {
+            shapes.computeIfAbsent(shape(part), key -> new ArrayList<>()).add(part);
+        }
+        return shapes.values();
+    }
+
+    private static List<String> shape(Model part) {
+        Map<String, String> numbers = new HashMap<>();
+        List<String> lines = new ArrayList<>();
+        for (Statement statement : part) {
+            lines.add(shapeTerm(statement.getSubject(), numbers) + " " + statement.getPredicate() + " "
+                    + shapeTerm(statement.getObject(), numbers));
+        }
+        return lines;
+    }
+
+    private static String shapeTerm(Value value, Map<String, String> numbers) {
+        return value instanceof BNode bnode
+                ? numbers.computeIfAbsent(bnode.getID(), id -> "_:" + numbers.size())
+                : value.toString();
+    }
+
+    private static String deletePart(Model part, int copies) {
+        String body = pattern(part);
+        String guarded = guardedPattern(part);
+        BNode only = onlyUnreferencedNode(part);
+        if (only == null) {
+            return "DELETE { " + body + " } WHERE { " + guarded + " }";
+        }
+        String node = term(only, true);
+        return "DELETE { " + body + " } WHERE { { SELECT " + node + " WHERE { { SELECT DISTINCT " + node + " WHERE { "
+                + guarded + " } } " + node + " ?anyP ?anyO } GROUP BY " + node + " HAVING (COUNT(*) = " + part.size()
+                + ") LIMIT " + copies + " } " + body + " }";
+    }
+
+    private static BNode onlyUnreferencedNode(Model part) {
+        BNode only = null;
+        for (Statement statement : part) {
+            if (!(statement.getSubject() instanceof BNode subject) || statement.getObject() instanceof BNode
+                    || only != null && !only.equals(subject)) {
+                return null;
+            }
+            only = subject;
+        }
+        return only;
     }
 
     static String insertData(Model model) {

@@ -1,125 +1,6 @@
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AdvancedGraphView as GraphView } from "../../../plugins/graph-view-plugin/src/AdvancedGraphView";
-import { FakeOutline, type Parents } from "../../../plugins/graph-view-plugin/src/outline/fakeOutline";
-
-(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-
-const THING = "http://www.w3.org/2002/07/owl#Thing";
-const iri = (name: string) => `http://x/${name}`;
-const parents: Parents = Object.fromEntries(
-  Array.from({ length: 2400 }, (_, i) => [iri(`c${String(i).padStart(4, "0")}`), i < 5 ? [] : [iri(`c${String(Math.floor(i / 5)).padStart(4, "0")}`)]]),
-);
-parents[iri("loop1")] = [iri("loop2")];
-parents[iri("loop2")] = [iri("loop1")];
-
-let AdvancedGraphView: typeof GraphView;
-let server: FakeOutline;
-let offersOutline = true;
-let requests: string[] = [];
-let sent: any[] = [];
-let saving: Promise<void> | null = null;
-let container: HTMLDivElement;
-let root: Root;
-
-const childrenOf = (id: string) =>
-  Object.keys(parents).filter((child) => (id === THING ? parents[child].length === 0 : parents[child].includes(id))).sort();
-const classRow = (id: string) => ({ id, label: server.labelOf(id), childCount: childrenOf(id).length, subClassOf: parents[id] });
-
-async function reply(address: string, init?: RequestInit): Promise<any> {
-  const url = new URL(address, window.location.origin);
-  requests.push(url.pathname + url.search);
-  const signal = new AbortController().signal;
-  const revision = url.searchParams.get("revision") ?? "";
-  if (url.pathname.endsWith("/start")) {
-    const top = childrenOf(THING);
-    return { total: Object.keys(parents).length, revision: server.revision, outline: offersOutline, classes: top.map(classRow), branches: [{ parent: THING, shown: top.length, total: top.length }] };
-  }
-  if (url.pathname.endsWith("/nodes")) {
-    const { iris } = JSON.parse(String(init!.body)) as { iris: string[] };
-    const path = new Set<string>();
-    for (const id of iris) for (let at: string | undefined = id; at && parents[at] && !path.has(at); at = parents[at][0]) path.add(at);
-    return { revision: server.revision, classes: [...path].map(classRow), missing: iris.filter((id) => !parents[id]) };
-  }
-  if (url.pathname.endsWith("/branch")) {
-    const parent = url.searchParams.get("classIri")!;
-    return { parent, offset: 0, total: childrenOf(parent).length, revision: server.revision, classes: childrenOf(parent).map(classRow) };
-  }
-  if (url.pathname.endsWith("/outline")) return server.page(url.searchParams.get("rows")!, url.searchParams.get("tops") === "true", revision, signal);
-  if (url.pathname.endsWith("/outline/shape")) return server.shape(revision, signal);
-  if (url.pathname.endsWith("/outline/find")) return server.find(url.searchParams.get("text")!, revision, signal);
-  if (url.pathname.endsWith("/outline/places")) {
-    const body = JSON.parse(String(init!.body));
-    return server.places(body.classes, body.revision ?? "", signal);
-  }
-  if (url.pathname.includes("/mutations/")) {
-    sent.push(...JSON.parse(String(init!.body)).ops);
-    await saving;
-  }
-  return { success: true, data: [], total: 0 };
-}
-
-const find = (id: string) => container.querySelector<HTMLElement>(`[data-testid="${id}"]`);
-const rowNamed = (name: string) =>
-  [...container.querySelectorAll<HTMLElement>('[data-testid="graph-outline-row"]')].find((row) => row.querySelector(".oc-name")?.textContent === name)!;
-const waitFor = async (check: () => void) => {
-  await act(async () => { await vi.waitFor(check, { timeout: 5000, interval: 20 }); });
-};
-const press = async (element: HTMLElement | null | undefined, type = "click") => {
-  await act(async () => { element!.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true })); });
-};
-const show = async (context: Record<string, unknown> = {}, projectId = "p", onNodeClick?: (id: string) => void) => {
-  await act(async () => { root.render(<AdvancedGraphView projectId={projectId} context={{ userId: "u", ...context }} onNodeClick={onNodeClick} />); });
-};
-const choose = async (name: string, label: string) => {
-  await press(rowNamed(name), "contextmenu");
-  await press([...container.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent === label));
-};
-const buttonNamed = (text: string) => [...container.querySelectorAll<HTMLElement>("button")].find((button) => button.textContent?.trim() === text);
-const type = async (input: HTMLInputElement, text: string) => {
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-};
-const outlineIsOpen = () => waitFor(() => {
-  expect(find("graph-outline")).not.toBeNull();
-  expect(container.querySelectorAll('[data-testid="graph-outline-row"]').length).toBeGreaterThan(5);
-});
-
-beforeAll(async () => {
-  vi.stubGlobal("WebGL2RenderingContext", { FLOAT: 5126, UNSIGNED_BYTE: 5121, UNSIGNED_INT: 5125 });
-  Object.assign(SVGElement.prototype, { getBBox: () => ({ x: 0, y: 0, width: 10, height: 10 }) });
-  ({ AdvancedGraphView } = await import("../../../plugins/graph-view-plugin/src/AdvancedGraphView"));
-}, 60_000);
-
-beforeEach(() => {
-  vi.spyOn(console, "log").mockImplementation(() => undefined);
-  vi.spyOn(console, "warn").mockImplementation(() => undefined);
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
-  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(560);
-  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
-  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
-  vi.stubGlobal("fetch", vi.fn(async (address: string, init?: RequestInit) => ({ ok: true, status: 200, headers: new Headers(), json: () => reply(address, init), text: async () => "" })));
-  const labels = Object.fromEntries(Object.keys(parents).map((id) => [id, id.slice("http://x/".length)]));
-  server = new FakeOutline(parents, { labels, exact: false });
-  offersOutline = true;
-  requests = [];
-  sent = [];
-  container = document.createElement("div");
-  document.body.appendChild(container);
-  root = createRoot(container);
-});
-
-afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  window.localStorage.clear();
-  window.sessionStorage.clear();
-});
+import { act } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { buttonNamed, choose, container, find, iri, outlineIsOpen, parents, press, pretend, requests, rowNamed, sent, server, show, type, waitFor } from "./outlinePage";
 
 describe("the scrollable outline in Graph View", () => {
   it("opens first for a large ontology and mounts no drawing", async () => {
@@ -135,7 +16,7 @@ describe("the scrollable outline in Graph View", () => {
   });
 
   it("stays away when the server does not offer it", async () => {
-    offersOutline = false;
+    pretend.offersOutline = false;
     await show({}, "old-server");
     await waitFor(() => expect(find("graph-svg")).not.toBeNull());
 
@@ -212,21 +93,6 @@ describe("the scrollable outline in Graph View", () => {
     await waitFor(() => expect(sent).toEqual([{ type: "createClass", iri: iri("brandnew"), label: "brandnew", parent: server.rows[3].id }]));
   });
 
-  it("keeps its menu working after everything was loaded into the drawing", async () => {
-    await show({}, "whole");
-    await outlineIsOpen();
-    await press(find("graph-preset-tree"));
-    await waitFor(() => expect(find("graph-svg")!.querySelectorAll('[data-testid="graph-node"]').length).toBeGreaterThan(3));
-    await press(container.querySelector<HTMLElement>('button[title*="Expand All" i], button[title*="Expand all" i]'));
-    await waitFor(() => expect(find("graph-load-everything")).not.toBeNull());
-    await press(buttonNamed("Load and show"));
-    await waitFor(() => expect(find("graph-view")!.dataset.graphLoading).toBe("false"));
-    await press(find("graph-preset-outline"));
-    await outlineIsOpen();
-    await choose(server.rows[3].label, "Add subclass…");
-    await waitFor(() => expect(buttonNamed("Create Class")).toBeTruthy());
-  });
-
   it("forgets the focus when another ontology is opened", async () => {
     await show({}, "focus-a");
     await outlineIsOpen();
@@ -239,8 +105,8 @@ describe("the scrollable outline in Graph View", () => {
   it("is not offered for a small ontology opened right after a large one", async () => {
     await show({}, "large");
     await outlineIsOpen();
-    offersOutline = false;
-    requests = [];
+    pretend.offersOutline = false;
+    requests.length = 0;
     await show({}, "small");
     await waitFor(() => expect(find("graph-svg")).not.toBeNull());
     expect(find("graph-preset-outline")).toBeNull();
@@ -296,15 +162,78 @@ describe("the scrollable outline in Graph View", () => {
       await act(async () => { container.querySelector("input.oc-rename, .oc-rename input")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); });
     };
     let finish = () => {};
-    saving = new Promise((done) => { finish = done; });
+    pretend.saving = new Promise((done) => { finish = done; });
     await rename("First");
     await waitFor(() => expect(sent).toHaveLength(1));
     await rename("Second");
     finish();
-    saving = null;
+    pretend.saving = null;
     await waitFor(() => expect(sent.map((op) => [op.oldValue, op.label])).toEqual([[label, "First"], ["First", "Second"]]));
     expect(sent[1].iri).toBe(id);
   }, 15_000);
+
+  it("explains itself once, and again whenever the question mark is pressed", async () => {
+    await show({}, "tip-first");
+    await outlineIsOpen();
+    expect(find("graph-outline-tip")!.textContent).toContain("This list has everything: all 2,402 entries of this file, called classes");
+    await press(buttonNamed("Got it"));
+    expect(find("graph-outline-tip")).toBeNull();
+
+    await show({}, "tip-second");
+    await outlineIsOpen();
+    expect(find("graph-outline-tip")).toBeNull();
+    await press(find("graph-outline-help-button"));
+    expect(find("graph-outline-help")!.textContent).toContain("Click its blue dot");
+    await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+    expect(find("graph-outline-help")).toBeNull();
+  });
+
+  it("does not promise everything when classes are left out", async () => {
+    server.options.declared = 90_000;
+    await show({}, "tip-incomplete");
+    await outlineIsOpen();
+    expect(find("graph-outline-tip")!.textContent).toContain("This list shows 2,402 of the 90,000 entries of this file");
+    expect(container.textContent).toContain("87,598 of its 90,000 classes cannot be shown here");
+  });
+
+  it("says what is retired in proper words and whether a name was copied", async () => {
+    server.change(parents, { ...server.options, retired: [iri("c2000")] });
+    await show({}, "copied");
+    await outlineIsOpen();
+    expect(rowNamed("Thing").textContent).toContain("1 of them is retired");
+
+    const copied: string[] = [];
+    vi.stubGlobal("navigator", { clipboard: { writeText: async (text: string) => { copied.push(text); } } });
+    const name = server.rows[3].label;
+    await choose(name, "Copy name");
+    await waitFor(() => expect(find("graph-outline-said")!.textContent).toBe("Copied."));
+    vi.stubGlobal("navigator", {});
+    await choose(name, "Copy web address (IRI)");
+    await waitFor(() => expect(find("graph-outline-said")!.textContent).toContain("Nothing was copied."));
+    expect(copied).toEqual([name]);
+  });
+
+  it("leads back to the beginning of the list", async () => {
+    await show({}, "to-the-top");
+    await outlineIsOpen();
+    const place = () => find("graph-outline-place")!.textContent;
+    const scroller = find("graph-outline-scroll")!;
+    expect(buttonNamed("↑ Top")).toBeUndefined();
+    await act(async () => { scroller.scrollTop = 900 * 28; scroller.dispatchEvent(new Event("scroll")); });
+    await waitFor(() => expect(place()).toMatch(/^Rows 901–/));
+    await press(buttonNamed("↑ Top"));
+    await waitFor(() => expect(place()).toMatch(/^Rows 1–/));
+    expect(scroller.scrollTop).toBe(0);
+    expect(buttonNamed("↑ Top")).toBeUndefined();
+  });
+
+  it("only speaks of adding and deleting to somebody who may do it", async () => {
+    await show({ permissions: { canEdit: false, viewOnly: true } }, "help-view-only");
+    await outlineIsOpen();
+    await press(buttonNamed("How to use it"));
+    expect(find("graph-outline-help")!.textContent).not.toContain("delete");
+    expect(find("graph-outline-tip")).toBeNull();
+  });
 
   it("lets the row menu be used with the keyboard alone", async () => {
     await show({}, "keys");
@@ -324,6 +253,90 @@ describe("the scrollable outline in Graph View", () => {
     expect(container.querySelector('[role="menu"]')).toBeNull();
     expect(document.activeElement).toBe(scroller);
   });
+
+  it("takes the class that was just searched along when the view is changed at once", async () => {
+    await show({}, "searched");
+    await outlineIsOpen();
+    const box = find("graph-outline-find") as HTMLInputElement;
+    await type(box, "c2001");
+    await act(async () => { box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); });
+    await waitFor(() => expect(rowNamed("c2001")?.getAttribute("aria-selected")).toBe("true"));
+    await press(find("graph-preset-tree"));
+
+    await waitFor(() => expect(find("graph-svg")!.textContent).toContain("c2001"));
+  });
+
+  it("selects the old search text and closes the search with Escape", async () => {
+    await show({}, "search-panel");
+    await outlineIsOpen();
+    await press(find("graph-preset-tree"));
+    await waitFor(() => expect(find("graph-svg")!.querySelectorAll('[data-testid="graph-node"]').length).toBeGreaterThan(3));
+    const button = container.querySelector<HTMLElement>('button[title^="Search" i]')!;
+    const box = () => container.querySelector<HTMLInputElement>('input[aria-label="Search / filter nodes"]');
+    button.focus();
+    await press(button);
+    await type(box()!, "c00");
+    await press(button);
+    expect(box()).toBeNull();
+    button.focus();
+    await press(button);
+    expect([box()!.selectionStart, box()!.selectionEnd]).toEqual([0, 3]);
+    await type(box()!, "c0");
+    box()!.setSelectionRange(2, 2);
+    await act(async () => { box()!.blur(); box()!.focus(); });
+    expect([box()!.selectionStart, box()!.selectionEnd]).toEqual([2, 2]);
+    await act(async () => { box()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
+    expect(box()).toBeNull();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("keeps the side panel closed when it is closed right after a class was chosen", async () => {
+    const pause = () => act(async () => { await new Promise((done) => setTimeout(done, 500)); });
+    await show({}, "side-panel");
+    await outlineIsOpen();
+    await press(rowNamed(server.rows[3].label));
+    await pause();
+    expect(find("graph-explorer-collapse")!.textContent).toBe("Back");
+    await press(rowNamed(server.rows[6].label));
+    await press(find("graph-explorer-collapse"));
+    await pause();
+    expect(find("graph-explorer-collapse")).toBeNull();
+  });
+
+  it("asks the reasoner only when its results are wanted, and again after an edit", async () => {
+    const asked = () => requests.filter((request) => request.includes("/inferred-class-hierarchy")).length;
+    const data = () => [...container.querySelectorAll("select")].find((select) => /inferred/i.test(select.title));
+    const choose = async (view: string) => {
+      if (!data()) { await press(find("graph-toolbar-overflow")); }
+      const list = data()!;
+      await act(async () => {
+        list.value = view;
+        list.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+    };
+    const drawing = () => find("graph-svg")!.textContent;
+    await show({}, "reasoner");
+    await outlineIsOpen();
+    await press(find("graph-preset-tree"));
+    await waitFor(() => expect(find("graph-svg")!.querySelectorAll('[data-testid="graph-node"]').length).toBeGreaterThan(3));
+    expect(asked()).toBe(0);
+    await choose("inferred");
+    await waitFor(() => expect(container.textContent).toContain("Run reasoner for inferred data"));
+    expect(asked()).toBe(1);
+    await choose("asserted");
+    pretend.reasoned = [{ id: iri("c0000"), label: "c0000", children: [{ id: iri("found"), label: "reasoned" }] }];
+    await choose("inferred");
+    await waitFor(() => expect(drawing()).toContain("reasoned"));
+    await choose("all");
+    await choose("asserted");
+    expect(asked()).toBe(2);
+
+    window.dispatchEvent(new CustomEvent("ontology:mutated", { detail: {} }));
+    await act(async () => { await new Promise((done) => setTimeout(done, 1500)); });
+    expect(asked()).toBe(2);
+    await choose("all");
+    await waitFor(() => expect(asked()).toBe(3));
+  }, 15_000);
 
   it("survives two classes that are each other's subclass", async () => {
     await show({}, "loops");

@@ -1,4 +1,7 @@
-import React from 'react';
+import React, { useRef } from 'react';
+import type Sigma from 'sigma';
+import { CARD_EDGE, useCardSide } from './useCardSide';
+import type { Renaming } from './useHoveredClass';
 
 export interface HoverAction {
   testid: string;
@@ -7,10 +10,9 @@ export interface HoverAction {
   onClick: () => void;
 }
 
-interface Renaming { id: string; value: string }
-
 interface Props {
   info: { id: string; label: string; type: string; degree: number; module?: number };
+  renderer?: Sigma | null;
   dark: boolean;
   renaming: Renaming | null;
   onRenaming: (next: Renaming | null) => void;
@@ -18,24 +20,32 @@ interface Props {
   onEnter: () => void;
   onLeave: () => void;
   actions: Array<HoverAction | false>;
+  changes?: Array<HoverAction | false>;
 }
 
-export function NetworkHoverCard({ info, dark, renaming, onRenaming, onRename, onEnter, onLeave, actions }: Props) {
+const given = (actions: Array<HoverAction | false>): HoverAction[] => actions.filter((action): action is HoverAction => !!action);
+
+export function NetworkHoverCard({ info, renderer, dark, renaming, onRenaming, onRename, onEnter, onLeave, actions, changes = [] }: Props) {
+  const box = useRef<HTMLDivElement>(null);
+  const { side, top } = useCardSide(renderer, info.id, box);
+  const groups = [{ name: '', buttons: given(actions) }, { name: 'Change:', buttons: given(changes) }].filter(({ buttons }) => buttons.length > 0);
   return (
     <div
+      ref={box}
       data-testid="graph-webgl-hovercard"
       onMouseEnter={onEnter}
       onMouseLeave={onLeave}
       style={{
         position: 'absolute',
-        bottom: 10,
-        left: 10,
+        ...(side === 'top' ? { top } : { bottom: CARD_EDGE }),
+        left: CARD_EDGE,
         zIndex: 20,
         padding: '6px 12px',
         borderRadius: 8,
         fontSize: 12,
         lineHeight: 1.5,
         maxWidth: 280,
+        overflowWrap: 'anywhere',
         border: `1px solid ${dark ? '#374151' : '#d1d5db'}`,
         backgroundColor: dark ? '#1f2937e6' : '#ffffffe6',
         color: dark ? '#e5e7eb' : '#1f2937',
@@ -75,31 +85,34 @@ export function NetworkHoverCard({ info, dark, renaming, onRenaming, onRename, o
         {info.type}{info.type ? ' · ' : ''}{info.degree} connection{info.degree === 1 ? '' : 's'}
         {info.module != null ? ` · module ${info.module + 1}` : ''}
       </div>
-      <div style={{ display: 'flex', gap: 6, marginTop: 5, flexWrap: 'wrap' }}>
-        {actions.filter((action): action is HoverAction => !!action).map(action => (
-          <button
-            key={action.testid}
-            data-testid={action.testid}
-            title={action.title}
-            onClick={e => {
-              e.stopPropagation();
-              e.preventDefault();
-              action.onClick();
-            }}
-            style={{
-              padding: '2px 8px',
-              borderRadius: 10,
-              fontSize: 11,
-              cursor: 'pointer',
-              border: `1px solid ${dark ? '#4b5563' : '#d1d5db'}`,
-              backgroundColor: dark ? '#111827' : '#f9fafb',
-              color: 'inherit'
-            }}
-          >
-            {action.label}
-          </button>
-        ))}
-      </div>
+      {groups.map(({ name, buttons }) => (
+        <div key={name} style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 5, flexWrap: 'wrap' }}>
+          {name && <span style={{ fontSize: 11, opacity: 0.75 }}>{name}</span>}
+          {buttons.map((action, at) => (
+            <button
+              key={`${action.testid} ${buttons.slice(0, at).filter(({ testid }) => testid === action.testid).length}`}
+              data-testid={action.testid}
+              title={action.title}
+              onClick={e => {
+                e.stopPropagation();
+                e.preventDefault();
+                action.onClick();
+              }}
+              style={{
+                padding: '2px 8px',
+                borderRadius: 10,
+                fontSize: 11,
+                cursor: 'pointer',
+                border: `1px solid ${dark ? '#4b5563' : '#d1d5db'}`,
+                backgroundColor: dark ? '#111827' : '#f9fafb',
+                color: 'inherit'
+              }}
+            >
+              {action.label}
+            </button>
+          ))}
+        </div>
+      ))}
     </div>
   );
 }

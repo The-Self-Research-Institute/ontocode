@@ -1,6 +1,7 @@
 export const GRAPH_LIST_LIMIT = 10000;
 const MAX_BUSY_RETRIES = 2;
 const MAX_BUSY_WAIT_SECONDS = 10;
+export const LONGEST_REQUEST_MS = 330_000;
 
 export type GraphPart = 'individuals' | 'object properties' | 'data properties' | 'annotation properties' | 'datatypes';
 
@@ -37,16 +38,41 @@ function failureMessage(status: number): string {
   return 'The graph could not be loaded.';
 }
 
+async function inTime<T>(work: (signal: AbortSignal) => Promise<T>, signal?: AbortSignal): Promise<T> {
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  let isLate = false;
+  const timer = setTimeout(() => {
+    isLate = true;
+    stop();
+  }, LONGEST_REQUEST_MS);
+  if (signal?.aborted) stop();
+  signal?.addEventListener('abort', stop);
+  try {
+    return await work(controller.signal);
+  } catch (error) {
+    if (isLate && !signal?.aborted) throw new GraphLoadError('The server took too long to answer.');
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', stop);
+  }
+}
+
 export async function fetchGraphBody<T = any>(url: string, init: RequestInit, signal?: AbortSignal): Promise<T> {
   for (let attempt = 0; ; attempt++) {
-    const response = await fetch(url, { ...init, signal });
+    const { response, body } = await inTime(async limited => {
+      const answer = await fetch(url, { ...init, signal: limited }).catch(error => {
+        throw isAbort(error) ? error : new GraphLoadError('No connection to the server. Check your internet connection.');
+      });
+      return { response: answer, body: answer.ok ? await answer.json() : null };
+    }, signal);
     if (response.status === 429 && attempt < MAX_BUSY_RETRIES) {
       const asked = Number(response.headers.get('Retry-After')) || 1;
       await pause(Math.min(MAX_BUSY_WAIT_SECONDS, Math.max(1, asked)) * 1000, signal);
       continue;
     }
     if (!response.ok) throw new GraphLoadError(failureMessage(response.status));
-    const body = await response.json();
     if (body?.warming) throw new GraphLoadError('The ontology is still being prepared. Try again in a moment.');
     if (!body || body.success === false) throw new GraphLoadError(failureMessage(500));
     return body;
@@ -64,10 +90,8 @@ export const count = (value: number) => value.toLocaleString('en-US');
 export function graphLoadNotice(summary: GraphLoadSummary | null | undefined): string | null {
   if (!summary) return null;
   const lines: string[] = [];
-  if (summary.classesTotal > summary.classesShown) {
-    lines.push(summary.onDemand
-      ? `Showing ${count(summary.classesShown)} of ${count(summary.classesTotal)} classes. Click a class to see more, or search for one.`
-      : `Loaded ${count(summary.classesShown)} of ${count(summary.classesTotal)} classes.`);
+  if (!summary.onDemand && summary.classesTotal > summary.classesShown) {
+    lines.push(`Loaded ${count(summary.classesShown)} of ${count(summary.classesTotal)} classes.`);
   }
   for (const { part, shown, total } of summary.cutShort) {
     lines.push(total === null
@@ -105,6 +129,11 @@ export class GraphLoadRunner {
       if (this.controller !== controller) return;
       current = this.next;
     }
+  }
+
+  restart(load: GraphLoad): Promise<void> {
+    this.cancel();
+    return this.run(load);
   }
 
   cancel(): void {

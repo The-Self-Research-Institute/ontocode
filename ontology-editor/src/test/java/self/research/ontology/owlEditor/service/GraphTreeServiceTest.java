@@ -90,6 +90,7 @@ class GraphTreeServiceTest {
     }
 
     private TupleQueryResult select(String text) {
+        org.apache.jena.query.QueryFactory.create(text);
         reads.incrementAndGet();
         whileReading.run();
         try (var connection = repo.getConnection()) {
@@ -223,11 +224,11 @@ class GraphTreeServiceTest {
         assertEquals(List.of("Thing", ".Shared", "..Secret"), outlineNames());
         as("bob", true);
         assertEquals(List.of("Thing", ".Shared"), outlineNames());
-        assertEquals(0, graphs.outlineFind(P, false, null, "secr").matches());
+        assertEquals(0, graphs.outlineFind(P, false, null, "secr", 0).matches());
         assertEquals(3, graphs.outlineShape(P, false, null).total() + 1);
         assertNull(graphs.outlinePlaces(P, false, null, List.of(new ClassOutlinePages.Wanted(NS + "Secret", null))).places().get(0));
         as("alice", true);
-        assertEquals(1, graphs.outlineFind(P, false, null, "secr").matches());
+        assertEquals(1, graphs.outlineFind(P, false, null, "secr", 0).matches());
     }
 
     @Test
@@ -237,11 +238,31 @@ class GraphTreeServiceTest {
         as("bob", false);
 
         for (String name : List.of("heart", "herz", "coeur", "orgaan")) {
-            assertEquals(1, graphs.outlineFind(P, false, null, name).matches(), name);
+            assertEquals(1, graphs.outlineFind(P, false, null, name, 0).matches(), name);
         }
         assertEquals(List.of("Thing", "Heart", "Organ", "Valve"),
                 graphs.outline(P, false, null, "0-9", false).rows().stream().map(ClassOutlinePages.Row::label).sorted(
                         java.util.Comparator.comparing((String label) -> !label.equals("Thing")).thenComparing(label -> label)).toList());
+    }
+
+    @Test
+    void theOtherNamesWrittenInTheFileAreFoundToo() throws Exception {
+        String names = "@prefix obo: <http://www.geneontology.org/formats/oboInOwl#> . @prefix skos: <http://www.w3.org/2004/02/skos/core#> . ";
+        write(mainGraph(), names + ":Death a owl:Class ; rdfs:label \"apoptotic process\" ; obo:hasExactSynonym \"cell suicide\" ; "
+                + "obo:hasNarrowSynonym \"programmed cell death by apoptosis\" , \"apoptosis\" ; obo:hasRelatedSynonym \"signalling\" . "
+                + ":Eat a owl:Class ; rdfs:label \"autophagy\" ; skos:altLabel \"self-eating\"@en ; obo:hasBroadSynonym \"digestion\" ; "
+                + "<http://purl.obolibrary.org/obo/IAO_0000118> \"autophagocytosis\" . :partOf a owl:ObjectProperty ; obo:hasExactSynonym \"inside\" .");
+        as("bob", false);
+
+        for (String name : List.of("cell suicide", "Apoptosis", "signalling")) {
+            assertEquals(List.of(NS + "Death"), graphs.outlineFind(P, false, null, name, 5).ids(), name);
+        }
+        for (String name : List.of("self-eating", "digestion", "autophagocytosis")) {
+            assertEquals(List.of(NS + "Eat"), graphs.outlineFind(P, false, null, name, 5).ids(), name);
+        }
+        assertEquals(List.of(), graphs.outlineFind(P, false, null, "inside", 5).ids());
+        assertNull(graphs.outlineFind(P, false, null, "inside", 5).namesLeftOut());
+        assertEquals("apoptotic process", graphs.outline(P, false, null, "0-9", false).rows().get(1).label());
     }
 
     private static List<String> labels(ClassOutlinePages.Page page) {
@@ -260,7 +281,7 @@ class GraphTreeServiceTest {
         assertEquals(List.of("Thing", "A", "B"), labels(next));
         assertEquals(seen, next.revision());
         assertEquals(seen, graphs.outlineShape(P, false, seen).revision());
-        assertEquals(0, graphs.outlineFind(P, false, seen, "c").matches());
+        assertEquals(0, graphs.outlineFind(P, false, seen, "c", 0).matches());
         assertEquals(before, reads.get());
         assertEquals(List.of("Thing", "A", "B", "C"), labels(graphs.outline(P, false, null, "0-9", false)));
         ClassOutlinePages.Page gone = graphs.outline(P, false, seen, "0-9", false);
@@ -291,7 +312,7 @@ class GraphTreeServiceTest {
         assertFalse(small.start(P, false).outline());
         assertEquals(2, small.start(P, false).classes().size());
         for (Runnable asked : List.<Runnable>of(() -> small.outline(P, false, null, "0-9", false), () -> small.outlineShape(P, false, null),
-                () -> small.outlineFind(P, false, null, "a"),
+                () -> small.outlineFind(P, false, null, "a", 0),
                 () -> small.outlinePlaces(P, false, null, List.of(new ClassOutlinePages.Wanted(NS + "A", null))))) {
             assertThrows(TreeTooLargeException.class, asked::run);
         }

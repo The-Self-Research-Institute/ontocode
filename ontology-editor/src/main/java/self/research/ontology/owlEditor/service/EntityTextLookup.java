@@ -21,7 +21,10 @@ final class EntityTextLookup {
     static final String COMMENT = "<" + RDFS + "comment>";
     private static final Comparator<Name> BEST_FIRST = Comparator.comparing((Name name) -> name.text().isBlank())
             .thenComparing(ManchesterNames.bestLabelFirst(Name::language, Name::text));
-    static final int MAX_OTHER_NAMES = 4_000;
+    static final int MAX_OTHER_NAMES = 40_000;
+    private static final String OBO = "http://www.geneontology.org/formats/oboInOwl#";
+    static final List<String> OTHER_NAMES = List.of(OBO + "hasExactSynonym", OBO + "hasNarrowSynonym", OBO + "hasBroadSynonym",
+            OBO + "hasRelatedSynonym", "http://purl.obolibrary.org/obo/IAO_0000118", "http://www.w3.org/2004/02/skos/core#altLabel");
     private static final int BATCH = 5_000;
 
     private final SparqlDatasetService datasetService;
@@ -82,7 +85,7 @@ final class EntityTextLookup {
                 }
             }
             if (others != null && before != null && !before.equals(text)) {
-                others.merge(iri, better ? before : text, EntityTextLookup::joined);
+                others.merge(iri, joined("", better ? before : text), EntityTextLookup::joined);
             }
         }
     }
@@ -91,7 +94,9 @@ final class EntityTextLookup {
     }
 
     static String joined(String names, String another) {
-        return names.length() + another.length() > MAX_OTHER_NAMES || names.contains(another) ? names : names + "\n" + another;
+        String name = another.replace('\n', ' ');
+        boolean known = names.contains(name) && ("\n" + names + "\n").contains("\n" + name + "\n");
+        return known || names.length() + name.length() > MAX_OTHER_NAMES ? names : names.isEmpty() ? name : names + "\n" + name;
     }
 
     static String values(Collection<String> iris) {

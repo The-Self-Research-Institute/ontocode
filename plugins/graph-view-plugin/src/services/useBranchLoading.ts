@@ -1,7 +1,7 @@
 import { createContext, useCallback, useMemo, useRef, useState } from 'react';
 import type { OntologyEdge, OntologyNode } from '../types';
 import { GraphDataFetchService, NO_OTHERS, type GraphOthers } from './GraphDataFetchService';
-import { FULL_LOAD_LIMIT, GraphBranches, MOST_AT_ONCE, THING, type BranchState, type Newcomer, type RelationGroup } from './graphBranches';
+import { FULL_LOAD_LIMIT, GraphBranches, MOST_AROUND, MOST_AT_ONCE, THING, type BranchState, type Newcomer, type RelationGroup } from './graphBranches';
 import { count, isAbort, type GraphLoadSummary } from './graphLoad';
 import { GraphTooLargeError } from './graphRequests';
 
@@ -11,7 +11,9 @@ export interface Reveal { visible?: Iterable<string>; expanded?: Iterable<string
 export interface BranchAccess {
   state: (id: string) => BranchState | undefined;
   more: (id: string) => void;
-  search: (text: string) => Promise<boolean>;
+  search: (text: string) => Promise<string[] | null>;
+  listHoldsAll?: boolean;
+  refreshed?: number;
 }
 
 export const BranchContext = createContext<BranchAccess | null>(null);
@@ -36,6 +38,7 @@ export function useBranchLoading(options: Options) {
   const liveRef = useRef<Live | null>(null);
   const createdRef = useRef<string[]>([]);
   const busyRef = useRef(new Set<string>());
+  const refreshedRef = useRef(0);
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const optionsRef = useRef(options);
@@ -108,17 +111,22 @@ export function useBranchLoading(options: Options) {
     }
   }, [close, show]);
 
-  const refresh = useCallback(async (): Promise<void> => {
+  const refresh = useCallback(async (signal: AbortSignal): Promise<void> => {
     const live = liveRef.current;
     if (!live) return;
-    await live.branches.refresh(createdRef.current);
+    await live.branches.refresh(createdRef.current, signal);
+    if (signal.aborted) return;
     const before = live.service.othersSummary;
     live.service = live.service.again();
     try {
-      live.others = await live.service.fetchOthers();
+      const others = await live.service.fetchOthers();
+      if (signal.aborted) return;
+      live.others = others;
     } catch (error) {
+      if (signal.aborted) return;
       if (!isAbort(error)) live.service.othersSummary.failed.push(...before.failed);
     }
+    refreshedRef.current++;
     show(live);
   }, [show]);
 
@@ -138,6 +146,12 @@ export function useBranchLoading(options: Options) {
     const { stopped } = await live.branches.below(ids, depth);
     if (stopped) optionsRef.current.onMessage('success', `Added about ${count(MOST_AT_ONCE)} classes and stopped there. Use the same button again to add more.`);
     return show(live);
+  }), [attempt, show]);
+
+  const openNext = useCallback((isStillWanted: () => boolean = () => true) => attempt(async live => {
+    const added = await live.branches.openNext();
+    show(live, isStillWanted() ? { visible: [THING, ...live.branches.ids()], expanded: [THING, ...live.branches.opened()] } : {});
+    return added;
   }), [attempt, show]);
 
   const search = useCallback((text: string, reveal: boolean) => attempt(async live => {
@@ -172,11 +186,16 @@ export function useBranchLoading(options: Options) {
     return show(live, { visible: path, expanded: path.filter(step => step !== id) });
   }), [attempt, show]);
 
-  const around = useCallback((id: string) => attempt(async live => {
-    if (!live.branches.state(id)) await live.branches.find([id], true);
-    if (live.branches.state(id)?.shown === 0 && (live.branches.state(id)?.total ?? 0) > 0) await live.branches.more(id);
-    await live.branches.find(live.branches.relations(id).flatMap(group => group.targets).slice(0, MOST_AT_ONCE), false);
-    return show(live);
+  const around = useCallback((id: string, isShown?: (id: string) => boolean) => attempt(async live => {
+    const { branches } = live;
+    const before = branches.loaded;
+    if (!branches.state(id)) await branches.find([id], true);
+    await branches.first(id, MOST_AROUND);
+    await branches.find(branches.groupsOf(id).filter(group => !branches.state(group)), true);
+    await branches.find(branches.relations(id).flatMap(group => group.targets).slice(0, MOST_AT_ONCE), false);
+    const near = isShown ? branches.near(id) : [];
+    if (isShown && branches.loaded === before && near.every(isShown)) return null;
+    return show(live, { visible: near, expanded: isShown ? [id] : [] });
   }), [attempt, show]);
 
   const state = useCallback((id: string): BranchState | undefined => liveRef.current?.branches.state(id), []);
@@ -186,6 +205,7 @@ export function useBranchLoading(options: Options) {
   const active = liveRef.current !== null;
   const outlineFor = liveRef.current?.branches.hasOutline ? liveRef.current.scope : null;
   const isActive = useCallback(() => liveRef.current !== null, []);
+  const hasMore = useCallback(() => liveRef.current?.branches.hasMore ?? false, []);
 
   const notes = useMemo(() => {
     const live = liveRef.current;
@@ -202,9 +222,9 @@ export function useBranchLoading(options: Options) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [version, busy]);
 
-  const access = useMemo<BranchAccess | null>(() => (active ? { state, more: id => { void more(id); }, search: async text => (await search(text, false)) !== null } : null),
+  const access = useMemo<BranchAccess | null>(() => (active ? { state, more: id => { void more(id); }, search: async text => (await search(text, false))?.matches ?? null, refreshed: refreshedRef.current } : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [active, version, state, more, search]);
 
-  return { active, isActive, outlineFor, total, notes, access, open, close, refresh, more, below, search, find, ensure, withDetails, around, state, relations, created };
+  return { active, isActive, hasMore, outlineFor, total, notes, access, open, close, refresh, more, below, openNext, search, find, ensure, withDetails, around, state, relations, created };
 }

@@ -35,6 +35,7 @@ final class ClassListReader {
             + EntityTextLookup.RDFS + "> ";
     private static final List<String> BUILT_IN = List.of("http://www.w3.org/2001/XMLSchema#", EntityTextLookup.RDFS, RDF);
     private static final String USED_AS_PARENT = "?any rdfs:subClassOf ?c .";
+    private static final String OF_A_CLASS = "FILTER(EXISTS { ?c a owl:Class } || EXISTS { ?c rdfs:subClassOf ?any })";
     private static final List<String> ABOVE_AN_EXPRESSION = List.of("?any rdfs:subClassOf ?c . FILTER(isBlank(?any))");
     private static final List<String> USED_AS_FILLER = List.of(
             "?any owl:someValuesFrom ?c .",
@@ -97,7 +98,8 @@ final class ClassListReader {
         Set<String> usedAsParent = new HashSet<>();
         List<Object> both = together(executor, () -> {
             requireWhole(scanParents(projectId, "?c rdfs:subClassOf ?parent .", direct, usedAsParent));
-            return null;
+            Map<String, String> names = new HashMap<>();
+            return new Object[]{names, readOtherNames(projectId, names)};
         }, () -> {
             requireWhole(scanParents(projectId, "VALUES ?rel { rdfs:subClassOf owl:equivalentClass } ?expr owl:intersectionOf ?list . "
                     + "?c ?rel ?expr . FILTER(isIRI(?c)) ?list rdf:rest*/rdf:first ?parent .", defined, new HashSet<>()));
@@ -106,6 +108,9 @@ final class ClassListReader {
             used.addAll(used(projectId, ABOVE_AN_EXPRESSION));
             return new Object[]{declared, used};
         });
+        Object[] first = (Object[]) both.get(0);
+        @SuppressWarnings("unchecked")
+        Map<String, String> otherNames = (Map<String, String>) first[0];
         Object[] second = (Object[]) both.get(1);
         @SuppressWarnings("unchecked")
         Set<String> used = (Set<String>) second[1];
@@ -115,7 +120,24 @@ final class ClassListReader {
         defined.forEach((iri, above) -> parents.computeIfAbsent(iri, key -> new TreeSet<>()).addAll(above));
         Set<String> deprecated = iris(projectId, "SELECT DISTINCT ?c WHERE { ?c owl:deprecated ?flag . "
                 + "FILTER(isIRI(?c) && LCASE(STR(?flag)) IN (\"true\", \"1\")) } LIMIT " + maxScanRows);
-        return ClassTree.of(found.labels(), found.otherNames(), parents, deprecated, found.total());
+        found.otherNames().forEach((iri, names) -> otherNames.merge(iri, names, (more, labels) -> labels + "\n" + more));
+        return ClassTree.of(found.labels(), otherNames, parents, deprecated, found.total(), (boolean) first[1]);
+    }
+
+    private boolean readOtherNames(String projectId, Map<String, String> into) {
+        TupleQueryResult rows = datasetService.execSelectInProjectGraph(projectId, PREFIXES + "SELECT ?c ?text WHERE { VALUES ?named { "
+                + EntityTextLookup.values(EntityTextLookup.OTHER_NAMES) + "} ?c ?named ?text . FILTER(isIRI(?c) && isLiteral(?text)) "
+                + OF_A_CLASS + " } LIMIT " + maxScanRows);
+        int read = 0;
+        while (rows.hasNext()) {
+            BindingSet row = rows.next();
+            read++;
+            String iri = SparqlRows.resource(row, "c");
+            if (iri != null && row.getValue("text") instanceof Literal text) {
+                into.merge(iri, EntityTextLookup.joined("", text.getLabel()), EntityTextLookup::joined);
+            }
+        }
+        return read < maxScanRows;
     }
 
     private static void requireWhole(boolean whole) {
@@ -209,9 +231,18 @@ final class ClassListReader {
         return found;
     }
 
+    long countTreeLines(String projectId, long most) {
+        return count(projectId, "SELECT (COUNT(*) AS ?n) WHERE { { SELECT ?c WHERE { { ?c a owl:Class } "
+                + "UNION { ?c rdfs:subClassOf ?parent } UNION { VALUES ?named { " + EntityTextLookup.values(EntityTextLookup.OTHER_NAMES)
+                + "} ?c ?named ?text " + OF_A_CLASS + " } } LIMIT " + most + " } }");
+    }
+
     private long countDeclared(String projectId) {
-        TupleQueryResult rows = datasetService.execSelectInProjectGraph(projectId, PREFIXES
-                + "SELECT (COUNT(DISTINCT ?c) AS ?n) WHERE { ?c a owl:Class . FILTER(isIRI(?c)) }");
+        return count(projectId, "SELECT (COUNT(DISTINCT ?c) AS ?n) WHERE { ?c a owl:Class . FILTER(isIRI(?c)) }");
+    }
+
+    private long count(String projectId, String query) {
+        TupleQueryResult rows = datasetService.execSelectInProjectGraph(projectId, PREFIXES + query);
         return rows.hasNext() ? Long.parseLong(SparqlRows.literal(rows.next(), "n")) : 0;
     }
 

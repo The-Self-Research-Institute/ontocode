@@ -69,11 +69,18 @@ public class GraphTreeController {
 
     @GetMapping("/{projectId}/outline/find")
     public ResponseEntity<?> outlineFind(@PathVariable String projectId, @RequestParam String text,
-                                         @RequestParam(required = false) String revision) {
+                                         @RequestParam(required = false) String revision,
+                                         @RequestParam(defaultValue = "0") int ids) {
         if (text.isBlank()) {
             return refused(HttpStatus.BAD_REQUEST, "Type what to look for");
         }
-        return answer(projectId, inMemory -> graphs.outlineFind(projectId, inMemory, revision, text));
+        return answer(projectId, inMemory -> graphs.outlineFind(projectId, inMemory, revision, text, ids));
+    }
+
+    @GetMapping("/{projectId}/outline/names")
+    public ResponseEntity<?> outlineNames(@PathVariable String projectId, @RequestParam String classIri,
+                                          @RequestParam(required = false) String revision) {
+        return answer(projectId, inMemory -> graphs.outlineNames(projectId, inMemory, revision, classIri));
     }
 
     @PostMapping("/{projectId}/outline/places")

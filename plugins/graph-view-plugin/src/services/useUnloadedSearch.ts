@@ -6,13 +6,17 @@ export type UnloadedSearch = 'idle' | 'searching' | 'failed';
 const PAUSE_MS = 400;
 const SHORTEST = 2;
 
-export function useUnloadedSearch(text: string, branches: BranchAccess | null): UnloadedSearch {
+const NONE: ReadonlySet<string> = new Set();
+
+export function useUnloadedSearch(text: string, branches: BranchAccess | null): { state: UnloadedSearch; found: ReadonlySet<string> } {
   const [state, setState] = useState<UnloadedSearch>('idle');
+  const [found, setFound] = useState(NONE);
   const accessRef = useRef(branches);
   accessRef.current = branches;
   const wanted = branches ? text.trim() : '';
 
   useEffect(() => {
+    setFound(NONE);
     if (wanted.length < SHORTEST) {
       setState('idle');
       return;
@@ -20,8 +24,10 @@ export function useUnloadedSearch(text: string, branches: BranchAccess | null): 
     let current = true;
     setState('searching');
     const timer = setTimeout(async () => {
-      const found = await accessRef.current?.search(wanted);
-      if (current) setState(found ? 'idle' : 'failed');
+      const matches = await accessRef.current?.search(wanted);
+      if (!current) return;
+      setFound(new Set(matches));
+      setState(matches ? 'idle' : 'failed');
     }, PAUSE_MS);
     return () => {
       current = false;
@@ -29,7 +35,7 @@ export function useUnloadedSearch(text: string, branches: BranchAccess | null): 
     };
   }, [wanted]);
 
-  return state;
+  return { state, found };
 }
 
 export const nothingFound = (state: UnloadedSearch, otherwise: string): string => {

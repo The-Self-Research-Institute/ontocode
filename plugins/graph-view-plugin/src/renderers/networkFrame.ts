@@ -71,6 +71,24 @@ export function fittingRatio(frame: Frame, box: Box, width: number, height: numb
   return Math.max(readableRatio(width, height), across, down);
 }
 
+const ENOUGH_AROUND = 8;
+const MOST_WIDENED = 2.5;
+
+export function ratioAround(frame: Frame, middle: Point, others: Point[], width: number, height: number): number {
+  const readable = readableRatio(width, height);
+  const needed = others
+    .map(({ x, y }) => fittingRatio(frame, boxOf([{ x, y }, { x: 2 * middle.x - x, y: 2 * middle.y - y }])!, width, height))
+    .sort((a, b) => a - b);
+  return Math.min(readable * MOST_WIDENED, needed[Math.min(ENOUGH_AROUND, needed.length) - 1] ?? readable);
+}
+
+export const zoomedAround = (camera: CameraState, still: Point, ratio: number): CameraState => ({
+  ...camera,
+  x: still.x + ((camera.x - still.x) * ratio) / camera.ratio,
+  y: still.y + ((camera.y - still.y) * ratio) / camera.ratio,
+  ratio
+});
+
 export interface Size { width: number; height: number }
 
 export function pinnedCamera(camera: CameraState, before: Size, after: Size): CameraState {
@@ -84,18 +102,28 @@ export function pinnedCamera(camera: CameraState, before: Size, after: Size): Ca
   };
 }
 
+export const isOnScreen = (at: Point, { width, height }: Size): boolean => at.x >= 0 && at.x <= width && at.y >= 0 && at.y <= height;
+
 const EDGE = { left: 50, right: 90, top: 70, bottom: 60 };
+export const MAP = { width: 150, height: 104, right: 16, bottom: 60, smallestStage: 640 };
+const MAP_REACH = 24;
 
-export const isInView = (at: Point, { width, height }: Size): boolean =>
-  at.x >= EDGE.left && at.x <= width - EDGE.right && at.y >= EDGE.top && at.y <= height - EDGE.bottom;
+const aboveMap = ({ height }: Size): number => height - MAP.bottom - MAP.height - MAP_REACH;
+const isUnderMap = (at: Point, size: Size): boolean =>
+  size.width >= MAP.smallestStage && at.x > size.width - MAP.right - MAP.width - MAP_REACH && at.y > aboveMap(size);
 
-export function nudge(at: Point, { width, height }: Size): Point {
+export const isInView = (at: Point, size: Size): boolean =>
+  at.x >= EDGE.left && at.x <= size.width - EDGE.right && at.y >= EDGE.top && at.y <= size.height - EDGE.bottom && !isUnderMap(at, size);
+
+export function nudge(at: Point, size: Size): Point {
+  const { width, height } = size;
   const near = at.x > -width && at.x < 2 * width && at.y > -height && at.y < 2 * height;
   if (!near) return { x: width / 2, y: height / 2 };
-  return {
+  const inside = {
     x: Math.max(EDGE.left, Math.min(width - EDGE.right, at.x)),
     y: Math.max(EDGE.top, Math.min(height - EDGE.bottom, at.y))
   };
+  return isUnderMap(inside, size) ? { ...inside, y: Math.max(EDGE.top, aboveMap(size)) } : inside;
 }
 
 const ENOUGH_TO_START = 12;

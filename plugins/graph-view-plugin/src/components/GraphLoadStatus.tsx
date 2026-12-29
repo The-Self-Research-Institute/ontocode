@@ -1,7 +1,7 @@
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
 
-const buttonStyle: React.CSSProperties = {
+export const buttonStyle: React.CSSProperties = {
   padding: '4px 12px',
   border: '1px solid var(--border, #6b7280)',
   borderRadius: 6,

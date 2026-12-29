@@ -15,6 +15,7 @@ import Graph from 'graphology';
 import { OntologyNode, OntologyEdge } from '../types';
 import { buildGraphologyGraph } from './graphAdapter';
 import { useSteadyNetwork, type NetworkViewState } from './useSteadyNetwork';
+import { useHoveredClass } from './useHoveredClass';
 import { NetworkHoverCard } from './NetworkHoverCard';
 import { OverviewMap } from './OverviewMap';
 import { PER_CLICK } from '../services/graphBranches';
@@ -23,7 +24,9 @@ import { InsightChips, InsightKind } from './InsightChips';
 import { askGraph, AskResult, getUnmatchedTerms } from './askGraph';
 import { isSparqlQuery, runSparqlHighlight } from './sparqlAsk';
 import { generateSparql, mapTermsToLabels, answerQuestion } from '../services/LocalTermMapper';
-import { buildSigmaOptions, matchesQuery, networkColors, type ColorGroup } from './sigmaOptions';
+import { keepNamesApart, noNames, type Box } from './clearNames';
+import { heldPress, NodeClicks } from './nodeClicks';
+import { bestMatch, buildSigmaOptions, matchesQuery, networkColors, type ColorGroup } from './sigmaOptions';
 
 export type { ColorGroup } from './sigmaOptions';
 
@@ -33,6 +36,7 @@ export type WebGLCameraHandle = {
   fitToNodes: (ids: string[]) => void;
   zoomBy: (factor: number) => void;
   reset: () => void;
+  leaveFocus: () => void;
   capturePng: (exportDark?: boolean) => Promise<Blob | null>;
   getViewState: () => NetworkViewState | null;
   setCamera: (camera: NetworkViewState['camera']) => void;
@@ -52,6 +56,17 @@ function loadColorGroups(): ColorGroup[] {
   } catch {
     return [];
   }
+}
+
+const MOST_HOPS = 5;
+
+function boxesOver(stage: HTMLElement | null): Box[] {
+  if (!stage?.parentElement) return [];
+  const { left, top } = stage.getBoundingClientRect();
+  return [...stage.parentElement.children].filter(item => item !== stage).map(item => {
+    const box = item.getBoundingClientRect();
+    return { x: box.left - left, y: box.top - top, width: box.width, height: box.height };
+  });
 }
 
 /** Cycle-safe BFS: the focus node plus everything within `depth` hops. */
@@ -96,7 +111,7 @@ export interface WebGLGraphViewProps {
   onLoadMore?: (nodeId: string) => void;
   relationsOf?: (nodeId: string) => Array<{ label: string; targets: string[] }>;
   onShowRelated?: (nodeIds: string[]) => void;
-  onSearchEverything?: (text: string) => void;
+  onSearchEverything?: (text: string) => Promise<string[] | null>;
   /** Navigate to the entity in the host app (Entities tab). */
   onGoToEntity?: (nodeId: string) => void;
   /** Class edit actions for the hover card (rename = rdfs:label only). */
@@ -130,7 +145,7 @@ export interface WebGLGraphViewProps {
   onFocusChange?: (focus: NetworkFocusState) => void;
 }
 
-export type NetworkFocusState = { id: string; depth: number } | null;
+export type NetworkFocusState = { id: string; depth: number; isNew?: boolean } | null;
 
 /** Synthetic graph for renderer benchmarks (?bench=N or the perf harness). */
 export function buildBenchmarkData(count: number): { nodes: OntologyNode[]; edges: OntologyEdge[] } {
@@ -208,15 +223,9 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
   const stageDownRef = useRef<{ x: number; y: number } | null>(null);
   const sigmaRef = useRef<Sigma | null>(null);
   const [liveRenderer, setLiveRenderer] = useState<Sigma | null>(null);
-  const [hoveredNode, setHoveredNode] = useState<string | null>(null);
-  const hoveredNodeStateRef = useRef<string | null>(null);
-  const hoveredNeighborsRef = useRef<Set<string>>(new Set());
-  // Delay hiding the hover card so the pointer can travel onto its action buttons
-  const hoverClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Inline rename in the hover card: node id being renamed + draft label
-  const [renaming, setRenaming] = useState<{ id: string; value: string } | null>(null);
-  const renamingRef = useRef(renaming);
-  renamingRef.current = renaming;
+  const clicksRef = useRef(new NodeClicks());
+  const heldRef = useRef<ReturnType<typeof heldPress>>({});
+  const namesRef = useRef(noNames());
   const selectedRef = useRef(selectedNodeIds);
   selectedRef.current = selectedNodeIds;
   const [activeInsight, setActiveInsight] = useState<InsightKind | null>(null);
@@ -241,7 +250,7 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
   const restoredSelectionRef = useRef(focus !== null ? selectedNodeIds : undefined);
   const linkSelectionRef = useRef(restoredSelectionIds);
   linkSelectionRef.current = restoredSelectionIds;
-  const skipRestoredFocusFit = focus !== null && focus === restoredFocusRef.current && !!initialViewState;
+  const skipRestoredFocusFit = focus !== null && !focus.isNew && focus === restoredFocusRef.current && !!initialViewState;
   const onFocusChangeRef = useRef(onFocusChange);
   onFocusChangeRef.current = onFocusChange;
   useEffect(() => {
@@ -256,9 +265,12 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
     sigmaRef.current?.refresh({ skipIndexation: true });
   }, [colorGroups]);
 
-  const { graph, attach, applyFrame, cameraNow, setCamera, centreOn, fitAll, fitToNodes, moveTo, zoomBy, reset, getViewState, settle } = useSteadyNetwork({
+  const { graph, kept, camera: moves, attach, applyFrame, getViewState, settle } = useSteadyNetwork({
     nodes, edges, dark, nodeSize, notes, positions, initialViewState, containerRef, sigmaRef, selectedRef
   });
+  const { cameraNow, setCamera, centreOn, fitAll, fitToNodes, bringIntoView, moveTo, zoomBy, reset } = moves;
+  const hover = useHoveredClass(sigmaRef, () => (selectedRef.current?.size === 1 ? [...selectedRef.current][0] : focusRef.current?.id));
+  const { hovered: hoveredNode, hoveredRef: hoveredNodeStateRef, neighborsRef: hoveredNeighborsRef, renaming, setRenaming } = hover;
 
   const insights = useMemo(() => analyzeGraph(graph), [graph]);
   const insightsRef = useRef(insights);
@@ -277,29 +289,31 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
       communitiesOn: communitiesOnRef,
       insights: insightsRef,
       colorGroups: colorGroupsRef,
-      selected: selectedRef
+      selected: selectedRef,
+      names: namesRef
     }));
+    Object.assign(renderer.getMouseCaptor(), heldRef.current);
     sigmaRef.current = renderer;
     const detach = attach(renderer);
+    const isImportant = (id: string) => id === hoveredNodeStateRef.current || id === focusRef.current?.id || !!selectedRef.current?.has(id);
+    const stopTidying = keepNamesApart(renderer, namesRef, isImportant, () => boxesOver(containerRef.current));
     setLiveRenderer(renderer);
     // Test hook: lets harnesses resolve node viewport coordinates
     (containerRef.current as unknown as { __sigma?: Sigma }).__sigma = renderer;
 
-    renderer.on('enterNode', ({ node }) => {
-      if (hoverClearTimerRef.current) { clearTimeout(hoverClearTimerRef.current); hoverClearTimerRef.current = null; }
-      hoveredNeighborsRef.current = new Set(graph.neighbors(node));
-      setHoveredNode(node);
-    });
-    renderer.on('leaveNode', () => {
-      if (hoverClearTimerRef.current) clearTimeout(hoverClearTimerRef.current);
-      hoverClearTimerRef.current = setTimeout(() => {
-        if (renamingRef.current) return; // keep the card while typing a rename
-        hoveredNeighborsRef.current = new Set();
-        setHoveredNode(null);
-      }, 450);
-    });
+    const stopWatching = hover.watch(renderer, graph);
+    const focusSecond = (id: string | null, event: Parameters<NodeClicks['secondOn']>[1] & { preventSigmaDefault: () => void }, or: string | null = null) => {
+      const node = clicksRef.current.secondOn(id, event) ?? or;
+      if (node === null) return false;
+      event.preventSigmaDefault();
+      setFocus(prev => ({ id: node, depth: prev?.depth ?? 1 }));
+      onNodeDoubleClick?.(node);
+      return true;
+    };
     if (edgeEventsEnabled) {
-      renderer.on('clickEdge', ({ edge }) => {
+      renderer.on('doubleClickEdge', ({ event }) => { focusSecond(null, event); });
+      renderer.on('clickEdge', ({ edge, event }) => {
+        if (focusSecond(null, event)) return;
         onEdgeClickRef.current?.(edge);
       });
       renderer.on('enterEdge', () => {
@@ -309,16 +323,16 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
         if (containerRef.current) containerRef.current.style.cursor = '';
       });
     }
-    renderer.on('clickNode', ({ node }) => {
+    renderer.on('clickNode', ({ node, event }) => {
+      if (focusSecond(node, event)) return;
       // In focus mode a click walks the neighborhood hop by hop
       if (focusRef.current) setFocus({ id: node, depth: focusRef.current.depth });
       onNodeClick?.(node);
     });
     renderer.on('doubleClickNode', ({ node, event }) => {
-      (event as any).preventSigmaDefault?.();
-      setFocus(prev => ({ id: node, depth: prev?.depth ?? 1 }));
-      onNodeDoubleClick?.(node);
+      focusSecond(node, event, node);
     });
+    renderer.on('doubleClickStage', ({ event }) => { focusSecond(null, event); });
     renderer.on('downStage', ({ event }) => {
       stageDownRef.current = { x: event.x, y: event.y };
     });
@@ -326,6 +340,7 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
       const down = stageDownRef.current;
       stageDownRef.current = null;
       if (down && Math.hypot(event.x - down.x, event.y - down.y) > 5) return;
+      if (focusSecond(null, event)) return;
       onStageClickRef.current?.();
     });
     renderer.on('rightClickNode', ({ node, event }) => {
@@ -348,19 +363,15 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
     return () => {
       camera.off('updated', reportZoom);
       if (zoomFrame != null) cancelAnimationFrame(zoomFrame);
-      if (hoverClearTimerRef.current) clearTimeout(hoverClearTimerRef.current);
+      stopWatching();
+      stopTidying();
       detach();
+      heldRef.current = heldPress(renderer.getMouseCaptor());
       renderer.kill();
       sigmaRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [graph, dark]);
-
-  // Keep the reducers' view of hover state fresh without re-creating Sigma
-  useEffect(() => {
-    hoveredNodeStateRef.current = hoveredNode;
-    sigmaRef.current?.refresh({ skipIndexation: true });
-  }, [hoveredNode]);
 
   useEffect(() => {
     sigmaRef.current?.refresh({ skipIndexation: true });
@@ -426,7 +437,8 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
         communitiesOn: communitiesOnRef,
         insights: insightsRef,
         colorGroups: colorGroupsRef,
-        selected: selectedRef
+        selected: selectedRef,
+        names: namesRef
       }));
       applyFrame(hidden);
       hidden.getCamera().setState(live.getCamera().getState());
@@ -442,16 +454,6 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
       box.remove();
     });
   }, [dark, graph, nodes, edges, nodeSize, snapshotPng, settle]);
-
-  useImperativeHandle(ref, () => ({
-    fitAll,
-    fitToNodes,
-    zoomBy,
-    reset,
-    capturePng,
-    getViewState,
-    setCamera
-  }), [fitAll, fitToNodes, zoomBy, reset, capturePng, getViewState, setCamera]);
 
   const movedForRef = useRef(viewportFitToken);
   useEffect(() => {
@@ -495,24 +497,39 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
     () => (focus && graph.hasNode(focus.id) ? bfsNeighborhood(graph, focus.id, focus.depth) : null),
     [graph, focus]
   );
+  const fittedFocusRef = useRef<{ focus: NetworkFocusState; nodes: Set<string> }>({ focus: null, nodes: new Set() });
   useEffect(() => {
     const skipFit = skipRestoredFocusFit;
     if (!focus || !focusNodes) return;
+    const before = fittedFocusRef.current;
+    fittedFocusRef.current = { focus, nodes: focusNodes };
     emphasizedIdsRef.current = focusNodes;
     askAnswersRef.current = new Set([focus.id]);
     setAskResult(null);
     setSearchQuery('');
     sigmaRef.current?.refresh({ skipIndexation: true });
-    if (!skipFit) fitToNodes([...focusNodes]);
-  }, [focus, focusNodes, fitToNodes]);
+    if (before.focus === focus) bringIntoView([...focusNodes].filter(id => !before.nodes.has(id) || !kept.has(id)), [...focusNodes]);
+    else if (!skipFit) fitToNodes([...focusNodes]);
+  }, [focus, focusNodes, kept, fitToNodes, bringIntoView]);
 
   const exitFocus = useCallback(() => {
     setFocus(null);
     emphasizedIdsRef.current = null;
     askAnswersRef.current = null;
     sigmaRef.current?.refresh({ skipIndexation: true });
-    reset();
+    reset(focusRef.current?.id);
   }, [reset]);
+
+  useImperativeHandle(ref, () => ({
+    fitAll,
+    fitToNodes,
+    zoomBy,
+    reset: () => reset(),
+    leaveFocus: exitFocus,
+    capturePng,
+    getViewState,
+    setCamera
+  }), [fitAll, fitToNodes, zoomBy, reset, exitFocus, capturePng, getViewState, setCamera]);
 
   // Applies an ask/SPARQL result: highlight subgraph, glow answers, fly camera
   const applyAskResult = useCallback((result: AskResult | null) => {
@@ -595,7 +612,22 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
   // SPARQL ("SELECT ?q WHERE {…}") runs on Enter against the editor backend.
   const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const askedRef = useRef('');
-  const handleSearch = useCallback((query: string) => {
+  const foundRef = useRef<{ text: string; ids: string[] }>({ text: '', ids: [] });
+  const searchEverything = useCallback(async (text: string): Promise<string[] | null> => {
+    const q = text.trim().toLowerCase();
+    if (!onSearchEverything || q.length < 2) return [];
+    if (foundRef.current.text === q) return foundRef.current.ids;
+    askedRef.current = q;
+    const ids = await onSearchEverything(text.trim());
+    if (!ids) {
+      if (askedRef.current === q) askedRef.current = '';
+      return null;
+    }
+    foundRef.current = { text: q, ids };
+    if (searchTextRef.current === text) searchAgainRef.current(text, true);
+    return ids;
+  }, [onSearchEverything]);
+  const handleSearch = useCallback((query: string, again = false) => {
     setSearchQuery(query);
     setActiveInsight(null);
     setFocus(null);
@@ -620,25 +652,51 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
       return;
     }
     askAnswersRef.current = null;
-    setAskResult(null);
-    const matches = graph.filterNodes((_id, attrs) => matchesQuery(String(attrs.label ?? ''), q));
+    if (!again) setAskResult(null);
+    const alsoFound = new Set(foundRef.current.text === q ? foundRef.current.ids : []);
+    const matches = graph.filterNodes((id, attrs) => alsoFound.has(id) || matchesQuery(String(attrs.name ?? attrs.label ?? ''), q));
     emphasizedIdsRef.current = new Set(matches);
     sigmaRef.current?.refresh({ skipIndexation: true });
     moveTo(matches);
     if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
     if (onSearchEverything && q.length > 1 && askedRef.current !== q) {
-      searchTimerRef.current = setTimeout(() => { askedRef.current = q; onSearchEverything(query.trim()); }, 400);
+      searchTimerRef.current = setTimeout(() => { void searchEverything(query); }, 400);
     }
-  }, [graph, moveTo, projectId, applyAskResult, onSearchEverything]);
+  }, [graph, moveTo, projectId, applyAskResult, onSearchEverything, searchEverything]);
   const searchAgainRef = useRef(handleSearch);
   searchAgainRef.current = handleSearch;
   const searchTextRef = useRef(searchQuery);
   searchTextRef.current = searchQuery;
   useEffect(() => {
-    if (onSearchEverything && askedRef.current && askedRef.current === searchTextRef.current.trim().toLowerCase()) searchAgainRef.current(searchTextRef.current);
+    if (onSearchEverything && askedRef.current && askedRef.current === searchTextRef.current.trim().toLowerCase()) searchAgainRef.current(searchTextRef.current, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [graph]);
   useEffect(() => () => { if (searchTimerRef.current) clearTimeout(searchTimerRef.current); }, []);
+
+  const liveGraphRef = useRef(graph);
+  liveGraphRef.current = graph;
+  const wantedRef = useRef<string | null>(null);
+  const chosenBeforeRef = useRef(selectedNodeIds);
+  const chooseWanted = () => {
+    if (selectedRef.current !== chosenBeforeRef.current) wantedRef.current = null;
+    const wanted = wantedRef.current;
+    if (!wanted || !liveGraphRef.current.hasNode(wanted)) return;
+    wantedRef.current = null;
+    onNodeClick?.(wanted);
+  };
+  useEffect(chooseWanted, [graph]);
+  const goToBest = async (text: string) => {
+    if (!text.trim()) return;
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    chosenBeforeRef.current = selectedRef.current;
+    const ids = await searchEverything(text);
+    if (!ids || searchTextRef.current !== text) return;
+    const [best] = ids;
+    const names = liveGraphRef.current.mapNodes((id, attrs): [string, string] => [id, String(attrs.name ?? id)]);
+    wantedRef.current = best ?? bestMatch(names, text.trim().toLowerCase());
+    if (!wantedRef.current) setAskResult({ subgraph: new Set(), answers: new Set(), predicates: [], summary: `No class found for “${text.trim()}”.` });
+    chooseWanted();
+  };
 
   // Invariant: an external selection always ends up centered on screen.
   // In focus mode it retargets the neighborhood instead (follow-selection).
@@ -647,6 +705,7 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
     if (restoredSelectionRef.current !== undefined && selectedNodeIds === restoredSelectionRef.current) return;
     if (selectedNodeIds && selectedNodeIds === linkSelectionRef.current) return;
     if (selectedNodeIds === lastSelectionRef.current) return;
+    if (selectedNodeIds?.size === 1 && ![...selectedNodeIds].some(id => graph.hasNode(id))) return;
     lastSelectionRef.current = selectedNodeIds;
     if (selectedNodeIds && selectedNodeIds.size === 1) {
       const [id] = [...selectedNodeIds];
@@ -656,7 +715,7 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
         return;
       }
       moveTo([id]);
-    }
+    } else if (selectedNodeIds?.size) moveTo([...selectedNodeIds]);
   }, [selectedNodeIds, moveTo, graph]);
 
   const card = hoverCardBranch(branchOf, hoveredNode ?? (selectedNodeIds?.size === 1 ? [...selectedNodeIds][0] : focus?.id));
@@ -735,7 +794,7 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
           const isQuestion = /\?\s*$/.test(text) || /^(which|what|who|how|show|list|find|does|is|are)\b/i.test(text);
           if (isSparqlQuery(text)) handleRunSparql(text);
           else if (isQuestion) handleAskAi(text);
-          else handlePinGroup();
+          else void goToBest(searchQuery);
         }}
         style={{
           position: 'absolute',
@@ -756,12 +815,13 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
       {/* Search box above is ~26-28px tall (padding + border); 38 left only a
           few px of clearance and the focus chip's own padding ate into it —
           bump the gap so the two never touch regardless of font rendering. */}
-      <div style={{ position: 'absolute', top: 48, right: 10, zIndex: 20, display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-end' }}>
+      <div data-above-card style={{ position: 'absolute', top: 48, right: 10, zIndex: 20, display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-end' }}>
         {focus && (
           <div
             data-testid="graph-webgl-focus"
             style={{
-              maxWidth: 260,
+              maxWidth: 'min(420px, calc(100vw - 24px))',
+              boxSizing: 'border-box',
               padding: '6px 12px',
               borderRadius: 8,
               fontSize: 11.5,
@@ -782,16 +842,18 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
             <span style={{ display: 'flex', alignItems: 'center', gap: 3, flexShrink: 0 }}>
               <button
                 data-testid="graph-webgl-focus-depth-down"
+                title="Show fewer"
                 onClick={() => setFocus(f => f && { ...f, depth: Math.max(1, f.depth - 1) })}
                 disabled={focus.depth <= 1}
                 style={{ border: 'none', background: 'transparent', color: 'inherit', cursor: 'pointer', padding: '0 2px', opacity: focus.depth <= 1 ? 0.4 : 1 }}
               >−</button>
-              {focus.depth} hop{focus.depth === 1 ? '' : 's'}
+              <span title="How many links away from this class to show">{focus.depth} step{focus.depth === 1 ? '' : 's'}</span>
               <button
                 data-testid="graph-webgl-focus-depth-up"
-                onClick={() => setFocus(f => f && { ...f, depth: Math.min(15, f.depth + 1) })}
-                disabled={focus.depth >= 15}
-                style={{ border: 'none', background: 'transparent', color: 'inherit', cursor: 'pointer', padding: '0 2px', opacity: focus.depth >= 15 ? 0.4 : 1 }}
+                title="Show classes one link further away"
+                onClick={() => setFocus(f => f && { ...f, depth: Math.min(MOST_HOPS, f.depth + 1) })}
+                disabled={focus.depth >= MOST_HOPS}
+                style={{ border: 'none', background: 'transparent', color: 'inherit', cursor: 'pointer', padding: '0 2px', opacity: focus.depth >= MOST_HOPS ? 0.4 : 1 }}
               >+</button>
               <button
                 data-testid="graph-webgl-focus-exit"
@@ -837,7 +899,7 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
           <button
             data-testid="graph-webgl-pin-group"
             onClick={handlePinGroup}
-            title="Pin this search as a permanent color group (Enter)"
+            title="Keep the matching classes in one color, also after the search"
             style={{
               padding: '2px 10px',
               borderRadius: 12,
@@ -883,18 +945,13 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
       {hoverInfo && !searchPanelOpen && (
         <NetworkHoverCard
           info={hoverInfo}
+          renderer={liveRenderer}
           dark={dark}
           renaming={renaming}
           onRenaming={setRenaming}
           onRename={onRenameNode}
-          onEnter={() => {
-            if (hoverClearTimerRef.current) { clearTimeout(hoverClearTimerRef.current); hoverClearTimerRef.current = null; }
-          }}
-          onLeave={() => {
-            if (renamingRef.current) return;
-            hoveredNeighborsRef.current = new Set();
-            setHoveredNode(null);
-          }}
+          onEnter={hover.enterCard}
+          onLeave={hover.leaveCard}
           actions={[
             hoverInfo.id !== focus?.id && {
               testid: 'graph-webgl-hover-focus', label: '🎯 Focus', title: 'Focus on this node’s neighborhood (also: double-click the node)',
@@ -921,7 +978,9 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
             !!onGoToEntity && {
               testid: 'graph-webgl-hover-entity', label: '📄 Entity', title: 'Go to this entity in the Entities tab',
               onClick: () => onGoToEntity?.(hoverInfo.id)
-            },
+            }
+          ]}
+          changes={[
             !!canEdit && !!onRenameNode && hoverInfo.type === 'class' && renaming?.id !== hoverInfo.id && {
               testid: 'graph-webgl-hover-rename', label: '✏️ Rename', title: 'Rename this class (changes the label, not the IRI)',
               onClick: () => (onViewOnlyAction ? onViewOnlyAction() : setRenaming({ id: hoverInfo.id, value: hoverInfo.label }))

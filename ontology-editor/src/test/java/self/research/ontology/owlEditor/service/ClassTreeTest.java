@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -44,6 +46,24 @@ class ClassTreeTest {
             }
         }
         return seen;
+    }
+
+    @Test
+    void theFirstPictureShowsClassesInUseBeforeRetiredOnes() {
+        Map<String, List<String>> parents = new HashMap<>();
+        IntStream.range(0, 50).forEach(i -> parents.put("old" + i, List.of()));
+        parents.put("part", List.of());
+        parents.put("process", List.of());
+        IntStream.range(0, 6).forEach(i -> parents.put("process " + i, List.of("process")));
+        String[] retired = IntStream.range(0, 50).mapToObj(i -> "old" + i).toArray(String[]::new);
+
+        ClassTree.Start start = tree(parents, retired).start(35, 20);
+
+        assertEquals(8, start.classes().size());
+        assertEquals(new ClassTree.Branch(ClassTree.THING, 2, 52), start.branches().get(0));
+        assertTrue(start.classes().stream().noneMatch(iri -> iri.startsWith("old")));
+        Map<String, List<String>> onlyOld = IntStream.range(0, 50).boxed().collect(Collectors.toMap(i -> "old" + i, i -> List.of()));
+        assertEquals(35, tree(onlyOld, retired).start(35, 20).classes().size());
     }
 
     private static List<String> allBelow(ClassTree tree, String parent) {

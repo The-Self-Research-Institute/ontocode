@@ -52,9 +52,9 @@ public class DesktopClassTree {
                 ontology.annotationAssertionAxioms(cls.getIRI()).forEach(axiom -> {
                     if (axiom.isDeprecatedIRIAssertion()) {
                         deprecated.add(iri);
-                    } else if (axiom.getProperty().isLabel()) {
+                    } else if (axiom.getProperty().isLabel() || EntityTextLookup.OTHER_NAMES.contains(axiom.getProperty().getIRI().toString())) {
                         axiom.getValue().asLiteral().map(OWLLiteral::getLiteral).filter(name -> !name.equals(label))
-                                .ifPresent(name -> otherNames.merge(iri, name, EntityTextLookup::joined));
+                                .ifPresent(name -> otherNames.merge(iri, EntityTextLookup.joined("", name), EntityTextLookup::joined));
                     }
                 });
             });

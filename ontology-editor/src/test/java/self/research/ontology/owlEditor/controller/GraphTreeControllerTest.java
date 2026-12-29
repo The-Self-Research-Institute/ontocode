@@ -74,6 +74,7 @@ class GraphTreeControllerTest {
         for (var request : List.of(get(BASE + "/start"), get(BASE + "/branch").param("classIri", "http://x/1"),
                 post(BASE + "/nodes").contentType(MediaType.APPLICATION_JSON).content(body(1)), get(BASE + "/outline").param("rows", "0-9"),
                 get(BASE + "/outline/shape"), get(BASE + "/outline/find").param("text", "a"),
+                get(BASE + "/outline/names").param("classIri", "http://x/1#a"),
                 post(BASE + "/outline/places").contentType(MediaType.APPLICATION_JSON).content(places(1)))) {
             projectSeenByTheAccessCheck = null;
             mvc.perform(request).andExpect(status().isOk());
@@ -143,6 +144,15 @@ class GraphTreeControllerTest {
             mvc.perform(post(BASE + "/outline/places").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest());
         }
         verifyNoInteractions(graphs);
+    }
+
+    @Test
+    void aSearchCanAskForTheBestClassesAndForAllNamesBelowOne() throws Exception {
+        mvc.perform(get(BASE + "/outline/find").param("text", "cell death").param("ids", "20")).andExpect(status().isOk());
+        verify(graphs).outlineFind("proj-1--file.v2", false, null, "cell death", 20);
+        mvc.perform(get(BASE + "/outline/names").param("classIri", "http://x/1#a").param("revision", "7")).andExpect(status().isOk());
+        verify(graphs).outlineNames("proj-1--file.v2", false, "7", "http://x/1#a");
+        mvc.perform(get(BASE + "/outline/names")).andExpect(status().isBadRequest());
     }
 
     @Test

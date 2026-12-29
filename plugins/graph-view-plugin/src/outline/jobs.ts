@@ -1,6 +1,6 @@
 import { GraphTooLargeError } from '../services/graphRequests';
 
-export type Job = 'load' | 'rows' | 'find' | 'place' | 'shape';
+export type Job = 'load' | 'rows' | 'find' | 'place' | 'shape' | 'names';
 
 export class Jobs {
   private readonly running = new Map<Job, AbortController>();

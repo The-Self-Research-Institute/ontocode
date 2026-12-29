@@ -20,7 +20,7 @@ function cacheOf(server: FakeOutline): RowCache {
 function pinsAt(server: FakeOutline, top: number, most = 6) {
   const cache = cacheOf(server);
   const pins = pinsFor(top, server.rows.length, most, at => cache.get(at), row => cache.parentsOf(row));
-  const lines = pins.first.length + pins.last.length + (pins.hidden.length > 0 ? 1 : 0);
+  const lines = pins.first.length + pins.last.length + (pins.hidden.length > 0 ? 1 : 0) + pins.spare;
   return { pins, lines, names: [...pins.first, ...pins.last].map(row => row.label) };
 }
 
@@ -93,6 +93,19 @@ describe('parents that stay at the top', () => {
         }
       }
     }
+  });
+
+  it('never shows a parent that the first readable row does not have', () => {
+    const server = new FakeOutline({ ...madeUpClasses(700, 3), ...Object.fromEntries(Object.entries(chain(9)).map(([id, parents]) => [`m ${id}`, parents.map(p => `m ${p}`)])), 'z alone': [] });
+    let spare = 0;
+    for (let top = 0; top < server.rows.length - 20; top += 0.5) {
+      const { pins, lines } = pinsAt(server, top);
+      const mine = new Set<number>();
+      for (let parent = server.rows[Math.floor(top + lines + 0.5)].parent; parent >= 0; parent = server.rows[parent].parent) mine.add(parent);
+      expect([...pins.first, ...pins.hidden, ...pins.last].filter(row => !mine.has(row.row)).map(row => row.label), `at ${top}`).toEqual([]);
+      spare += pins.spare;
+    }
+    expect(spare).toBeGreaterThan(0);
   });
 
   it('shortens a long chain to the first two and the last three and keeps the rest for a list', () => {

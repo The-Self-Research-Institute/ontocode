@@ -273,6 +273,7 @@ public class OntologyMutationService {
 
             long sparqlStart = System.currentTimeMillis();
             MutationContext.setOps(ops);
+            ExactChangeRecorder.noteExecuted(sparql);
             try {
                 if (draft) {
                     requireDraftCopyReady(projectId, userId);

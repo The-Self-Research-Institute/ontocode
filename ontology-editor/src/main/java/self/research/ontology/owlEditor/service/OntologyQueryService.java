@@ -1626,19 +1626,6 @@ public class OntologyQueryService {
     }
 
     /**
-     * SPARQL for restriction axioms on a class. Uses top-level UNION branches instead of
-     * OPTIONAL { UNION ... BIND } + FILTER(BOUND), which GraphDB often evaluates as empty.
-     */
-    private String buildClassRestrictionSparql(String classIri, String axiomProperty) {
-        return buildClassRestrictionSparql(classIri, axiomProperty, false);
-    }
-
-    private String buildClassRestrictionSparql(String classIri, String axiomProperty, boolean distinct) {
-        String link = "<%s> %s ?restriction .\n?restriction owl:onProperty ?prop .".formatted(classIri, axiomProperty);
-        return buildRestrictionSparqlBody(distinct ? "SELECT DISTINCT" : "SELECT", "", "", link);
-    }
-
-    /**
      * Restrictions reachable via rdfs:subClassOf AND owl:equivalentClass in ONE
      * query; {@code ?rel} ("sub"/"equiv") tells the parser which axis a row
      * belongs to. Halves the round trips classDetails spends on restrictions.
@@ -1646,12 +1633,12 @@ public class OntologyQueryService {
     private String buildClassRestrictionSparqlBothAxes(String classIri) {
         String link = "<%s> ?axProp ?restriction .\n?restriction owl:onProperty ?prop .".formatted(classIri);
         String values = "VALUES (?axProp ?rel) { (rdfs:subClassOf \"sub\") (owl:equivalentClass \"equiv\") }";
-        return buildRestrictionSparqlBody("SELECT DISTINCT", "?rel", values, link);
+        return buildRestrictionSparqlBody(values, link);
     }
 
-    private String buildRestrictionSparqlBody(String selectKw, String extraVar, String preamble, String link) {
+    private String buildRestrictionSparqlBody(String preamble, String link) {
         return PREFIXES + """
-            %s %s ?restriction ?prop ?propLabel ?restrictionType ?filler ?fillerLabel ?card ?unqualified ?datatype ?facet ?bound %s WHERE {
+            SELECT DISTINCT ?rel ?restriction ?prop ?propLabel ?restrictionType ?filler ?fillerLabel ?card ?unqualified ?datatype ?facet ?bound %s WHERE {
               %s
               {
                 %s
@@ -1710,150 +1697,10 @@ public class OntologyQueryService {
                 BIND(IF(EXISTS { ?prop a owl:DatatypeProperty }, rdfs:Literal, owl:Thing) AS ?filler)
                 BIND(true AS ?unqualified)
               }
-              OPTIONAL { ?prop rdfs:label ?propLabel }
-              OPTIONAL { ?filler rdfs:label ?fillerLabel }
-              OPTIONAL {
-                ?filler owl:onDatatype ?datatype ; owl:withRestrictions/rdf:rest*/rdf:first ?facetNode .
-                ?facetNode ?facet ?bound . FILTER(isLiteral(?bound))
-              }
               %s
             }
-            """.formatted(selectKw, extraVar, BlankFillerText.VARS, preamble, link, link, link, link, link, link, link, link, link, link,
-                BlankFillerText.pattern("?filler"));
-    }
-
-    private String normalizeBlankNodeId(String blankNodeId) {
-        if (blankNodeId == null) return "";
-        return blankNodeId.startsWith("_:") ? blankNodeId.substring(2) : blankNodeId;
-    }
-
-    private boolean blankNodeBindingMatches(BindingSet sol, String var, String normalizedId) {
-        if (normalizedId == null || normalizedId.isBlank() || !sol.hasBinding(var)) {
-            return false;
-        }
-        Value node = sol.getValue(var);
-        if (node == null || !node.isBNode()) {
-            return false;
-        }
-        String id = node.stringValue();
-        return normalizedId.equals(id);
-    }
-
-    /**
-     * Render a Manchester-style class expression for a blank node (restriction, and/or/not, etc.).
-     * Uses class-anchored SPARQL and matches blank nodes by RDF4J internal ID in Java — GraphDB
-     * does not reliably support STR(?bnode) = "bN" filters.
-     */
-    private String describeBlankNodeManchester(String projectId, String classIri, String blankNodeId) {
-        if (blankNodeId == null || blankNodeId.isBlank()) return null;
-        if (blankNodeId.startsWith("http://") || blankNodeId.startsWith("https://") || blankNodeId.startsWith("urn:")) {
-            return null;
-        }
-        String normId = normalizeBlankNodeId(blankNodeId);
-
-        if (classIri != null && !classIri.isBlank()) {
-            for (String axiomProperty : List.of("owl:equivalentClass", "rdfs:subClassOf")) {
-                try (TupleQueryResult rs = PreferredNames.select(datasetService, projectId, buildClassRestrictionSparql(classIri, axiomProperty))) {
-                    List<BindingSet> matches = new ArrayList<>();
-                    while (rs.hasNext()) {
-                        BindingSet sol = rs.next();
-                        if (blankNodeBindingMatches(sol, "restriction", normId)) {
-                            matches.add(sol);
-                        }
-                    }
-                    if (!matches.isEmpty()) return ClassRestrictionDisplay.format(matches, this::formatIriWithPrefix);
-                } catch (Exception e) {
-                    log.debug("Could not describe restriction for {} via {}: {}", blankNodeId, axiomProperty, e.getMessage());
-                }
-            }
-
-            List<String> intersection = describeBlankNodeMemberListForClass(projectId, classIri, normId, "intersectionOf");
-            if (!intersection.isEmpty()) return String.join(" and ", intersection);
-
-            List<String> union = describeBlankNodeMemberListForClass(projectId, classIri, normId, "unionOf");
-            if (!union.isEmpty()) return String.join(" or ", union);
-
-            String complement = describeBlankNodeComplementForClass(projectId, classIri, normId);
-            if (complement != null && !complement.isBlank()) return "not " + complement;
-
-            List<String> oneOf = describeBlankNodeMemberListForClass(projectId, classIri, normId, "oneOf");
-            if (!oneOf.isEmpty()) return "{" + String.join(", ", oneOf) + "}";
-        }
-
-        return null;
-    }
-
-    private List<String> describeBlankNodeMemberListForClass(String projectId, String classIri,
-                                                             String normalizedBlankId, String listPred) {
-        String owlPred = "intersectionOf".equals(listPred) ? "owl:intersectionOf"
-                : "unionOf".equals(listPred) ? "owl:unionOf" : "owl:oneOf";
-        String query = PREFIXES + """
-            SELECT ?bnode ?member ?memberLabel ?memberProp ?memberPropLabel ?memberType ?memberFiller ?memberFillerLabel WHERE {
-              <%s> (owl:equivalentClass|rdfs:subClassOf) ?bnode .
-              FILTER(isBlank(?bnode))
-              ?bnode %s ?list .
-              ?list rdf:rest*/rdf:first ?member .
-              OPTIONAL { ?member rdfs:label ?memberLabel }
-              OPTIONAL {
-                ?member owl:onProperty ?memberProp .
-                OPTIONAL { ?memberProp rdfs:label ?memberPropLabel }
-                { ?member owl:someValuesFrom ?memberFiller . BIND("some" AS ?memberType) }
-                UNION { ?member owl:allValuesFrom ?memberFiller . BIND("only" AS ?memberType) }
-                UNION { ?member owl:hasValue ?memberFiller . BIND("value" AS ?memberType) }
-                OPTIONAL { ?memberFiller rdfs:label ?memberFillerLabel }
-              }
-            }
-            """.formatted(classIri, owlPred);
-        List<String> labels = new ArrayList<>();
-        try {
-            TupleQueryResult rs = PreferredNames.select(datasetService, projectId, query);
-            while (rs.hasNext()) {
-                BindingSet sol = rs.next();
-                if (!blankNodeBindingMatches(sol, "bnode", normalizedBlankId)) continue;
-                String member = resourceOrBlank(sol, "member");
-                if (member == null) continue;
-                if (sol.hasBinding("memberProp") && sol.hasBinding("memberType") && sol.hasBinding("memberFiller")) {
-                    String prop = sol.getValue("memberProp").stringValue();
-                    String filler = sol.getValue("memberFiller").stringValue();
-                    String propText = sol.hasBinding("memberPropLabel") ? ClassRestrictionDisplay.name(literal(sol, "memberPropLabel")) : formatIriWithPrefix(prop);
-                    String fillerText = sol.hasBinding("memberFillerLabel") ? ClassRestrictionDisplay.name(literal(sol, "memberFillerLabel")) : formatIriWithPrefix(filler);
-                    String restriction = propText + " " + literal(sol, "memberType") + " " + fillerText;
-                    if (!labels.contains(restriction)) labels.add(restriction);
-                    continue;
-                }
-                String label = ClassRestrictionDisplay.name(sol.hasBinding("memberLabel") ? literal(sol, "memberLabel") : localName(member));
-                labels.add(label.isBlank() ? member : label);
-            }
-        } catch (Exception e) {
-            log.debug("Could not describe {} for {}: {}", listPred, normalizedBlankId, e.getMessage());
-        }
-        return labels;
-    }
-
-    private String describeBlankNodeComplementForClass(String projectId, String classIri, String normalizedBlankId) {
-        String query = PREFIXES + """
-            SELECT ?bnode ?complement ?complementLabel WHERE {
-              <%s> (owl:equivalentClass|rdfs:subClassOf) ?bnode .
-              FILTER(isBlank(?bnode))
-              ?bnode owl:complementOf ?complement .
-              OPTIONAL { ?complement rdfs:label ?complementLabel }
-            }
-            LIMIT 50
-            """.formatted(classIri);
-        try {
-            TupleQueryResult rs = PreferredNames.select(datasetService, projectId, query);
-            while (rs.hasNext()) {
-                BindingSet sol = rs.next();
-                if (!blankNodeBindingMatches(sol, "bnode", normalizedBlankId)) continue;
-                String complement = resourceOrBlank(sol, "complement");
-                if (complement == null) return null;
-                String label = ClassRestrictionDisplay.name(sol.hasBinding("complementLabel") ? literal(sol, "complementLabel") : localName(complement));
-                return label.isBlank() ? complement : label;
-            }
-        } catch (Exception e) {
-            log.debug("Could not describe complement for {}: {}", normalizedBlankId, e.getMessage());
-        }
-        return null;
+            """.formatted(BlankFillerText.VARS, preamble, link, link, link, link, link, link, link, link, link, link,
+                ClassRestrictionDisplay.NAMES);
     }
 
     private int literalToInt(BindingSet sol, String var) {
@@ -2198,8 +2045,7 @@ public class OntologyQueryService {
                 FILTER(isIRI(?ownerClass))
               } UNION {
                 # Restriction nested in an intersection/union expression
-                ?container owl:intersectionOf|owl:unionOf ?list .
-                ?list rdf:rest*/rdf:first ?restriction .
+                ?restriction ^rdf:first/(^rdf:rest)*/^(owl:intersectionOf|owl:unionOf) ?container .
                 { ?ownerClass rdfs:subClassOf ?container . FILTER(isIRI(?ownerClass)) }
                 UNION
                 { ?ownerClass owl:equivalentClass ?container . FILTER(isIRI(?ownerClass)) }
@@ -2258,12 +2104,10 @@ public class OntologyQueryService {
         String unionIntersectionQuery = PREFIXES + """
             SELECT DISTINCT ?owner ?label ?type WHERE {
               {
-                ?owner owl:unionOf ?list .
-                ?list rdf:rest*/rdf:first <%s> .
+                <%s> ^rdf:first/(^rdf:rest)*/^owl:unionOf ?owner .
                 BIND("union" AS ?type)
               } UNION {
-                ?owner owl:intersectionOf ?list .
-                ?list rdf:rest*/rdf:first <%s> .
+                <%s> ^rdf:first/(^rdf:rest)*/^owl:intersectionOf ?owner .
                 BIND("intersection" AS ?type)
               }
               OPTIONAL { ?owner rdfs:label ?label }
@@ -2711,11 +2555,7 @@ public class OntologyQueryService {
                     BIND("disjoint" AS ?kind)
                     FILTER(isIRI(?target) && ?target != <%1$s>)
                   }
-                  OPTIONAL {
-                    SELECT ?target (SAMPLE(?lbl) AS ?label) WHERE {
-                      ?target rdfs:label ?lbl .
-                    } GROUP BY ?target
-                  }
+                  OPTIONAL { ?target rdfs:label ?label }
                 }
                 """.formatted(classIri);
             return PreferredNames.select(datasetService, projectId, q);
@@ -2730,61 +2570,21 @@ public class OntologyQueryService {
         // (?rel discriminates; intersection/union/complement/oneOf merged as before)
         CompletableFuture<TupleQueryResult> anonymousFuture = queryAsync(SparqlQueryContext.wrap(() -> {
             String q = PREFIXES + """
-                SELECT ?rel ?bnode ?member ?memberLabel ?exprType
-               ?memberOnProp ?memberPropLabel ?memberRestrictionType ?memberFiller ?memberFillerLabel ?memberCard ?fs ?fp ?fo ?foLabel
-        WHERE {
-          {
-            <%1$s> rdfs:subClassOf ?bnode . BIND("sub" AS ?rel)
-          } UNION {
-            <%1$s> owl:equivalentClass ?bnode . BIND("equiv" AS ?rel)
-          }
-          FILTER(isBlank(?bnode))
-          {
-            { ?bnode owl:intersectionOf ?list . BIND("intersection" AS ?exprType) }
-            UNION
-            { ?bnode owl:unionOf ?list . BIND("union" AS ?exprType) }
-            ?list rdf:rest*/rdf:first ?member .
-          }
-          UNION
-          {
-            ?bnode owl:complementOf ?member . BIND("complement" AS ?exprType)
-          }
-          UNION
-          {
-            ?bnode owl:oneOf ?list . BIND("oneOf" AS ?exprType)
-            ?list rdf:rest*/rdf:first ?member .
-          }
-          OPTIONAL { ?member rdfs:label ?memberLabel }
-          OPTIONAL {
-            ?member owl:onProperty ?memberOnProp .
-            OPTIONAL { ?memberOnProp rdfs:label ?memberPropLabel }
-            {
-              ?member owl:someValuesFrom ?memberFiller . BIND("some" AS ?memberRestrictionType)
-            } UNION {
-              ?member owl:allValuesFrom ?memberFiller . BIND("only" AS ?memberRestrictionType)
-            } UNION {
-              ?member owl:hasValue ?memberFiller . BIND("value" AS ?memberRestrictionType)
-            } UNION {
-              ?member owl:minQualifiedCardinality ?memberCard . BIND("min" AS ?memberRestrictionType)
-              OPTIONAL { ?member owl:onClass ?memberFiller }
-              OPTIONAL { ?member owl:onDataRange ?memberFiller }
-            } UNION {
-              ?member owl:maxQualifiedCardinality ?memberCard . BIND("max" AS ?memberRestrictionType)
-              OPTIONAL { ?member owl:onClass ?memberFiller }
-              OPTIONAL { ?member owl:onDataRange ?memberFiller }
-            } UNION {
-              ?member owl:qualifiedCardinality ?memberCard . BIND("exactly" AS ?memberRestrictionType)
-              OPTIONAL { ?member owl:onClass ?memberFiller }
-              OPTIONAL { ?member owl:onDataRange ?memberFiller }
-            }
-            OPTIONAL { ?memberFiller rdfs:label ?memberFillerLabel }
-            %2$s
-          }
-        }
-        LIMIT 1000
-        """.formatted(classIri, BlankFillerText.pattern("?memberFiller"));
-    return PreferredNames.select(datasetService, projectId, q);
-}), queryPool);
+                SELECT ?rel ?bnode %2$s
+                WHERE {
+                  {
+                    <%1$s> rdfs:subClassOf ?bnode . BIND("sub" AS ?rel)
+                  } UNION {
+                    <%1$s> owl:equivalentClass ?bnode . BIND("equiv" AS ?rel)
+                  }
+                  FILTER(isBlank(?bnode))
+                  OPTIONAL { %3$s }
+                  FILTER(BOUND(?exprType))
+                }
+                LIMIT 1000
+                """.formatted(classIri, ClassGroupText.VARS, ClassGroupText.pattern("?bnode"));
+            return NamesReadSeparately.select(datasetService, projectId, PREFIXES, q.substring(PREFIXES.length()));
+        }), queryPool);
         
          // --- DisjointUnionOf + HasKey merged ---
         CompletableFuture<TupleQueryResult> listAxiomsFuture = queryAsync(() -> {
@@ -2848,158 +2648,23 @@ public class OntologyQueryService {
                     BIND("disjoint" AS ?kind)
                     FILTER(isIRI(?target) && ?target != <%1$s>)
                   }
-                OPTIONAL {
-                    SELECT ?target (SAMPLE(?lbl) AS ?label) WHERE {
-                      ?target rdfs:label ?lbl .
-                    } GROUP BY ?target
-                  }
+                  OPTIONAL { ?target rdfs:label ?label }
                 }
                 """.formatted(classIri);
             return PreferredNames.select(datasetService, projectId, q);
         }, queryPool);
         
         // --- GCI axioms ---
-        // OPTIMIZED: The previous query did a `?subExpr ?p ?o` cross-product with
-        // `rdfs:subClassOf` + FILTER(isBlank), which forced a full scan over every
-        // triple whose subject is a blank node. On ontologies with many anonymous
-        // class expressions this was the dominant cost of classDetails (observed
-        // 60s+). Rewritten to index-driven form: directly look up blank-node
-        // subClassOf axioms and only then test whether this class appears
-        // somewhere inside the sub-expression.
         // Member traversal is done inline in the same query to avoid blank node ID
         // instability across separate SPARQL queries (blank node IDs from query 1
         // are not guaranteed to match in a second query against RDF4J/Fuseki).
-        CompletableFuture<TupleQueryResult> gciFuture = queryAsync(() -> {
-    String q = PREFIXES + """
-       SELECT ?subExpr ?superClass ?superClassLabel ?exprType ?member ?memberLabel
-       ?memberOnProp ?memberPropLabel ?memberRestrictionType ?memberFiller ?memberFillerLabel ?memberCard ?fs ?fp ?fo ?foLabel
-WHERE {
-          ?subExpr rdfs:subClassOf ?superClass .
-          FILTER(isBlank(?subExpr))
-          OPTIONAL {
-            ?subExpr (rdf:first|rdf:rest|owl:intersectionOf|owl:unionOf|owl:complementOf|owl:someValuesFrom|owl:allValuesFrom|owl:onClass)+ ?pathTarget .
-            FILTER(?pathTarget = <%s>)
-          }
-          FILTER(?superClass = <%s> || bound(?pathTarget))
-          OPTIONAL { ?superClass rdfs:label ?superClassLabel }
-          OPTIONAL {
-    {
-      { ?subExpr owl:intersectionOf ?list . BIND("intersection" AS ?exprType) }
-      UNION
-      { ?subExpr owl:unionOf ?list . BIND("union" AS ?exprType) }
-      ?list rdf:rest*/rdf:first ?member .
-    }
-    UNION
-    {
-      ?subExpr owl:complementOf ?member . BIND("complement" AS ?exprType)
-    }
-    UNION
-    {
-      ?subExpr owl:onProperty ?soloProperty . BIND(?subExpr AS ?member) BIND("restriction" AS ?exprType)
-    }
-    OPTIONAL { ?member rdfs:label ?memberLabel }
-    OPTIONAL {
-      ?member owl:onProperty ?memberOnProp .
-      OPTIONAL { ?memberOnProp rdfs:label ?memberPropLabel }
-      {
-        ?member owl:someValuesFrom ?memberFiller . BIND("some" AS ?memberRestrictionType)
-      } UNION {
-        ?member owl:allValuesFrom ?memberFiller . BIND("only" AS ?memberRestrictionType)
-      } UNION {
-        ?member owl:hasValue ?memberFiller . BIND("value" AS ?memberRestrictionType)
-      } UNION {
-        ?member owl:minQualifiedCardinality ?memberCard . BIND("min" AS ?memberRestrictionType)
-        OPTIONAL { ?member owl:onClass ?memberFiller }
-              OPTIONAL { ?member owl:onDataRange ?memberFiller }
-      } UNION {
-        ?member owl:maxQualifiedCardinality ?memberCard . BIND("max" AS ?memberRestrictionType)
-        OPTIONAL { ?member owl:onClass ?memberFiller }
-              OPTIONAL { ?member owl:onDataRange ?memberFiller }
-      } UNION {
-        ?member owl:qualifiedCardinality ?memberCard . BIND("exactly" AS ?memberRestrictionType)
-        OPTIONAL { ?member owl:onClass ?memberFiller }
-              OPTIONAL { ?member owl:onDataRange ?memberFiller }
-      }
-      OPTIONAL { ?memberFiller rdfs:label ?memberFillerLabel }
-            %s
-    }
-}
-        }
-        LIMIT 500
-        """.formatted(classIri, classIri, BlankFillerText.pattern("?memberFiller"));
-    return PreferredNames.select(datasetService, projectId, q);
-}, queryPool);
+        CompletableFuture<TupleQueryResult> gciFuture = queryAsync(() ->
+            PreferredNames.select(datasetService, projectId, PREFIXES + GciQuery.of(classIri)), queryPool);
 
 
         // --- Anonymous ancestor superclasses ---
-        // OPTIMIZED: Added explicit LIMIT to prevent runaway transitive path
-        // expansion in deeply nested hierarchies. 500 is well above any realistic
-        // ancestor count for a single class.
-        //
-        // Restriction structural details (onProperty/restrictionType/filler/cardinality) are
-        // resolved for ?super INLINE, in this same query, rather than via a second, separately
-        // executed query joined afterward by blank-node label. Blank node labels are only
-        // guaranteed consistent WITHIN one query's own result set — not across two separate
-        // SPARQL requests, even against the same unchanged data — exactly the same reasoning
-        // already documented on the GCI query above (its own comment: "Member traversal is done
-        // inline in the same query to avoid blank node ID instability across separate SPARQL
-        // queries"). Getting this in one pass is what lets a later delete of one of these match
-        // by content instead of by blank-node identity, even when it's inherited from an ancestor.
-        //
-        // Deliberately does NOT cover unqualified owl:minCardinality/maxCardinality/cardinality
-        // (the legacy pre-OWL2-qualified-cardinality form — rare in practice; a real 2.8M-triple
-        // GO ontology used to load-test this exact query has zero of them). Verified empirically
-        // against that same ontology: adding a FILTER NOT EXISTS-bearing UNION branch for these
-        // inside this OPTIONAL — even with owl:onProperty repeated per-branch, matching the
-        // proven pattern used elsewhere in this file — made this query regress from ~30-100ms to
-        // a 30+ second timeout. The query planner appears to badly pessimize FILTER NOT EXISTS as
-        // a UNION sibling here, independent of how the shared triple is structured. An inherited
-        // unqualified-cardinality restriction still displays and deletes correctly — it just
-        // falls back to the older blank-node-identity path below instead of the structural-match
-        // path, exactly like every restriction shape did before this fix existed.
-        CompletableFuture<TupleQueryResult> ancestorFuture = queryAsync(() -> {
-            String q = PREFIXES + """
-                SELECT DISTINCT ?ancestor ?super ?label ?fromDefinition
-                       ?onProp ?propLabel ?restrictionType ?filler ?fillerLabel ?card
-                WHERE {
-                  <%1$s> rdfs:subClassOf+ ?ancestor .
-                  { ?ancestor rdfs:subClassOf ?super . }
-                  UNION
-                  { ?ancestor owl:equivalentClass ?super . FILTER(isBlank(?super)) BIND(true AS ?fromDefinition) }
-                  FILTER(?ancestor != <%1$s>)
-                  FILTER(isBlank(?super) || (?super != owl:Thing && ?super != owl:Nothing && ?super != <%1$s>))
-                  OPTIONAL { ?super rdfs:label ?label }
-                  OPTIONAL {
-                    ?super owl:onProperty ?onProp .
-                    OPTIONAL { ?onProp rdfs:label ?propLabel }
-                    {
-                      ?super owl:someValuesFrom ?filler . BIND("some" AS ?restrictionType)
-                    } UNION {
-                      ?super owl:allValuesFrom ?filler . BIND("only" AS ?restrictionType)
-                    } UNION {
-                      ?super owl:hasValue ?filler . BIND("value" AS ?restrictionType)
-                    } UNION {
-                      ?super owl:hasSelf true . BIND("Self" AS ?filler) BIND("some" AS ?restrictionType)
-                    } UNION {
-                      ?super owl:minQualifiedCardinality ?card . BIND("min" AS ?restrictionType)
-                      OPTIONAL { ?super owl:onClass ?filler }
-                      OPTIONAL { ?super owl:onDataRange ?filler }
-                    } UNION {
-                      ?super owl:maxQualifiedCardinality ?card . BIND("max" AS ?restrictionType)
-                      OPTIONAL { ?super owl:onClass ?filler }
-                      OPTIONAL { ?super owl:onDataRange ?filler }
-                    } UNION {
-                      ?super owl:qualifiedCardinality ?card . BIND("exactly" AS ?restrictionType)
-                      OPTIONAL { ?super owl:onClass ?filler }
-                      OPTIONAL { ?super owl:onDataRange ?filler }
-                    }
-                    OPTIONAL { ?filler rdfs:label ?fillerLabel }
-                  }
-                }
-                LIMIT 500
-                """.formatted(classIri);
-            return PreferredNames.select(datasetService, projectId, q);
-        }, queryPool);
+        CompletableFuture<TupleQueryResult> ancestorFuture = queryAsync(() ->
+            NamesReadSeparately.select(datasetService, projectId, PREFIXES, AncestorAxioms.query(classIri)), queryPool);
         
         // ===== Wait for all queries to complete =====
         // 8 queries total: named sub/equiv/disjoint targets merged (3→1),
@@ -3090,92 +2755,31 @@ WHERE {
             String restrictionNode = resourceOrBlank(sol, "restriction");
             boolean isEquiv = "equiv".equals(literal(sol, "rel"));
             Map<String, String> axiom = new LinkedHashMap<>();
-            String propIri = resource(sol, "prop");
-            String restrictionType = sol.hasBinding("restrictionType") ? literal(sol, "restrictionType") : "some";
-            String fillerIri = sol.hasBinding("filler") ? sol.getValue("filler").stringValue() : "";
-            String cardinality = sol.hasBinding("card") ? literal(sol, "card") : "";
             axiom.put("id", restrictionNode);
             axiom.put("type", isEquiv ? "EquivalentTo" : "SubClassOf");
             axiom.put("definition", ClassRestrictionDisplay.format(rows, this::formatIriWithPrefix));
-            axiom.put("isRestriction", "true");
-            axiom.put("propertyIri", propIri);
-            axiom.put("restrictionType", restrictionType);
-            axiom.put("fillerIri", fillerIri);
-            if (!cardinality.isEmpty()) {
-                axiom.put("cardinality", cardinality);
-            }
+            axiom.putAll(ClassRestrictionDisplay.parts(sol));
             (isEquiv ? equivAxioms : subClassAxioms).add(axiom);
         }
 
         // --- Process anonymous expressions (sub + equiv axes from the merged query) ---
         TupleQueryResult anonRs = anonymousFuture.join();
-        BlankFillerText anonFillers = new BlankFillerText();
-        Map<String, Map<String, String>> anonMemberByIdentity = new LinkedHashMap<>();
-        Map<String, String> anonExprType = new LinkedHashMap<>();
-        Map<String, String> anonRel = new LinkedHashMap<>();
+        Map<String, List<BindingSet>> anonymousByAxiom = new LinkedHashMap<>();
         while (anonRs.hasNext()) {
             BindingSet sol = anonRs.next();
-            anonFillers.add(sol);
-            String rel = sol.hasBinding("rel") ? literal(sol, "rel") : "sub";
-            String bnode = sol.getValue("bnode").stringValue();
-            String groupKey = rel + "|" + bnode;
-            String exprType = sol.hasBinding("exprType") ? literal(sol, "exprType") : "";
-
-            String onProp = resource(sol, "memberOnProp");
-            String memberIdentity;
-            String memberText;
-            if (onProp != null) {
-                // Identity = the restriction blank node itself, so the same restriction with
-                // multiple rdfs:label rows on its filler collapses to one entry, not one per
-                // label.
-                memberIdentity = resourceOrBlank(sol, "member");
-                String propLabel = sol.hasBinding("memberPropLabel") ? ClassRestrictionDisplay.name(literal(sol, "memberPropLabel"))
-                        : formatIriWithPrefix(onProp);
-                String restrictionType = sol.hasBinding("memberRestrictionType") ? literal(sol, "memberRestrictionType")
-                        : "some";
-                String fillerIri = sol.hasBinding("memberFiller") ? sol.getValue("memberFiller").stringValue() : "";
-                String fillerLabel = sol.hasBinding("memberFillerLabel") ? ClassRestrictionDisplay.name(literal(sol, "memberFillerLabel"))
-                        : anonFillers.token(sol.getValue("memberFiller"), this::formatIriWithPrefix);
-                String cardinality = sol.hasBinding("memberCard") ? literal(sol, "memberCard") : "";
-                memberText = cardinality.isEmpty()
-                        ? propLabel + " " + restrictionType + " " + fillerLabel
-                        : propLabel + " " + restrictionType + " " + cardinality + " " + fillerLabel;
-            } else {
-                String memberIri = resource(sol, "member");
-                if (memberIri == null)
-                    continue;
-                memberIdentity = memberIri;
-                memberText = ClassRestrictionDisplay.name(sol.hasBinding("memberLabel") ? literal(sol, "memberLabel") : localName(memberIri));
-            }
-
-            Map<String, String> byIdentity = anonMemberByIdentity.computeIfAbsent(groupKey, k -> new LinkedHashMap<>());
-            // First label seen for this member wins — later rows for the same member (a
-            // second
-            // rdfs:label) are ignored instead of appearing as a second, phantom operand.
-            byIdentity.putIfAbsent(memberIdentity, memberText);
-            anonExprType.putIfAbsent(groupKey, exprType);
-            anonRel.putIfAbsent(groupKey, rel);
+            anonymousByAxiom.computeIfAbsent(literal(sol, "rel") + "|" + sol.getValue("bnode").stringValue(), key -> new ArrayList<>()).add(sol);
         }
-        for (Map.Entry<String, Map<String, String>> entry : anonMemberByIdentity.entrySet()) {
-            String groupKey = entry.getKey();
-            List<String> labels = new ArrayList<>(entry.getValue().values());
-            if (labels.isEmpty())
-                continue;
-            String exprType = anonExprType.getOrDefault(groupKey, "");
-            boolean isEquiv = "equiv".equals(anonRel.get(groupKey));
-            String definition = switch (exprType) {
-                case "intersection" -> String.join(" and ", labels);
-                case "union"        -> String.join(" or ", labels);
-                case "complement"   -> "not " + labels.get(0);
-                case "oneOf"        -> "{" + String.join(", ", labels) + "}";
-                default             -> String.join(", ", labels);
-            };
+        for (List<BindingSet> rows : anonymousByAxiom.values()) {
+            String definition = ClassGroupText.of(rows, this::formatIriWithPrefix);
+            if (definition == null) continue;
+            BindingSet sol = rows.getFirst();
+            boolean isEquiv = "equiv".equals(literal(sol, "rel"));
             Map<String, String> axiom = new LinkedHashMap<>();
-            axiom.put("id", groupKey.substring(groupKey.indexOf('|') + 1));
+            axiom.put("id", sol.getValue("bnode").stringValue());
             axiom.put("type", isEquiv ? "EquivalentTo" : "SubClassOf");
-            axiom.put("definition", anonFillers.resolve(definition, this::formatIriWithPrefix));
+            axiom.put("definition", definition);
             axiom.put("isComplex", "true");
-            axiom.put("expressionType", exprType);
+            axiom.put("expressionType", literal(sol, "exprType"));
             (isEquiv ? equivAxioms : subClassAxioms).add(axiom);
         }
 
@@ -3275,72 +2879,26 @@ WHERE {
         
         // --- Process GCI axioms ---
         // Group rows by subExpr; inline member data avoids second-query blank-node instability.
-       TupleQueryResult gciRs = gciFuture.join();
-        BlankFillerText gciFillers = new BlankFillerText();
-Map<String, Map<String, Object>> gciGroups = new LinkedHashMap<>();
-while (gciRs.hasNext()) {
-    BindingSet sol = gciRs.next();
-    gciFillers.add(sol);
-    String subExpr = sol.getValue("subExpr").stringValue();
-    Map<String, Object> group = gciGroups.computeIfAbsent(subExpr, k -> {
-        Map<String, Object> g = new LinkedHashMap<>();
-        String sc = resource(sol, "superClass");
-        String scLabel = sol.hasBinding("superClassLabel") ? literal(sol, "superClassLabel")
-                : (sc != null ? localName(sc) : "?");
-        g.put("superClassLabel", scLabel);
-        g.put("exprType", null);
-        // Keyed by member identity (IRI or restriction blank node) so a member with
-        // multiple rdfs:label rows collapses to one operand instead of one per label.
-        g.put("membersByIdentity", new LinkedHashMap<String, String>());
-        return g;
-    });
-    if (sol.hasBinding("exprType")) {
-        if (group.get("exprType") == null) group.put("exprType", sol.getValue("exprType").stringValue());
-        String onProp = resource(sol, "memberOnProp");
-        String memberIdentity;
-        String memberText;
-        if (onProp != null) {
-            memberIdentity = resourceOrBlank(sol, "member");
-            String propLabel = sol.hasBinding("memberPropLabel") ? ClassRestrictionDisplay.name(literal(sol, "memberPropLabel")) : formatIriWithPrefix(onProp);
-            String restrictionType = sol.hasBinding("memberRestrictionType") ? literal(sol, "memberRestrictionType") : "some";
-            String fillerIri = sol.hasBinding("memberFiller") ? sol.getValue("memberFiller").stringValue() : "";
-            String fillerLabel = sol.hasBinding("memberFillerLabel") ? ClassRestrictionDisplay.name(literal(sol, "memberFillerLabel")) : gciFillers.token(sol.getValue("memberFiller"), this::formatIriWithPrefix);
-            String cardinality = sol.hasBinding("memberCard") ? literal(sol, "memberCard") : "";
-            memberText = cardinality.isEmpty()
-                    ? propLabel + " " + restrictionType + " " + fillerLabel
-                    : propLabel + " " + restrictionType + " " + cardinality + " " + fillerLabel;
-        } else if (sol.hasBinding("member")) {
-            String memberIri = resource(sol, "member");
-            memberIdentity = memberIri;
-            memberText = sol.hasBinding("memberLabel") ? ClassRestrictionDisplay.name(literal(sol, "memberLabel"))
-                    : (memberIri != null ? ClassRestrictionDisplay.name(localName(memberIri)) : null);
-        } else {
-            memberIdentity = null;
-            memberText = null;
+        TupleQueryResult gciRs = gciFuture.join();
+        Map<String, List<BindingSet>> gciByAxiom = new LinkedHashMap<>();
+        while (gciRs.hasNext()) {
+            BindingSet sol = gciRs.next();
+            gciByAxiom.computeIfAbsent(sol.getValue("subExpr").stringValue(), key -> new ArrayList<>()).add(sol);
         }
-        if (memberIdentity != null && memberText != null) {
-            @SuppressWarnings("unchecked")
-            Map<String, String> membersByIdentity = (Map<String, String>) group.get("membersByIdentity");
-            membersByIdentity.putIfAbsent(memberIdentity, memberText);
-        }
-    }
-}
         List<Map<String, String>> generalClassAxioms = new ArrayList<>();
         Set<String> seenGciDefinitions = new LinkedHashSet<>();
-        for (Map.Entry<String, Map<String, Object>> entry : gciGroups.entrySet()) {
-            String subExpr = entry.getKey();
-            Map<String, Object> group = entry.getValue();
-            String superClassLabel = (String) group.get("superClassLabel");
-            String exprType = (String) group.get("exprType");
-            @SuppressWarnings("unchecked")
-Map<String, String> membersByIdentity = (Map<String, String>) group.get("membersByIdentity");
-List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream().map(t -> gciFillers.resolve(t, this::formatIriWithPrefix)).toList());
-            java.util.Collections.sort(sortedMembers);
-            String left = GciText.left(exprType, sortedMembers);
+        for (Map.Entry<String, List<BindingSet>> entry : gciByAxiom.entrySet()) {
+            BindingSet sol = entry.getValue().getFirst();
+            String superClass = resource(sol, "superClass");
+            String superClassLabel = sol.hasBinding("superClassLabel") ? literal(sol, "superClassLabel")
+                    : (superClass != null ? localName(superClass) : "?");
+            List<String> members = new ArrayList<>(ClassGroupText.members(entry.getValue(), this::formatIriWithPrefix));
+            Collections.sort(members);
+            String left = GciText.left(literal(sol, "exprType"), members);
             String definition = GciText.definition(left, superClassLabel);
             if (left != null && !seenGciDefinitions.add(definition)) continue;
             Map<String, String> axiom = new LinkedHashMap<>();
-            axiom.put("id", subExpr);
+            axiom.put("id", entry.getKey());
             axiom.put("type", "GCI");
             axiom.put("definition", definition);
             generalClassAxioms.add(axiom);
@@ -3348,563 +2906,11 @@ List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream()
         details.put("generalClassAxioms", generalClassAxioms);
 
         // --- Process ancestor axioms ---
-        TupleQueryResult ancestorRs = ancestorFuture.join();
-        List<Map<String, String>> anonymousAncestorAxioms = new ArrayList<>();
-        Set<String> seenAncestors = new LinkedHashSet<>();
-        // Reuse restriction/complex definitions already resolved in this request — avoids
-        // follow-up SPARQL that matches blank nodes by STR(?bnode) (unreliable in GraphDB).
-        Map<String, String> knownBlankDefinitions = new LinkedHashMap<>();
-        for (Map<String, String> ax : subClassAxioms) {
-            if (ax.get("id") != null && ax.get("definition") != null) {
-                knownBlankDefinitions.put(ax.get("id"), ax.get("definition"));
-            }
-        }
-        for (Map<String, String> ax : equivAxioms) {
-            if (ax.get("id") != null && ax.get("definition") != null) {
-                knownBlankDefinitions.put(ax.get("id"), ax.get("definition"));
-            }
-        }
-        while (ancestorRs.hasNext()) {
-            BindingSet sol = ancestorRs.next();
-            String superIri = resourceOrBlank(sol, "super");
-            if (superIri == null) continue;
-            String ancestorKey = superIri + "|" + resource(sol, "ancestor");
-            if (!seenAncestors.contains(ancestorKey)) {
-                seenAncestors.add(ancestorKey);
-                Map<String, String> axiom = new LinkedHashMap<>();
-                axiom.put("id", superIri);
-                axiom.put("type", "SubClassOf");
-                String ancestorIri = resource(sol, "ancestor");
-                if (ancestorIri != null) {
-                    axiom.put("ancestorIri", ancestorIri);
-                }
-                boolean navigable = superIri.startsWith("http://") || superIri.startsWith("https://") || superIri.startsWith("urn:");
-                axiom.put("navigable", String.valueOf(navigable));
-                if (sol.hasBinding("fromDefinition")) {
-                    axiom.put("fromDefinition", "true");
-                }
-                if (!navigable) {
-                    // Restriction structural fields (?onProp/?restrictionType/?filler/?card) were
-                    // resolved INLINE in the same query/solution row as ?super above — no separate
-                    // query, no blank-node-label join needed. Unbound here means ?super genuinely
-                    // isn't a restriction (e.g. a plain intersection/union), not a failed lookup.
-                    String onProp = resource(sol, "onProp");
-                    if (onProp != null) {
-                        String propLabel = sol.hasBinding("propLabel") ? ClassRestrictionDisplay.name(literal(sol, "propLabel")) : formatIriWithPrefix(onProp);
-                        String restrictionType = sol.hasBinding("restrictionType") ? literal(sol, "restrictionType") : "some";
-                        String fillerIri = sol.hasBinding("filler") ? sol.getValue("filler").stringValue() : "";
-                        String fillerLabel = sol.hasBinding("fillerLabel") ? ClassRestrictionDisplay.name(literal(sol, "fillerLabel")) : formatIriWithPrefix(fillerIri);
-                        String cardinality = sol.hasBinding("card") ? literal(sol, "card") : "";
-                        axiom.put("isRestriction", "true");
-                        axiom.put("propertyIri", onProp);
-                        axiom.put("restrictionType", restrictionType);
-                        axiom.put("fillerIri", fillerIri);
-                        if (!cardinality.isEmpty()) {
-                            axiom.put("cardinality", cardinality);
-                        }
-                        String definition = cardinality.isEmpty()
-                                ? propLabel + " " + restrictionType + " " + fillerLabel
-                                : propLabel + " " + restrictionType + " " + cardinality + " " + fillerLabel;
-                        axiom.put("manchester", definition);
-                        axiom.put("definition", definition);
-                    } else {
-                        String known = knownBlankDefinitions.get(superIri);
-                        if (known != null && !known.isBlank()) {
-                            axiom.put("manchester", known);
-                            axiom.put("definition", known);
-                        } else {
-                            String manchester = describeBlankNodeManchester(projectId, ancestorIri != null ? ancestorIri : classIri, superIri);
-                            if (manchester != null && !manchester.isBlank()) {
-                                axiom.put("manchester", manchester);
-                                axiom.put("definition", manchester);
-                            } else {
-                                axiom.put("definition", "Anonymous superclass");
-                            }
-                        }
-                    }
-                } else {
-                    axiom.put("definition", sol.hasBinding("label") ? literal(sol, "label") : localName(superIri));
-                }
-                anonymousAncestorAxioms.add(axiom);
-            }
-        }
-        details.put("anonymousAncestorAxioms", anonymousAncestorAxioms);
+        details.put("anonymousAncestorAxioms", AncestorAxioms.of(ancestorFuture.join(), this::formatIriWithPrefix));
 
         long duration = System.currentTimeMillis() - startTime;
         log.info("[PERF] classDetails for {} completed in {}ms project={} (parallel)", localName(classIri), duration, projectId);
         return details;
-    }
-
-    /**
-     * Merge SPARQL-only class-detail sections into an OWLAPI fast-path response.
-     * Keeps asserted axioms from the in-memory model (~5ms) and supplements fields
-     * the OWLAPI builder does not yet produce (GCIs, anonymous ancestors, inferred
-     * axioms, hasKey, disjointUnion, multi-valued annotations).
-     */
-    public void enrichOwlApiClassDetails(String projectId, String classIri, Map<String, Object> details) {
-        safeIri(classIri);
-        if (details == null || details.isEmpty()) {
-            return;
-        }
-        long startTime = System.currentTimeMillis();
-        final Executor queryPool = queryExecutorFor(projectId);
-
-        CompletableFuture<TupleQueryResult> annFuture = queryAsync(SparqlQueryContext.wrap(() -> {
-            String annQuery = PREFIXES + """
-                SELECT DISTINCT ?prop ?value WHERE {
-                  <%s> ?prop ?value .
-                  FILTER(isLiteral(?value) || isIRI(?value))
-                  {
-                    ?prop a owl:AnnotationProperty .
-                  } UNION {
-                    VALUES ?prop {
-                      rdfs:label rdfs:comment rdfs:seeAlso rdfs:isDefinedBy
-                      owl:deprecated owl:versionInfo owl:backwardCompatibleWith
-                      owl:incompatibleWith owl:priorVersion
-                    }
-                  }
-                }
-                """.formatted(classIri);
-            return PreferredNames.select(datasetService, projectId, annQuery);
-        }), queryPool);
-
-        CompletableFuture<TupleQueryResult> disjointFuture = queryAsync(() -> {
-            String q = PREFIXES + """
-                SELECT DISTINCT ?disjoint ?label WHERE {
-                  {
-                    <%s> owl:disjointWith ?disjoint .
-                  } UNION {
-                    ?disjoint owl:disjointWith <%s> .
-                  } UNION {
-                    ?allDisjoint a owl:AllDisjointClasses ;
-                                 owl:members ?list .
-                    ?list rdf:rest*/rdf:first <%s> .
-                    ?list rdf:rest*/rdf:first ?disjoint .
-                    FILTER(?disjoint != <%s>)
-                  }
-                  FILTER(isIRI(?disjoint) && ?disjoint != <%s>)
-                  OPTIONAL { ?disjoint rdfs:label ?label }
-                }
-                ORDER BY ?label
-                """.formatted(classIri, classIri, classIri, classIri, classIri);
-            return PreferredNames.select(datasetService, projectId, q);
-        }, queryPool);
-
-        CompletableFuture<TupleQueryResult> disjointUnionFuture = queryAsync(() -> {
-            String q = PREFIXES + """
-                SELECT ?list ?member WHERE {
-                  <%s> owl:disjointUnionOf ?list .
-                  ?list rdf:rest*/rdf:first ?member .
-                }
-                """.formatted(classIri);
-            return PreferredNames.select(datasetService, projectId, q);
-        }, queryPool);
-
-        CompletableFuture<TupleQueryResult> hasKeyFuture = queryAsync(() -> {
-            String q = PREFIXES + """
-                SELECT ?keyList ?prop WHERE {
-                  <%s> owl:hasKey ?keyList .
-                  ?keyList rdf:rest*/rdf:first ?prop .
-                }
-                """.formatted(classIri);
-            return PreferredNames.select(datasetService, projectId, q);
-        }, queryPool);
-
-        CompletableFuture<TupleQueryResult> inferredEquivFuture = queryAsync(() -> {
-            String q = PREFIXES + """
-                SELECT DISTINCT ?equiv ?label WHERE {
-                  GRAPH <http://www.ontotext.com/inferred> {
-                    <%s> owl:equivalentClass ?equiv .
-                  }
-                  FILTER NOT EXISTS {
-                    GRAPH <http://www.ontotext.com/explicit> {
-                      <%s> owl:equivalentClass ?equiv .
-                    }
-                  }
-                  FILTER(isIRI(?equiv) && ?equiv != <%s>)
-                  OPTIONAL { ?equiv rdfs:label ?label }
-                }
-                """.formatted(classIri, classIri, classIri);
-            return PreferredNames.select(datasetService, projectId, q);
-        }, queryPool);
-
-        CompletableFuture<TupleQueryResult> inferredSuperFuture = queryAsync(() -> {
-            String q = PREFIXES + """
-                SELECT DISTINCT ?super ?label WHERE {
-                  GRAPH <http://www.ontotext.com/inferred> {
-                    <%s> rdfs:subClassOf ?super .
-                  }
-                  FILTER NOT EXISTS {
-                    GRAPH <http://www.ontotext.com/explicit> {
-                      <%s> rdfs:subClassOf ?super .
-                    }
-                  }
-                  FILTER(isIRI(?super) && ?super != owl:Thing && ?super != <%s>)
-                  OPTIONAL { ?super rdfs:label ?label }
-                }
-                """.formatted(classIri, classIri, classIri);
-            return PreferredNames.select(datasetService, projectId, q);
-        }, queryPool);
-
-        CompletableFuture<TupleQueryResult> inferredDisjointFuture = queryAsync(() -> {
-            String q = PREFIXES + """
-                SELECT DISTINCT ?disjoint ?label WHERE {
-                  GRAPH <http://www.ontotext.com/inferred> {
-                    {
-                      <%s> owl:disjointWith ?disjoint .
-                    } UNION {
-                      ?disjoint owl:disjointWith <%s> .
-                    }
-                  }
-                  FILTER NOT EXISTS {
-                    GRAPH <http://www.ontotext.com/explicit> {
-                      {
-                        <%s> owl:disjointWith ?disjoint .
-                      } UNION {
-                        ?disjoint owl:disjointWith <%s> .
-                      }
-                    }
-                  }
-                  FILTER(isIRI(?disjoint) && ?disjoint != <%s>)
-                  OPTIONAL { ?disjoint rdfs:label ?label }
-                }
-                """.formatted(classIri, classIri, classIri, classIri, classIri);
-            return PreferredNames.select(datasetService, projectId, q);
-        }, queryPool);
-
-        CompletableFuture<TupleQueryResult> gciFuture = queryAsync(() -> {
-    String q = PREFIXES + """
-        SELECT ?subExpr ?superClass ?superClassLabel ?exprType ?member ?memberLabel
-               ?memberOnProp ?memberPropLabel ?memberRestrictionType ?memberFiller ?memberFillerLabel ?memberCard ?fs ?fp ?fo ?foLabel
-        WHERE {
-          ?subExpr rdfs:subClassOf ?superClass .
-          FILTER(isBlank(?subExpr))
-          OPTIONAL {
-            ?subExpr (rdf:first|rdf:rest|owl:intersectionOf|owl:unionOf|owl:complementOf|owl:someValuesFrom|owl:allValuesFrom|owl:onClass)+ ?pathTarget .
-            FILTER(?pathTarget = <%s>)
-          }
-          FILTER(?superClass = <%s> || bound(?pathTarget))
-          OPTIONAL { ?superClass rdfs:label ?superClassLabel }
-          OPTIONAL {
-            {
-              { ?subExpr owl:intersectionOf ?list . BIND("intersection" AS ?exprType) }
-              UNION
-              { ?subExpr owl:unionOf ?list . BIND("union" AS ?exprType) }
-              ?list rdf:rest*/rdf:first ?member .
-            }
-            UNION
-            {
-              ?subExpr owl:complementOf ?member . BIND("complement" AS ?exprType)
-            }
-            UNION
-            {
-              ?subExpr owl:onProperty ?soloProperty . BIND(?subExpr AS ?member) BIND("restriction" AS ?exprType)
-            }
-            OPTIONAL { ?member rdfs:label ?memberLabel }
-            OPTIONAL {
-              ?member owl:onProperty ?memberOnProp .
-              OPTIONAL { ?memberOnProp rdfs:label ?memberPropLabel }
-              {
-                ?member owl:someValuesFrom ?memberFiller . BIND("some" AS ?memberRestrictionType)
-              } UNION {
-                ?member owl:allValuesFrom ?memberFiller . BIND("only" AS ?memberRestrictionType)
-              } UNION {
-                ?member owl:hasValue ?memberFiller . BIND("value" AS ?memberRestrictionType)
-              } UNION {
-                ?member owl:minQualifiedCardinality ?memberCard . BIND("min" AS ?memberRestrictionType)
-                OPTIONAL { ?member owl:onClass ?memberFiller }
-              OPTIONAL { ?member owl:onDataRange ?memberFiller }
-              } UNION {
-                ?member owl:maxQualifiedCardinality ?memberCard . BIND("max" AS ?memberRestrictionType)
-                OPTIONAL { ?member owl:onClass ?memberFiller }
-              OPTIONAL { ?member owl:onDataRange ?memberFiller }
-              } UNION {
-                ?member owl:qualifiedCardinality ?memberCard . BIND("exactly" AS ?memberRestrictionType)
-                OPTIONAL { ?member owl:onClass ?memberFiller }
-              OPTIONAL { ?member owl:onDataRange ?memberFiller }
-              }
-              OPTIONAL { ?memberFiller rdfs:label ?memberFillerLabel }
-            %s
-            }
-          }
-        }
-        LIMIT 500
-        """.formatted(classIri, classIri, BlankFillerText.pattern("?memberFiller"));
-    return PreferredNames.select(datasetService, projectId, q);
-}, queryPool);
-
-        CompletableFuture<TupleQueryResult> ancestorFuture = queryAsync(() -> {
-            String q = PREFIXES + """
-                SELECT DISTINCT ?ancestor ?super ?label ?fromDefinition WHERE {
-                  <%1$s> rdfs:subClassOf+ ?ancestor .
-                  { ?ancestor rdfs:subClassOf ?super . }
-                  UNION
-                  { ?ancestor owl:equivalentClass ?super . FILTER(isBlank(?super)) BIND(true AS ?fromDefinition) }
-                  FILTER(?ancestor != <%1$s>)
-                  FILTER(isBlank(?super) || (?super != owl:Thing && ?super != owl:Nothing && ?super != <%1$s>))
-                  OPTIONAL { ?super rdfs:label ?label }
-                }
-                LIMIT 500
-                """.formatted(classIri);
-            return PreferredNames.select(datasetService, projectId, q);
-        }, queryPool);
-
-        CompletableFuture.allOf(
-                annFuture, disjointFuture, disjointUnionFuture, hasKeyFuture,
-                inferredEquivFuture, inferredSuperFuture, inferredDisjointFuture,
-                gciFuture, ancestorFuture
-        ).join();
-
-        TupleQueryResult annRs = annFuture.join();
-        Map<String, List<String>> annotations = AnnotationValueCollector.newMap();
-        List<Map<String, String>> annotationLiterals = new ArrayList<>();
-        String label = null;
-        while (annRs.hasNext()) {
-            BindingSet sol = annRs.next();
-            String propIri = resource(sol, "prop");
-            if (propIri != null && sol.hasBinding("value")) {
-                Value valueNode = sol.getValue("value");
-                String value = valueNode.isLiteral() ? valueNode.stringValue() : valueNode.toString();
-                AnnotationValueCollector.add(annotations, propIri, value);
-                AnnotationValueCollector.addLiteral(annotationLiterals, propIri, valueNode);
-                if (label == null && propIri.endsWith("#label")) {
-                    label = value;
-                }
-            }
-        }
-        details.put("label", label != null ? label : localName(classIri));
-        details.put("annotations", annotations);
-        details.put("annotationLiterals", annotationLiterals);
-
-        TupleQueryResult disjointRs = disjointFuture.join();
-        List<Map<String, String>> disjointAxioms = new ArrayList<>();
-        while (disjointRs.hasNext()) {
-            BindingSet sol = disjointRs.next();
-            String disjointIri = resource(sol, "disjoint");
-            if (disjointIri != null) {
-                Map<String, String> axiom = new LinkedHashMap<>();
-                axiom.put("id", disjointIri);
-                axiom.put("type", "DisjointWith");
-                axiom.put("definition", sol.hasBinding("label") ? literal(sol, "label") : localName(disjointIri));
-                disjointAxioms.add(axiom);
-            }
-        }
-        details.put("disjointClassesAxioms", disjointAxioms);
-
-        TupleQueryResult disjointUnionRs = disjointUnionFuture.join();
-        Map<String, List<String>> disjointUnionGroups = new LinkedHashMap<>();
-        while (disjointUnionRs.hasNext()) {
-            BindingSet sol = disjointUnionRs.next();
-            String listNode = sol.getValue("list").stringValue();
-            String memberIri = sol.getValue("member").stringValue();
-            disjointUnionGroups.computeIfAbsent(listNode, k -> new ArrayList<>()).add(memberIri);
-        }
-        List<Map<String, Object>> disjointUnionAxioms = new ArrayList<>();
-        for (Map.Entry<String, List<String>> entry : disjointUnionGroups.entrySet()) {
-            List<String> members = entry.getValue();
-            if (!members.isEmpty()) {
-                Map<String, Object> axiom = new LinkedHashMap<>();
-                axiom.put("id", entry.getKey());
-                axiom.put("type", "DisjointUnionOf");
-                axiom.put("members", members);
-                StringBuilder defBuilder = new StringBuilder();
-                for (int i = 0; i < members.size(); i++) {
-                    if (i > 0) defBuilder.append(", ");
-                    defBuilder.append(localName(members.get(i)));
-                }
-                axiom.put("definition", defBuilder.toString());
-                disjointUnionAxioms.add(axiom);
-            }
-        }
-        details.put("disjointUnionAxioms", disjointUnionAxioms);
-
-        TupleQueryResult hasKeyRs = hasKeyFuture.join();
-        Map<String, List<String>> hasKeyGroups = new LinkedHashMap<>();
-        while (hasKeyRs.hasNext()) {
-            BindingSet sol = hasKeyRs.next();
-            String listNode = sol.getValue("keyList").stringValue();
-            String propIri = sol.getValue("prop").stringValue();
-            hasKeyGroups.computeIfAbsent(listNode, k -> new ArrayList<>()).add(propIri);
-        }
-        List<Map<String, Object>> hasKeyAxioms = new ArrayList<>();
-        for (Map.Entry<String, List<String>> entry : hasKeyGroups.entrySet()) {
-            List<String> keyProperties = entry.getValue();
-            if (!keyProperties.isEmpty()) {
-                Map<String, Object> axiom = new LinkedHashMap<>();
-                axiom.put("id", entry.getKey());
-                axiom.put("type", "HasKey");
-                axiom.put("properties", keyProperties);
-                StringBuilder defBuilder = new StringBuilder();
-                for (int i = 0; i < keyProperties.size(); i++) {
-                    if (i > 0) defBuilder.append(", ");
-                    defBuilder.append(localName(keyProperties.get(i)));
-                }
-                axiom.put("definition", defBuilder.toString());
-                hasKeyAxioms.add(axiom);
-            }
-        }
-        details.put("hasKeyAxioms", hasKeyAxioms);
-
-        TupleQueryResult inferredEquivRs = inferredEquivFuture.join();
-        List<Map<String, String>> inferredEquivAxioms = new ArrayList<>();
-        while (inferredEquivRs.hasNext()) {
-            BindingSet sol = inferredEquivRs.next();
-            String equivIri = resource(sol, "equiv");
-            if (equivIri != null) {
-                Map<String, String> axiom = new LinkedHashMap<>();
-                axiom.put("id", equivIri);
-                axiom.put("type", "EquivalentTo");
-                axiom.put("definition", sol.hasBinding("label") ? literal(sol, "label") : localName(equivIri));
-                axiom.put("isInferred", "true");
-                inferredEquivAxioms.add(axiom);
-            }
-        }
-        details.put("inferredEquivalentClassesAxioms", inferredEquivAxioms);
-
-        TupleQueryResult inferredSuperRs = inferredSuperFuture.join();
-        List<Map<String, String>> inferredSubClassAxioms = new ArrayList<>();
-        while (inferredSuperRs.hasNext()) {
-            BindingSet sol = inferredSuperRs.next();
-            String superIri = resource(sol, "super");
-            if (superIri != null) {
-                Map<String, String> axiom = new LinkedHashMap<>();
-                axiom.put("id", superIri);
-                axiom.put("type", "SubClassOf");
-                axiom.put("definition", sol.hasBinding("label") ? literal(sol, "label") : localName(superIri));
-                axiom.put("isInferred", "true");
-                inferredSubClassAxioms.add(axiom);
-            }
-        }
-        details.put("inferredSubClassOfAxioms", inferredSubClassAxioms);
-
-        TupleQueryResult inferredDisjointRs = inferredDisjointFuture.join();
-        List<Map<String, String>> inferredDisjointAxioms = new ArrayList<>();
-        while (inferredDisjointRs.hasNext()) {
-            BindingSet sol = inferredDisjointRs.next();
-            String disjointIri = resource(sol, "disjoint");
-            if (disjointIri != null) {
-                Map<String, String> axiom = new LinkedHashMap<>();
-                axiom.put("id", disjointIri);
-                axiom.put("type", "DisjointWith");
-                axiom.put("definition", sol.hasBinding("label") ? literal(sol, "label") : localName(disjointIri));
-                axiom.put("isInferred", "true");
-                inferredDisjointAxioms.add(axiom);
-            }
-        }
-        details.put("inferredDisjointClassesAxioms", inferredDisjointAxioms);
-
-        TupleQueryResult gciRs = gciFuture.join();
-        BlankFillerText gciFillers = new BlankFillerText();
-Map<String, Map<String, Object>> gciGroups = new LinkedHashMap<>();
-while (gciRs.hasNext()) {
-    BindingSet sol = gciRs.next();
-    gciFillers.add(sol);
-    String subExpr = sol.getValue("subExpr").stringValue();
-    Map<String, Object> group = gciGroups.computeIfAbsent(subExpr, k -> {
-        Map<String, Object> g = new LinkedHashMap<>();
-        String sc = resource(sol, "superClass");
-        String scLabel = sol.hasBinding("superClassLabel") ? literal(sol, "superClassLabel")
-                : (sc != null ? localName(sc) : "?");
-        g.put("superClassLabel", scLabel);
-        g.put("exprType", null);
-        // Keyed by member identity (IRI or restriction blank node) so a member with
-        // multiple rdfs:label rows collapses to one operand instead of one per label.
-        g.put("membersByIdentity", new LinkedHashMap<String, String>());
-        return g;
-    });
-    if (sol.hasBinding("exprType")) {
-        if (group.get("exprType") == null) group.put("exprType", sol.getValue("exprType").stringValue());
-        String onProp = resource(sol, "memberOnProp");
-        String memberIdentity;
-        String memberText;
-        if (onProp != null) {
-            memberIdentity = resourceOrBlank(sol, "member");
-            String propLabel = sol.hasBinding("memberPropLabel") ? ClassRestrictionDisplay.name(literal(sol, "memberPropLabel")) : formatIriWithPrefix(onProp);
-            String restrictionType = sol.hasBinding("memberRestrictionType") ? literal(sol, "memberRestrictionType") : "some";
-            String fillerIri = sol.hasBinding("memberFiller") ? sol.getValue("memberFiller").stringValue() : "";
-            String fillerLabel = sol.hasBinding("memberFillerLabel") ? ClassRestrictionDisplay.name(literal(sol, "memberFillerLabel")) : gciFillers.token(sol.getValue("memberFiller"), this::formatIriWithPrefix);
-            String cardinality = sol.hasBinding("memberCard") ? literal(sol, "memberCard") : "";
-            memberText = cardinality.isEmpty()
-                    ? propLabel + " " + restrictionType + " " + fillerLabel
-                    : propLabel + " " + restrictionType + " " + cardinality + " " + fillerLabel;
-        } else if (sol.hasBinding("member")) {
-            String memberIri = resource(sol, "member");
-            memberIdentity = memberIri;
-            memberText = sol.hasBinding("memberLabel") ? ClassRestrictionDisplay.name(literal(sol, "memberLabel"))
-                    : (memberIri != null ? ClassRestrictionDisplay.name(localName(memberIri)) : null);
-        } else {
-            memberIdentity = null;
-            memberText = null;
-        }
-        if (memberIdentity != null && memberText != null) {
-            @SuppressWarnings("unchecked")
-            Map<String, String> membersByIdentity = (Map<String, String>) group.get("membersByIdentity");
-            membersByIdentity.putIfAbsent(memberIdentity, memberText);
-        }
-    }
-}
-        List<Map<String, String>> generalClassAxioms = new ArrayList<>();
-        Set<String> seenGciDefinitions = new LinkedHashSet<>();
-        for (Map.Entry<String, Map<String, Object>> entry : gciGroups.entrySet()) {
-            String subExpr = entry.getKey();
-            Map<String, Object> group = entry.getValue();
-            String superClassLabel = (String) group.get("superClassLabel");
-            String exprType = (String) group.get("exprType");
-            @SuppressWarnings("unchecked")
-Map<String, String> membersByIdentity = (Map<String, String>) group.get("membersByIdentity");
-List<String> sortedMembers = new ArrayList<>(membersByIdentity.values().stream().map(t -> gciFillers.resolve(t, this::formatIriWithPrefix)).toList());
-            java.util.Collections.sort(sortedMembers);
-            String left = GciText.left(exprType, sortedMembers);
-            String definition = GciText.definition(left, superClassLabel);
-            if (left != null && !seenGciDefinitions.add(definition)) continue;
-            Map<String, String> axiom = new LinkedHashMap<>();
-            axiom.put("id", subExpr);
-            axiom.put("type", "GCI");
-            axiom.put("definition", definition);
-            generalClassAxioms.add(axiom);
-        }
-        details.put("generalClassAxioms", generalClassAxioms);
-
-        TupleQueryResult ancestorRs = ancestorFuture.join();
-        List<Map<String, String>> anonymousAncestorAxioms = new ArrayList<>();
-        Set<String> seenAncestors = new LinkedHashSet<>();
-        while (ancestorRs.hasNext()) {
-            BindingSet sol = ancestorRs.next();
-            String superIri = resourceOrBlank(sol, "super");
-            if (superIri == null) continue;
-            String ancestorKey = superIri + "|" + resource(sol, "ancestor");
-            if (!seenAncestors.contains(ancestorKey)) {
-                seenAncestors.add(ancestorKey);
-                Map<String, String> axiom = new LinkedHashMap<>();
-                axiom.put("id", superIri);
-                axiom.put("type", "SubClassOf");
-                String ancestorIri = resource(sol, "ancestor");
-                if (ancestorIri != null) {
-                    axiom.put("ancestorIri", ancestorIri);
-                }
-                boolean navigable = superIri.startsWith("http://") || superIri.startsWith("https://") || superIri.startsWith("urn:");
-                axiom.put("navigable", String.valueOf(navigable));
-                if (sol.hasBinding("fromDefinition")) {
-                    axiom.put("fromDefinition", "true");
-                }
-                if (!navigable) {
-                    String manchester = describeBlankNodeManchester(projectId, ancestorIri != null ? ancestorIri : classIri, superIri);
-                    if (manchester != null && !manchester.isBlank()) {
-                        axiom.put("manchester", manchester);
-                        axiom.put("definition", manchester);
-                    } else {
-                        axiom.put("definition", "Anonymous superclass");
-                    }
-                } else {
-                    axiom.put("definition", sol.hasBinding("label") ? literal(sol, "label") : localName(superIri));
-                }
-                anonymousAncestorAxioms.add(axiom);
-            }
-        }
-        details.put("anonymousAncestorAxioms", anonymousAncestorAxioms);
-
-        log.info("[PERF] enrichOwlApiClassDetails for {} completed in {}ms project={}",
-                localName(classIri), System.currentTimeMillis() - startTime, projectId);
     }
 
     /**

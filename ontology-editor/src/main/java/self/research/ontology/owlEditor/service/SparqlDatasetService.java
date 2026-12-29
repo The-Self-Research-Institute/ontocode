@@ -108,6 +108,7 @@ public class SparqlDatasetService {
     }
 
     private final ConcurrentHashMap<String, AtomicLong> draftGraphWriteStamps = new ConcurrentHashMap<>();
+    private final EmptyGraphCheck emptyGraphCheck = new EmptyGraphCheck();
 
     private final Cache<String, CompletableFuture<org.semanticweb.owlapi.model.OWLOntology>> draftOntologyCache = Caffeine.newBuilder()
         .maximumSize(4)
@@ -1179,15 +1180,8 @@ public class SparqlDatasetService {
             log.info("[GRAPHDB] {} completed: {} results in {}ms (conn={}ms, query={}ms)",
                     queryType, results.size(), totalMs, connMs, queryMs);
 
-            // Diagnostic: If no results, check if graphs have any data at all
             if (results.isEmpty()) {
-                try {
-                    if (!GraphPresence.any(conn, getAllGraphUris(conn, projectId))) {
-                        log.error("[GRAPHDB] All graphs for project {} are EMPTY!", projectId);
-                    }
-                } catch (Exception diagEx) {
-                    log.warn("[GRAPHDB] Could not check graph size: {}", diagEx.getMessage());
-                }
+                emptyGraphCheck.afterEmptyAnswer(conn, projectId, () -> getAllGraphUris(conn, projectId));
             }
 
             // Return a simple iterator-based implementation

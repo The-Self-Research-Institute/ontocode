@@ -79,7 +79,6 @@ export const RELATIONSHIP_VISIBILITY_CONTROLS: Array<{
 ];
 
 export interface GraphToolbarProps extends ViewPresetsProps {
-  loading: boolean;
   hasNodes: boolean;
   ontographLayoutType: OntographLayoutType;
   assertionView: 'asserted' | 'inferred' | 'all';
@@ -104,13 +103,15 @@ export interface GraphToolbarProps extends ViewPresetsProps {
   statsData: { visible: number; total: number; expanded: number };
   statsWarning?: string | null;
   onOptionsOpenChange?: (open: boolean) => void;
-  lazyLoadingActive: boolean;
+  opensByLevel: boolean;
+  collapsesByLines: boolean;
   vowlDisplayOptions: VowlDisplayOptions;
   onChangeVowlOptions: (patch: Partial<VowlDisplayOptions>) => void;
   /** Pulse the overflow button for the first few sessions after the toolbar restructure */
   showOverflowHint: boolean;
 
   onRefresh: () => void;
+  mayRefresh: boolean;
   onSetOntographLayout: (l: OntographLayoutType) => void;
   onSetAssertionView: (v: 'asserted' | 'inferred' | 'all') => void;
   onToggleRelationship: (edgeTypes: EdgeType[]) => void;
@@ -224,8 +225,8 @@ export const GraphToolbar: React.FC<GraphToolbarProps> = (props) => {
       <button onClick={props.onZoomOut} style={styles.btn} title="Zoom Out">
         <ZoomOut size={16} />
       </button>
-      <button onClick={props.onFit} style={styles.btn} title="Fit to Screen">
-        <Maximize2 size={16} />
+      <button onClick={props.onFit} style={styles.btn} title={outlineShown ? 'Fit to Screen - The whole list as a map' : 'Fit to Screen'}>
+        <Maximize2 size={16} />{outlineShown && ' Map'}
       </button>
 
       <div style={styles.divider} />
@@ -233,15 +234,15 @@ export const GraphToolbar: React.FC<GraphToolbarProps> = (props) => {
       <button
         onClick={props.onExpandAll}
         style={styles.btn}
-        title="Expand All - Show full hierarchy of all entity types"
+        title={outlineShown ? 'Expand All - Open every branch of this list' : props.opensByLevel ? 'Expand All - See more classes' : 'Expand All - Show full hierarchy of all entity types'}
         disabled={props.loading || !props.hasNodes}
       >
-        <Box size={16} />
+        <Box size={16} />{props.opensByLevel && ' Show more'}
       </button>
       <button
         onClick={props.onCollapseAll}
         style={styles.btn}
-        title="Collapse All - Show only root nodes (no expanded branches)"
+        title={outlineShown ? 'Collapse All - Close every branch of this list' : props.collapsesByLines ? 'Collapse All - Show only the classes with the most lines. Press again to get the others back' : 'Collapse All - Show only root nodes (no expanded branches)'}
         disabled={props.loading || !props.hasNodes}
       >
         <MinusSquare size={16} />
@@ -285,9 +286,10 @@ export const GraphToolbar: React.FC<GraphToolbarProps> = (props) => {
         Insights
       </button>
 
-      {/* Stats */}
-      <div
-        style={styles.stats}
+      <div style={styles.stats}
+        title={!props.opensByLevel ? undefined
+          : props.webglRenderer ? 'Click a class to see more, or search for one. (+6) after a name means: 6 more kinds are not shown yet'
+          : 'Double-click a class to see what is below it, or search for one'}
         data-testid="graph-stats"
         data-visible-nodes={props.statsData.visible}
         data-total-nodes={props.statsData.total}
@@ -303,10 +305,9 @@ export const GraphToolbar: React.FC<GraphToolbarProps> = (props) => {
             ⚠ {props.statsWarning.split(' (')[0]}
           </span>
         )}
-        {props.lazyLoadingActive && <span style={{ color: '#10b981', marginLeft: '8px' }}>⚡ Lazy Loading</span>}
       </div>
 
-      <button onClick={props.onRefresh} disabled={props.loading} style={styles.btn} title="Refresh graph">
+      <button onClick={props.onRefresh} disabled={!props.mayRefresh} style={styles.btn} title="Refresh graph">
         <RefreshCw size={16} className={props.loading ? 'spinning' : ''} />
       </button>
 
@@ -595,7 +596,7 @@ export const GraphToolbar: React.FC<GraphToolbarProps> = (props) => {
                 minWidth: 150,
                 fontWeight: 500
               }}
-              title="Choose asserted, inferred, or combined graph data"
+              title="Asserted: what the file says. Inferred: what the reasoner works out from it"
             >
               <option value="asserted">Asserted</option>
               <option value="inferred">Inferred</option>

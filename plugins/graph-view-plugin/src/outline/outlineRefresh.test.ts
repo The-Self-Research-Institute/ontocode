@@ -160,6 +160,54 @@ describe('when a change arrives in the middle of something', () => {
 const farNameOf = (opened: OutlineStore) => opened.rows.get(opened.found!.rows[0])!.label;
 
 describe('when the user is quicker than the server', () => {
+  it('keeps the selected class on the screen when a message makes the list lower', async () => {
+    store.moveTo(store.visible - 1);
+    await settle();
+    const last = cursorName(store);
+    for (const pixels of [480, 520, 505, 560]) {
+      store.resize(pixels);
+      await settle();
+      expect(cursorName(store)).toBe(last);
+      expect(cursorIsInView(store)).toBe(true);
+    }
+
+    store.moveTo(3);
+    await settle();
+    store.scroll(2000);
+    store.resize(480);
+    expect(store.top).toBe(2000);
+  });
+
+  it('goes to a class that was only just created as soon as the update is done', async () => {
+    server.change({ ...classes, 'brand new': [] });
+    server.before = part => (part.startsWith('find') ? undefined : after(1000)());
+    store.reload();
+    await store.search('brand new');
+    store.step(1);
+    await settle();
+    expect(store.found?.matches).toBe(0);
+    expect(store.seeksInUpdate).toBe(true);
+
+    await settle(5000);
+    expect(store.seeksInUpdate).toBe(false);
+    expect(cursorName(store)).toBe('brand new');
+  });
+
+  it('says that there is no such class once the update is done', async () => {
+    server.change(withTwoMore());
+    server.before = part => (part.startsWith('find') ? undefined : after(1000)());
+    store.reload();
+    await store.search('no such class');
+    store.step(1);
+    await settle();
+    expect(store.seeksInUpdate).toBe(true);
+
+    await settle(5000);
+    expect(store.seeksInUpdate).toBe(false);
+    expect(store.seeking).toBe(false);
+    expect(store.found?.matches).toBe(0);
+  });
+
   it('goes to the match of the new text when Enter comes before the answer', async () => {
     const [first, second] = [server.rows[1500].label, server.rows[3500].label];
     await store.search(first);
@@ -219,5 +267,30 @@ describe('when the user is quicker than the server', () => {
 
     expect(store.rows.get(store.cursor)?.depth).toBe(10);
     expect(cursorIsInView(store)).toBe(true);
+  });
+});
+
+describe('when the server does not answer a refresh', () => {
+  const never = (_part: string, signal: AbortSignal) => new Promise<void>((_, reject) => {
+    signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+  });
+
+  it('starts again at once when the user asks, and keeps the rows until then', async () => {
+    server.before = never;
+    store.reload();
+    await settle();
+    server.before = () => undefined;
+    server.change(withTwoMore());
+
+    store.reload();
+    await settle();
+    expect(store.busy).toBe(true);
+    expect(store.info.total).toBe(5001);
+
+    store.reload(true);
+    await settle();
+    expect(store.busy).toBe(false);
+    expect(store.problem).toBeNull();
+    expect(store.info.total).toBe(5003);
   });
 });

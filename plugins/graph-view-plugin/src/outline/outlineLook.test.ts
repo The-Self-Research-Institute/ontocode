@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { FakeOutline } from './fakeOutline';
-import { needsAddress, otherPlaceOf, pillOf } from './OutlineRowView';
+import { needsAddress, otherPlaceOf, pillOf, placeText } from './OutlineRowView';
 import { dotOnSheet, markOnSheet, placeOnSheet, rowOnSheet, rowUnder, sheetOf } from './overviewDrawing';
-import { columnOf, gridFor, treePath } from './treeLines';
+import { columnOf, gridFor, lettersAfter, treePath } from './treeLines';
 
 const children = (count: number, parent: string) => Object.fromEntries(Array.from({ length: count }, (_, i) => [`${parent} ${i}`, [parent]]));
 
@@ -20,6 +20,12 @@ describe('what a row says', () => {
     expect(pillOf(server.rows[0], false)!.text).toBe('266 classes');
   });
 
+  it('says for the chosen class how many of them are directly below it', () => {
+    expect(pillOf({ ...row('some'), direct: 9 }, false, true)).toEqual({ text: '14 below, 9 directly', big: false });
+    expect(pillOf({ ...row('few'), count: 3, direct: 1 }, false, true)!.text).toBe('3 below, 1 directly');
+    expect(pillOf(row('some'), false, true)!.text).toBe('14 below');
+  });
+
   it('always says how much a closed branch hides, and never guesses a number it does not have', () => {
     expect(pillOf(row('few'), true)!.text).toBe('▸ 11 below');
     expect(pillOf({ ...row('few'), count: -1 }, true)!.text).toBe('▸ closed');
@@ -29,9 +35,23 @@ describe('what a row says', () => {
   it('names the other places of a class with several parents', () => {
     expect(otherPlaceOf(row('few 1'))).toBeNull();
     expect(otherPlaceOf(row('twice'))).toBe('also under \u2068some\u2069');
-    expect(otherPlaceOf(row('twice', true))).toBe('second place · full entry under \u2068few\u2069');
+    expect(otherPlaceOf(row('twice', true))).toBe('also under \u2068few\u2069');
     expect(otherPlaceOf(row('shared'))).toMatch(/^also under \u2068\w+\u2069 \+1$/);
     expect(pillOf(row('shared', true), false)).toBeNull();
+    const twoGroups = new FakeOutline({ alpha: [], beta: [], shared: ['alpha', 'beta'], 'shared 1': ['shared'], 'shared 2': ['shared'] });
+    const second = twoGroups.rows.find(one => one.label === 'shared' && one.flags & 1)!;
+    expect(pillOf(second, false)).toEqual({ text: '2 below', big: false });
+    expect(otherPlaceOf(second)).toBe('listed under \u2068alpha\u2069');
+  });
+
+  it('says it in two words where a whole name would be cut', () => {
+    expect(placeText(row('few 1'), 0)).toBeNull();
+    expect(placeText(row('twice'), 40)).toBe(otherPlaceOf(row('twice')));
+    expect(placeText(row('twice'), 10)).toBe('+1 group');
+    expect(placeText(row('shared'), 10)).toBe('+2 groups');
+    const [narrow, wide] = [360, 1200].map(width => lettersAfter(gridFor(width, 8, 28), 3));
+    expect(narrow).toBeLessThan(45);
+    expect(wide).toBeGreaterThan(140);
   });
 
   it('shows the web address when names are the same or will be cut, if there is room', () => {
@@ -57,7 +77,7 @@ describe('lines between a class and its parent', () => {
   });
 
   it('draws a corner to the parent, goes on for later brothers, and down to its own subclasses', () => {
-    const grid = { step: 20, levels: 10, height: 28, zoom: 1, letters: 80 };
+    const grid = { step: 20, levels: 10, height: 28, zoom: 1, letters: 80, across: 145 };
     expect(treePath(grid, 0, '', 6, true)).toBe('M20.5 20.5V28');
     expect(treePath(grid, 1, '0', 4, false)).toBe('M20.5 0V14.5M20.5 14.5H35.5');
     expect(treePath(grid, 1, '1', 4, false)).toBe('M20.5 0V28M20.5 14.5H35.5');
@@ -65,7 +85,7 @@ describe('lines between a class and its parent', () => {
   });
 
   it('joins classes below the last column that fits to the class above', () => {
-    const grid = { step: 20, levels: 3, height: 28, zoom: 1, letters: 80 };
+    const grid = { step: 20, levels: 3, height: 28, zoom: 1, letters: 80, across: 145 };
     expect(columnOf(grid, 9)).toBe(columnOf(grid, 3));
     expect(treePath(grid, 9, '000', 4, false)).toBe('M80.5 0V10.5');
   });

@@ -239,6 +239,39 @@ class ClassOutlineTest {
     }
 
     @Test
+    void theNamesBelowAClassAreEachListedOnceEvenThroughOtherPlacesAndLoops() {
+        ClassTree tree = tree(parents("body", "organ body", "kidney organ body loop", "left kidney", "loop kidney", "other"));
+
+        ClassOutlinePages.Names names = ClassOutlinePages.names(tree, "7", "organ", 9);
+
+        assertEquals("7", names.revision());
+        assertEquals(3, names.classes());
+        assertEquals(List.of("kidney", "left", "loop"), names.ids());
+        assertEquals(names.ids().stream().map(tree::label).toList(), names.labels());
+        assertEquals(List.of("kidney", "left"), ClassOutlinePages.names(tree, "7", "organ", 2).ids());
+        assertEquals(3, ClassOutlinePages.names(tree, "7", "organ", 2).classes());
+        assertEquals(0, ClassOutlinePages.names(tree, "7", "other", 9).classes());
+        assertEquals(0, ClassOutlinePages.names(tree, "7", "unknown", 9).classes());
+    }
+
+    @Test
+    void retiredClassesAreCountedApartAndNotListedAmongTheTopClasses() {
+        Map<String, List<String>> parents = parents("animal", "dog animal", "old animal", "gone", "lost");
+        Map<String, String> labels = parents.keySet().stream().collect(Collectors.toMap(id -> id, id -> id));
+
+        ClassOutlinePages.Page page = ClassOutlinePages.page(ClassTree.of(labels, Map.of(), parents, Set.of("old", "gone", "lost"), 5), "1", "0-9", true);
+        ClassOutlinePages.Page onlyOld = ClassOutlinePages.page(ClassTree.of(Map.of("gone", "gone"), Map.of(), Map.of(), Set.of("gone"), 1), "1", "0", true);
+
+        assertEquals(List.of("animal"), page.tops().stream().map(ClassOutlinePages.Top::label).toList());
+        assertEquals(1, page.topCount());
+        assertEquals(new ClassOutlinePages.Retired(3, 2, 4), page.retired());
+        assertEquals("gone", page.rows().get(4).label());
+        assertEquals(List.of("gone"), onlyOld.tops().stream().map(ClassOutlinePages.Top::label).toList());
+        assertEquals(new ClassOutlinePages.Retired(1, 0, 0), onlyOld.retired());
+        assertNull(ClassOutlinePages.page(tree(parents), "1", "0", true).retired());
+    }
+
+    @Test
     void aClassInSeveralPlacesSaysWhereElseItIsListedAndEveryChildKnowsItsNumber() {
         List<ClassOutlinePages.Row> rows = rows(tree(parents("heart", "lung", "skin", "cough heart lung skin", "asthma lung")));
 
@@ -264,7 +297,7 @@ class ClassOutlineTest {
 
     private static List<String> found(ClassTree tree, String text) {
         List<ClassOutlinePages.Row> rows = rows(tree);
-        ClassOutlinePages.Matches matches = ClassOutlinePages.find(tree, "1", text);
+        ClassOutlinePages.Matches matches = ClassOutlinePages.find(tree, "1", text, 0);
         assertEquals(matches.matches(), matches.rows().length);
         return Arrays.stream(matches.rows()).mapToObj(row -> rows.get(row).label()).toList();
     }
@@ -287,12 +320,44 @@ class ClassOutlineTest {
         assertEquals(List.of(), found(tree, "obo"));
     }
 
+    private static List<String> called(ClassTree tree, String text) {
+        List<ClassOutlinePages.Row> rows = rows(tree);
+        return Arrays.stream(ClassOutlinePages.find(tree, "1", text, 0).first()).mapToObj(row -> rows.get(row).id()).toList();
+    }
+
+    @Test
+    void searchPutsTheClassesWithExactlyThatNameFirstAndOtherwiseTheBestOne() {
+        Map<String, String> labels = Map.of("http://ex/A", "acute lung disease", "http://ex/B", "Lung disease",
+                "http://ex/C", "lung disease type 2", "http://ex/D", "pneumopathy");
+        ClassTree tree = ClassTree.of(labels, Map.of("http://ex/D", "disease of the lung\nlung disease"), Map.of(), Set.of(), 4);
+
+        assertEquals(List.of("http://ex/B", "http://ex/D"), called(tree, " LUNG disease "));
+        assertEquals(List.of("http://ex/C"), called(tree, "c"));
+        assertEquals(List.of("http://ex/C"), called(tree, "http://ex/C"));
+        assertEquals(List.of("http://ex/B"), called(tree, "lung"));
+        assertEquals(List.of(), called(tree, "heart"));
+    }
+
+    @Test
+    void anExactNameIsToldEvenWhenItsRowIsNotAmongThoseSent() {
+        Map<String, List<String>> parents = IntStream.range(0, ClassOutlinePages.MAX_MATCHES + 5).boxed()
+                .collect(Collectors.toMap(i -> "item" + i, i -> List.of()));
+        parents.put("zz item", List.of());
+        Map<String, String> labels = parents.keySet().stream().collect(Collectors.toMap(id -> id, id -> id.equals("zz item") ? "zz item" : id));
+        ClassTree tree = ClassTree.of(labels, Map.of("zz item", "item"), parents, Set.of(), labels.size());
+
+        ClassOutlinePages.Matches matches = ClassOutlinePages.find(tree, "1", "item", 0);
+
+        assertEquals(1, matches.first().length);
+        assertTrue(matches.first()[0] > matches.rows()[matches.rows().length - 1]);
+    }
+
     @Test
     void moreMatchesThanAreSentAreStillCounted() {
         Map<String, List<String>> parents = IntStream.range(0, ClassOutlinePages.MAX_MATCHES + 5).boxed()
                 .collect(Collectors.toMap(i -> "item" + i, i -> List.of()));
 
-        ClassOutlinePages.Matches matches = ClassOutlinePages.find(tree(parents), "1", "item");
+        ClassOutlinePages.Matches matches = ClassOutlinePages.find(tree(parents), "1", "item", 0);
 
         assertEquals(ClassOutlinePages.MAX_MATCHES + 5, matches.matches());
         assertEquals(ClassOutlinePages.MAX_MATCHES, matches.rows().length);
