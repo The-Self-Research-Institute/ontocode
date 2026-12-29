@@ -16,6 +16,13 @@ describe('Thing in the VOWL drawing', () => {
     expect(edges.every(e => e.from === things[0].id && e.to === things[0].id)).toBe(true);
   });
 
+  it('counts them in one loop when there are too many names to read', () => {
+    const many = (count: number) => Array.from({ length: count }, (_, i) => relation(`r${i}`, THING, THING));
+    expect(applyVowlTransform([node(THING)], many(12)).edges).toHaveLength(12);
+    const { edges } = applyVowlTransform([node(THING)], many(300));
+    expect(edges.map(e => e.label)).toEqual(['300 relations that fit any class']);
+  });
+
   it('keeps a separate Thing beside each class it is related to', () => {
     const { nodes } = applyVowlTransform(
       [node(THING), node('cell'), node('organ')],
