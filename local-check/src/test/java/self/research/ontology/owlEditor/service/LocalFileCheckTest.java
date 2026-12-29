@@ -59,6 +59,26 @@ class LocalFileCheckTest {
     }
 
     @Test
+    void readsManchesterFilesAndNeverCallsABrokenOneConsistent() throws IOException {
+        String text = "Prefix: : <http://example.org/f#>\nOntology: <http://example.org/f>\nClass: Cow\n    SubClassOf: Animal%s\nClass: Animal\n";
+        Path file = folder.resolve("farm.owl");
+
+        Files.writeString(file, text.formatted(""));
+        assertEquals(true, reportOf(file).get("consistent"));
+        Files.writeString(file, text.formatted(" and and"));
+        var broken = reportOf(file);
+        assertTrue(broken.containsKey("error"));
+        assertFalse(broken.containsKey("consistent"));
+        assertFalse(broken.containsKey("entities"));
+    }
+
+    private static Map<String, Object> reportOf(Path file) {
+        List<Map<String, Object>> reports = new ArrayList<>();
+        new LocalFileCheck(reports::add).run(new LocalFileCheck.Request(file, file, null, 0));
+        return reports.getFirst();
+    }
+
+    @Test
     void thoroughCheckFollowsTheQuickOne() throws IOException {
         var reports = check(CLASSES, 30);
 

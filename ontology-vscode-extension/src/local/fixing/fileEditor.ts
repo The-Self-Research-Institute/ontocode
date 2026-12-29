@@ -10,6 +10,8 @@ import { ChangePlan, StatementObject, TextChange, applyChanges } from '../text/c
 import { formatOf } from '../text/format';
 import { moveMarks } from './moveMarks';
 
+const UNREADABLE_LETTER = '\uFFFD';
+
 export interface Proposal {
     file: CheckedFile;
     document: vscode.TextDocument;
@@ -66,6 +68,7 @@ export class FileEditor {
 
     private async change(file: CheckedFile, document: vscode.TextDocument, request: EditRequest): Promise<boolean> {
         const before = document.getText();
+        if (before.includes(UNREADABLE_LETTER)) { return refuse('some letters in this file could not be read. Reopen it with its own encoding first'); }
         const { changes, refusal } = request.plan(before);
         if (!changes) {
             return refuse(file.style
@@ -73,8 +76,10 @@ export class FileEditor {
         }
         const text = applyChanges(before, changes);
         const answer = request.confirm?.({ file, document, text, changes });
-        if (!await this.services.helper.verify(verifyArguments(before, request), before, text)) {
-            return refuse('the new text did not say exactly what you asked for');
+        const verdict = await this.services.helper.verify(verifyArguments(before, request), before, text);
+        if (verdict !== 'as asked') {
+            return refuse(verdict === 'different' ? 'the new text did not say exactly what you asked for'
+                : 'the safety check could not finish. Close other programs and try again');
         }
         if (answer && !await answer) {
             this.services.display.update();
