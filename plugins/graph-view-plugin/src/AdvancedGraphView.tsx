@@ -83,6 +83,8 @@ import { applyVowlTransform, isThingIri, vowlOriginalNodeId, buildVowlNeighborho
 import { GraphToolbar, RELATIONSHIP_VISIBILITY_CONTROLS } from './components/GraphToolbar';
 import type { ShareViewLink } from './components/ShareViewDialog';
 import { WebGLGraphView, buildBenchmarkData, type WebGLCameraHandle, type NetworkViewState, type NetworkFocusState } from './renderers/WebGLGraphView';
+import { dragHeat } from './renderers/dragHeat';
+import { laterClick } from './renderers/laterClick';
 import { branchOf, frameFor, frameWhile, LEAST_SCALE, READABLE_SCALE, transformAround, type DrawingFrame } from './renderers/drawingFrame';
 import { linesOfName, writeOnCard } from './renderers/nameLines';
 import { isWebGLAvailable } from './renderers/graphAdapter';
@@ -719,6 +721,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   const [entrancePhase, setEntrancePhase] = useState<'pending' | 'playing' | 'done'>('pending');
   const userInteractedRef = useRef(false);
   const pendingToggleFrameRef = useRef<string | null>(null);
+  const clicks = useRef(laterClick()).current;
   const isBranchTree = visualizationType === 'ontograph' && (ontographLayoutType === 'tree' || ontographLayoutType === 'horizontal');
   const drawingFrameRef = useRef<DrawingFrame | null>(null);
   const movedByHandAtRef = useRef(0);
@@ -3816,6 +3819,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
           enterFocusMode(d.id);
           return;
         }
+        clicks.cancel();
+        selectNode(d);
         if (nodeRelationsMap.get(d.id)?.hasChildren) {
           handleToggleExpansion(d.id);
         }
@@ -4518,9 +4523,11 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
           const px = -loopDy / loopDist;
           const py = loopDx / loopDist;
           const spread = 45;
+          const tipX = sourcePoint.x + loopDx * 4 / 3;
+          const tipY = sourcePoint.y + loopDy * 4 / 3;
           return `M${sourcePoint.x},${sourcePoint.y}` +
-            `C${chip.x + px * spread},${chip.y + py * spread}` +
-            ` ${chip.x - px * spread},${chip.y - py * spread}` +
+            `C${tipX + px * spread},${tipY + py * spread}` +
+            ` ${tipX - px * spread},${tipY - py * spread}` +
             ` ${sourcePoint.x},${sourcePoint.y}`;
         }
         const inDx = targetPoint.x - chip.x;
@@ -4807,20 +4814,22 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       });
     }
 
+    const heat = dragHeat(simulation);
     function dragStarted(event: any, d: D3Node) {
       userInteractedRef.current = true;
-      if (!event.active) simulation.alphaTarget(0.3).restart();
+      heat.press(event);
       d.fx = d.x;
       d.fy = d.y;
     }
 
     function dragged(event: any, d: D3Node) {
+      if (!heat.move(event, d3.zoomTransform(svgRef.current!).k)) return;
       d.fx = event.x;
       d.fy = event.y;
     }
 
     function dragEnded(event: any, d: D3Node) {
-      if (!event.active) simulation.alphaTarget(0);
+      heat.release();
       if (!editModeRef.current) {
         if (visualizationType === 'vowl' && vowlPinnedHubIdsRef.current.has(d.id)) {
           d.fx = d.x;
@@ -4852,17 +4861,21 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
           newSelected.add(d.id);
         }
         setSelectedNodes(newSelected);
-      } else {
-        const original = resolveVowlClone(d);
-        setSelectedNodes(new Set([d.id]));
-        setSelectedNodeInfo(original);
-        setShowPropertyPanel(true);
-        if (vowlOptions.isolateOnSelect && visualizationType === 'vowl') {
-          enterFocusMode(original.id);
-        }
-        if (original.type === 'class') {
-          setHierarchyRootNode(original);
-        }
+      } else if (event.detail < 2) {
+        clicks.single(() => selectNode(d));
+      }
+    }
+
+    function selectNode(d: D3Node) {
+      const original = resolveVowlClone(d);
+      setSelectedNodes(new Set([d.id]));
+      setSelectedNodeInfo(original);
+      setShowPropertyPanel(true);
+      if (vowlOptions.isolateOnSelect && visualizationType === 'vowl') {
+        enterFocusMode(original.id);
+      }
+      if (original.type === 'class') {
+        setHierarchyRootNode(original);
       }
     }
 
@@ -5138,7 +5151,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         if (framed) return;
         framed = true;
         simulation.on('end.toggleFrame', null);
-        glideToNodeIds(new Set([frameNodeId]), 0.9);
+        if (selectedNodesRef.current.has(frameNodeId)) glideToChosen();
+        else glideToNodeIds(new Set([frameNodeId]), 0.9);
       };
       simulation.on('end.toggleFrame', frameToggled);
       setTimeout(frameToggled, 5000);
@@ -5582,8 +5596,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     const isExpanding = !expandedNodeIds.has(nodeId);
     const branch = lazy.state(nodeId);
     if (isExpanding && branch && branch.shown === 0 && branch.total > 0 && assertionView !== 'inferred') {
-      await lazy.more(nodeId);
       if (visualizationType === 'vowl' || visualizationType === 'ontograph') pendingToggleFrameRef.current = nodeId;
+      await lazy.more(nodeId);
       return;
     }
     if (isExpanding

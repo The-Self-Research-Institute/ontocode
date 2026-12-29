@@ -1058,13 +1058,13 @@ export function applyVowlTransform(
       const classOwner = other?.type === 'class' && !isThingIri(otherId)
         ? otherId
         : undefined;
-      const groupKey = classOwner ? `class:${classOwner}` : `edge:${e.id}`;
+      const groupKey = classOwner ? `class:${classOwner}` : otherId === thing.id ? 'loops' : `edge:${e.id}`;
 
       let clone = clonesByGroup.get(groupKey);
       if (!clone) {
         clone = {
           ...thing,
-          id: `${thing.id}${VOWL_CLONE_SEPARATOR}${classOwner ? `hub-${classOwner}` : e.id}`,
+          id: `${thing.id}${VOWL_CLONE_SEPARATOR}${classOwner ? `hub-${classOwner}` : groupKey === 'loops' ? groupKey : e.id}`,
           size: Math.max(8, Math.round((thing.size ?? 20) * 0.62)),
           metadata: {
             ...(thing.metadata || {}),
