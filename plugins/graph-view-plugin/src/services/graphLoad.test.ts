@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGraphDataFetchService } from './GraphDataFetchService';
-import { fetchGraphJson, graphLoadNotice, GraphLoadRunner } from './graphLoad';
+import { fetchGraphJson, graphLoadNotice, GraphLoadRunner, LONGEST_REQUEST_MS } from './graphLoad';
 
 const reply = (status: number, body: unknown, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers });
@@ -62,12 +62,25 @@ describe('graph loading', () => {
     expect(calls.filter(url => url.includes('/classes/'))).toHaveLength(1);
   });
 
+  it('says in plain words that the connection is gone', async () => {
+    answer = () => Promise.reject(new TypeError('Failed to fetch'));
+
+    await expect(load()).rejects.toThrow('No connection to the server. Check your internet connection.');
+  });
+
   it('says how many classes are missing', async () => {
     answer = url => url.includes('/classes/all/')
       ? reply(200, { success: true, classes: [cls('A')], total: 46412, truncated: true })
       : reply(200, { success: true, data: [] });
 
     expect(graphLoadNotice((await load()).summary)).toBe('Loaded 1 of 46,412 classes.');
+  });
+
+  it('leaves the count to the toolbar when classes are opened branch by branch', () => {
+    const summary = { classesShown: 159, classesTotal: 47896, cutShort: [], failed: [], onDemand: true };
+
+    expect(graphLoadNotice(summary)).toBeNull();
+    expect(graphLoadNotice({ ...summary, failed: ['individuals'] })).toBe('Could not load: individuals.');
   });
 
   it('names the parts that failed or were still being prepared', async () => {
@@ -113,6 +126,40 @@ describe('graph loading', () => {
     await result;
     await vi.advanceTimersByTimeAsync(20000);
     expect(calls).toHaveLength(1);
+  });
+
+  it('gives up with a clear message when the server never answers', async () => {
+    vi.useFakeTimers();
+    answer = () => new Promise<Response>(() => undefined);
+    const outcome = vi.fn();
+    void fetchGraphJson('http://api/x', {}).catch(error => outcome(error.message));
+
+    await vi.advanceTimersByTimeAsync(LONGEST_REQUEST_MS - 1);
+    expect(outcome).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(outcome).toHaveBeenCalledWith('The server took too long to answer.');
+    expect(calls).toHaveLength(1);
+  });
+
+  it('gives up when an answer starts but never ends', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => ({
+      ok: true, status: 200, headers: new Headers(),
+      json: () => new Promise((_, reject) => init.signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))))
+    }));
+    const result = expect(fetchGraphJson('http://api/x', {})).rejects.toThrow('The server took too long to answer.');
+
+    await vi.advanceTimersByTimeAsync(LONGEST_REQUEST_MS);
+
+    await result;
+  });
+
+  it('leaves no timer behind after an answer', async () => {
+    vi.useFakeTimers();
+    await fetchGraphJson('http://api/x', {});
+
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('explains missing access without retrying', async () => {
@@ -167,6 +214,17 @@ describe('GraphLoadRunner', () => {
     await runner.run(async signal => { signals.push(signal); });
     first.done();
     await old;
+
+    expect(signals.map(s => s.aborted)).toEqual([true, false]);
+  });
+
+  it('starts again at once when asked, even though the load before it hangs', async () => {
+    const runner = new GraphLoadRunner();
+    const signals: AbortSignal[] = [];
+    void runner.run(async signal => { signals.push(signal); await new Promise(() => undefined); });
+    void runner.run(async () => { throw new Error('must not run'); });
+
+    await runner.restart(async signal => { signals.push(signal); });
 
     expect(signals.map(s => s.aborted)).toEqual([true, false]);
   });

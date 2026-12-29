@@ -9,7 +9,7 @@ import type { Kept } from './place';
 
 type GraphScreen = 'outline' | 'drawing';
 
-interface Visit { screen?: GraphScreen; kept?: Kept }
+interface Visit { screen?: GraphScreen; kept?: Kept; isCut?: boolean }
 
 interface Options {
   projectId: string;
@@ -71,15 +71,19 @@ export function useGraphOutline({ projectId, userId = '', draft, offered, blocke
     if (!store) return;
     store.open();
     return () => {
-      noteVisit(key, { kept: store.close() });
+      noteVisit(key, { kept: store.close(), isCut: store.isCut });
       setFit(false);
     };
   }, [store, key]);
 
   useEffect(() => (store && !draft ? subscribeToLiveEdits(() => store.reload()) : undefined), [store, draft]);
 
-  const label = useSyncExternalStore(store?.subscribe ?? nothingToWatch, () =>
-    (store && store.info.total > 0 ? `${count(store.info.classes)} classes · ${Math.round((store.rowHeight / NORMAL_ROW) * 100)}%` : ''));
+  const label = useSyncExternalStore(store?.subscribe ?? nothingToWatch, () => {
+    if (!store || store.info.total === 0) return '';
+    const retired = store.info.retired?.classes ?? 0;
+    const zoom = Math.round((store.rowHeight / NORMAL_ROW) * 100);
+    return `${count(store.info.classes - retired)} classes${retired > 0 ? ' in use' : ''}${zoom === 100 ? '' : ` · zoom ${zoom}%`}`;
+  });
 
   const toolbar = useMemo(() => (store ? {
     onZoomIn: () => store.zoom(ZOOM_STEP),
@@ -87,9 +91,10 @@ export function useGraphOutline({ projectId, userId = '', draft, offered, blocke
     onFit: () => setFit(open => !open),
     onExpandAll: () => store.openAll(),
     onCollapseAll: () => { void store.closeAll(); },
-    onToggleSearch: () => findRef.current?.focus(),
+    onToggleSearch: () => findRef.current?.select(),
     statsLabel: label
   } : {}), [store, label]);
 
-  return { available, shown, returning, store, show, fit, setFit, findRef, toolbar };
+  const holdsAll = available && !(store ? store.isCut : visits.get(key)?.isCut);
+  return { available, shown, holdsAll, returning, store, show, fit, setFit, findRef, toolbar };
 }

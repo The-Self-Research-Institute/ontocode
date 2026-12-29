@@ -6,7 +6,7 @@ import { drawMarks, drawSheet, penFor, rowUnder, sheetOf, type Seen } from './ov
 
 const REST_MS = 150;
 const TIP_WIDTH = 440;
-const NARROW = 500;
+export const NARROW = 500;
 
 interface Props {
   store: OutlineStore;
@@ -76,18 +76,18 @@ export function OutlineFit({ store, dark, seen, onPick, onClose }: Props) {
   return (
     <div className="oc-fit" data-testid="graph-outline-fit">
       <header>
-        <b>Fit to Screen</b>
+        <b>The whole list as a map</b>
         <span>
-          {sheet && size.width < NARROW && `All ${count(info.total)} rows. Click to go there.`}
+          {sheet && size.width < NARROW && 'The whole list at once, too small to read. Click a spot to read it in the list.'}
           {sheet && size.width >= NARROW
-            && `All ${count(info.total)} rows of the tree, folded into ${count(sheet.columns)} columns. Read each column top to bottom, then the next. Blue and grey alternate by top-level class; orange marks a second place. Click to go there.`}
+            && `All ${count(info.total)} rows of the list at once, too small to read here. Click a spot to read it in the list. Each column goes on in the next one. The color changes where a new top class starts, and orange marks a class that is listed again.`}
           {!sheet && 'Reading the whole ontology…'}
         </span>
-        <button type="button" className="oc-back" onClick={onClose}>Back to the nodes (Esc)</button>
+        <button type="button" className="oc-back" onClick={onClose}>Back to the list (Esc)</button>
       </header>
       <div className="oc-sheet" ref={box}>
         <canvas
-          ref={rowsCanvas} role="img" aria-label={`Every class of the ontology, ${count(info.total)} rows`}
+          ref={rowsCanvas} role="img" aria-label={`The whole list as a map, ${count(info.total)} rows`}
           onMouseMove={event => {
             const at = rowAt(event);
             setTip(at < 0 ? null : { x: event.clientX, y: event.clientY, row: at });

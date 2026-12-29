@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import Graph from 'graphology';
 import type { EdgeDisplayData, NodeDisplayData } from 'sigma/types';
+import { noNames } from './clearNames';
 import {
+  bestMatch,
   buildSigmaOptions,
   createEdgeReducer,
   createNodeReducer,
@@ -19,7 +21,8 @@ const sources = (overrides: Partial<{ [K in keyof HighlightSources]: HighlightSo
   communitiesOn: { current: overrides.communitiesOn ?? false },
   insights: { current: overrides.insights ?? { communities: {} } },
   colorGroups: { current: overrides.colorGroups ?? [] },
-  selected: { current: overrides.selected }
+  selected: { current: overrides.selected },
+  names: { current: overrides.names ?? noNames() }
 });
 
 const nodeData = (label: string) => ({ label, color: '#123456' }) as NodeDisplayData;
@@ -102,6 +105,29 @@ describe('createNodeReducer', () => {
     expect(reduce('b', nodeData('b'))).toEqual({});
   });
 
+  it('hides a crowded name, but never that of the class pointed at or selected', () => {
+    const names = { ...noNames(), hidden: new Set(['a', 'b', 'c']) };
+    const reduce = createNodeReducer(sources({ names, hovered: 'b', hoveredNeighbors: new Set(['a', 'c']), selected: new Set(['c']) }), true);
+    expect(reduce('a', nodeData('a')).labelVisibility).toBe('hidden');
+    expect(reduce('b', nodeData('b')).labelVisibility).toBeUndefined();
+    expect(reduce('c', nodeData('c')).labelVisibility).toBe('visible');
+  });
+
+  it('writes a name on the side that was free', () => {
+    const names = { ...noNames(), sides: new Map([['a', 'left' as const]]) };
+    const reduce = createNodeReducer(sources({ names }), true);
+    expect(reduce('a', nodeData('a'))).toEqual({ labelPosition: 'left' });
+    expect(reduce('b', nodeData('b'))).toEqual({});
+  });
+
+  it('shows every name in a small focus, but not in a big one', () => {
+    const many = Array.from({ length: 61 }, (_, i) => `n${i}`);
+    const small = createNodeReducer(sources({ emphasized: new Set(['a', 'b']), askAnswers: new Set(['a']) }), true);
+    const big = createNodeReducer(sources({ emphasized: new Set(['a', ...many]), askAnswers: new Set(['a']) }), true);
+    expect(small('b', nodeData('b'))).toEqual({ zIndex: 1, labelVisibility: 'visible' });
+    expect(big('n1', nodeData('n1'))).toEqual({ zIndex: 1 });
+  });
+
   it('fades nodes outside the search focus and lifts the ones inside', () => {
     const reduce = createNodeReducer(sources({ searchDim: new Set(['a']) }), false);
     expect(reduce('b', nodeData('b'))).toEqual({ color: networkColors(false).dimmed, labelVisibility: 'hidden', zIndex: 0 });
@@ -117,7 +143,7 @@ describe('createNodeReducer', () => {
     const insight = createNodeReducer(sources({ emphasized: new Set(['a', 'b']) }), true);
     expect(insight('a', nodeData('a'))).toMatchObject({ highlighted: true, labelVisibility: 'visible', backdropVisibility: 'visible', zIndex: 2 });
     const ask = createNodeReducer(sources({ emphasized: new Set(['a', 'b']), askAnswers: new Set(['b']) }), true);
-    expect(ask('a', nodeData('a'))).toEqual({});
+    expect(ask('a', nodeData('a'))).toEqual({ zIndex: 1, labelVisibility: 'visible' });
     expect(ask('b', nodeData('b')).highlighted).toBe(true);
   });
 
@@ -163,6 +189,16 @@ describe('createEdgeReducer', () => {
     const graph = chain();
     const reduce = createEdgeReducer(sources({ hovered: 'gone' }));
     expect(reduce('ab', edgeData, {}, {}, {}, graph)).toEqual({ labelVisibility: 'hidden', visibility: 'hidden' });
+  });
+});
+
+describe('bestMatch', () => {
+  it('prefers the exact name, then one that starts with the text, then the shortest', () => {
+    const names: Array<[string, string]> = [['1', 'host cell nucleus'], ['2', 'nucleus organization'], ['3', 'Nucleus'], ['4', 'nucleus part']];
+    expect(bestMatch(names, 'nucleus')).toBe('3');
+    expect(bestMatch(names.filter(([id]) => id !== '3'), 'nucleus')).toBe('4');
+    expect(bestMatch(names, 'cell nucleus')).toBe('1');
+    expect(bestMatch(names, 'kidney')).toBeNull();
   });
 });
 

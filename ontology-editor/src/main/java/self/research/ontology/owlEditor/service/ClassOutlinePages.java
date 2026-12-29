@@ -1,12 +1,12 @@
 package self.research.ontology.owlEditor.service;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import self.research.ontology.common.ResultCells;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 public final class ClassOutlinePages {
@@ -15,7 +15,10 @@ public final class ClassOutlinePages {
     static final int MAX_PARENTS = 5_000;
     public static final int MAX_TOPS = 1_000;
     public static final int MAX_MATCHES = 10_000;
+    static final int MAX_FIRST = 100;
+    public static final int MAX_IDS = 100;
     public static final int MAX_WANTED = 1_000;
+    public static final int MAX_NAMES = 50_000;
     static final int DEEPEST_IN_SHAPE = 255;
     static final int LONGEST_IN_SHAPE = 127;
     static final int COPY_IN_SHAPE = 128;
@@ -33,14 +36,20 @@ public final class ClassOutlinePages {
     public record Top(int row, String id, String label, int count, int rows) {
     }
 
+    public record Retired(int classes, int tops, int from) {
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Page(String revision, int total, int classes, long declared, int maxDepth, List<Row> rows, int topCount,
-                       List<Top> tops) {
+                       List<Top> tops, Retired retired) {
     }
 
     public record Shape(String revision, int total, byte[] shape) {
     }
 
-    public record Matches(String revision, int matches, int[] rows) {
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Matches(String revision, int matches, int[] rows, int[] first, List<String> called, String by, List<String> ids,
+                          Boolean namesLeftOut) {
     }
 
     public record Wanted(String id, String under) {
@@ -50,6 +59,9 @@ public final class ClassOutlinePages {
     }
 
     public record Places(String revision, int total, List<Place> places) {
+    }
+
+    public record Names(String revision, int classes, List<String> ids, List<String> labels) {
     }
 
     private ClassOutlinePages() {
@@ -66,8 +78,11 @@ public final class ClassOutlinePages {
             }
         }
         List<Row> page = sent.stream().mapToObj(row -> row(tree, outline, row)).toList();
-        return new Page(revision, outline.rows(), tree.size(), tree.total(), outline.maxDepth(), page, outline.topCount(),
-                withTops ? tops(tree, outline) : List.of());
+        int live = tree.liveRoots() == 0 ? outline.topCount() : tree.liveRoots();
+        Retired retired = tree.retired() == 0 ? null : new Retired(tree.retired(), outline.topCount() - live,
+                live < outline.topCount() ? outline.top(live) : 0);
+        return new Page(revision, outline.rows(), tree.size(), tree.total(), outline.maxDepth(), page, live,
+                withTops ? tops(tree, outline, Math.min(MAX_TOPS, live)) : List.of(), retired);
     }
 
     private static BitSet wanted(String rows, int total) {
@@ -99,22 +114,40 @@ public final class ClassOutlinePages {
         return new Shape(revision, outline.rows(), shape);
     }
 
-    static Matches find(ClassTree tree, String revision, String text) {
+    static Matches find(ClassTree tree, String revision, String text, int ids) {
+        for (NameSearch way : NameSearch.waysToFind(text)) {
+            long[] found = best(tree, way);
+            if (found.length > 0) {
+                return matches(tree, revision, way, found, ids);
+            }
+        }
+        return new Matches(revision, 0, new int[0], new int[0], null, null, ids > 0 ? List.of() : null, tree.hasAllNames() ? null : true);
+    }
+
+    private static long[] best(ClassTree tree, NameSearch way) {
         ClassOutline outline = tree.outline();
-        String wanted = ResultCells.normalizeFilter(text);
-        boolean partOfAnAddress = wanted.indexOf('/') >= 0 || wanted.indexOf('#') >= 0;
-        int[] rows = new int[Math.min(MAX_MATCHES, tree.size())];
+        long[] found = new long[tree.size()];
         int matches = 0;
         for (int row = 1; row < outline.rows(); row++) {
-            if (outline.isCopy(row) || !tree.isNamed(outline.classAt(row), wanted, partOfAnAddress)) {
-                continue;
+            int rank = outline.isCopy(row) ? NameSearch.NO_MATCH : tree.rank(outline.classAt(row), way);
+            if (rank != NameSearch.NO_MATCH) {
+                found[matches++] = (long) rank << 32 | row;
             }
-            if (matches < rows.length) {
-                rows[matches] = row;
-            }
-            matches++;
         }
-        return new Matches(revision, matches, Arrays.copyOf(rows, Math.min(matches, rows.length)));
+        return Arrays.copyOf(found, matches);
+    }
+
+    private static Matches matches(ClassTree tree, String revision, NameSearch way, long[] found, int ids) {
+        int[] rows = Arrays.stream(found).limit(MAX_MATCHES).mapToInt(match -> (int) match).toArray();
+        Arrays.sort(found);
+        long[] whole = Arrays.stream(found).filter(match -> NameSearch.isWhole((int) (match >> 32))).limit(MAX_FIRST).toArray();
+        long[] first = whole.length > 0 ? whole : new long[]{found[0]};
+        List<String> called = Arrays.stream(first).mapToObj(match -> NameSearch.isByAnotherName((int) (match >> 32))
+                ? tree.otherNameFitting(tree.outline().classAt((int) match), way) : null).toList();
+        List<String> best = ids <= 0 ? null : Arrays.stream(found).limit(Math.min(ids, MAX_IDS))
+                .mapToObj(match -> tree.iriAt(tree.outline().classAt((int) match))).toList();
+        return new Matches(revision, found.length, rows, Arrays.stream(first).mapToInt(match -> (int) match).toArray(),
+                called.stream().allMatch(Objects::isNull) ? null : called, way.told(), best, tree.hasAllNames() ? null : true);
     }
 
     static Places places(ClassTree tree, String revision, List<Wanted> wanted) {
@@ -125,6 +158,14 @@ public final class ClassOutlinePages {
             places.add(row < 0 ? null : new Place(row, outline.below(row)));
         }
         return new Places(revision, outline.rows(), places);
+    }
+
+    static Names names(ClassTree tree, String revision, String id, int limit) {
+        int position = tree.positionOf(id);
+        BitSet below = position < 0 ? new BitSet() : tree.everythingBelow(position);
+        int[] sent = below.stream().limit(limit).toArray();
+        return new Names(revision, below.cardinality(), Arrays.stream(sent).mapToObj(tree::iriAt).toList(),
+                Arrays.stream(sent).mapToObj(tree::labelAt).toList());
     }
 
     private static int rowOf(ClassTree tree, ClassOutline outline, Wanted wanted) {
@@ -146,8 +187,7 @@ public final class ClassOutlinePages {
         return outline.mainRow(cls);
     }
 
-    private static List<Top> tops(ClassTree tree, ClassOutline outline) {
-        int shown = Math.min(MAX_TOPS, outline.topCount());
+    private static List<Top> tops(ClassTree tree, ClassOutline outline, int shown) {
         List<Top> tops = new ArrayList<>(shown);
         for (int index = 0; index < shown; index++) {
             int row = outline.top(index);

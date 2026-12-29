@@ -170,7 +170,9 @@ describe('closing and opening branches', () => {
     expect(onScreen(store)).not.toContain('…');
     expect(server.asked.filter(part => part.startsWith('page')).length).toBeLessThanOrEqual(2);
 
+    expect(store.said).toBe('');
     store.openAll();
+    expect(store.said).toBe('');
     expect(store.visible).toBe(5001);
   });
 

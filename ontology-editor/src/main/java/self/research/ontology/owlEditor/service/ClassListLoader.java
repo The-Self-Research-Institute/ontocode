@@ -20,7 +20,8 @@ final class ClassListLoader {
 
     private static final Logger log = LoggerFactory.getLogger(ClassListLoader.class);
     private static final int ROWS_PER_CLASS = 8;
-    private static final long TREE_ROWS = 400_000;
+    private static final long MOST_TREE_ROWS = 400_000;
+    private static final int ROWS_PER_TREE_LINE = 4;
     private static final int SMALL_FILL = 200;
 
     private final ClassListReader reader;
@@ -67,8 +68,9 @@ final class ClassListLoader {
 
     ClassTree loadTree(String projectId, Executor executor) {
         long start = System.currentTimeMillis();
+        long rows = reader.countTreeLines(projectId, MOST_TREE_ROWS / ROWS_PER_TREE_LINE) * ROWS_PER_TREE_LINE;
         try (HeavyWorkAdmission.Hold ignored = heavyWork.admit(SparqlQueryContext.getUserId(), WorkKind.SPARQL_QUERY,
-                heavyWork.estimates().sparqlRows(TREE_ROWS))) {
+                heavyWork.estimates().sparqlRows(rows))) {
             ClassTree tree = reader.readTree(projectId, executor);
             log.info("[PERF] Read the class tree with {} of {} classes in {}ms for project {}", tree.size(), tree.total(),
                     System.currentTimeMillis() - start, projectId);

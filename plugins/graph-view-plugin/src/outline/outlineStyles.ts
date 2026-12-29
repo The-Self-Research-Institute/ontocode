@@ -56,13 +56,28 @@ export const OUTLINE_CSS = `
 .oc-outline.oc-dark { ${variables(DARK)} color-scheme: dark; }
 .oc-outline * { box-sizing: border-box; }
 .oc-outline button { font: inherit; color: inherit; }
-.oc-bar { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-bottom: 1px solid var(--oc-edge); }
+.oc-bar { position: relative; display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-bottom: 1px solid var(--oc-edge); }
 .oc-find { position: relative; flex: 0 1 340px; min-width: 0; display: flex; align-items: center; gap: 4px; }
 .oc-find input { flex: 1; min-width: 60px; height: 28px; padding: 0 10px; border: 1px solid var(--oc-edge); border-radius: 7px; background: var(--oc-paper); color: var(--oc-ink); font: 12.5px ${FONT}; }
 .oc-find input:focus-visible { outline: 2px solid var(--oc-here); outline-offset: -1px; }
 .oc-count { color: var(--oc-faint); font-size: 11.5px; white-space: nowrap; }
+.oc-find .oc-count { min-width: 76px; }
+.oc-busy { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.oc-said { position: absolute; left: 12px; top: calc(100% + 6px); z-index: 4; max-width: calc(100% - 24px); padding: 6px 12px; border-radius: 8px; background: var(--oc-ink); color: var(--oc-paper); font-size: 12.5px; line-height: 17px; box-shadow: 0 6px 16px rgba(15, 23, 42, 0.25); }
+.oc-unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.oc-why { min-height: 27px; padding: 5px 14px; border-bottom: 1px solid var(--oc-edge); background: var(--oc-pinned); color: var(--oc-soft); font-size: 12px; line-height: 16px; }
 .oc-small { width: 26px; height: 26px; padding: 0; border: 1px solid var(--oc-edge); border-radius: 6px; background: transparent; cursor: pointer; }
 .oc-small:disabled { opacity: 0.4; cursor: default; }
+.oc-ask { position: relative; flex: none; margin-left: auto; }
+.oc-help { position: absolute; right: 0; top: 32px; z-index: 30; width: min(400px, calc(100vw - 32px)); max-height: min(480px, 66vh); overflow-y: auto; padding: 12px 14px; border: 1px solid var(--oc-edge); border-radius: 10px; background: var(--oc-paper); box-shadow: 0 10px 28px rgba(15, 23, 42, 0.2); }
+.oc-help dl { margin: 8px 0 14px; }
+.oc-help dl div { padding: 6px 0; border-top: 1px solid var(--oc-edge); }
+.oc-help dt { font-weight: 600; }
+.oc-help dd { margin: 1px 0 0; color: var(--oc-soft); }
+.oc-first { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 12px; border-bottom: 1px solid var(--oc-edge); background: var(--oc-selected); line-height: 1.45; }
+.oc-first span { flex: 1 1 340px; }
+.oc-first div { display: flex; gap: 8px; }
+.oc-first button { height: 26px; padding: 0 10px; border: 1px solid var(--oc-ring); border-radius: 6px; background: var(--oc-paper); cursor: pointer; white-space: nowrap; }
 .oc-body { position: relative; flex: 1; display: flex; min-height: 0; }
 .oc-scroll { position: relative; flex: 1; min-width: 0; overflow-x: hidden; overflow-y: auto; overflow-anchor: none; outline: none; user-select: none; }
 .oc-scroll:focus-visible { box-shadow: inset 0 0 0 2px var(--oc-ring); }
@@ -83,7 +98,7 @@ export const OUTLINE_CSS = `
 .oc-address.oc-shared { min-width: min(9em, 40%); }
 .oc-pill { flex: none; padding: 0.1em 0.65em; border: 0; border-radius: 1em; background: var(--oc-small); color: var(--oc-smallInk); font-size: 0.82em; line-height: 1.5; }
 .oc-pill.oc-big { background: var(--oc-big); color: var(--oc-bigInk); }
-.oc-pill.oc-also { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; background: var(--oc-also); color: var(--oc-alsoInk); cursor: pointer; }
+.oc-pill.oc-also { background: var(--oc-also); color: var(--oc-alsoInk); cursor: pointer; }
 .oc-pill.oc-also::before { content: ''; display: inline-block; width: 0.5em; height: 0.5em; margin-right: 0.45em; border-radius: 50%; background: var(--oc-second); vertical-align: 0.08em; }
 .oc-row input.oc-rename { flex: 0 1 320px; min-width: 60px; height: 22px; padding: 0 6px; border: 1px solid var(--oc-here); border-radius: 5px; background: var(--oc-paper); color: var(--oc-ink); font: inherit; }
 .oc-waiting { position: absolute; height: 8px; width: 180px; max-width: 50%; border-radius: 4px; background: var(--oc-empty); }
@@ -109,7 +124,12 @@ export const OUTLINE_CSS = `
 .oc-top span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oc-top span:nth-child(2) { color: var(--oc-faint); font-variant-numeric: tabular-nums; }
 .oc-top i { position: absolute; left: 6px; bottom: 1px; height: 2px; border-radius: 1px; background: var(--oc-ring); }
+.oc-old { display: block; width: 100%; padding: 7px 10px; border: 0; border-top: 1px solid var(--oc-edge); background: transparent; color: var(--oc-faint); font-size: 11.5px; line-height: 15px; text-align: left; cursor: pointer; }
+.oc-old:hover { background: var(--oc-hover); }
+.oc-old[aria-current='true'] { background: var(--oc-selected); font-weight: 600; }
 .oc-foot { display: flex; align-items: center; gap: 16px; min-height: 26px; padding: 0 30px 0 12px; border-top: 1px solid var(--oc-edge); color: var(--oc-faint); font-size: 11.5px; white-space: nowrap; overflow: hidden; }
+.oc-start { flex: none; margin: 0 -6px 0 -4px; padding: 1px 8px; border: 1px solid var(--oc-edge); border-radius: 6px; background: transparent; color: var(--oc-ink); font: inherit; cursor: pointer; }
+.oc-place { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .oc-foot b { color: var(--oc-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .oc-foot .oc-hint { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .oc-key { display: inline-flex; align-items: center; gap: 5px; }
@@ -126,5 +146,5 @@ export const OUTLINE_CSS = `
 .oc-sheet canvas:last-of-type { pointer-events: none; }
 .oc-tip { position: fixed; z-index: 40; max-width: 420px; padding: 6px 10px; border-radius: 7px; background: #111827; color: #ffffff; font-size: 12px; pointer-events: none; }
 .oc-tip small { display: block; margin-top: 2px; color: #cbd5e1; }
-.oc-opening { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; color: var(--oc-faint); }
+.oc-opening { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; color: var(--oc-faint); }
 `;

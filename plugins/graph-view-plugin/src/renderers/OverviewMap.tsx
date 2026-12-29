@@ -1,13 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type Graph from 'graphology';
 import type Sigma from 'sigma';
-import { boxOf } from './networkFrame';
+import { boxOf, MAP } from './networkFrame';
 import type { Point } from './steadyLayout';
 
-const WIDTH = 150;
-const HEIGHT = 104;
+const { width: WIDTH, height: HEIGHT } = MAP;
 const MARGIN = 6;
-const MIN_STAGE = 640;
 
 interface Props {
   graph: Graph;
@@ -29,7 +27,7 @@ export function OverviewMap({ graph, renderer, onPick, dark }: Props) {
       const points = graph.mapNodes((_id, attrs) => ({ x: attrs.x as number, y: attrs.y as number }));
       const box = boxOf(points);
       const { width, height } = renderer.getDimensions();
-      if (!box || width < MIN_STAGE) {
+      if (!box || width < MAP.smallestStage) {
         setNeeded(false);
         return;
       }
@@ -80,8 +78,8 @@ export function OverviewMap({ graph, renderer, onPick, dark }: Props) {
       style={{
         display: needed ? 'block' : 'none',
         position: 'absolute',
-        right: 16,
-        bottom: 60,
+        right: MAP.right,
+        bottom: MAP.bottom,
         zIndex: 15,
         width: WIDTH,
         height: HEIGHT,

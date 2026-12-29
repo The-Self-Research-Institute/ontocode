@@ -2,6 +2,7 @@ import type { AbstractGraph } from 'graphology-types';
 import { DEFAULT_STYLES } from 'sigma';
 import { extremityArrow } from 'sigma/rendering';
 import type { EdgeDisplayData, NodeDisplayData, SigmaOptions } from 'sigma/types';
+import type { Names } from './clearNames';
 
 export interface ColorGroup {
   query: string;
@@ -27,6 +28,17 @@ export function matchesQuery(label: string, query: string): boolean {
   return true;
 }
 
+export function bestMatch(names: Iterable<[id: string, name: string]>, query: string): string | null {
+  let best: { id: string; rank: number; length: number } | null = null;
+  for (const [id, name] of names) {
+    if (!matchesQuery(name, query)) continue;
+    const lower = name.toLowerCase();
+    const rank = lower === query ? 0 : lower.startsWith(query) ? 1 : 2;
+    if (!best || rank < best.rank || (rank === best.rank && name.length < best.length)) best = { id, rank, length: name.length };
+  }
+  return best?.id ?? null;
+}
+
 type Ref<T> = { current: T };
 
 export interface HighlightSources {
@@ -39,6 +51,7 @@ export interface HighlightSources {
   insights: Ref<{ communities: Record<string, number> }>;
   colorGroups: Ref<ColorGroup[]>;
   selected: Ref<Set<string> | undefined>;
+  names: Ref<Names>;
 }
 
 export function networkColors(dark: boolean) {
@@ -50,6 +63,8 @@ export function networkColors(dark: boolean) {
     canvas: dark ? '#0f172a' : '#ffffff'
   };
 }
+
+const MOST_NAMED = 60;
 
 const EMPHASIS: Partial<NodeDisplayData> = {
   highlighted: true,
@@ -79,11 +94,20 @@ export function createNodeReducer(sources: HighlightSources, dark: boolean) {
         res.zIndex = 2;
       } else if (!answers || answers.has(node)) {
         Object.assign(res, EMPHASIS, { zIndex: 2 });
+      } else {
+        res.zIndex = 1;
+        if (focusSet.size <= MOST_NAMED) res.labelVisibility = 'visible';
       }
     } else if (hovered && node !== hovered && !sources.hoveredNeighbors.current.has(node)) {
       Object.assign(res, { color: dimmed, labelVisibility: 'hidden' });
     }
-    if (sources.selected.current?.has(node)) Object.assign(res, EMPHASIS);
+    const isSelected = sources.selected.current?.has(node);
+    if (isSelected) Object.assign(res, EMPHASIS);
+    const { hidden, sides } = sources.names.current;
+    if (!isSelected && node !== hovered && hidden.has(node)) {
+      Object.assign(res, { labelVisibility: 'hidden', backdropVisibility: 'hidden' });
+    }
+    if (sides.has(node)) res.labelPosition = sides.get(node);
     return res;
   };
 }

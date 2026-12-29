@@ -3,9 +3,12 @@ import { GraphRequests } from './graphRequests';
 
 export const FULL_LOAD_LIMIT = 2000;
 export const PER_CLICK = 20;
+export const MOST_AROUND = 40;
 export const MOST_AT_ONCE = 500;
+export const BRANCHES_AT_ONCE = 40;
 const LARGEST_PAGE = 200;
 const SEARCH_LIMIT = 20;
+export const LONGEST_SEARCH = 400;
 export const THING = 'http://www.w3.org/2002/07/owl#Thing';
 
 export interface ClassRow {
@@ -23,6 +26,7 @@ export interface BranchState { shown: number; total: number }
 export interface RelationGroup { label: string; targets: string[] }
 export type GraphOf = (rows: ClassRow[], topClasses: Set<string>) => { nodes: OntologyNode[]; edges: OntologyEdge[] };
 
+interface Hits { hits: string[]; truncated: boolean }
 interface Page { parent: string; offset: number; total: number; revision: string; classes: ClassRow[] }
 interface Named { revision: string; classes: ClassRow[]; missing: string[]; notReturned?: string[] }
 
@@ -64,12 +68,12 @@ export class GraphBranches {
     return result;
   }
 
-  private page(parent: string, offset: number, limit: number): Promise<Page> {
-    return this.requests.get('branch', { classIri: parent, offset: String(offset), limit: String(limit) });
+  private page(parent: string, offset: number, limit: number, signal?: AbortSignal): Promise<Page> {
+    return this.requests.get('branch', { classIri: parent, offset: String(offset), limit: String(limit) }, signal);
   }
 
-  private named(iris: string[], withPaths: boolean): Promise<Named> {
-    return this.requests.post('nodes', { iris, withPaths });
+  private named(iris: string[], withPaths: boolean, signal?: AbortSignal): Promise<Named> {
+    return this.requests.post('nodes', { iris, withPaths }, signal);
   }
 
   private keep(classes: ClassRow[]): string[] {
@@ -116,6 +120,20 @@ export class GraphBranches {
     return this.inOrder(() => this.readMore(parent, limit));
   }
 
+  first(parent: string, limit: number): Promise<void> {
+    return this.inOrder(() => this.fill(parent, limit));
+  }
+
+  private async fill(parent: string, upTo: number): Promise<void> {
+    const missing = () => {
+      const { shown = 0, total = 0 } = this.branches.get(parent) ?? {};
+      return Math.min(total, upTo) - shown;
+    };
+    for (let pages = Math.ceil(missing() / LARGEST_PAGE); pages > 0 && missing() > 0; pages--) {
+      await this.readMore(parent, Math.min(missing(), LARGEST_PAGE));
+    }
+  }
+
   private async readMore(parent: string, limit: number): Promise<string[]> {
     const shown = this.branches.get(parent)?.shown ?? 0;
     let page = await this.page(parent, shown, limit);
@@ -155,6 +173,29 @@ export class GraphBranches {
     });
   }
 
+  get hasMore(): boolean {
+    return this.unfinished().length > 0;
+  }
+
+  private unfinished(): Array<[string, BranchState]> {
+    const unfinished = [...this.branches].filter(([, { shown, total }]) => shown < total);
+    const closed = unfinished.filter(([, { shown }]) => shown === 0);
+    return closed.length > 0 ? closed : unfinished;
+  }
+
+  openNext(): Promise<number> {
+    return this.inOrder(async () => {
+      const before = this.rows.size;
+      const next = this.unfinished().slice(0, BRANCHES_AT_ONCE);
+      const share = Math.max(PER_CLICK, Math.floor(MOST_AT_ONCE / next.length));
+      for (const [id, { shown }] of next) {
+        if (this.rows.size - before >= MOST_AT_ONCE) break;
+        await this.fill(id, shown === 0 ? PER_CLICK : shown + share);
+      }
+      return this.rows.size - before;
+    });
+  }
+
   private childrenOf(parent: string): string[] {
     if (parent === THING) return [...this.topClasses];
     return [...this.rows.values()].filter(row => row.subClassOf?.includes(parent)).map(row => row.id);
@@ -171,11 +212,11 @@ export class GraphBranches {
     return [...paths];
   }
 
-  private async allNamed(iris: string[], withPaths: boolean): Promise<Named[]> {
+  private async allNamed(iris: string[], withPaths: boolean, signal?: AbortSignal): Promise<Named[]> {
     return (await inTurns(chunks(iris, MOST_AT_ONCE), async part => {
       const replies: Named[] = [];
       for (let left = part; left.length > 0;) {
-        const reply = await this.named(left, withPaths);
+        const reply = await this.named(left, withPaths, signal);
         replies.push(reply);
         const next = reply.notReturned ?? [];
         if (next.length >= left.length) break;
@@ -202,11 +243,30 @@ export class GraphBranches {
   }
 
   async search(text: string): Promise<{ matches: string[]; truncated: boolean }> {
+    const { hits, truncated } = await this.bestInTree(text) ?? await this.bestInIndex(text);
+    const matches = hits.slice(0, SEARCH_LIMIT).filter(id => id !== THING);
+    if (matches.length > 0) await this.find(matches, true);
+    return { matches: matches.filter(id => this.rows.has(id)), truncated };
+  }
+
+  private async bestInTree(text: string): Promise<Hits | null> {
+    if (!this.hasOutline) return null;
+    const { ids, matches } = await this.requests.get<{ ids?: string[]; matches: number }>('outline/find', { text: text.slice(0, LONGEST_SEARCH), ids: String(SEARCH_LIMIT) });
+    return ids ? { hits: ids, truncated: matches > ids.length } : null;
+  }
+
+  private async bestInIndex(text: string): Promise<Hits> {
     const reply = await this.requests.search({ q: text, types: 'class', limit: String(SEARCH_LIMIT) });
     const hits: Array<{ id: string }> = reply.groups?.CLASS ?? [];
-    const matches = hits.slice(0, SEARCH_LIMIT).map(hit => hit.id).filter(id => id !== THING);
-    if (matches.length > 0) await this.find(matches, true);
-    return { matches: matches.filter(id => this.rows.has(id)), truncated: reply.truncated === true || hits.length >= SEARCH_LIMIT };
+    return { hits: hits.map(({ id }) => id), truncated: reply.truncated === true || hits.length >= SEARCH_LIMIT };
+  }
+
+  groupsOf(id: string): string[] {
+    return this.rows.get(id)?.subClassOf?.filter(parent => parent !== THING) ?? [];
+  }
+
+  near(id: string): string[] {
+    return [id, ...this.groupsOf(id), ...this.childrenOf(id)].filter(one => this.rows.has(one));
   }
 
   relations(id: string): RelationGroup[] {
@@ -222,7 +282,7 @@ export class GraphBranches {
     row.restrictions?.forEach(r => add(r.propertyLabel || r.propertyIri?.split(/[#/]/).pop() || 'related to', r.fillerIri));
     row.equivalentClasses?.forEach(other => add('same as', other.iri));
     row.disjointWith?.forEach(other => add('never overlaps with', other.iri));
-    row.subClassOf?.forEach(parent => add('parents', parent === THING ? undefined : parent));
+    row.subClassOf?.forEach(parent => add('also under', parent === THING ? undefined : parent));
     return [...groups].map(([label, targets]) => ({ label, targets: [...targets].filter(target => !this.rows.has(target)) }))
       .filter(group => group.targets.length > 0);
   }
@@ -231,21 +291,21 @@ export class GraphBranches {
     return [...new Set([...this.rows.keys()].flatMap(id => this.relations(id).flatMap(group => group.targets)))];
   }
 
-  refresh(also: string[] = []): Promise<void> {
-    return this.inOrder(() => this.readAgain(also));
+  refresh(also: string[] = [], signal?: AbortSignal): Promise<void> {
+    return this.inOrder(() => this.readAgain(also, signal));
   }
 
-  private async readAgain(also: string[] = []): Promise<void> {
+  private async readAgain(also: string[] = [], signal?: AbortSignal): Promise<void> {
     const wanted = [...new Set([...this.rows.keys(), ...also])];
     const opened = [...this.branches].filter(([, branch]) => branch.shown > 0);
     const before = new Map(opened.map(([parent]) => [parent, new Set(this.childrenOf(parent))] as const));
     const tries = 2;
     for (let attempt = 1; ; attempt++) {
-      const named = await this.allNamed(wanted, false);
+      const named = await this.allNamed(wanted, false, signal);
       const pages = (await inTurns(opened.flatMap(([parent, { shown }]) =>
         Array.from({ length: Math.ceil(shown / LARGEST_PAGE) }, (_, i) => ({ parent, offset: i * LARGEST_PAGE, limit: Math.min(LARGEST_PAGE, shown - i * LARGEST_PAGE) }))),
-      ({ parent, offset, limit }) => this.page(parent, offset, limit)));
-      const { total, revision } = await this.requests.get<{ total: number; revision: string }>('start');
+      ({ parent, offset, limit }) => this.page(parent, offset, limit, signal)));
+      const { total, revision } = await this.requests.get<{ total: number; revision: string }>('start', {}, signal);
       const steady = [...named, ...pages].every(reply => reply.revision === revision);
       if (!steady && attempt < tries) continue;
 

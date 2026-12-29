@@ -1,6 +1,6 @@
 import React, { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { count } from '../services/graphLoad';
-import type { OutlineTop } from './outlineApi';
+import type { OutlinePage, OutlineTop } from './outlineApi';
 import type { OutlineStore } from './outlineStore';
 import { outlineColors } from './outlineStyles';
 import { drawStrip, penFor, type Seen } from './overviewDrawing';
@@ -46,7 +46,6 @@ export function OutlineStrip({ store, dark, seen }: { store: OutlineStore; dark:
       onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) move(event); }}
     >
       <h3>Where you are</h3>
-      <canvas ref={canvas} aria-hidden="true" />
       {height > 0 && (
         <div
           className="oc-here"
@@ -56,13 +55,14 @@ export function OutlineStrip({ store, dark, seen }: { store: OutlineStore; dark:
           }}
         />
       )}
+      <canvas ref={canvas} aria-hidden="true" />
     </div>
   );
 }
 
-interface TopsProps { tops: OutlineTop[]; total: number; current: number; onGo: (row: number) => void }
+interface TopsProps { tops: OutlineTop[]; total: number; current: number; retired: OutlinePage['retired']; onGo: (row: number) => void }
 
-export const OutlineTops = memo(function OutlineTops({ tops, total, current, onGo }: TopsProps) {
+export const OutlineTops = memo(function OutlineTops({ tops, total, current, retired, onGo }: TopsProps) {
   const list = useRef<HTMLDivElement>(null);
   const most = tops.reduce((largest, top) => Math.max(largest, top.rows), 1);
 
@@ -88,6 +88,11 @@ export const OutlineTops = memo(function OutlineTops({ tops, total, current, onG
         ))}
         {total > tops.length && <p className="oc-note">The first {count(tops.length)} are listed here. Scroll or search to see the others.</p>}
       </div>
+      {retired && retired.tops > 0 && total > 0 && (
+        <button type="button" className="oc-old" data-testid="graph-outline-retired" aria-current={current === retired.from} title="Retired classes are kept so that old links still work" onClick={() => onGo(retired.from)}>
+          {retired.tops === 1 ? '1 retired class is' : `${count(retired.tops)} retired classes are`} at the end of the list
+        </button>
+      )}
     </div>
   );
 });

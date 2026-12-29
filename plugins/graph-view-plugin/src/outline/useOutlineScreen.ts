@@ -69,6 +69,13 @@ export function useOutlineScreen(store: OutlineStore, selectedId: string | null,
     return () => clearTimeout(timer);
   }, [store, toPick, version, cursor, onPick]);
 
+  const handOver = useRef(() => {});
+  handOver.current = () => {
+    const row = toPick && !store.seeking ? store.rows.get(store.cursor) : undefined;
+    if (row && row.row > 0) onPick(row);
+  };
+  useEffect(() => () => handOver.current(), [store]);
+
   const pickSoon = useCallback(() => setToPick(true), []);
   return { root, scroller, width, paneWidth, onPick, pickSoon };
 }

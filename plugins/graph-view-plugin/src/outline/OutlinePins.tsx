@@ -11,7 +11,7 @@ interface Props {
   onGo: (row: number) => void;
 }
 
-export function OutlinePins({ pins: { first, hidden, last, under }, grid, selected, onGo }: Props) {
+export function OutlinePins({ pins: { first, hidden, last, spare, under }, grid, selected, onGo }: Props) {
   const [listed, setListed] = useState(false);
   useEffect(() => {
     if (hidden.length === 0) setListed(false);
@@ -34,7 +34,7 @@ export function OutlinePins({ pins: { first, hidden, last, under }, grid, select
   );
   return (
     <div className="oc-pinned" ref={box} onKeyDown={e => { if (e.key === 'Escape') setListed(false); }}>
-      <div className="oc-pins" data-testid="graph-outline-pins">
+      <div className="oc-pins" data-testid="graph-outline-pins" style={{ paddingBottom: spare * grid.height }}>
         {first.map(pin)}
         {hidden.length > 0 && (
           <button

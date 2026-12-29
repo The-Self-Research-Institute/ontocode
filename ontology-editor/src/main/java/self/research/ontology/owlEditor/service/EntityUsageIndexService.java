@@ -65,8 +65,10 @@ public class EntityUsageIndexService {
             long start = System.currentTimeMillis();
             long revision = revisionService.getRevision(projectId);
 
-            Map<String, List<Map<String, String>>> byEntity = new LinkedHashMap<>();
+            Map<String, List<Map<String, String>>> annotations = new LinkedHashMap<>();
+            buildClassAnnotationUsages(projectId, annotations);
 
+            Map<String, List<Map<String, String>>> byEntity = new LinkedHashMap<>();
             buildSubclassUsages(projectId, byEntity);
             buildRestrictionUsages(projectId, byEntity);
             buildEquivalentUsages(projectId, byEntity);
@@ -77,7 +79,7 @@ public class EntityUsageIndexService {
             buildAnnotationRefUsages(projectId, byEntity);
 
             buildMembershipUsages(projectId, byEntity);
-            buildClassAnnotationUsages(projectId, byEntity);
+            annotations.forEach((entity, found) -> byEntity.computeIfAbsent(entity, key -> new ArrayList<>()).addAll(found));
             if (revisionService.getRevision(projectId) != revision) return;
             List<EntityUsageDocument> docs = new ArrayList<>();
             for (Map.Entry<String, List<Map<String, String>>> entry : byEntity.entrySet()) {
@@ -136,6 +138,7 @@ public class EntityUsageIndexService {
                 BIND("hasValue" AS ?rtype)
               }
               FILTER(isIRI(?entity))
+              OPTIONAL {
               {
                 ?ownerClass rdfs:subClassOf ?r .
                 FILTER(isIRI(?ownerClass))
@@ -143,12 +146,13 @@ public class EntityUsageIndexService {
                 ?ownerClass owl:equivalentClass ?r .
                 FILTER(isIRI(?ownerClass))
               } UNION {
-                ?container owl:intersectionOf|owl:unionOf ?list .
-                ?list rdf:rest*/rdf:first ?r .
+                ?r ^rdf:first/(^rdf:rest)*/^(owl:intersectionOf|owl:unionOf) ?container .
                 { ?ownerClass rdfs:subClassOf ?container . FILTER(isIRI(?ownerClass)) }
                 UNION
                 { ?ownerClass owl:equivalentClass ?container . FILTER(isIRI(?ownerClass)) }
               }
+              }
+              FILTER(BOUND(?ownerClass))
               OPTIONAL { ?onProp rdfs:label ?propLabel }
               OPTIONAL { ?ownerClass rdfs:label ?ownerLabel }
             }

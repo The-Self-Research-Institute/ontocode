@@ -30,7 +30,7 @@ class DesktopClassTreeTest {
             <http://ex/o> a owl:Ontology . :partOf a owl:ObjectProperty .
             :A a owl:Class ; rdfs:label "Animal"@en , "Tier"@de ; rdfs:comment "Alive" .
             :B a owl:Class ; rdfs:subClassOf :A , [ a owl:Restriction ; owl:onProperty :partOf ; owl:someValuesFrom :C ] .
-            :C a owl:Class ; rdfs:subClassOf :A ; owl:deprecated true .
+            :C a owl:Class ; rdfs:subClassOf :A ; owl:deprecated true ; <http://www.geneontology.org/formats/oboInOwl#hasExactSynonym> "Beast" .
             :D a owl:Class ; rdfs:subClassOf :B , :C .
             """;
 
@@ -70,8 +70,9 @@ class DesktopClassTreeTest {
         ClassOutlinePages.Page outline = graphs.outline("p", true, null, "0-9", false);
 
         assertEquals(List.of("Thing", "Animal", "B", "D", "C", "D"), outline.rows().stream().map(ClassOutlinePages.Row::label).toList());
-        assertEquals(1, graphs.outlineFind("p", true, null, "tier").matches());
-        assertEquals(1, graphs.outlineFind("p", true, null, "animal").matches());
+        assertEquals(1, graphs.outlineFind("p", true, null, "tier", 0).matches());
+        assertEquals(1, graphs.outlineFind("p", true, null, "animal", 0).matches());
+        assertEquals(List.of(NS + "C"), graphs.outlineFind("p", true, null, "beast", 1).ids());
     }
 
     @Test

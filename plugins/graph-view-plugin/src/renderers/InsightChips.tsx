@@ -18,10 +18,10 @@ interface InsightChipsProps {
 export const InsightChips: React.FC<InsightChipsProps> = ({ insights, active, communitiesOn, dark, onSelect, onClear }) => {
   const islandNodes = insights.islands.flat();
   const chips: Array<{ kind: InsightKind; label: string; count: number; ids: string[]; title: string }> = [
-    { kind: 'orphans', label: 'Orphans', count: insights.orphans.length, ids: insights.orphans, title: 'Nodes with no connections — likely missing axioms' },
-    { kind: 'islands', label: 'Islands', count: insights.islands.length, ids: islandNodes, title: 'Disconnected clusters — should these link to the main graph?' },
-    { kind: 'hubs', label: 'Hubs', count: insights.hubs.length, ids: insights.hubs, title: 'Degree outliers that dominate the layout' },
-    { kind: 'communities', label: 'Modules', count: insights.communityCount, ids: [], title: 'Color nodes by their natural module (Louvain communities)' }
+    { kind: 'orphans', label: 'Orphans', count: insights.orphans.length, ids: insights.orphans, title: 'Circles that are linked to nothing in this picture' },
+    { kind: 'islands', label: 'Islands', count: insights.islands.length, ids: islandNodes, title: 'Groups of circles that are not linked to the rest' },
+    { kind: 'hubs', label: 'Hubs', count: insights.hubs.length, ids: insights.hubs, title: 'Circles with far more links than the others' },
+    { kind: 'communities', label: 'Modules', count: insights.communityCount, ids: [], title: 'Give circles that are closely linked with each other the same color' }
   ];
 
   const visible = chips.filter(c => c.count > (c.kind === 'communities' ? 1 : 0));

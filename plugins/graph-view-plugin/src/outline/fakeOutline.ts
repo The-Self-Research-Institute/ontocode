@@ -3,7 +3,7 @@ import { THING } from '../services/graphBranches';
 
 export type Parents = Record<string, string[]>;
 
-interface Options { labels?: Record<string, string>; retired?: string[]; exact?: boolean }
+interface Options { labels?: Record<string, string>; retired?: string[]; exact?: boolean; declared?: number }
 
 interface Version { revision: string; rows: OutlineRow[]; mains: Map<string, number>; classes: number; maxDepth: number }
 
@@ -21,7 +21,7 @@ export class FakeOutline implements OutlineApi {
   private mains = new Map<string, number>();
   private kept: Version | null = null;
 
-  constructor(private parents: Parents, private options: Options = {}) {
+  constructor(private parents: Parents, public options: Options = {}) {
     this.build();
   }
 
@@ -64,7 +64,8 @@ export class FakeOutline implements OutlineApi {
     roots.forEach(id => reach(id, reached));
     roots.push(...firstOfEach(firstOfEach(this.classes, new Set(reached)).reverse(), reached));
     const isLeaf = (id: string) => this.children.get(id)!.length === 0;
-    roots.sort((a, b) => Number(isLeaf(a)) - Number(isLeaf(b)) || order(a, b));
+    const isRetired = (id: string) => this.options.retired?.includes(id) ?? false;
+    roots.sort((a, b) => Number(isRetired(a)) - Number(isRetired(b)) || Number(isLeaf(a)) - Number(isLeaf(b)) || order(a, b));
     this.walk(roots);
   }
 
@@ -152,11 +153,15 @@ export class FakeOutline implements OutlineApi {
           for (let at = row; at >= 0 && !sent.has(at); at = rows[at].parent) sent.add(at);
         }
       }
-      const top = rows.filter(row => row.depth === 1);
+      const all = rows.filter(row => row.depth === 1);
+      const live = all.filter(row => !(row.flags & DEPRECATED));
+      const top = live.length > 0 ? live : all;
+      const old = new Set(rows.filter(row => row.flags & DEPRECATED).map(row => row.id)).size;
       return {
-        revision, total: rows.length, classes, declared: classes, maxDepth, topCount: top.length,
+        revision, total: rows.length, classes, declared: this.options.declared ?? classes, maxDepth, topCount: top.length,
         rows: [...sent].sort((a, b) => a - b).map(row => ({ ...rows[row] })),
-        tops: tops ? top.slice(0, 1000).map(({ row, id, label, count, below }) => ({ row, id, label, count, rows: below + 1 })) : []
+        tops: tops ? top.slice(0, 1000).map(({ row, id, label, count, below }) => ({ row, id, label, count, rows: below + 1 })) : [],
+        ...(old > 0 ? { retired: { classes: old, tops: all.length - top.length, from: all[top.length]?.row ?? 0 } } : {})
       };
     });
   }
@@ -176,7 +181,23 @@ export class FakeOutline implements OutlineApi {
       const wanted = text.trim().toLowerCase();
       const isNamed = ({ id, label }: OutlineRow) => [label, id.split(/[/#]/).pop()!].some(name => name.toLowerCase().includes(wanted));
       const found = rows.filter(row => row.row > 0 && !(row.flags & COPY) && isNamed(row)).map(({ row }) => row);
-      return { revision, matches: found.length, rows: found.slice(0, 10_000) };
+      const whole = found.filter(row => rows[row].label.toLowerCase() === wanted);
+      const shortest = [...found].sort((a, b) => rows[a].label.length - rows[b].label.length).slice(0, 1);
+      return { revision, matches: found.length, rows: found.slice(0, 10_000), first: whole.length > 0 ? whole.slice(0, 100) : shortest };
+    });
+  }
+
+  names(id: string, seen: string, signal: AbortSignal) {
+    return this.answer(`names ${id}`, seen, signal, () => {
+      const below = new Set<string>();
+      const waiting = [...this.children.get(id) ?? []];
+      for (let at = waiting.pop(); at !== undefined; at = waiting.pop()) {
+        if (at === id || below.has(at)) continue;
+        below.add(at);
+        waiting.push(...this.children.get(at)!);
+      }
+      const ids = this.classes.filter(one => below.has(one));
+      return { classes: ids.length, ids, labels: ids.map(one => this.labelOf(one)) };
     });
   }
 

@@ -1,13 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type Graph from 'graphology';
 import type Sigma from 'sigma';
 import type { OntologyEdge, OntologyNode } from '../types';
+import { calm, createCameraMoves } from './cameraMoves';
 import { buildGraphologyGraph } from './graphAdapter';
 import { growIn, MAX_ANIMATED, type Growth } from './growIn';
-import {
-  fittingCamera, frameAround, fromStage, isInView, nameSpacing, nudge, openingCamera, pinnedCamera, reachOf, STEADY_FRAME, toCamera, toStage, unitOf, widened,
-  type CameraState, type Frame
-} from './networkFrame';
+import { frameAround, nameSpacing, reachOf, STEADY_FRAME, unitOf, widened, type CameraState, type Frame } from './networkFrame';
 import { layoutAll, layoutKeeping, type Placement, type Point } from './steadyLayout';
 
 export interface NetworkViewState {
@@ -28,16 +26,6 @@ interface Options {
   selectedRef: RefObject<Set<string> | undefined>;
 }
 
-const pointsOf = (graph: Graph, ids: Iterable<string> = graph.nodes()): Point[] => {
-  const points: Point[] = [];
-  for (const id of ids) {
-    if (graph.hasNode(id)) points.push({ x: graph.getNodeAttribute(id, 'x'), y: graph.getNodeAttribute(id, 'y') });
-  }
-  return points;
-};
-
-const MIN_USABLE = 160;
-
 const growthPlan = (next: Placement, kept: Set<string>, planRef: { current: Placement | null }): Placement => {
   const earlier = planRef.current;
   const same = earlier && kept.size + earlier.anchors.size > 0 && next.anchors.size < earlier.anchors.size && next.positions.size === earlier.positions.size;
@@ -45,24 +33,20 @@ const growthPlan = (next: Placement, kept: Set<string>, planRef: { current: Plac
   return same ? { ...earlier, positions: next.positions } : next;
 };
 
-const calm = () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 export function useSteadyNetwork({ nodes, edges, dark, nodeSize, notes, positions, initialViewState, containerRef, sigmaRef, selectedRef }: Options) {
   const restoreRef = useRef(initialViewState);
   const appliedRef = useRef<Map<string, Point> | null>(null);
   const liveRef = useRef<Graph | null>(null);
+  const placesRef = useRef<ReadonlyMap<string, Point>>(new Map());
   const growthRef = useRef<Growth | null>(null);
   const planRef = useRef<Placement | null>(null);
   const rememberedRef = useRef(new Map<string, Point>());
   const frameRef = useRef<Frame>(STEADY_FRAME);
   const reachRef = useRef(1);
-  const cameraRef = useRef<CameraState | null>(null);
-  const fitRef = useRef(false);
   const notesRef = useRef(notes);
   notesRef.current = notes;
-  const moveToRef = useRef<(ids: string[]) => void>(() => {});
 
-  const { graph, placement, kept, camera, resumeAt, reach } = useMemo(() => {
+  const { graph, placement, kept, before, start, resumeAt, reach } = useMemo(() => {
     const growing = growthRef.current;
     const reached = growing?.elapsed() ?? 0;
     growing?.finish();
@@ -91,13 +75,15 @@ export function useSteadyNetwork({ nodes, edges, dark, nodeSize, notes, position
     const next = shown.size === 0 ? layoutAll(nodes, edges, unit) : layoutKeeping(nodes, edges, shown, rememberedRef.current, unit);
     const mostlyNew = nodes.length > MAX_ANIMATED && shown.size * 2 < nodes.length;
     const moved = [...shown].some(([id, at]) => next.positions.get(id)?.x !== at.x || next.positions.get(id)?.y !== at.y);
+    const goesOn = growing && !moved && shown.size === nodes.length ? growing : null;
     return {
       graph: buildGraphologyGraph(nodes, edges, { dark, positions: next.positions, nodeSize, notes: notesRef.current }),
       placement: next,
-      kept: moved ? new Set<string>() : growing && shown.size === nodes.length ? growing.kept : new Set(shown.keys()),
-      resumeAt: growing && !moved && shown.size === nodes.length ? reached : 0,
+      kept: goesOn?.kept ?? new Set(moved ? [] : shown.keys()),
+      before: goesOn?.before ?? new Map(moved ? shown : []),
+      resumeAt: goesOn ? reached : 0,
       reach: reachOf(frameRef.current, next.positions.values()),
-      camera: restore?.camera ?? (shown.size === 0 || (mostlyNew && moved) ? 'opening' as const : null)
+      start: restore?.camera ?? (shown.size === 0 || (mostlyNew && moved) ? 'opening' as const : null)
     };
   }, [nodes, edges, dark, positions, nodeSize]);
 
@@ -105,12 +91,8 @@ export function useSteadyNetwork({ nodes, edges, dark, nodeSize, notes, position
     graph.updateEachNodeAttributes((id, attrs) => ({ ...attrs, label: attrs.name + (notes?.get(id) ?? '') }), { attributes: ['label'] });
   }, [graph, notes]);
 
-  const size = useCallback(() => ({
-    width: containerRef.current?.clientWidth || 800,
-    height: containerRef.current?.clientHeight || 600
-  }), [containerRef]);
-
   const settle = useCallback(() => growthRef.current?.finish(), []);
+  const [camera] = useState(() => createCameraMoves({ containerRef, sigmaRef, selectedRef, liveRef, placesRef, frameRef, reachRef, settle }));
 
   const applyFrame = useCallback((renderer: Sigma) => {
     const wide = reachRef.current;
@@ -124,114 +106,39 @@ export function useSteadyNetwork({ nodes, edges, dark, nodeSize, notes, position
     }
   }, []);
 
+  const shiftOfChosen = useCallback((): Point => {
+    const [chosen] = selectedRef.current?.size === 1 ? selectedRef.current : [];
+    const from = rememberedRef.current.get(chosen);
+    const to = placement.positions.get(chosen);
+    if (!from || !to) return { x: 0, y: 0 };
+    rememberedRef.current.set(chosen, to);
+    return { x: to.x - from.x, y: to.y - from.y };
+  }, [placement, selectedRef]);
+
   const attach = useCallback((renderer: Sigma): (() => void) => {
-    const frame = frameRef.current;
-    const { width, height } = size();
     reachRef.current = reach;
     applyFrame(renderer);
     renderer.refresh();
-    const targets = [...placement.positions.values()];
-    const wanted = camera && camera !== 'opening' ? camera : fitRef.current ? fittingCamera(frame, targets, width, height)
-      : camera === 'opening' ? openingCamera(frame, targets, width, height) : cameraRef.current;
-    if (wanted) renderer.getCamera().setState(toStage(wanted, reach));
     restoreRef.current = null;
     appliedRef.current = positions ?? null;
     liveRef.current = graph;
-
-    if (!calm() && (!camera || camera === 'opening')) {
-      growthRef.current = growIn(graph, growthPlan(placement, kept, planRef), kept, () => { growthRef.current = null; }, resumeAt);
+    placesRef.current = placement.positions;
+    const shift = shiftOfChosen();
+    if (!calm() && (!start || start === 'opening')) {
+      const places = new Map([...before].map(([id, { x, y }]) => [id, { x: x + shift.x, y: y + shift.y }]));
+      growthRef.current = growIn(graph, growthPlan(placement, kept, planRef), kept, () => { growthRef.current = null; }, resumeAt, places);
     }
-    const box = containerRef.current;
-    const byHand = () => { fitRef.current = false; settle(); };
-    box?.addEventListener('wheel', byHand, { capture: true, passive: true });
-    box?.addEventListener('pointerdown', settle, { capture: true });
-    renderer.on('moveBody', () => { if (renderer.getMouseCaptor().isMoving) fitRef.current = false; });
     window.addEventListener('keydown', settle);
-    let before = { width, height };
-    const onResize = () => {
-      const after = renderer.getDimensions();
-      if (after.width === before.width && after.height === before.height) return;
-      if (Math.min(after.width, after.height) < MIN_USABLE) return;
-      const now = renderer.getCamera().getState();
-      const fitted = fitRef.current ? fittingCamera(frame, pointsOf(graph), after.width, after.height) : null;
-      renderer.getCamera().setState(fitted ? toStage(fitted, reach) : pinnedCamera(now, before, after));
-      before = after;
-      const selected = selectedRef.current;
-      if (!fitted && selected?.size === 1) requestAnimationFrame(() => moveToRef.current([...selected]));
-    };
-    renderer.on('resize', onResize);
+    const { size } = frameRef.current;
+    const leave = camera.follow(renderer, graph, start, [...placement.positions.values()], { x: shift.x / size, y: shift.y / size });
     return () => {
       settle();
-      cameraRef.current = fromStage(renderer.getCamera().getState(), reach);
-      box?.removeEventListener('wheel', byHand, { capture: true });
-      box?.removeEventListener('pointerdown', settle, { capture: true });
+      leave();
       window.removeEventListener('keydown', settle);
     };
-  }, [graph, placement, kept, camera, resumeAt, reach, positions, containerRef, selectedRef, settle, size, applyFrame]);
+  }, [graph, placement, kept, before, start, resumeAt, reach, positions, settle, applyFrame, camera, shiftOfChosen]);
 
   useEffect(() => () => settle(), [settle]);
-
-  const cameraNow = useCallback((renderer: Sigma) => fromStage(renderer.getCamera().getState(), reachRef.current), []);
-
-  const setCamera = useCallback((camera: CameraState) => {
-    sigmaRef.current?.getCamera().setState(toStage(camera, reachRef.current));
-  }, [sigmaRef]);
-
-  const glide = useCallback((state: Partial<CameraState>) => {
-    const renderer = sigmaRef.current;
-    renderer?.getCamera().animate(toStage({ ...cameraNow(renderer), ...state }, reachRef.current), { duration: calm() ? 0 : 450 });
-  }, [cameraNow, sigmaRef]);
-
-  const centreOn = useCallback((point: Point) => {
-    fitRef.current = false;
-    glide(toCamera(frameRef.current, point));
-  }, [glide]);
-
-  const fitAll = useCallback(() => {
-    if (!liveRef.current) return;
-    settle();
-    fitRef.current = true;
-    const { width, height } = size();
-    const fitted = fittingCamera(frameRef.current, pointsOf(liveRef.current), width, height);
-    if (fitted) glide(fitted);
-  }, [glide, settle, size]);
-
-  const fitToNodes = useCallback((ids: string[]) => {
-    if (!liveRef.current) return;
-    settle();
-    fitRef.current = false;
-    const { width, height } = size();
-    const fitted = fittingCamera(frameRef.current, pointsOf(liveRef.current, ids), width, height);
-    if (fitted) glide(fitted);
-  }, [glide, settle, size]);
-
-  const moveTo = useCallback((ids: string[]) => {
-    const renderer = sigmaRef.current;
-    if (!renderer || !liveRef.current) return;
-    settle();
-    const { width, height } = size();
-    const found = pointsOf(liveRef.current, ids).map(point => ({ point, at: renderer.graphToViewport(point) }));
-    if (found.length === 0) return;
-    if (found.some(({ at }) => isInView(at, { width, height }))) return;
-    const away = ({ at }: { at: Point }) => Math.hypot(at.x - width / 2, at.y - height / 2);
-    const nearest = found.reduce((a, b) => (away(b) < away(a) ? b : a));
-    const target = nudge(nearest.at, { width, height });
-    centreOn(renderer.viewportToGraph({ x: width / 2 + nearest.at.x - target.x, y: height / 2 + nearest.at.y - target.y }));
-  }, [centreOn, settle, sigmaRef, size]);
-  moveToRef.current = moveTo;
-
-  const zoomBy = useCallback((factor: number) => {
-    if (!sigmaRef.current) return;
-    fitRef.current = false;
-    glide({ ratio: Math.max(0.02, Math.min(60, cameraNow(sigmaRef.current).ratio / factor)) });
-  }, [cameraNow, glide, sigmaRef]);
-
-  const reset = useCallback(() => {
-    if (!liveRef.current) return;
-    fitRef.current = false;
-    const { width, height } = size();
-    glide(openingCamera(frameRef.current, pointsOf(liveRef.current), width, height));
-  }, [glide, size]);
 
   const getViewState = useCallback((): NetworkViewState | null => {
     const renderer = sigmaRef.current;
@@ -239,8 +146,8 @@ export function useSteadyNetwork({ nodes, edges, dark, nodeSize, notes, position
     settle();
     const saved = new Map<string, Point>();
     liveRef.current.forEachNode((id, attrs) => saved.set(id, { x: attrs.x as number, y: attrs.y as number }));
-    return { positions: saved, camera: { ...cameraNow(renderer), frame: frameRef.current } };
-  }, [cameraNow, settle, sigmaRef]);
+    return { positions: saved, camera: { ...camera.heading(renderer), frame: frameRef.current } };
+  }, [camera, settle, sigmaRef]);
 
-  return { graph, attach, applyFrame, cameraNow, setCamera, centreOn, fitAll, fitToNodes, moveTo, zoomBy, reset, getViewState, settle };
+  return { graph, kept, camera, attach, applyFrame, getViewState, settle };
 }

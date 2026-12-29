@@ -17,12 +17,13 @@ export interface Pins {
   first: OutlineRow[];
   hidden: OutlineRow[];
   last: OutlineRow[];
+  spare: number;
   under?: OutlineRow;
 }
 
-const NO_PINS: Pins = { first: [], hidden: [], last: [] };
+const NO_PINS: Pins = { first: [], hidden: [], last: [], spare: 0 };
 
-function shortened(chain: OutlineRow[], most: number): Pins {
+function shortened(chain: OutlineRow[], most: number): Omit<Pins, 'spare'> {
   if (chain.length <= most) return { first: chain, hidden: [], last: [] };
   const last = Math.ceil((most - 1) / 2);
   const first = Math.max(0, most - 1 - last);
@@ -36,15 +37,12 @@ export function pinsFor(
   rowAt: (at: number) => OutlineRow | undefined,
   parentsOf: (row: OutlineRow) => OutlineRow[]
 ): Pins {
-  let before: OutlineRow[] = [];
   for (let lines = 0; lines <= most; lines++) {
     const under = rowAt(Math.min(visible - 1, Math.floor(top + lines + 0.5)));
     if (!under) return NO_PINS;
     const parents = parentsOf(under);
     const needed = Math.min(parents.length, most);
-    if (needed === lines) return { ...shortened(parents, most), under };
-    if (needed < lines) return { ...shortened(lines === most ? before : before.slice(0, lines), most), under };
-    before = parents;
+    if (needed <= lines) return { ...shortened(parents, most), spare: lines - needed, under };
   }
   return NO_PINS;
 }

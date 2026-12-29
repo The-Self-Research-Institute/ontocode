@@ -18,6 +18,7 @@ import self.research.ontology.owlEditor.dto.OntologyDto.TreeNode;
 import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -80,6 +81,7 @@ class ClassListLoaderTest {
     }
 
     private TupleQueryResult select(String query) {
+        org.apache.jena.query.QueryFactory.create(query);
         try (RepositoryConnection c = repo.getConnection(); TupleQueryResult rows = c.prepareTupleQuery(query).evaluate()) {
             return new SimpleTupleQueryResult(rows.getBindingNames(), QueryResults.asList(rows));
         }
@@ -139,6 +141,18 @@ class ClassListLoaderTest {
         assertEquals(43, page.total());
         assertTrue(page.truncated());
         assertTrue(page.classes().size() < 43);
+    }
+
+    @Test
+    void theOtherNamesOfIndividualsDoNotUseUpTheRoomForThoseOfClasses() throws Exception {
+        String skos = "<http://www.w3.org/2004/02/skos/core#altLabel>";
+        String individuals = IntStream.range(0, 100).mapToObj(i -> ":thing" + i + " " + skos + " \"sort five " + i + "\" . ")
+                .collect(Collectors.joining());
+        add(individuals + ":Kind a owl:Class ; " + skos + " \"the fifth sort\" .");
+
+        ClassTree tree = new ClassListReader(data, 60).readTree(P, pool);
+
+        assertTrue(tree.hasAllNames());
     }
 
     @Test
@@ -234,6 +248,26 @@ class ClassListLoaderTest {
 
         assertThrows(BusyException.class, () -> load(loader, 1000));
         assertEquals(0, reads.get());
+    }
+
+    @Test
+    void theTreeReservesMemoryForItsOwnSizeAndNeverMoreThanForALargeOntology() throws Exception {
+        List<Long> reserved = new ArrayList<>();
+        HeavyWorkAdmission admission = Mockito.mock(HeavyWorkAdmission.class);
+        when(admission.estimates()).thenReturn(new Estimates());
+        when(admission.admit(any(), any(), anyLong())).thenAnswer(inv -> {
+            reserved.add(inv.getArgument(2));
+            return HeavyWorkAdmission.Hold.NONE;
+        });
+        ClassListLoader loader = new ClassListLoader(data);
+        loader.useGuards(admission, null);
+        add(classes(300));
+
+        assertEquals(303, loader.loadTree(P, pool).total());
+        add(classes(25_000));
+        loader.loadTree(P, pool);
+
+        assertEquals(List.of(new Estimates().sparqlRows((303 + 300 * 3) * 4), new Estimates().sparqlRows(400_000)), reserved);
     }
 
     private List<ClassListPage> loadTogether(ClassListLoader loader, boolean draft) throws Exception {

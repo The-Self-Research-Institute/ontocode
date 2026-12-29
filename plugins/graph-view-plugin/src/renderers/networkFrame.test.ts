@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  fittingCamera, frameAround, fromStage, isInView, nudge, openingCamera, pinnedCamera, reachOf, readableRatio, STEADY_FRAME, toCamera, toStage, widened
+  fittingCamera, frameAround, fromStage, isInView, isOnScreen, nudge, openingCamera, pinnedCamera, ratioAround, reachOf, readableRatio, STEADY_FRAME, toCamera, toStage, widened,
+  zoomedAround
 } from './networkFrame';
 
 describe('networkFrame', () => {
@@ -16,6 +17,36 @@ describe('networkFrame', () => {
     const middle = { x: camera.x * 1000 - 500, y: camera.y * 1000 - 500 };
     const inView = ring.filter(at => Math.abs(at.x - middle.x) <= 640 && Math.abs(at.y - middle.y) <= 350);
     expect(inView.length).toBeGreaterThan(50);
+  });
+
+  it('zooms around the chosen class, which stays where it is on the screen', () => {
+    const camera = { x: 0.5, y: 0.5, ratio: 1, angle: 0 };
+    const chosen = { x: 0.8, y: 0.3 };
+    const onScreen = ({ x, y, ratio }: typeof camera) => ({ x: (chosen.x - x) / ratio, y: (chosen.y - y) / ratio });
+    const closer = zoomedAround(zoomedAround(camera, chosen, 0.5), chosen, 0.1);
+
+    expect(closer.ratio).toBe(0.1);
+    expect(onScreen(closer).x).toBeCloseTo(onScreen(camera).x);
+    expect(onScreen(closer).y).toBeCloseTo(onScreen(camera).y);
+    expect(zoomedAround(camera, camera, 0.5)).toEqual({ ...camera, ratio: 0.5 });
+  });
+
+  it('keeps a chosen class out from under the overview map', () => {
+    const stage = { width: 940, height: 620 };
+    const behind = { x: 804, y: 480 };
+    expect(isInView(behind, stage)).toBe(false);
+    expect(nudge(behind, stage)).toEqual({ x: 804, y: 432 });
+    expect(isInView(nudge(behind, stage), stage)).toBe(true);
+    expect(isInView({ x: 700, y: 480 }, stage)).toBe(true);
+    expect(isInView({ x: 260, y: 480 }, { width: 360, height: 620 })).toBe(true);
+    expect(nudge({ x: 5000, y: 480 }, stage)).toEqual({ x: 470, y: 310 });
+    expect(nudge({ x: 1200, y: 800 }, stage)).toEqual({ x: 850, y: 432 });
+  });
+
+  it('knows what is on the screen at all', () => {
+    const stage = { width: 800, height: 600 };
+    expect(isOnScreen({ x: 1, y: 599 }, stage)).toBe(true);
+    expect(isOnScreen({ x: 801, y: 300 }, stage)).toBe(false);
   });
 
   it('centres a small graph', () => {
@@ -74,6 +105,17 @@ describe('networkFrame', () => {
     expect(isInView({ x: 1000, y: 300 }, size)).toBe(false);
     expect(nudge({ x: 1000, y: 300 }, size)).toEqual({ x: 850, y: 300 });
     expect(nudge({ x: 9000, y: 300 }, size)).toEqual({ x: 470, y: 325 });
+  });
+
+  it('shows a class with its nearest neighbours, also in a narrow window, but never tiny', () => {
+    const middle = { x: 100, y: 0 };
+    const ring = (distance: number) => Array.from({ length: 12 }, (_, i) => ({ x: 100 + distance * Math.cos(i), y: distance * Math.sin(i) }));
+    const [narrow, wide] = [readableRatio(360, 590), readableRatio(1280, 700)];
+    expect(ratioAround(STEADY_FRAME, middle, ring(180), 1280, 700)).toBe(wide);
+    expect(ratioAround(STEADY_FRAME, middle, ring(180), 360, 590)).toBeGreaterThan(narrow * 1.3);
+    expect(ratioAround(STEADY_FRAME, middle, [...ring(60), ...ring(3000)], 360, 590)).toBe(narrow);
+    expect(ratioAround(STEADY_FRAME, middle, ring(3000), 360, 590)).toBe(narrow * 2.5);
+    expect(ratioAround(STEADY_FRAME, middle, [], 360, 590)).toBe(narrow);
   });
 
   it('keeps an older saved picture where it was', () => {

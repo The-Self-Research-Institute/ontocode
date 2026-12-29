@@ -7,7 +7,7 @@ const SHARE_FOR_LEVELS = 0.45;
 const SHARE_FOR_A_NAME = 0.55;
 const LETTER = 7;
 
-export interface Grid { step: number; levels: number; height: number; zoom: number; letters: number }
+export interface Grid { step: number; levels: number; height: number; zoom: number; letters: number; across: number }
 
 export function gridFor(width: number, maxDepth: number, rowHeight: number): Grid {
   const zoom = rowHeight / NORMAL_ROW;
@@ -16,13 +16,16 @@ export function gridFor(width: number, maxDepth: number, rowHeight: number): Gri
   return {
     step, zoom, height: rowHeight,
     levels: Math.max(3, Math.floor(room / step)),
-    letters: Math.floor((width * SHARE_FOR_A_NAME) / (LETTER * zoom))
+    letters: Math.floor((width * SHARE_FOR_A_NAME) / (LETTER * zoom)),
+    across: Math.floor(width / (LETTER * zoom))
   };
 }
 
 export const columnOf = ({ step, levels }: Grid, depth: number): number => LEFT + Math.min(depth, levels) * step;
 
 const crisp = (value: number): number => Math.round(value) + 0.5;
+
+export const lettersAfter = (grid: Grid, depth: number): number => grid.across - Math.ceil(columnOf(grid, depth) / (LETTER * grid.zoom));
 
 export function treePath(grid: Grid, depth: number, lines: string, radius: number, open: boolean): string {
   const { height, levels } = grid;

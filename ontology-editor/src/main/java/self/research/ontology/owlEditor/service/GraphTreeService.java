@@ -139,14 +139,20 @@ public class GraphTreeService {
         return ClassOutlinePages.shape(view.tree(), view.revision());
     }
 
-    public ClassOutlinePages.Matches outlineFind(String projectId, boolean inMemory, String revision, String text) {
+    public ClassOutlinePages.Matches outlineFind(String projectId, boolean inMemory, String revision, String text, int ids) {
         View view = keptView(projectId, inMemory, revision);
-        return ClassOutlinePages.find(view.tree(), view.revision(), text);
+        return ClassOutlinePages.find(view.tree(), view.revision(), text, ids);
     }
 
     public ClassOutlinePages.Places outlinePlaces(String projectId, boolean inMemory, String revision, List<ClassOutlinePages.Wanted> wanted) {
         View view = keptView(projectId, inMemory, revision);
         return ClassOutlinePages.places(view.tree(), view.revision(), wanted);
+    }
+
+    public ClassOutlinePages.Names outlineNames(String projectId, boolean inMemory, String revision, String id) {
+        requireSafe(id);
+        View view = keptView(projectId, inMemory, revision);
+        return ClassOutlinePages.names(view.tree(), view.revision(), id, ClassOutlinePages.MAX_NAMES);
     }
 
     private View keptView(String projectId, boolean inMemory, String revision) {

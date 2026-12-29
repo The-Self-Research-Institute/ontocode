@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Graph from 'graphology';
-import { CLICK_MS, growIn, MAX_ANIMATED, OPENING_MS } from './growIn';
+import { CLICK_MS, growIn, MAX_ANIMATED, OPENING_MS, SLIDE_MS } from './growIn';
 import type { Placement } from './steadyLayout';
 
 const placement = (): Placement => ({
@@ -60,6 +60,30 @@ describe('growIn', () => {
     expect(graph.getNodeAttribute('c', 'x')).toBeLessThan(200);
     run(CLICK_MS);
     expect(graph.getNodeAttribute('c', 'x')).toBe(200);
+  });
+
+  it('lets classes that were already there slide to their new place in full size', () => {
+    const p = placement();
+    const graph = graphOf(p);
+    growIn(graph, p, new Set(), () => {}, 0, new Map([['a', { x: 0, y: 50 }], ['b', { x: 60, y: 0 }]]));
+    expect(graph.getNodeAttributes('a')).toMatchObject({ x: 0, y: 50, size: 10 });
+    expect(graph.getNodeAttributes('b')).toMatchObject({ x: 60, y: 0, size: 10 });
+    expect(graph.getNodeAttribute('c', 'size')).toBe(0);
+    run(SLIDE_MS / 3);
+    expect(graph.getNodeAttribute('b', 'x')).toBeGreaterThan(60);
+    expect(graph.getNodeAttribute('b', 'x')).toBeLessThan(100);
+    expect(graph.getNodeAttribute('b', 'size')).toBe(10);
+    run(SLIDE_MS);
+    expect(['a', 'b', 'c'].map(id => graph.getNodeAttributes(id))).toMatchObject([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 200, y: 0, size: 10 }]);
+  });
+
+  it('slides without new classes too', () => {
+    const p = placement();
+    const graph = graphOf(p);
+    growIn(graph, p, new Set(), () => {}, 0, new Map([...p.positions].map(([id, { x, y }]) => [id, { x: x + 30, y }])));
+    expect(graph.getNodeAttributes('c')).toMatchObject({ x: 230, size: 10 });
+    run(SLIDE_MS + 50);
+    expect(graph.getNodeAttributes('c')).toMatchObject({ x: 200, size: 10 });
   });
 
   it('can be skipped at once and reports the end only once', () => {

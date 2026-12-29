@@ -11,6 +11,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -45,10 +46,12 @@ class ClassTreeCacheTest {
         ClassTree tooMany = ClassTree.of(labels, many, Map.of(), Set.of(), 80);
 
         assertTrue(translated.bytes() >= plain.bytes() + 80 * 2 * "Klasse".length());
-        assertTrue(translated.isNamed(0, "klasse", false));
+        assertEquals(80, ClassOutlinePages.find(translated, "1", "klasse", 0).matches());
+        assertNull(ClassOutlinePages.find(translated, "1", "klasse", 0).namesLeftOut());
         assertEquals(plain.bytes(), tooMany.bytes());
-        assertFalse(tooMany.isNamed(0, "nnn", false));
-        assertTrue(tooMany.isNamed(0, "class", false));
+        assertEquals(0, ClassOutlinePages.find(tooMany, "1", "nnn", 0).matches());
+        assertEquals(true, ClassOutlinePages.find(tooMany, "1", "nnn", 0).namesLeftOut());
+        assertEquals(80, ClassOutlinePages.find(tooMany, "1", "class", 0).matches());
     }
 
     @Test
