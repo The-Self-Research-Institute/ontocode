@@ -20,6 +20,7 @@ interface Options {
   nodeSize?: number;
   notes?: ReadonlyMap<string, string>;
   positions?: Map<string, Point>;
+  arrangement?: number;
   initialViewState: NetworkViewState | null;
   containerRef: RefObject<HTMLDivElement | null>;
   sigmaRef: RefObject<Sigma | null>;
@@ -33,8 +34,9 @@ const growthPlan = (next: Placement, kept: Set<string>, planRef: { current: Plac
   return same ? { ...earlier, positions: next.positions } : next;
 };
 
-export function useSteadyNetwork({ nodes, edges, dark, nodeSize, notes, positions, initialViewState, containerRef, sigmaRef, selectedRef }: Options) {
+export function useSteadyNetwork({ nodes, edges, dark, nodeSize, notes, positions, arrangement = 0, initialViewState, containerRef, sigmaRef, selectedRef }: Options) {
   const restoreRef = useRef(initialViewState);
+  const arrangedRef = useRef(arrangement);
   const appliedRef = useRef<Map<string, Point> | null>(null);
   const liveRef = useRef<Graph | null>(null);
   const placesRef = useRef<ReadonlyMap<string, Point>>(new Map());
@@ -50,8 +52,9 @@ export function useSteadyNetwork({ nodes, edges, dark, nodeSize, notes, position
     const growing = growthRef.current;
     const reached = growing?.elapsed() ?? 0;
     growing?.finish();
-    const restore = restoreRef.current;
-    const saved = restore?.positions ?? (positions && positions !== appliedRef.current && positions.size > 0 ? positions : null);
+    const afresh = arrangement !== arrangedRef.current;
+    const restore = afresh ? null : restoreRef.current;
+    const saved = restore?.positions ?? (!afresh && positions && positions !== appliedRef.current && positions.size > 0 ? positions : null);
     const shown = new Map<string, Point>();
     if (saved) {
       nodes.forEach(({ id }) => {
@@ -59,7 +62,7 @@ export function useSteadyNetwork({ nodes, edges, dark, nodeSize, notes, position
         if (at) shown.set(id, at);
       });
       frameRef.current = restore?.camera.frame ?? frameAround(saved.values());
-    } else if (liveRef.current) {
+    } else if (liveRef.current && !afresh) {
       const ids = new Set(nodes.map(n => n.id));
       liveRef.current.forEachNode((id, attrs) => {
         const at = { x: attrs.x as number, y: attrs.y as number };
@@ -85,7 +88,7 @@ export function useSteadyNetwork({ nodes, edges, dark, nodeSize, notes, position
       reach: reachOf(frameRef.current, next.positions.values()),
       start: restore?.camera ?? (shown.size === 0 || (mostlyNew && moved) ? 'opening' as const : null)
     };
-  }, [nodes, edges, dark, positions, nodeSize]);
+  }, [nodes, edges, dark, positions, nodeSize, arrangement]);
 
   useEffect(() => {
     graph.updateEachNodeAttributes((id, attrs) => ({ ...attrs, label: attrs.name + (notes?.get(id) ?? '') }), { attributes: ['label'] });
@@ -121,6 +124,7 @@ export function useSteadyNetwork({ nodes, edges, dark, nodeSize, notes, position
     renderer.refresh();
     restoreRef.current = null;
     appliedRef.current = positions ?? null;
+    arrangedRef.current = arrangement;
     liveRef.current = graph;
     placesRef.current = placement.positions;
     const shift = shiftOfChosen();
@@ -136,7 +140,7 @@ export function useSteadyNetwork({ nodes, edges, dark, nodeSize, notes, position
       leave();
       window.removeEventListener('keydown', settle);
     };
-  }, [graph, placement, kept, before, start, resumeAt, reach, positions, settle, applyFrame, camera, shiftOfChosen]);
+  }, [graph, placement, kept, before, start, resumeAt, reach, positions, arrangement, settle, applyFrame, camera, shiftOfChosen]);
 
   useEffect(() => () => settle(), [settle]);
 
