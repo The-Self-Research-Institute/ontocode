@@ -1296,8 +1296,8 @@ export const CodeHighlighter = React.forwardRef<CodeHighlighterHandle, CodeHighl
   return (
     <div className="h-full flex flex-col" style={{ minWidth: 0, maxWidth: "100%", overflow: "hidden" }}>
       {/* Search Bar */}
-      <div className="bg-gray-800 border-b border-gray-700 p-2 flex items-center gap-2">
-        <div className="flex-1 relative">
+      <div className="bg-gray-800 border-b border-gray-700 p-2 flex flex-wrap items-center gap-2">
+        <div className="flex-1 min-w-40 relative">
           <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
           <input
             type="text"
@@ -1397,7 +1397,7 @@ export const CodeHighlighter = React.forwardRef<CodeHighlighterHandle, CodeHighl
         </button>
 
         <div className="flex items-center gap-1 border-l border-gray-600 pl-2">
-          <span className="text-xs text-gray-400">Go to:</span>
+          <span className="text-xs text-gray-400 whitespace-nowrap">Go to:</span>
           <input
             type="number"
             value={jumpToLine}
@@ -1420,7 +1420,7 @@ export const CodeHighlighter = React.forwardRef<CodeHighlighterHandle, CodeHighl
         <div className="flex items-center gap-1 border-l border-gray-600 pl-2">
           <button
             onClick={handleCopyAll}
-            className={`px-2 py-1 text-xs rounded ${
+            className={`whitespace-nowrap px-2 py-1 text-xs rounded ${
               canExport
                 ? "bg-gray-700 hover:bg-gray-600 text-white"
                 : "bg-gray-800 text-gray-400 cursor-not-allowed opacity-70"
