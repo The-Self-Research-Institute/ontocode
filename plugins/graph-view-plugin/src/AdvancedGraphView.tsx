@@ -87,6 +87,7 @@ import { dragHeat } from './renderers/dragHeat';
 import { laterClick } from './renderers/laterClick';
 import { branchOf, frameFor, frameWhile, LEAST_SCALE, READABLE_SCALE, transformAround, type DrawingFrame } from './renderers/drawingFrame';
 import { linesOfName, writeOnCard } from './renderers/nameLines';
+import { clearLabelsOfCards } from './renderers/clearLabels';
 import { isWebGLAvailable } from './renderers/graphAdapter';
 import { announceGraphMutation, installGraphCacheInvalidation, subscribeGraphRefresh } from './services/mutationRefresh';
 import { clearEntityDetailsCache } from './hooks/useEntityDetails';
@@ -3780,7 +3781,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       });
     };
 
-    if (vowlChipsAlwaysVisible) {
+    if (vowlChipsAlwaysVisible || isBranchTree) {
       updateLinkLabelBackgrounds();
     }
 
@@ -4695,6 +4696,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
           }
         }
       });
+      if (isBranchTree) clearLabelsOfCards(linkLabel.nodes() as SVGTextElement[], linkLabelBg.nodes() as SVGRectElement[], d3Edges, d3Nodes, cardWidth, settings.nodeSize);
     };
 
     const cullingEnabled = nodeCount > LARGE_GRAPH_THRESHOLD;
@@ -6991,6 +6993,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   };
 
   const collapsesRef = useRef(0);
+  const [arrangement, setArrangement] = useState(0);
   const addMoreClasses = async () => {
     setGraphMessage({ type: 'expand', isAdding: true });
     exitFocusMode();
@@ -7000,6 +7003,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     const added = await adding;
     if (collapsesRef.current !== collapses) return setGraphMessage(null);
     leaveFocus();
+    if (added) setArrangement(times => times + 1);
     if (added !== null) setGraphMessage(now => (now?.type === 'expand' ? { type: 'expand', added } : now));
   };
 
@@ -8014,6 +8018,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
               <WebGLGraphView
                 key={`network-${networkLinkViewToken}`}
                 ref={webglCamRef}
+                arrangement={arrangement}
                 positions={networkLinkView && networkLinkUsable ? networkLinkView.positions : undefined}
                 nodes={benchData?.nodes ?? filteredNodes}
                 edges={benchData?.edges ?? filteredEdges}

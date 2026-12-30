@@ -92,6 +92,7 @@ export interface WebGLGraphViewProps {
   dark: boolean;
   nodeSize?: number;
   positions?: Map<string, { x: number; y: number }>;
+  arrangement?: number;
   selectedNodeIds?: Set<string>;
   restoredSelectionIds?: Set<string> | null;
   /** Enables SPARQL-in-search-box against the editor backend. */
@@ -180,6 +181,7 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
   dark,
   nodeSize,
   positions,
+  arrangement,
   selectedNodeIds,
   restoredSelectionIds,
   projectId,
@@ -266,7 +268,7 @@ export const WebGLGraphView = forwardRef<WebGLCameraHandle, WebGLGraphViewProps>
   }, [colorGroups]);
 
   const { graph, kept, camera: moves, attach, applyFrame, getViewState, settle } = useSteadyNetwork({
-    nodes, edges, dark, nodeSize, notes, positions, initialViewState, containerRef, sigmaRef, selectedRef
+    nodes, edges, dark, nodeSize, notes, positions, arrangement, initialViewState, containerRef, sigmaRef, selectedRef
   });
   const { cameraNow, setCamera, centreOn, fitAll, fitToNodes, bringIntoView, moveTo, zoomBy, reset } = moves;
   const hover = useHoveredClass(sigmaRef, () => (selectedRef.current?.size === 1 ? [...selectedRef.current][0] : focusRef.current?.id));
