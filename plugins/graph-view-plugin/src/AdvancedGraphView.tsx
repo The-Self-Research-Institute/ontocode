@@ -85,7 +85,9 @@ import type { ShareViewLink } from './components/ShareViewDialog';
 import { WebGLGraphView, buildBenchmarkData, type WebGLCameraHandle, type NetworkViewState, type NetworkFocusState } from './renderers/WebGLGraphView';
 import { dragHeat } from './renderers/dragHeat';
 import { laterClick } from './renderers/laterClick';
-import { branchOf, frameFor, frameWhile, LEAST_SCALE, READABLE_SCALE, transformAround, type DrawingFrame } from './renderers/drawingFrame';
+import { branchOf, frameFor, frameWhile, LEAST_SCALE, neighboursOf, READABLE_SCALE, transformAround, type DrawingFrame } from './renderers/drawingFrame';
+import { VowlKey } from './components/VowlKey';
+import { drawHubNames, pickHubNames } from './renderers/hubNames';
 import { separateCircles, vowlClassSize } from './renderers/vowlCircles';
 import { fitInCircle, linesOfName, writeOnCard } from './renderers/nameLines';
 import { clearLabelsOfCards } from './renderers/clearLabels';
@@ -2224,6 +2226,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     };
 
     g.selectAll('*').remove();
+    g.classed('zoomed-out', visualizationType === 'vowl' && (currentTransformRef.current?.k ?? 1) < 1);
 
     let defs = svg.select<SVGDefsElement>('defs');
     if (defs.empty()) {
@@ -4926,6 +4929,11 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       }, 450);
     }
 
+    const hubLayer = visualizationType === 'vowl' ? g.append('g').node() : null;
+    const nameHubs = (at: { x: number; y: number; k: number }) => {
+      if (hubLayer) drawHubNames(hubLayer, pickHubNames(simNodes as any[], nodeRadiusFor, { x: at.x, y: at.y, k: at.k, width: svgRef.current?.clientWidth ?? 0, height: svgRef.current?.clientHeight ?? 0 }), tc('#ffffff', '#111827'), tc('#111827', '#ffffff'));
+    };
+
     const zoom = d3.zoom<SVGSVGElement, unknown>()
       .scaleExtent([treeMinZoom, 10])
       .wheelDelta((event: WheelEvent) =>
@@ -4954,6 +4962,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       })
       .on('end', (event) => {
         setZoomLevel(event.transform.k);
+        nameHubs(event.transform);
         const transform = event.transform;
         viewportBoundsRef.current = {
           x: -transform.x / transform.k,
@@ -4971,6 +4980,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         tickCount = -1;
         ticking = false;
         (simulation.on('tick') as () => void)();
+        nameHubs(currentTransformRef.current ?? d3.zoomIdentity);
       });
     }
 
@@ -5493,6 +5503,10 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     if (restoredFocusIdRef.current === focusedNodeId) return;
     restoredFocusIdRef.current = null;
     const ids = focusedNodeIds ?? new Set([focusedNodeId]);
+    if (visualizationType === 'vowl') {
+      const close = window.setTimeout(() => glideToNodeIds(neighboursOf(focusedNodeId, allEdges), 1.4, new Set([focusedNodeId]), READABLE_SCALE), 700);
+      return () => clearTimeout(close);
+    }
     const timer = window.setTimeout(() => {
       if (webglActive) {
         webglCamRef.current?.fitToNodes([...ids]);
@@ -5502,7 +5516,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       }
     }, 220);
     return () => clearTimeout(timer);
-  }, [focusedNodeId, focusedNodeIds, webglActive, glideToNodeIds, requestViewportFitAfterBulkExpand]);
+  }, [focusedNodeId, focusedNodeIds, webglActive, visualizationType, allEdges, glideToNodeIds, requestViewportFitAfterBulkExpand]);
 
   const glideToChosen = useCallback(() => {
     if (!gRef.current) return;
@@ -8025,6 +8039,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                 }}
               />
             )}
+            {visualizationType === 'vowl' && !webglActive && !outline.shown && <VowlKey edges={filteredEdges} dark={isDarkTheme} />}
             {webglActive && !outline.shown && (
               <WebGLGraphView
                 key={`network-${networkLinkViewToken}`}

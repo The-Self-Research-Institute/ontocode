@@ -139,13 +139,13 @@ export class VOWLNotationService {
     // DisjointWith: dashed orange line (see equivalentClass comment above for why not red/green)
     else if (edge.type === 'disjointWith') {
       stroke = '#f97316'; // Orange
-      strokeDasharray = '8 4';
+      strokeDasharray = '12 4 2 4';
     }
     // Restriction (someValuesFrom/allValuesFrom/hasValue/cardinality): amber solid line,
     // distinct from the plain asserted propertyRelation edge it sits alongside
     else if (edge.type === 'restriction') {
       stroke = '#d97706';
-      strokeDasharray = null;
+      strokeDasharray = '10 5';
       strokeWidth = 2;
     }
     // PropertyChain (owl:propertyChainAxiom composition): dotted pink line — was violet,

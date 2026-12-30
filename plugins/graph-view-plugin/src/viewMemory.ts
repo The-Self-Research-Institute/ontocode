@@ -53,7 +53,7 @@ export const DEFAULT_VOWL_OPTIONS: VowlDisplayOptions = {
   mergeEquivalents: true,
   showDisjointness: true,
   showPropertyLoops: true,
-  isolateOnSelect: false,
+  isolateOnSelect: true,
 
   nodeWidthScale: 1.0,
   nodeHeightScale: 1.0,

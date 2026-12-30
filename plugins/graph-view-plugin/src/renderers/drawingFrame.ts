@@ -31,6 +31,15 @@ export function frameWhile(nodeId: string, loading: Promise<unknown>): DrawingFr
   return frame;
 }
 
+export function neighboursOf(nodeId: string, edges: ReadonlyArray<{ from: string; to: string }>): Set<string> {
+  const ids = new Set([nodeId]);
+  for (const { from, to } of edges) {
+    if (from === nodeId) ids.add(to);
+    else if (to === nodeId) ids.add(from);
+  }
+  return ids;
+}
+
 export function transformAround(points: Point[], heart: Point | null, width: number, height: number, maxScale: number, leastScale: number): ZoomTransform {
   const xs = points.map(({ x }) => x);
   const ys = points.map(({ y }) => y);
