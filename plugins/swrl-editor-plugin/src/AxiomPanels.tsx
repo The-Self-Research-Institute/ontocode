@@ -83,10 +83,10 @@ function AxiomRow({ item, id, extraBadge }: { item: AssertedItem; id: string; ex
   const detailsId = `${id}-details`;
   return (
     <li className="px-3 py-2 text-sm" style={rt.rowBorder}>
-      <div className="flex items-start gap-2">
+      <div className="flex flex-wrap items-start gap-2">
         {extraBadge && badge(extraBadge)}
         {badge(item.axiomType)}
-        <span className="flex-1 wrap-break-word" style={rt.value} title={technical}>{axiomSentence(item)}</span>
+        <span className="flex-1 min-w-48 wrap-break-word" style={rt.value} title={technical}>{axiomSentence(item)}</span>
         <button
           type="button"
           onClick={() => setOpen(o => !o)}
@@ -173,7 +173,7 @@ export function AssertedAxiomsPanel({ projectId, draftMode, draftUserId }: { pro
       </form>
 
       {error && (
-        <div className="p-3 text-sm rounded-lg flex items-center gap-3" style={rt.bannerError} role="alert" data-testid="asserted-error">
+        <div className="p-3 text-sm rounded-lg flex items-center gap-x-3 gap-y-2" style={rt.bannerError} role="alert" data-testid="asserted-error">
           <span className="flex-1">{error}</span>
           <button onClick={() => setAttempt(a => a + 1)} className="px-3 py-1 text-xs rounded-lg" style={rt.button}>Try again</button>
         </div>

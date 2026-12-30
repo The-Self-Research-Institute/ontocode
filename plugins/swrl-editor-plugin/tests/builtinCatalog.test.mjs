@@ -107,10 +107,27 @@ test('ontology queries show the number of values the engine accepts', () => {
   for (const full of ['abox:nopaa', 'abox:ndpaa']) assert.equal(values(full), 3, full);
 });
 
-test('functions that count rows from the wrong end carry a warning', () => {
-  for (const full of ['sqwrl:nthLastSlice', 'sqwrl:notNthLastSlice']) {
-    const found = listed.find(item => item.fullName === full);
-    assert.equal(found.status, 'caution', full);
-    assert.match(found.note, /wrong rows/, full);
+test('the row functions the service now counts correctly no longer carry the wrong-rows warning', () => {
+  assert.deepEqual(listed.filter(item => /wrong rows/.test(item.note || '')).map(item => item.fullName), []);
+});
+
+test('every ontology query that works has a full example query, and one that cannot run has none', () => {
+  for (const item of listed.filter(entry => /^(abox|tbox|rbox):/.test(entry.fullName))) {
+    if (item.status === 'unavailable') assert.equal(item.example, '', item.fullName);
+    else assert.match(item.example, /-> sqwrl:select\(/, item.fullName);
+    assert.notEqual(item.example, item.signature, item.fullName);
+  }
+});
+
+test('only before and after offer comparing two single date-times', () => {
+  assert.deepEqual(listed.filter(item => /to compare two date-times/.test(item.note || '')).map(item => item.fullName),
+    ['temporal:before', 'temporal:notBefore', 'temporal:after', 'temporal:notAfter']);
+});
+
+test('time comparisons that need two real periods say so', () => {
+  for (const name of ['meets', 'metBy', 'startedBy', 'finishes']) {
+    const found = listed.find(item => item.fullName === `temporal:${name}`);
+    assert.equal(found.status, 'caution', name);
+    assert.match(found.note, /two periods.*never true/, name);
   }
 });

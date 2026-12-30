@@ -11,13 +11,14 @@ import { ExplainPanel, WhyNotPanel } from './ExplainPanel';
 import { toExplainFact } from './explainText';
 import { useUndoRefresh } from './useUndoRefresh';
 import { HostAside } from './hostAside';
+import { BuiltInReference } from './BuiltInReference';
 import RuleBuilder from './RuleBuilder';
 import { rt, btn } from './resultsTheme';
 import { ControlPanel, useControlSession } from './ControlPanel';
 import { FullPrecisionToggle, fullPrecisionOn, withFullPrecision } from './FullPrecisionToggle';
 import { anyRuleUsesTrig, groupUsesTrig, precisionNote } from './trigPrecision';
 import type { AddOutcome } from './ControlPanel';
-import { SWRL_BUILTINS, SWRL_BUILTINS_QUICK, BUILT_IN_PREFIXES } from './builtinCatalog';
+import { SWRL_BUILTINS_QUICK, BUILT_IN_PREFIXES } from './builtinCatalog';
 import { AssertedAxiomsPanel, Owl2RlPanel } from './AxiomPanels';
 import { sqwrlMeta, localPage, pageKey, sqwrlRowsPath, nextSort, sortArrow, clampPage, pageCount, showingText, resultsLine, truncationNotice, buildCsv, buildTsv, formatNumber, filterRows, sortRows, SQWRL_EXPIRED_MESSAGE, SQWRL_PAGE_SIZES, SQWRL_DEFAULT_PAGE_SIZE, SQWRL_FILTER_DEBOUNCE_MS } from './sqwrlModel';
 import type { SqwrlSort } from './sqwrlModel';
@@ -30,6 +31,8 @@ import { withDraft, normalizeRulesResponse, unmigratedNotice, hasDisabledRule, i
 import { announceViewOnlyBlocked, isEditRefused } from './ruleModel';
 import type { AxiomKind, FactOp } from './ruleModel';
 import type { ImportReport, ImportSession } from './ruleModel';
+
+const TAB_CLASS = 'flex items-center gap-2 px-4 py-1.5 text-sm font-medium whitespace-nowrap rounded-lg transition-colors @max-2xl:px-2 @max-2xl:[&>svg]:hidden';
 
 
 export function parseSwrlError(raw: string): { title: string; detail: string; hint?: string } {
@@ -241,7 +244,7 @@ const RuleListItem: React.FC<RuleListItemProps> = ({
   const { title, tooltip } = ruleTitle(rule);
   return (
   <div
-    className={`group relative flex items-start gap-3 p-3 cursor-pointer transition-all duration-150 border-l-3 ${
+    className={`group relative flex items-start gap-x-3 p-3 cursor-pointer transition-all duration-150 border-l-3 ${
       isSelected 
         ? 'bg-purple-50 border-l-purple-500' 
         : isChecked 
@@ -1151,11 +1154,11 @@ const AxiomCard: React.FC<{ item: GroupedAxiomItem; index: number; selected?: bo
   
   return (
     <div 
-      className="relative group swrl-why-host"
+      className="relative group swrl-why-host max-w-full"
       onMouseEnter={() => setShowTooltip(true)}
       onMouseLeave={() => setShowTooltip(false)}
     >
-      <div className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm hover:shadow-xs transition-all cursor-default min-w-[80px]" style={rt.card}>
+      <div className="inline-flex flex-wrap max-w-full items-center gap-2 px-3 py-2 rounded-lg text-sm hover:shadow-xs transition-all cursor-default min-w-[80px]" style={rt.card}>
         {onToggle && item.selectable && (
           <input
             type="checkbox"
@@ -1407,7 +1410,7 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
           onFindFacts={name => { setSummaryOpen(false); setRuleFilter(null); setSearchFilter(headSearchTerm(name, ruleHeads)); setOffset(0); if (paged) setTabChoice('conclusions'); else setShowStandardFacts(true); }} />
       )}
       <p className="text-sm" style={rt.label} data-testid="inferred-note">{INFERRED_NOTE}</p>
-      <div className="rounded-xl p-5 shadow-xs" style={rt.panel}>
+      <div className="@container rounded-xl p-5 shadow-xs" style={rt.panel}>
         <h3 className="font-bold mb-4 text-lg flex items-center gap-2" style={rt.heading}>
           <BarChart2 size={20} />
           Execution Summary
@@ -1417,7 +1420,7 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
             </span>
           )}
         </h3>
-        <div className="grid grid-cols-4 gap-4">
+        <div className="grid grid-cols-4 @max-lg:grid-cols-[1fr_1fr] gap-4">
           <div className="rounded-lg p-3 shadow-xs" style={rt.card}>
             <div className="text-xs uppercase tracking-wide mb-1" style={rt.label}>Status</div>
             <div className="text-lg font-bold flex items-center gap-2" style={rt.value}>
@@ -1471,7 +1474,7 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
         const err = parseSwrlError(results.errorMessage);
         return (
           <div className="rounded-xl p-4" style={rt.bannerError}>
-            <div className="flex items-start gap-3">
+            <div className="flex items-start gap-x-3 gap-y-2">
               <AlertCircle size={24} className="mt-0.5 shrink-0" style={{ color: 'var(--error)' }} />
               <div className="flex-1 min-w-0">
                 <div className="font-bold text-lg" style={rt.heading}>{err.title}</div>
@@ -1490,12 +1493,12 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
       {results.success && results.inferredAxioms.length > 0 && (
         <div className="rounded-xl overflow-hidden shadow-xs" style={rt.panel}>
           <div className="p-4 flex flex-col gap-3" style={rt.panelHeader}>
-            <div className="flex justify-between items-center">
+            <div className="flex flex-wrap gap-2 justify-between items-center">
               <h3 className="font-bold text-lg flex items-center gap-2" style={rt.heading}>
                 <span>📚</span>
                 <span data-testid="inferred-heading">{resultHeading(counts)}</span>
               </h3>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 whitespace-nowrap">
                 <div className="flex items-center gap-1 rounded-lg p-1" style={{ backgroundColor: 'var(--surface-3)' }}>
                   <button
                     onClick={() => setViewMode('grouped')}
@@ -1697,12 +1700,12 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
                       data-testid="group-header"
                       className="w-full p-4 flex items-center justify-between transition-colors" style={{ backgroundColor: 'var(--surface-1)', color: 'var(--text-primary)' }}
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-x-3 gap-y-2">
                         <span className="text-xl">{style.icon}</span>
-                        <span className="text-sm font-bold px-3 py-1 rounded-full" style={rt.chip}>
+                        <span className="text-sm font-bold text-left px-3 py-1 rounded-2xl" style={rt.chip}>
                           {type}
                         </span>
-                        <span className="text-sm font-medium" style={rt.label}>
+                        <span className="text-sm font-medium whitespace-nowrap" style={rt.label}>
                           {groupText(sec, type, items.length)}
                         </span>
                       </div>
@@ -1806,7 +1809,7 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
           )}
 
           {expired && (
-            <div className="p-4 flex flex-wrap items-center gap-3 text-sm" style={rt.bannerWarning}>
+            <div className="p-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm" style={rt.bannerWarning}>
               <span>{EXPIRED_RUN_MESSAGE}</span>
               {onRerun && (
                 <button onClick={onRerun} className="px-3 py-1.5 rounded-lg font-medium" style={rt.buttonPrimary}>Run again</button>
@@ -1815,7 +1818,7 @@ const ResultsPanel: React.FC<ResultsPanelProps> = ({ projectId, results, isExecu
           )}
 
           {showList && paged && (
-            <div className="p-3 flex flex-wrap items-center justify-center gap-3 text-xs" style={rt.divider}>
+            <div className="p-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-xs" style={rt.divider}>
               <button onClick={() => pagerPrev !== null && setOffset(pagerPrev)} disabled={pagerPrev === null} className="px-3 py-1.5 rounded-lg" style={btn(pagerPrev === null)}>Previous</button>
               <span style={rt.value}>{pageRangeText(offset, pageAxioms.length, pageTotal)}</span>
               <button onClick={() => pagerNext !== null && setOffset(pagerNext)} disabled={pagerNext === null} className="px-3 py-1.5 rounded-lg" style={btn(pagerNext === null)}>Next</button>
@@ -2636,14 +2639,14 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
 
   return (
     <div className="h-full flex flex-col bg-gray-50">
-      <header className="bg-white border-b border-gray-200 px-4 py-3">
-        <div className="flex items-center justify-between">
+      <header className="@container bg-white border-b border-gray-200 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h1 className="text-lg font-bold text-gray-900">SWRL Rule Editor</h1>
             <p className="text-xs text-gray-500">{rulesCountText}</p>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1 border-r border-gray-200 pr-2 mr-2">
+          <div className="flex flex-wrap items-center gap-2 @max-2xl:gap-1 whitespace-nowrap">
+            <div className="flex items-center gap-1 border-r border-gray-200 pr-2 mr-2 @max-2xl:contents">
               <button onClick={() => handleExportServer('xlsx')} className="px-2 py-1.5 text-xs text-gray-600 hover:bg-gray-100 rounded-lg flex items-center gap-1" title="Export Excel">
                 <Download size={14} /> Export Excel
               </button>
@@ -2676,7 +2679,7 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
             <button
               onClick={handleExecuteAll}
               disabled={isExecuting || isLoading || enabledCount === 0}
-              className="flex items-center gap-2 px-4 py-1.5 bg-purple-600 text-white text-sm rounded-lg hover:bg-purple-700 disabled:bg-purple-300"
+              className="flex items-center gap-2 px-4 py-1.5 bg-purple-600 text-white text-sm rounded-lg hover:bg-purple-700 disabled:bg-purple-300 @max-2xl:ml-auto"
             >
               {isExecuting ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />}
               {isExecuting && !isTesting ? 'Executing…' : `Execute All (${enabledCount})`}
@@ -2752,23 +2755,25 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
       )}
 
       <div className="flex-1 flex overflow-hidden">
-        <HostAside storageKey="swrl-rules" defaultWidth={288} className="bg-white border-r border-gray-200 flex flex-col">
+        <HostAside storageKey="swrl-rules" defaultWidth={288} stackBelow={769} className={`bg-white border-r border-gray-200 flex flex-col max-[769px]:w-full max-[769px]:max-h-[35vh] max-[769px]:border-r-0 max-[769px]:border-b ${activePanel === 'editor' ? '' : 'max-[769px]:hidden'}`}>
           <div className="p-3 border-b border-gray-100 space-y-2">
-            <button
-              onClick={handleNewRule}
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-purple-600 text-white text-sm font-medium rounded-lg hover:bg-purple-700"
-            >
-              <Plus size={16} /> New Rule
-            </button>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-              <input
-                type="text"
-                placeholder="Search rules..."
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-1.5 text-sm text-black border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-purple-200"
-              />
+            <div className="flex flex-col gap-2 max-[769px]:flex-row">
+              <button
+                onClick={handleNewRule}
+                className="flex items-center justify-center whitespace-nowrap gap-2 px-3 py-2 bg-purple-600 text-white text-sm font-medium rounded-lg hover:bg-purple-700"
+              >
+                <Plus size={16} /> New Rule
+              </button>
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <input
+                  type="text"
+                  placeholder="Search rules..."
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  className="w-full pl-9 pr-3 py-1.5 text-sm text-black border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-purple-200"
+                />
+              </div>
             </div>
             {rules.length > 0 && (
               <div className="flex items-center gap-1 text-xs">
@@ -2805,7 +2810,7 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
                 </button>
               </div>
             ) : filteredRules.length === 0 ? (
-              <div className="p-6 text-center text-gray-400">
+              <div className="px-6 py-6 max-[769px]:py-2 max-[769px]:text-sm text-center text-gray-400">
                 {searchQuery ? 'No matching rules' : 'No rules yet'}
               </div>
             ) : (
@@ -2855,10 +2860,10 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
         </HostAside>
 
         <main className="flex-1 flex flex-col overflow-hidden">
-          <div className="flex items-center gap-1 px-4 py-2 bg-white border-b border-gray-200">
+          <div className="@container flex flex-wrap items-center gap-1 px-4 py-2 bg-white border-b border-gray-200">
             <button
               onClick={() => setActivePanel('editor')}
-              className={`flex items-center gap-2 px-4 py-1.5 text-sm font-medium rounded-lg transition-colors ${
+              className={`${TAB_CLASS} ${
                 activePanel === 'editor' 
                   ? 'bg-purple-100 text-purple-700' 
                   : 'text-gray-600 hover:bg-gray-100'
@@ -2868,7 +2873,7 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
             </button>
             <button
               onClick={() => setActivePanel('results')}
-              className={`flex items-center gap-2 px-4 py-1.5 text-sm font-medium rounded-lg transition-colors ${
+              className={`${TAB_CLASS} ${
                 activePanel === 'results' 
                   ? 'bg-purple-100 text-purple-700' 
                   : 'text-gray-600 hover:bg-gray-100'
@@ -2885,7 +2890,7 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
             </button>
             <button
               onClick={() => setActivePanel('reference')}
-              className={`flex items-center gap-2 px-4 py-1.5 text-sm font-medium rounded-lg transition-colors ${
+              className={`${TAB_CLASS} ${
                 activePanel === 'reference' 
                   ? 'bg-purple-100 text-purple-700' 
                   : 'text-gray-600 hover:bg-gray-100'
@@ -2895,7 +2900,7 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
             </button>
             <button
               onClick={() => setActivePanel('query')}
-              className={`flex items-center gap-2 px-4 py-1.5 text-sm font-medium rounded-lg transition-colors ${
+              className={`${TAB_CLASS} ${
                 activePanel === 'query' 
                   ? 'bg-purple-100 text-purple-700' 
                   : 'text-gray-600 hover:bg-gray-100'
@@ -2912,7 +2917,7 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
                 key={id}
                 onClick={() => setActivePanel(id)}
                 title={hint}
-                className={`flex items-center gap-2 px-4 py-1.5 text-sm font-medium rounded-lg transition-colors ${
+                className={`${TAB_CLASS} ${
                   activePanel === id ? 'bg-purple-100 text-purple-700' : 'text-gray-600 hover:bg-gray-100'
                 }`}
               >
@@ -3109,7 +3114,7 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
                   </div>
 
                   {isEditing ? (
-                    <div className="flex items-center gap-3 pt-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
                       <button
                         onClick={() => setConfirmDialog({ isOpen: true, ruleName: selectedRule?.ruleName || '', ruleId: selectedRule?.id || '' })}
                         disabled={!selectedRule || isSaving}
@@ -3158,7 +3163,7 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
                     <div className="flex flex-col gap-3 pt-2">
                       <div className="text-sm text-gray-600">{sourceLabel(selectedRule)}. This rule is read-only here.</div>
                       <WhyNotPanel projectId={projectId} ruleId={selectedRule.id} draftMode={draftMode} draftUserId={draftUserId} />
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-x-3 gap-y-2">
                         <div className="flex-1" />
                         <button
                           onClick={() => handleMakeLocalCopy(selectedRule)}
@@ -3180,7 +3185,7 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
                   ) : selectedRule && (
                     <div className="flex flex-col gap-3 pt-2">
                     <WhyNotPanel projectId={projectId} ruleId={selectedRule.id} draftMode={draftMode} draftUserId={draftUserId} />
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
                       <button
                         onClick={() => setConfirmDialog({ isOpen: true, ruleName: selectedRule.ruleName, ruleId: selectedRule.id })}
                         className="px-4 py-2 text-sm font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100 flex items-center gap-2"
@@ -3245,58 +3250,15 @@ export const SWRLEditor: React.FC<SWRLEditorProps> = ({ projectId, context, draf
           ) : activePanel === 'query' ? (
             <SQWRLQueryPanel projectId={projectId} context={context!} draftMode={draftMode} draftUserId={draftUserId} />
           ) : (
-            <div className="flex-1 overflow-y-auto p-4 space-y-3">
-              <div className="text-sm text-gray-600 mb-4">
-                <p>Functions you can use in rules and queries. Click one to insert it into your rule. Functions marked "Not available" are listed so you know they exist, but the rule engine cannot run them.</p>
-              </div>
-              {SWRL_BUILTINS.map(category => (
-                <div key={category.name} className="border border-gray-200 rounded-lg overflow-hidden">
-                  <button
-                    onClick={() => setExpandedBuiltInCategory(expandedBuiltInCategory === category.name ? null : category.name)}
-                    className="w-full flex items-center justify-between p-3 bg-gray-50 hover:bg-gray-100 text-left transition-colors"
-                  >
-                    <div>
-                      <span className="font-semibold text-gray-800">{category.name}</span>
-                      <span className="text-xs text-purple-600 ml-2 font-mono">{category.prefix}:</span>
-                    </div>
-                    {expandedBuiltInCategory === category.name ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-                  </button>
-                  {expandedBuiltInCategory === category.name && (
-                    <div className="divide-y divide-gray-100 max-h-96 overflow-y-auto bg-white">
-                      {category.builtIns.map(builtin => (
-                        <div
-                          key={builtin.name}
-                          onClick={() => {
-                            if (isEditing && builtin.status !== 'unavailable') {
-                              setEditForm(prev => ({
-                                ...prev,
-                                ruleText: prev.ruleText + (prev.ruleText ? ' ^ ' : '') + builtin.signature
-                              }));
-                              setActivePanel('editor');
-                            }
-                          }}
-                          className={`p-3 transition-colors ${builtin.status === 'unavailable' ? 'opacity-60 cursor-not-allowed' : `hover:bg-purple-50 ${isEditing ? 'cursor-pointer' : 'cursor-default'}`}`}
-                          data-testid={`builtin-${builtin.fullName}`}
-                        >
-                          <div className="flex items-center justify-between mb-1">
-                            <code className="text-sm font-mono bg-purple-100 text-purple-800 px-2 py-0.5 rounded-sm border border-purple-200">{builtin.fullName}</code>
-                            {builtin.status === 'unavailable' ? <span className="text-xs text-red-600">Not available</span> : builtin.status === 'caution' ? <span className="text-xs text-amber-600">Works with limits</span> : isEditing && <span className="text-xs text-gray-400">Click to insert</span>}
-                          </div>
-                          <p className="text-xs text-gray-600 mb-1">{builtin.description}</p>
-                          {builtin.note && <p className="text-xs text-amber-700 mb-1">{builtin.note}</p>}
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-mono text-gray-500 bg-gray-100 px-2 py-0.5 rounded-sm">{builtin.signature}</span>
-                            {builtin.example && (
-                              <span className="text-xs text-gray-400">Ex: <code className="bg-gray-50 px-1 rounded-sm">{builtin.example}</code></span>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
+            <BuiltInReference
+              expanded={expandedBuiltInCategory}
+              onExpand={setExpandedBuiltInCategory}
+              isEditing={isEditing}
+              onInsert={signature => {
+                setEditForm(prev => ({ ...prev, ruleText: prev.ruleText + (prev.ruleText ? ' ^ ' : '') + signature }));
+                setActivePanel('editor');
+              }}
+            />
           )}
         </main>
       </div>

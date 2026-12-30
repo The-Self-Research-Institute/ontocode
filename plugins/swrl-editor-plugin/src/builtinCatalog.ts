@@ -12,7 +12,6 @@ const fn = (prefix: string, name: string, description: string, args: string, exa
   note,
 });
 
-const POINT_ONLY = 'The first value is a single date-time; give a second time span as start and finish. With a single date-time first, this was never true in our tests.';
 const NOT_IMPLEMENTED = 'The rule engine lists this function but does not implement it, so a rule that uses it cannot run.';
 
 const b = (name: string, description: string, args: string, example: string, status: Status = 'ok', note?: string) =>
@@ -133,36 +132,42 @@ const INDIVIDUALS: BuiltInInfo[] = [
   x('invokeSWRLBuiltIn', 'Calls another built-in by its name.', '"builtin", index, ?args', 'swrlx:invokeSWRLBuiltIn("swrlb:greaterThan", 2, 1)', 'caution', 'Only checked with constant arguments.'),
 ];
 
-const T_DESCRIPTIONS: Array<[string, string]> = [
-  ['equals', 'The two time spans are the same.'],
-  ['before', 'The first time span ends before the second begins.'],
-  ['after', 'The first time span begins after the second ends.'],
-  ['meets', 'The first time span ends exactly when the second begins.'],
-  ['metBy', 'The first time span begins exactly when the second ends.'],
-  ['overlaps', 'The first time span starts first and overlaps the start of the second.'],
-  ['overlappedBy', 'The first time span starts later and overlaps the end of the second.'],
-  ['contains', 'The first time span completely contains the second.'],
-  ['during', 'The first time span lies completely inside the second.'],
-  ['starts', 'Both begin together and the first ends first.'],
-  ['startedBy', 'Both begin together and the first ends last.'],
-  ['finishes', 'Both end together and the first begins later.'],
-  ['finishedBy', 'Both end together and the first begins earlier.'],
-  ['intersects', 'The two time spans share some time.'],
+const PERIOD = '?dateTime, ?start, ?finish, "Days"';
+const PERIOD_EXAMPLE = '?date, "2024-01-01T00:00:00", "2024-12-31T00:00:00", "Days"';
+const MOMENT = '?dateTime, ?other, "Days"';
+const MOMENT_EXAMPLE = '?date, "2024-12-31T00:00:00", "Days"';
+const ALSO_TWO_DATES = 'Give one date-time in place of the start and finish to compare two date-times.';
+const DAY_ONLY = 'With "Days" the time of day is ignored: 3 January 15:00 equals 3 January 00:00.';
+const TWO_PERIODS = 'Made for comparing two periods. The first value here is one date-time, not a period, so ';
+
+const TEMPORAL_RELATIONS: Array<[string, string, 'period' | 'moment' | 'periods']> = [
+  ['equals', 'True when both date-times are the same.', 'moment'],
+  ['before', 'True when the date-time is earlier than the start of the period.', 'period'],
+  ['after', 'True when the date-time is later than the finish of the period.', 'period'],
+  ['during', 'True when the date-time falls inside the period, including its start and its finish.', 'period'],
+  ['intersects', 'True when the date-time falls inside the period or on its start, but not on its finish.', 'period'],
+  ['starts', 'True when the date-time is exactly the start of the period.', 'period'],
+  ['overlaps', 'True when the date-time is exactly the start of the period (same answer as temporal:starts).', 'period'],
+  ['finishedBy', 'True when the date-time is exactly the finish of the period.', 'period'],
+  ['overlappedBy', 'True when the date-time is exactly the finish of the period (same answer as temporal:finishedBy).', 'period'],
+  ['contains', 'True when both date-times are the same (same answer as temporal:equals).', 'moment'],
+  ['meets', 'The first period finishes exactly when the second starts.', 'periods'],
+  ['metBy', 'The first period starts exactly when the second finishes.', 'periods'],
+  ['startedBy', 'Both periods start together and the first finishes last.', 'periods'],
+  ['finishes', 'Both periods finish together and the first starts later.', 'periods'],
 ];
 
-const NEVER_TRUE_FOR_A_DATE = new Set(['meets', 'metBy', 'overlappedBy', 'startedBy', 'finishes', 'finishedBy']);
-const SPAN_NOTE = 'The first value is a single date-time. The second can be a date-time, or a time span given as start and finish.';
-
-const temporalRelations: BuiltInInfo[] = [];
-for (const [name, description] of T_DESCRIPTIONS) {
+const temporalRelations: BuiltInInfo[] = TEMPORAL_RELATIONS.flatMap(([name, description, kind]) => {
   const negated = 'not' + name.charAt(0).toUpperCase() + name.slice(1);
-  const status: Status = NEVER_TRUE_FOR_A_DATE.has(name) ? 'caution' : 'ok';
-  const note = NEVER_TRUE_FOR_A_DATE.has(name) ? POINT_ONLY : SPAN_NOTE;
-  const example = ['before', 'after', 'equals'].includes(name) ? '?a, "2024-12-31T00:00:00", "Days"' : '?a, "2024-01-01T00:00:00", "2024-12-31T00:00:00", "Days"';
-  const args = '?dateTime, ?start, ?finish, "Days"';
-  temporalRelations.push(fn('temporal', name, description, args, `temporal:${name}(${example})`, status, note));
-  temporalRelations.push(fn('temporal', negated, 'Opposite of temporal:' + name + '.', args, `temporal:${negated}(${example})`, status, note.replace('never true', 'always true')));
-}
+  const [args, example] = kind === 'moment' ? [MOMENT, MOMENT_EXAMPLE] : [PERIOD, PERIOD_EXAMPLE];
+  const status: Status = kind === 'periods' ? 'caution' : 'ok';
+  const twoDates = name === 'before' || name === 'after' ? ALSO_TWO_DATES : undefined;
+  const note = (answer: string) => (kind === 'periods' ? TWO_PERIODS + answer : kind === 'moment' ? DAY_ONLY : twoDates);
+  return [
+    fn('temporal', name, description, args, `temporal:${name}(${example})`, status, note('it was never true in our tests.')),
+    fn('temporal', negated, `Opposite of temporal:${name}.`, args, `temporal:${negated}(${example})`, status, note('it was always true in our tests.')),
+  ];
+});
 
 const temporalDuration: BuiltInInfo[] = [
   fn('temporal', 'add', 'Adds an amount of time to a date-time.', '?result, ?dateTime, ?amount, "Days"', 'temporal:add(?later, ?stamp, 1, "Days")'),
@@ -182,8 +187,6 @@ const temporalDuration: BuiltInInfo[] = [
 const q = (name: string, description: string, args: string, example: string, status: Status = 'ok', note?: string) =>
   fn('sqwrl', name, description, args, example, status, note);
 
-const FROM_THE_START = 'Gives the wrong rows: the engine counts from the start, not the end. Use sqwrl:orderByDescending with sqwrl:nthSlice or sqwrl:notNthSlice instead.';
-
 const SQWRL_RESULT: BuiltInInfo[] = [
   q('select', 'Chooses the columns of the result table.', '?x, ?y', 'sqwrl:select(?person, ?age)'),
   q('selectDistinct', 'Chooses the columns and drops repeated rows.', '?x', 'sqwrl:selectDistinct(?city)'),
@@ -200,21 +203,21 @@ const SQWRL_RESULT: BuiltInInfo[] = [
   q('limit', 'Keeps only the first rows.', 'n', 'sqwrl:limit(10)'),
   q('nth', 'Keeps only row number n (counting from 1) of the sorted result.', 'n', 'sqwrl:nth(2)', 'caution', 'Needs sqwrl:orderBy.'),
   q('nthSlice', 'Keeps a block of rows starting at row n.', 'n, size', 'sqwrl:nthSlice(2, 3)', 'caution', 'Needs sqwrl:orderBy.'),
-  q('nthLastSlice', 'Keeps a block of rows counted from the end.', 'n, size', 'sqwrl:nthLastSlice(1, 2)', 'caution', FROM_THE_START),
+  q('nthLastSlice', 'Keeps a block of rows counted back from the end: (1, 2) keeps the last two rows.', 'n, size', 'sqwrl:nthLastSlice(1, 2)', 'caution', 'Needs sqwrl:orderBy.'),
   q('firstN', 'Keeps the first n rows of the sorted result.', 'n', 'sqwrl:firstN(3)', 'caution', 'Needs sqwrl:orderBy.'),
   q('lastN', 'Keeps the last n rows of the sorted result.', 'n', 'sqwrl:lastN(3)', 'caution', 'Needs sqwrl:orderBy.'),
-  q('greatestN', 'Keeps the n rows with the biggest values.', 'n', 'sqwrl:greatestN(3)', 'caution', 'Needs sqwrl:orderBy.'),
-  q('leastN', 'Keeps the n rows with the smallest values.', 'n', 'sqwrl:leastN(3)', 'caution', 'Needs sqwrl:orderBy.'),
+  q('greatestN', 'Keeps the n rows with the biggest values.', 'n', 'sqwrl:greatestN(3)', 'caution', 'Sort with sqwrl:orderBy. With sqwrl:orderByDescending it works on the smallest values instead.'),
+  q('leastN', 'Keeps the n rows with the smallest values.', 'n', 'sqwrl:leastN(3)', 'caution', 'Sort with sqwrl:orderBy. With sqwrl:orderByDescending it works on the biggest values instead.'),
   q('notNth', 'Drops row number n.', 'n', 'sqwrl:notNth(1)', 'caution', 'Needs sqwrl:orderBy.'),
   q('notFirstN', 'Drops the first n rows.', 'n', 'sqwrl:notFirstN(1)', 'caution', 'Needs sqwrl:orderBy.'),
   q('notLastN', 'Drops the last n rows.', 'n', 'sqwrl:notLastN(1)', 'caution', 'Needs sqwrl:orderBy.'),
   q('notNthSlice', 'Drops a block of rows starting at row n.', 'n, size', 'sqwrl:notNthSlice(1, 1)', 'caution', 'Needs sqwrl:orderBy.'),
-  q('notNthLastSlice', 'Drops a block of rows counted from the end.', 'n, size', 'sqwrl:notNthLastSlice(1, 1)', 'caution', FROM_THE_START),
-  q('nthGreatestSlice', 'Keeps a block of rows starting at the nth biggest value.', 'n, size', 'sqwrl:nthGreatestSlice(1, 2)', 'caution', 'Needs sqwrl:orderBy.'),
-  q('notNthGreatestSlice', 'Drops a block of rows starting at the nth biggest value.', 'n, size', 'sqwrl:notNthGreatestSlice(1, 2)', 'caution', 'Needs sqwrl:orderBy.'),
+  q('notNthLastSlice', 'Drops a block of rows counted back from the end: (1, 2) drops the last two rows.', 'n, size', 'sqwrl:notNthLastSlice(1, 2)', 'caution', 'Needs sqwrl:orderBy.'),
+  q('nthGreatestSlice', 'Keeps a block of rows counted down from the biggest value: (1, 2) keeps the two biggest.', 'n, size', 'sqwrl:nthGreatestSlice(1, 2)', 'caution', 'Needs sqwrl:orderBy.'),
+  q('notNthGreatestSlice', 'Drops a block of rows counted down from the biggest value: (1, 2) drops the two biggest.', 'n, size', 'sqwrl:notNthGreatestSlice(1, 2)', 'caution', 'Needs sqwrl:orderBy.'),
   q('notNthGreatest', 'Drops the row with the nth biggest value.', 'n', 'sqwrl:notNthGreatest(2)', 'unavailable', NOT_IMPLEMENTED),
-  q('notGreatestN', 'Drops the n rows with the biggest values.', 'n', 'sqwrl:notGreatestN(1)', 'caution', 'Needs sqwrl:orderBy.'),
-  q('notLeastN', 'Drops the n rows with the smallest values.', 'n', 'sqwrl:notLeastN(1)', 'caution', 'Needs sqwrl:orderBy.'),
+  q('notGreatestN', 'Drops the n rows with the biggest values.', 'n', 'sqwrl:notGreatestN(1)', 'caution', 'Sort with sqwrl:orderBy. With sqwrl:orderByDescending it works on the smallest values instead.'),
+  q('notLeastN', 'Drops the n rows with the smallest values.', 'n', 'sqwrl:notLeastN(1)', 'caution', 'Sort with sqwrl:orderBy. With sqwrl:orderByDescending it works on the biggest values instead.'),
   q('nthLast', 'Row number n counted from the end.', 'n', 'sqwrl:nthLast(1)', 'caution', 'Needs sqwrl:orderBy.'),
   q('nthGreatest', 'The nth biggest value.', 'n', 'sqwrl:nthGreatest(2)', 'caution', 'Needs sqwrl:orderBy.'),
   q('notNthLast', 'Drops row number n counted from the end.', 'n', 'sqwrl:notNthLast(1)', 'caution', 'Needs sqwrl:orderBy. Only n = 1 (drop the last row) is available.'),
@@ -301,8 +304,44 @@ const RBOX: Array<[string, string, string, Status?, string?]> = [
   ['dpda', 'Data property domains. Use tbox:dpda instead.', '?property, ?class', 'unavailable', NOT_IMPLEMENTED],
 ];
 
+const AXIOM_EXAMPLES: Record<string, string> = {
+  'abox:caa': 'abox:caa(Dog, ?who) -> sqwrl:select(?who)',
+  'abox:dpaa': 'abox:dpaa(Ann, ?property, ?value) -> sqwrl:select(?property, ?value)',
+  'abox:opaa': 'abox:opaa(Ann, ?property, ?other) -> sqwrl:select(?property, ?other)',
+  'abox:ndpaa': 'abox:ndpaa(Ann, ?property, ?value) -> sqwrl:select(?property, ?value)',
+  'abox:nopaa': 'abox:nopaa(Ann, ?property, ?other) -> sqwrl:select(?property, ?other)',
+  'abox:sia': 'abox:sia(?a, ?b) -> sqwrl:select(?a, ?b)',
+  'abox:dia': 'abox:dia(?a, ?b) -> sqwrl:select(?a, ?b)',
+  'tbox:sca': 'tbox:sca(?class, Animal) -> sqwrl:select(?class)',
+  'tbox:eca': 'tbox:eca(?a, ?b) -> sqwrl:select(?a, ?b)',
+  'tbox:dca': 'tbox:dca(?a, ?b) -> sqwrl:select(?a, ?b)',
+  'tbox:cd': 'tbox:cd(?class) -> sqwrl:select(?class)',
+  'tbox:dd': 'tbox:dd(?datatype) ^ tbox:cd(?class) -> sqwrl:select(?class)',
+  'tbox:opda': 'tbox:opda(?property, Person) -> sqwrl:select(?property)',
+  'tbox:opra': 'tbox:opra(owns, ?class) -> sqwrl:select(?class)',
+  'tbox:dpda': 'tbox:dpda(?property, Person) -> sqwrl:select(?property)',
+  'rbox:sopa': 'rbox:sopa(?property, likes) -> sqwrl:select(?property)',
+  'rbox:sdpa': 'rbox:sdpa(?property, name) -> sqwrl:select(?property)',
+  'rbox:iopa': 'rbox:iopa(owns, ?inverse) -> sqwrl:select(?inverse)',
+  'tbox:opd': 'tbox:opd(?property) -> sqwrl:select(?property)',
+  'tbox:dpd': 'tbox:dpd(?property) -> sqwrl:select(?property)',
+  'tbox:apd': 'tbox:apd(?property) -> sqwrl:select(?property)',
+  'tbox:fopa': 'tbox:fopa(?property) -> sqwrl:select(?property)',
+  'tbox:fdpa': 'tbox:fdpa(?property) -> sqwrl:select(?property)',
+  'tbox:ifopa': 'tbox:ifopa(?property) -> sqwrl:select(?property)',
+  'rbox:topa': 'rbox:topa(?property) -> sqwrl:select(?property)',
+  'rbox:spa': 'rbox:spa(?property) -> sqwrl:select(?property)',
+  'rbox:aopa': 'rbox:aopa(?property) -> sqwrl:select(?property)',
+  'rbox:ropa': 'rbox:ropa(?property) -> sqwrl:select(?property)',
+  'rbox:iropa': 'rbox:iropa(?property) -> sqwrl:select(?property)',
+  'rbox:eopa': 'rbox:eopa(?a, ?b) -> sqwrl:select(?a, ?b)',
+  'rbox:edpa': 'rbox:edpa(?a, ?b) -> sqwrl:select(?a, ?b)',
+  'rbox:djopa': 'rbox:djopa(?a, ?b) -> sqwrl:select(?a, ?b)',
+  'rbox:djdpa': 'rbox:djdpa(?a, ?b) -> sqwrl:select(?a, ?b)',
+};
+
 const axiomQuery = (prefix: string, [name, description, args, status, note]: [string, string, string, Status?, string?]) =>
-  fn(prefix, name, description, args, `${prefix}:${name}(${args})`, status ?? 'ok', note);
+  fn(prefix, name, description, args, AXIOM_EXAMPLES[`${prefix}:${name}`] ?? '', status ?? 'ok', note);
 
 const AXIOM_QUERIES: BuiltInInfo[] = [
   ...ABOX.map(item => axiomQuery('abox', item)),
@@ -318,7 +357,7 @@ export const SWRL_BUILTINS: BuiltInCategory[] = [
   { prefix: 'swrlb', name: 'Web addresses and lists', description: 'Listed by the SWRL standard but not implemented by the rule engine', builtIns: WEB_AND_LISTS },
   { prefix: 'swrlm', name: 'Extra math', description: 'Square root, logarithm and formulas', builtIns: EXTENSIONS },
   { prefix: 'swrlx', name: 'New individuals', description: 'Create new individuals from a rule', builtIns: INDIVIDUALS },
-  { prefix: 'temporal', name: 'Time spans', description: 'How two time spans relate (before, overlaps, ...)', builtIns: temporalRelations },
+  { prefix: 'temporal', name: 'Time spans', description: 'Compare a date-time with a period or with another date-time', builtIns: temporalRelations },
   { prefix: 'temporal', name: 'Time amounts', description: 'Add time and measure the time between two date-times', builtIns: temporalDuration },
   { prefix: 'sqwrl', name: 'Query results', description: 'Choose, sort, count and slice the rows of a query', builtIns: SQWRL_RESULT },
   { prefix: 'sqwrl', name: 'Query collections', description: 'Sets and bags of values inside a query', builtIns: SQWRL_COLLECTIONS },

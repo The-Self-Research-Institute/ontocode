@@ -144,11 +144,45 @@ class OntologyQueryFunctionsTest {
                 nthSlice(2, 2) = 12;20
                 notNthSlice(2, 2) = 7;30;40
                 nthGreatest(2) = 30
-                nthGreatestSlice(2, 2) = 20;30
-                notNthGreatestSlice(2, 2) = 7;12;40
+                nthLastSlice(1, 2) = 30;40
+                nthLastSlice(2, 3) = 12;20;30
+                nthLastSlice(4, 3) = 7;12
+                nthLastSlice(9, 1) =
+                notNthLastSlice(1, 2) = 7;12;20
+                notNthLastSlice(4, 3) = 20;30;40
+                nthGreatestSlice(1, 2) = 30;40
+                nthGreatestSlice(2, 3) = 12;20;30
+                notNthGreatestSlice(1, 2) = 7;12;20
                 notGreatestN(2) = 7;12;20
                 notLeastN(2) = 20;30;40
                 """, operator -> "score(?r, ?v) -> sqwrl:select(?v) ^ sqwrl:orderBy(?v) ^ sqwrl:" + operator);
+    }
+
+    @Test
+    void slicesKeepTheSortOrderOfTheQueryWhenTheBiggestValueComesFirst() {
+        assertRows("""
+                nthLastSlice(1, 2) = 12;7
+                notNthLastSlice(1, 2) = 40;30;20
+                nthGreatestSlice(1, 2) = 40;30
+                notNthGreatestSlice(2, 2) = 40;12;7
+                """, operator -> "score(?r, ?v) -> sqwrl:select(?v) ^ sqwrl:orderByDescending(?v) ^ sqwrl:" + operator);
+    }
+
+    @Test
+    void aSliceIsCutBeforeTheRowLimitIsApplied() {
+        SqwrlQueryResult result = SERVICE.executeSqwrlQuery("zoo",
+                "score(?r, ?v) -> sqwrl:select(?v) ^ sqwrl:orderBy(?v) ^ sqwrl:nthLastSlice(1, 3)", "q", 2);
+
+        assertEquals(List.of("20", "30"), result.getRows().stream().map(row -> row.get("v")).toList());
+        assertEquals(3, result.getTotalRows());
+        assertTrue(result.isTruncated());
+    }
+
+    @Test
+    void aSliceStillNeedsASortOrder() {
+        SqwrlQueryResult result = SERVICE.executeSqwrlQuery("zoo", "score(?r, ?v) -> sqwrl:select(?v) ^ sqwrl:nthLastSlice(1, 2)", "q", null);
+
+        assertTrue(result.getErrorMessage().contains("needs a sort order"), result.getErrorMessage());
     }
 
     @Test
@@ -196,6 +230,19 @@ class OntologyQueryFunctionsTest {
                 notFinishes = r1;r2;r3;r5
                 """, function -> "at(?r, ?v) ^ temporal:" + function
                 + "(?v, \"2024-01-03T00:00:00\", \"2024-01-08T00:00:00\", \"Days\") -> sqwrl:select(?r)");
+    }
+
+    @Test
+    void theFinishOfATimeSpanCountsOnlyForSomeComparisons() {
+        assertRows("""
+                during = r2;r3
+                intersects = r2
+                finishedBy = r3
+                overlappedBy = r3
+                after = r5
+                finishes =
+                """, function -> "at(?r, ?v) ^ temporal:" + function
+                + "(?v, \"2024-01-03T00:00:00\", \"2024-01-05T00:00:00\", \"Days\") -> sqwrl:select(?r)");
     }
 
     @Test

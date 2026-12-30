@@ -9,6 +9,7 @@ import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import self.research.ontology.swrl.builtin.BuiltInLibraries;
 import self.research.ontology.swrl.builtin.SqwrlRewrites;
+import self.research.ontology.swrl.builtin.SqwrlRowWindow;
 import org.swrlapi.core.SWRLRuleEngine;
 import org.swrlapi.factory.SWRLAPIInternalFactory;
 import org.swrlapi.exceptions.SWRLBuiltInException;
@@ -1504,7 +1505,8 @@ public class SwrlEngineService {
 
         logger.info("Executing SQWRL query for project {}: {}", projectId, queryText);
 
-        String resolvedQuery = SqwrlRewrites.sliceAliases(resolveEntityNames(queryText, ontology));
+        SqwrlRowWindow window = SqwrlRowWindow.of(SqwrlRewrites.sliceAliases(resolveEntityNames(queryText, ontology)));
+        String resolvedQuery = window.query();
         org.swrlapi.sqwrl.SQWRLResult sqwrlResult;
         try {
             sqwrlResult = queryEngine.runSQWRLQuery(runName, resolvedQuery);
@@ -1521,7 +1523,7 @@ public class SwrlEngineService {
         for (int i = 0; i < columnCount; i++) {
             columnNames.add(sqwrlResult.getColumnName(i));
         }
-        SqwrlRead read = readSqwrlRows(sqwrlResult, columnNames, limit, sqwrlMaxBytes, Math.max(sqwrlCountLimit, limit), this::formatSqwrlValue);
+        SqwrlRead read = readSqwrlRows(sqwrlResult, columnNames, limit, sqwrlMaxBytes, Math.max(sqwrlCountLimit, limit), this::formatSqwrlValue, window);
         return new SqwrlRun(columnNames, read);
     }
 
@@ -1529,7 +1531,8 @@ public class SwrlEngineService {
     }
 
     static SqwrlRead readSqwrlRows(org.swrlapi.sqwrl.SQWRLResult result, List<String> columnNames, int limit, long maxBytes,
-                                   int countLimit, java.util.function.Function<org.swrlapi.sqwrl.values.SQWRLResultValue, String> format)
+                                   int countLimit, java.util.function.Function<org.swrlapi.sqwrl.values.SQWRLResultValue, String> format,
+                                   SqwrlRowWindow window)
             throws org.swrlapi.sqwrl.exceptions.SQWRLException {
         List<Map<String, String>> rows = new ArrayList<>();
         long bytes = 0;
@@ -1537,7 +1540,12 @@ public class SwrlEngineService {
         int total = 0;
         boolean exact = true;
         int columnCount = columnNames.size();
+        int rowCount = window.active() ? result.getNumberOfRows() : 0;
+        int row = 0;
         while (result.next()) {
+            if (!window.keeps(++row, rowCount)) {
+                continue;
+            }
             if (total >= countLimit) {
                 exact = false;
                 break;
@@ -1546,7 +1554,7 @@ public class SwrlEngineService {
             if (rows.size() >= limit || bytesCapped) {
                 continue;
             }
-            Map<String, String> row = new LinkedHashMap<>();
+            Map<String, String> cells = new LinkedHashMap<>();
             long rowBytes = 0;
             for (int i = 0; i < columnCount; i++) {
                 String cell;
@@ -1558,14 +1566,14 @@ public class SwrlEngineService {
                 if (cell != null) {
                     rowBytes += cell.length();
                 }
-                row.put(columnNames.get(i), cell);
+                cells.put(columnNames.get(i), cell);
             }
             if (bytes + rowBytes > maxBytes) {
                 bytesCapped = true;
                 continue;
             }
             bytes += rowBytes;
-            rows.add(row);
+            rows.add(cells);
         }
         return new SqwrlRead(rows, total, exact, bytesCapped);
     }

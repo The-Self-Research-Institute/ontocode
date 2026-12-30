@@ -258,7 +258,7 @@ export function ControlPanel({
 
       {rules.length > 0 && (
         <section aria-label="Rules" data-testid="control-rules">
-          <div className="flex items-center gap-3 text-xs mb-1" style={rt.label}>
+          <div className="flex items-center gap-x-3 gap-y-2 text-xs mb-1" style={rt.label}>
             <span>{formatCount(rules.length)} rule{rules.length === 1 ? '' : 's'}</span>
             <button type="button" onClick={onSelectAllEnabled} className="underline" style={rt.link}>Select all enabled</button>
             <button type="button" onClick={onSelectNone} className="underline" style={rt.link}>Select none</button>

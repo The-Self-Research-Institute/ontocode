@@ -140,7 +140,7 @@ export const RuleSummaryDialog: React.FC<DialogProps> = ({ projectId, results, r
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="rule-summary-title" onKeyDown={onKeyDown}
         className="w-full max-w-3xl rounded-xl shadow-xl flex flex-col overflow-hidden" style={{ ...rt.panel, maxHeight: 'calc(100vh - 2rem)' }}
         data-testid="rule-summary-dialog">
-        <header className="flex items-start gap-3 px-6 py-4" style={rt.panelHeader}>
+        <header className="flex items-start gap-x-3 gap-y-2 px-6 py-4" style={rt.panelHeader}>
           <div className="flex flex-col gap-1">
             <h2 id="rule-summary-title" className="text-lg font-bold" style={rt.heading}>Rule summary</h2>
             <span className="text-sm" style={rt.label}>{summarySubtitle(results)}</span>
@@ -183,7 +183,7 @@ export const RuleSummaryDialog: React.FC<DialogProps> = ({ projectId, results, r
         </div>
 
         <div className="overflow-auto px-2">
-          <table className="w-full text-sm" style={{ borderCollapse: 'collapse', minWidth: 560 }}>
+          <table className="w-full text-sm min-w-[560px] max-sm:min-w-0 max-sm:[&_td]:px-2 max-sm:[&_th]:px-2" style={{ borderCollapse: 'collapse' }}>
             <thead>
               <tr className="text-left text-xs uppercase tracking-wide" style={rt.label}>
                 <th scope="col" className="px-4 py-2 font-semibold">Rule</th>
@@ -196,7 +196,7 @@ export const RuleSummaryDialog: React.FC<DialogProps> = ({ projectId, results, r
               {applyFilter(rows, filter).map(row => (
                 <React.Fragment key={row.ruleName}>
                   <tr style={rowStyle(row)} data-testid="summary-row" data-kind={rowKind(row)}>
-                    <td className="px-4 py-2 font-mono" style={rt.value}>{row.ruleName}</td>
+                    <td className="px-4 py-2 font-mono wrap-anywhere" style={rt.value}>{row.ruleName}</td>
                     <td className="px-3 py-2 text-right font-bold" style={rowKind(row) === 'nothingNew' ? rt.muted : rt.value}>
                       {rowKind(row) === 'possible' && factCount(row) > 0 ? `up to ${factCount(row).toLocaleString()}` : factCount(row).toLocaleString()}
                     </td>
@@ -216,7 +216,7 @@ export const RuleSummaryDialog: React.FC<DialogProps> = ({ projectId, results, r
           </table>
         </div>
 
-        <footer className="flex flex-wrap items-center gap-3 px-6 py-3" style={rt.divider}>
+        <footer className="flex flex-wrap items-center gap-x-3 gap-y-2 px-6 py-3" style={rt.divider}>
           <span className="text-xs flex-1" style={{ ...rt.label, flexBasis: 320 }}>
             “Show facts” closes this and shows only that rule’s facts in Inferred Axioms. “Why not?” shows which part of the rule found no match.
           </span>
