@@ -37,7 +37,7 @@ import { GraphViewSidebar } from './components/GraphViewSidebar';
 import { AnalyticsPanel } from './components/AnalyticsPanel';
 import { getClusterColor } from './services/GraphAnalyticsService';
 import { createGraphDataFetchService } from './services/GraphDataFetchService';
-import { GRAPH_LIST_LIMIT, GraphLoadRunner, graphLoadNotice, isAbort, type GraphLoadSummary } from './services/graphLoad';
+import { GraphLoadRunner, graphLoadNotice, isAbort, type GraphLoadSummary } from './services/graphLoad';
 import { BranchContext, useBranchLoading, type GraphData, type Reveal } from './services/useBranchLoading';
 import { MOST_AT_ONCE } from './services/graphBranches';
 import { GraphTooLargeError } from './services/graphRequests';
@@ -92,7 +92,8 @@ import { VowlKey } from './components/VowlKey';
 import { FindClass, type Found } from './components/FindClass';
 import { SpacingChoice, useSpacing, type Spacing } from './components/SpacingChoice';
 import { drawFoldBadge, foldLabel, sizeFoldBadges, whileSettling } from './renderers/foldBadge';
-import { drawHubNames, litOnly, pickHubNames } from './renderers/hubNames';
+import { drawHubNames, hideInnerNames, litOnly, pickHubNames } from './renderers/hubNames';
+import { alignSecondName, stackInverses, writeSecondName } from './renderers/inversePairs';
 import { gapFor, separateCircles, vowlClassSize } from './renderers/vowlCircles';
 import { fitInCircle, linesOfName, writeOnCard } from './renderers/nameLines';
 import { clearLabelsOfCards } from './renderers/clearLabels';
@@ -1217,7 +1218,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
   const grouping = useGroupsFirst({
     nodes: allNodes, edges: allEdges, totalClasses: classTotalRef.current, project: projectId,
-    applies: visualizationType === 'vowl' && !searchQuery && !sidebarSearchTerm
+    applies: visualizationType === 'vowl' && !webglActive && !searchQuery && !sidebarSearchTerm
   });
   const groups = focusedNodeIds ? null : grouping.groups;
   const chooseEverything = (everything: boolean) => {
@@ -2294,7 +2295,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         .attr('refX', 10).attr('refY', 5)
         .attr('markerUnits', 'userSpaceOnUse')
         .attr('markerWidth', 12).attr('markerHeight', 12)
-        .attr('orient', 'auto')
+        .attr('orient', 'auto-start-reverse')
         .append('path').attr('d', 'M0,0 L10,5 L0,10 Z')
         .attr('fill', vowlArrowFill);
     });
@@ -2572,7 +2573,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     const nodeMap = new Map(d3Nodes.map(n => [n.id, n]));
 
-    const d3Edges: D3Edge[] = renderEdges.map(edge => ({
+    const d3Edges: D3Edge[] = (visualizationType === 'vowl' ? stackInverses(renderEdges, allNodes) : renderEdges).map(edge => ({
       ...edge,
       source: nodeMap.get(edge.from)!,
       target: nodeMap.get(edge.to)!
@@ -2690,7 +2691,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
           const s = e.source as D3Node;
           const t = e.target as D3Node;
           const chipId = `__vowlchip__${e.id}`;
-          const labelLen = String(e.label || (e.type === 'subClassOf' ? 'Subclass of' : '')).length;
+          const labelLen = Math.max(String(e.label || (e.type === 'subClassOf' ? 'Subclass of' : '')).length, String(e.metadata?.inverseLabel ?? '').length);
           const chipRadius = Math.max(18, Math.min(96, labelLen * 2.8 + 10));
 
           const sx = s.x ?? width / 2;
@@ -3459,6 +3460,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         }
         return null;
       })
+      .attr('marker-start', d => (d.metadata?.inverseLabel ? 'url(#arrow-vowl-object)' : null))
       .style('cursor', 'pointer')
       .on('click', (event, d) => {
         event.stopPropagation();
@@ -3627,6 +3629,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
         return settings.showLabels ? (d.label || '') : '';
       })
+      .each(function (d) { writeSecondName(this as SVGTextElement, d.metadata?.inverseLabel); })
       .style('pointer-events', 'none')
       .style('opacity', d => {
         if (visualizationType === 'vowl') {
@@ -4715,6 +4718,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         const chip = d.__chipNode as D3Node | undefined;
         if (chip && chip.x != null && chip.y != null) {
           d3.select(this).attr('x', chip.x).attr('y', chip.y);
+          alignSecondName(this as SVGTextElement);
           if (vowlChipsAlwaysVisible && (d.__chipW ?? 0) > 0) {
             const bg = linkLabelBg.nodes()[i] as SVGRectElement | undefined;
             if (bg) {
@@ -4774,6 +4778,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         d3.select(this)
           .attr('x', labelX)
           .attr('y', labelY);
+        alignSecondName(this as SVGTextElement);
 
         if (vowlChipsAlwaysVisible && (d.__chipW ?? 0) > 0) {
           const bg = linkLabelBg.nodes()[i] as SVGRectElement | undefined;
@@ -5016,7 +5021,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     const hubLayer = visualizationType === 'vowl' ? g.append('g').node() : null;
     const nameHubs = (at: { x: number; y: number; k: number }) => {
-      if (hubLayer) drawHubNames(hubLayer, pickHubNames(litOnly(simNodes as any[], g.node()!.querySelectorAll<SVGGElement>('g.node') as any), nodeRadiusFor, { x: at.x, y: at.y, k: at.k, width: svgRef.current?.clientWidth ?? 0, height: svgRef.current?.clientHeight ?? 0 }, simNodes as any[]), tc('#ffffff', '#111827'), tc('#111827', '#ffffff'));
+      if (hubLayer) hideInnerNames(g.node()!, drawHubNames(hubLayer, pickHubNames(litOnly(simNodes as any[], g.node()!.querySelectorAll<SVGGElement>('g.node') as any), nodeRadiusFor, { x: at.x, y: at.y, k: at.k, width: svgRef.current?.clientWidth ?? 0, height: svgRef.current?.clientHeight ?? 0 }, simNodes as any[]), tc('#ffffff', '#111827'), tc('#111827', '#ffffff')));
     };
 
     renameHubsRef.current = () => nameHubs(currentTransformRef.current ?? d3.zoomIdentity);
@@ -8169,10 +8174,10 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
               />
             )}
             {visualizationType === 'vowl' && !webglActive && !outline.shown && <VowlKey edges={filteredEdges} dark={isDarkTheme} ringed={!!focusedNodeId} grouped={!!groups} />}
-            {visualizationType === 'vowl' && !outline.shown && !focusedNodeId && grouping.available && <GroupsNotice dark={isDarkTheme} groups={grouping.available} everything={grouping.everything} total={grouping.available.classes} onChoose={chooseEverything} onMore={() => { nodePositionsRef.current.clear(); grouping.showMore(); requestViewportFitAfterBulkExpand(); }} />}
-            {visualizationType === 'vowl' && !outline.shown && !!focusedNodeId && ringTotalRef.current > ringLimit && <RingMore dark={isDarkTheme} shown={ringLimit} total={ringTotalRef.current} onMore={() => setRingLimit(limit => limit + RING_PAGE)} />}
-            {visualizationType === 'vowl' && !outline.shown && <FindClass dark={isDarkTheme} onFind={findClasses} onPick={id => { void showNeighbours(id); }} />}
-            {visualizationType === 'vowl' && !outline.shown && !focusedNodeId && !grouping.available && <SpacingChoice dark={isDarkTheme} spacing={spacing} onChoose={chooseSpacing} />}
+            {visualizationType === 'vowl' && !webglActive && !outline.shown && !focusedNodeId && grouping.available && <GroupsNotice dark={isDarkTheme} groups={grouping.available} everything={grouping.everything} total={grouping.available.classes} onChoose={chooseEverything} onMore={() => { nodePositionsRef.current.clear(); grouping.showMore(); requestViewportFitAfterBulkExpand(); }} />}
+            {visualizationType === 'vowl' && !webglActive && !outline.shown && !!focusedNodeId && ringTotalRef.current > ringLimit && <RingMore dark={isDarkTheme} shown={ringLimit} total={ringTotalRef.current} onMore={() => setRingLimit(limit => limit + RING_PAGE)} />}
+            {visualizationType === 'vowl' && !webglActive && !outline.shown && <FindClass dark={isDarkTheme} onFind={findClasses} onPick={id => { void showNeighbours(id); }} />}
+            {visualizationType === 'vowl' && !webglActive && !outline.shown && !focusedNodeId && !grouping.available && <SpacingChoice dark={isDarkTheme} spacing={spacing} onChoose={chooseSpacing} />}
             {webglActive && !outline.shown && (
               <WebGLGraphView
                 key={`network-${networkLinkViewToken}`}

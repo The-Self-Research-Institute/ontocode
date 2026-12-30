@@ -1,5 +1,6 @@
 
 
+import { inversesOf } from './renderers/inversePairs';
 import type { OntologyNode, OntologyEdge } from './types';
 
 const HIERARCHY_EDGE_TYPES: ReadonlySet<string> = new Set([
@@ -724,14 +725,9 @@ export const computeClassDegrees = (
   edges: OntologyEdge[]
 ): Map<string, number> => {
   const degrees = new Map<string, number>();
-  const inverseOf = new Map<string, string>();
+  const inverseOf = inversesOf(nodes);
   for (const node of nodes) {
     if (node.type === 'class' && node.id !== OWL_THING_IRI) degrees.set(node.id, 0);
-    const inverse = node.type === 'objectProperty' ? node.metadata?.inverseOf : null;
-    if (typeof inverse === 'string' && inverse) {
-      inverseOf.set(node.id, inverse);
-      if (!inverseOf.has(inverse)) inverseOf.set(inverse, node.id);
-    }
   }
   const counted = new Set<string>();
   for (const edge of edges) {

@@ -8,7 +8,7 @@ const BAND_PX = 40;
 
 interface Placed { x?: number; y?: number; label?: string }
 export interface Seen { x: number; y: number; k: number; width: number; height: number }
-export interface HubName { x: number; y: number; text: string; size: number }
+export interface HubName { x: number; y: number; text: string; size: number; of: unknown }
 
 const shorten = (label: string): string => label.length > LONGEST ? `${label.slice(0, LONGEST - 1)}…` : label;
 
@@ -53,7 +53,7 @@ export function pickHubNames<T extends Placed>(circles: T[], radiusOf: (circle: 
     if (taken.some(t => Math.abs(t.y - y) < FONT_PX + 6 && left < t.right + 8 && t.left < right + 8)) continue;
     if (covered(left, right, y)) continue;
     taken.push({ left, right, y });
-    names.push({ x: circle.x! + beside, y: circle.y!, text, size: FONT_PX / seen.k });
+    names.push({ x: circle.x! + beside, y: circle.y!, text, size: FONT_PX / seen.k, of: circle });
   }
   return names;
 }
@@ -69,7 +69,7 @@ export function litOnly<T>(circles: T[], drawn: Iterable<Styled & { __data__?: u
   return faded.size ? circles.filter(circle => !faded.has(circle)) : circles;
 }
 
-export function drawHubNames(layer: SVGGElement, names: HubName[], ink: string, halo: string): void {
+export function drawHubNames(layer: SVGGElement, names: HubName[], ink: string, halo: string): HubName[] {
   layer.replaceChildren(...names.map(name => {
     const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
     const set = (key: string, value: string | number) => text.setAttribute(key, String(value));
@@ -86,4 +86,13 @@ export function drawHubNames(layer: SVGGElement, names: HubName[], ink: string, 
     text.textContent = name.text;
     return text;
   }));
+  return names;
+}
+
+export function hideInnerNames(drawing: Element, names: HubName[]): void {
+  const outside = new Set(names.map(name => name.of));
+  for (const group of Array.from(drawing.querySelectorAll<SVGGElement & { __data__?: unknown }>('g.node'))) {
+    const hidden = outside.has(group.__data__);
+    for (const inner of Array.from(group.querySelectorAll<SVGTextElement>('text.node-label-text'))) inner.style.visibility = hidden ? 'hidden' : '';
+  }
 }
