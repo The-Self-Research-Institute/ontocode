@@ -22,13 +22,13 @@ const shift = (circle: Circle, dx: number, dy: number): void => {
   }
 };
 
-export function separateCircles<T extends Circle>(circles: T[], radiusOf: (circle: T) => number): void {
+export function separateCircles<T extends Circle>(circles: T[], radiusOf: (circle: T) => number, passes = PASSES): void {
   const placed = circles.filter(c => Number.isFinite(c.x) && Number.isFinite(c.y));
   if (placed.length < 2) return;
   const radius = new Map(placed.map(c => [c, radiusOf(c) + GAP / 2]));
   const cell = 2 * Math.max(...radius.values());
   const keyOf = (column: number, row: number) => `${column}:${row}`;
-  for (let pass = 0; pass < PASSES; pass++) {
+  for (let pass = 0; pass < passes; pass++) {
     const grid = new Map<string, T[]>();
     let moved = false;
     for (const circle of placed) {

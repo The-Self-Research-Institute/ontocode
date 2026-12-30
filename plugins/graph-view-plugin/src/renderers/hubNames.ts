@@ -1,4 +1,4 @@
-export const NAMES_BELOW = 0.6;
+export const READABLE_RADIUS_PX = 15;
 const MOST_NAMES = 80;
 const FONT_PX = 12;
 const CHAR_PX = 6.6;
@@ -12,9 +12,9 @@ export interface HubName { x: number; y: number; text: string; size: number }
 const shorten = (label: string): string => label.length > LONGEST ? `${label.slice(0, LONGEST - 1)}…` : label;
 
 export function pickHubNames<T extends Placed>(circles: T[], radiusOf: (circle: T) => number, seen: Seen): HubName[] {
-  if (seen.k >= NAMES_BELOW || seen.k <= 0) return [];
+  if (seen.k <= 0) return [];
   const bySize = circles
-    .filter(c => c.label && Number.isFinite(c.x) && Number.isFinite(c.y))
+    .filter(c => c.label && Number.isFinite(c.x) && Number.isFinite(c.y) && radiusOf(c) * seen.k < READABLE_RADIUS_PX)
     .sort((a, b) => radiusOf(b) - radiusOf(a));
   const taken: Array<{ left: number; right: number; y: number }> = [];
   const names: HubName[] = [];
@@ -31,6 +31,17 @@ export function pickHubNames<T extends Placed>(circles: T[], radiusOf: (circle: 
     names.push({ x: circle.x! + beside, y: circle.y!, text, size: FONT_PX / seen.k });
   }
   return names;
+}
+
+type Styled = { style: { opacity: string } };
+const strength = (element: Styled | null): number => Number(element?.style.opacity || 1);
+
+export function litOnly<T>(circles: T[], drawn: Iterable<Styled & { __data__?: unknown; querySelector(selector: string): Styled | null }>): T[] {
+  const faded = new Set<unknown>();
+  for (const group of drawn) {
+    if (strength(group) * strength(group.querySelector('.node-shape')) < 1) faded.add(group.__data__);
+  }
+  return faded.size ? circles.filter(circle => !faded.has(circle)) : circles;
 }
 
 export function drawHubNames(layer: SVGGElement, names: HubName[], ink: string, halo: string): void {
