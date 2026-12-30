@@ -81,6 +81,7 @@ final class EditVerifier {
         return switch (edit.action()) {
             case "add" -> added(before.statements(), now, edit);
             case "remove", "change" -> replaced(before.statements(), now, edit);
+            case "split" -> difference(normal(split(before.statements(), edit)), now);
             case "rename" -> difference(normal(renamed(before.statements(), edit)), now);
             default -> "WRONG unknown action";
         };
@@ -115,6 +116,13 @@ final class EditVerifier {
             if (result.equals(OK)) return result;
         }
         return result;
+    }
+
+    private static List<Statement> split(List<Statement> statements, Edit edit) {
+        List<IRI> predicates = Arrays.stream(edit.replacement().split(" ")).map(VALUES::createIRI).toList();
+        return statements.stream().flatMap(s -> s.getPredicate().equals(edit.subject())
+                ? predicates.stream().map(predicate -> VALUES.createStatement(s.getSubject(), predicate, s.getObject()))
+                : java.util.stream.Stream.of(s)).toList();
     }
 
     private static List<Statement> renamed(List<Statement> statements, Edit edit) {

@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import type { OntologyText } from '../documents';
+import { OntologyText, TURTLE_FILE } from '../documents';
 import { holdsOnlyShaclRules, holdsShaclRules } from '../fileKind';
 
 const RULES_INSIDE = 'urn:ontocode:health:shacl-shapes';
@@ -18,7 +18,7 @@ export interface RuleSource {
 
 export function findRuleSources(document: OntologyText): RuleSource[] {
     const text = document.getText();
-    const own = holdsShaclRules(text) && /\.ttl$/i.test(document.fileName);
+    const own = holdsShaclRules(text) && TURTLE_FILE.test(document.fileName);
     const sources: RuleSource[] = [];
     if (own) { sources.push({ file: document.fileName, place: 'own', text, unsaved: document.isDirty }); }
     if (text.includes(RULES_INSIDE)) { sources.push({ file: document.fileName, place: 'inside', text: '', unsaved: false }); }
@@ -34,7 +34,7 @@ export function findRuleSources(document: OntologyText): RuleSource[] {
 function turtleFilesNextTo(file: string): string[] {
     const folder = path.dirname(file);
     try {
-        return fs.readdirSync(folder).filter(name => /\.ttl$/i.test(name)).slice(0, MOST_FILES_READ)
+        return fs.readdirSync(folder).filter(name => TURTLE_FILE.test(name)).slice(0, MOST_FILES_READ)
             .map(name => path.join(folder, name))
             .filter(other => other.toLowerCase() !== file.toLowerCase());
     } catch {

@@ -50,12 +50,34 @@ describe('showing the results of SHACL rules', () => {
     expect(rows).toMatchObject([{ name: 'rules.ttl', note: '1 problem', unusable: false }]);
   });
 
+  it('names the value when several values break the same rule', () => {
+    const text = `@prefix : <${FARM}> .\n:daisy a :Cow ;\n    :name :DaisyName ;\n    :name "Daisy" ;\n    :name "Daisy"@de .\n`;
+    const language = { ...tooOld, path: `<${FARM}name>`, constraint: 'LanguageInConstraintComponent' };
+    const found = [
+      { ...language, message: 'LanguageIn[en, mi]: Not a literal', value: `<${FARM}DaisyName>` },
+      { ...language, message: 'LanguageIn[en, mi]: No matching language tag', value: '"Daisy"' },
+      { ...language, message: 'LanguageIn[en, mi]: No matching language tag de', value: '"Daisy"@de' },
+    ];
+    const { issues } = ruleResults(new TextSnapshot('C:/farm/cows.ttl', text), [nearby], [{ n: 0, found }]);
+    expect(issues.map((issue) => issue.text)).toEqual([
+      'daisy, name DaisyName: language not allowed',
+      'daisy, name “Daisy”: language not allowed',
+      'daisy, name “Daisy” (de): language not allowed',
+    ]);
+    expect(issues.map(({ reasons: [what] }) => [what.text, what.range?.start.line])).toEqual([
+      ['Not text, so it has no language. Allowed: en, mi', 2],
+      ['No language is given. Allowed: en, mi', 3],
+      ['The language is de. Allowed: en, mi', 4],
+    ]);
+    expect(new Set(issues.map((issue) => issue.id)).size).toBe(3);
+  });
+
   it('reports a mistake in the rules only in the rule file itself', () => {
     const warning = 'sh:maxInclusiv is not a SHACL term. Did you mean sh:maxInclusive?';
     const own: RuleSource = { ...nearby, place: 'own' };
     const inRules = ruleResults(new TextSnapshot(own.file, RULES), [own], [{ n: 0, warnings: [warning] }]);
     expect(inRules.issues.map((issue) => [issue.short, issue.range.start.line])).toEqual([
-      ['sh:maxInclusiv: unknown SHACL term', 6],
+      ['1 check never runs, because of “sh:maxInclusiv”', 6],
     ]);
     const inData = ruleResults(document, [nearby], [{ n: 0, warnings: [warning] }]);
     expect(inData.issues).toEqual([]);
@@ -66,6 +88,25 @@ describe('showing the results of SHACL rules', () => {
     const { rows } = ruleResults(document, [nearby], [{ n: 0, refused: 'These rules need the internet' }]);
     expect(rows).toMatchObject([{ note: 'not used', unusable: true, notes: ['These rules need the internet'] }]);
     expect(ruleResults(document, [nearby], []).rows[0].note).toBe('could not be checked');
+  });
+
+  it('counts the checks that never run and offers the word that was meant', () => {
+    const text = RULES.replace('sh:maxInclusive 30', 'sh:maxInclusiv 40 ;\n        sh:length 16 ; sh:commment "x"');
+    const own: RuleSource = { ...nearby, place: 'own', text };
+    const warnings = ['maxInclusiv', 'length', 'commment'].map((word) => `sh:${word} is not a SHACL term, so it has no effect. Check the spelling.`);
+    const { issues } = ruleResults(new TextSnapshot(own.file, text), [own], [{ n: 0, status: 'COMPLETE', warnings }]);
+    const words = (iris?: string[]) => iris?.map((iri) => iri.split('#')[1]);
+    expect(issues.map((issue) => [issue.short, words(issue.splitInto ?? (issue.suggestion ? [issue.suggestion] : undefined)), issue.reasons.length])).toEqual([
+      ['2 checks never run, because of “sh:maxInclusiv”', ['maxInclusive'], 2],
+      ['1 check never runs, because of “sh:length”', ['minLength', 'maxLength'], 1],
+      ['sh:commment: unknown SHACL word', undefined, 1],
+    ]);
+  });
+
+  it('warns when a rule in the other file has a mistake', () => {
+    const warnings = ['sh:length is not a SHACL term, so it has no effect. Check the spelling.'];
+    const { rows } = ruleResults(document, [nearby], [{ n: 0, status: 'COMPLETE', warnings, found: [] }]);
+    expect(rows).toMatchObject([{ note: 'no problems, but 1 mistake in these rules', faulty: true, unusable: false }]);
   });
 
   it('shows information from a rule as a hint, not as a problem', () => {
@@ -80,6 +121,8 @@ describe('wording of rule messages', () => {
     ['minCount[1]: Invalid cardinality: expected min 1: Got count = 0', 'At least 1 needed, 0 found'],
     ['maxCount[1]: Invalid cardinality: expected max 1: Got count = 2', 'At most 1 allowed, 2 found'],
     ['A message the rule author wrote', 'A message the rule author wrote'],
+    ['DatatypeConstraint[xsd:integer]: Expected xsd:integer : Actual xsd:string : Node "1435 mm"', '“1435 mm” is text, but the rule wants a whole number'],
+    ['DatatypeConstraint[xsd:date]: Expected xsd:date : Actual xsd:integer : Node "2025"^^xsd:integer', '“2025” is a whole number, but the rule wants a date'],
   ])('%s', (message, plain) => {
     expect(plainMessage(message)).toBe(plain);
   });

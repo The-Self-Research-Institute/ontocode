@@ -31,10 +31,13 @@ final class NearbyOntologies {
 
     private static final int MAX_FILES = 500;
     private static final int HEAD_BYTES = 65_536;
-    private static final Set<String> ENDINGS = Set.of(".ttl", ".owl", ".rdf");
+    private static final Set<String> ENDINGS = Set.of(".ttl", ".turtle", ".owl", ".owx", ".ofn", ".omn", ".rdf", ".rdfs", ".nt");
     private static final List<Pattern> NAMES = List.of(
             Pattern.compile("<([^>]+)>\\s+(?:a|rdf:type)\\s+owl:Ontology"),
-            Pattern.compile("<owl:Ontology[^>]*rdf:about=\"([^\"]+)\""));
+            Pattern.compile("<owl:Ontology[^>]*rdf:about=\"([^\"]+)\""),
+            Pattern.compile("<([^>\\s]+)>\\s+<http://www\\.w3\\.org/1999/02/22-rdf-syntax-ns#type>\\s+<http://www\\.w3\\.org/2002/07/owl#Ontology>"),
+            Pattern.compile("(?m)^\\s*Ontology\\s*[:(]\\s*<([^>]+)>"),
+            Pattern.compile("<Ontology[^>]*ontologyIRI=\"([^\"]+)\""));
     private static final Set<Class<?>> GUESSING_PARSERS = Set.of(OBOFormatOWLAPIParserFactory.class,
             DLSyntaxOWLParserFactory.class, KRSS2OWLParserFactory.class);
     private static final IRI NOT_HERE = IRI.create("file:///intentionally-missing-import");
@@ -63,6 +66,12 @@ final class NearbyOntologies {
 
     boolean foundEverything() {
         return !used.isEmpty() && missing.isEmpty();
+    }
+
+    OWLOntologyManager offlineOboManager() {
+        OWLOntologyManager manager = offlineManager();
+        manager.getOntologyParsers().set(Set.of(new OBOFormatOWLAPIParserFactory()));
+        return manager;
     }
 
     OWLOntologyManager offlineManager() {

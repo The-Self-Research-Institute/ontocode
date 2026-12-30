@@ -18,11 +18,15 @@ export class StatementRemoval {
     async remove(issue: Issue, reason: IssueReason, claim?: string): Promise<boolean> {
         const file = this.services.session.file;
         if (!file || !reason.statement) { return false; }
+        if (!file.issues.includes(issue)) {
+            void vscode.window.showInformationMessage('The list has changed. Please check the file again.');
+            return false;
+        }
         const document = await vscode.workspace.openTextDocument(file.file);
         const [subject, predicate, object] = asWritten(document.getText(), reason.statement);
         const full = this.fullText(issue, reason);
         return this.editor.apply({
-            action: 'remove', subject, predicate, object: { iri: object },
+            on: file.file, action: 'remove', subject, predicate, object: { iri: object },
             plan: text => removeStatement(text, subject, predicate, { iri: object }),
             confirm: proposal => this.confirm(proposal, claim, full),
             done: () => {
@@ -49,14 +53,17 @@ export class StatementRemoval {
     private async effectOf({ file, text }: Proposal): Promise<string | null> {
         const seconds = Math.min(thoroughSeconds(), LONGEST_TRIAL);
         const trial = await checkOnce(this.services.helper, text, file.file, seconds);
-        if (!trial) { return null; }
+        if (!trial || trial.quick.error) { return null; }
+        const complete = !trial.quick.deepComing || trial.thorough?.deep === 'done';
         const now = openIssues(file).filter(issue => !issue.fromRules);
         const then = issuesOfTrial(file, text, trial.quick, trial.thorough);
         const solved = missingFrom(then, now);
         const brought = missingFrom(now, then);
+        const onSolved = solved.length ? listed('This solves:', solved) : 'This solves none of the problems in the list.';
         return [
-            solved.length ? listed('This solves:', solved) : 'This solves none of the problems in the list.',
-            brought.length ? listed('This brings new problems:', brought) : 'It brings no new problems.'
+            complete ? onSolved : 'The full check did not finish, so I cannot say what this solves.',
+            brought.length ? listed('This brings new problems:', brought)
+                : complete ? 'It brings no new problems.' : 'The quick check found no new problems.'
         ].join('\n\n');
     }
 }

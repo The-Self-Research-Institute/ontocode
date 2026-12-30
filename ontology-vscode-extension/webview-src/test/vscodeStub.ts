@@ -168,6 +168,7 @@ export type TreeView<T> = any;
 export type ViewBadge = any;
 export type Webview = any;
 export type WebviewOptions = any;
+export type WebviewPanel = any;
 export type WebviewView = any;
 export type WebviewViewProvider = any;
 

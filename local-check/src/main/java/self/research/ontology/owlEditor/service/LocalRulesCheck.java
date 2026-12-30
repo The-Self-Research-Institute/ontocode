@@ -17,6 +17,12 @@ final class LocalRulesCheck {
 
     static void run(Path data, List<String> sources, Consumer<Map<String, Object>> reports) throws IOException {
         var trial = new HealthShaclTrial(true);
+        try (ReadableOntology readable = ReadableOntology.of(data)) {
+            runAll(trial, ReadableOntology.triplesOf(readable, data), sources, reports);
+        }
+    }
+
+    private static void runAll(HealthShaclTrial trial, Path data, List<String> sources, Consumer<Map<String, Object>> reports) throws IOException {
         for (int i = 0; i < sources.size(); i++) {
             long start = System.nanoTime();
             Map<String, Object> report = LocalFileCheck.row("n", i);

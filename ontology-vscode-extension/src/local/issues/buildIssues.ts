@@ -3,11 +3,15 @@ import { localName } from '../../../webview-src/utils/healthLabelSuggestion';
 import type { OntologyText } from '../documents';
 import { holdsOnlyData, holdsOnlyShaclRules } from '../fileKind';
 import { unknownNames } from '../names';
-import { blocksOf, findEntity, findLine, findStatement, findUse, headerOf } from '../places';
+import { blocksOf, findEntity, findLine, findStatement, findUse, findWord, headerOf } from '../places';
 import type { Entity, Finding, Reason, Reasoning } from '../report';
+import { fitsEverywhere } from '../text/edits';
 import { escapeForPattern } from '../text/format';
-import { dataFileIssue, healthIssue, undeclaredNames } from './healthIssues';
+import { dataFileIssue, healthIssue, undeclaredNames, unknownWord } from './healthIssues';
 import { Issue, IssueDraft, IssueReason, Severity, finishIssue } from './issue';
+
+const MOST_USES_SHOWN = 10;
+const STANDARD_WORD_LIST = /^http:\/\/www\.w3\.org\/(ns\/shacl|1999\/02\/22-rdf-syntax-ns|2000\/01\/rdf-schema|2002\/07\/owl)#?$/;
 
 export interface IssueSource extends Reasoning {
     text: OntologyText | null;
@@ -29,11 +33,13 @@ class IssueBuilder {
     private readonly drafts: IssueDraft[] = [];
     private readonly byIri: Map<string, Entity>;
     private readonly deprecated: Set<string>;
+    private readonly missing: string[];
     private leftOut = 0;
 
     constructor(private readonly source: IssueSource) {
         this.byIri = new Map(source.entities.map(e => [e.iri, e]));
         this.deprecated = new Set(source.deprecated);
+        this.missing = source.missing.filter(iri => !STANDARD_WORD_LIST.test(iri));
     }
 
     build(): { issues: Issue[]; leftOut: number } {
@@ -66,7 +72,7 @@ class IssueBuilder {
 
     private addMissingImports(): void {
         const document = this.located();
-        for (const iri of this.source.missing) {
+        for (const iri of this.missing) {
             this.drafts.push({
                 severity: Severity.Problem, code: 'IMPORT', key: iri, text: 'Import not found in this folder: ' + iri,
                 short: 'Not found: ' + localName(iri.replace(/[/#]$/, '')),
@@ -76,8 +82,8 @@ class IssueBuilder {
     }
 
     private addUnknownNames(): Set<string> {
-        const { text, nearby, checkNames, missing, withPlaces } = this.source;
-        if (!text || !checkNames || missing.length) { return new Set(); }
+        const { text, nearby, checkNames, withPlaces } = this.source;
+        if (!text || !checkNames || this.missing.length) { return new Set(); }
         const described = new Set([text, ...nearby].flatMap(d => [...blocksOf(d).keys()]));
         const unknown = unknownNames(this.source.entities.map(e => e.iri), described)
             .map(u => ({ ...u, range: withPlaces ? findUse(text, u.iri) : null }))
@@ -121,7 +127,15 @@ class IssueBuilder {
             this.leftOut++;
             return;
         }
-        this.drafts.push({ ...healthIssue(finding, i => this.name(i)), range: this.place(iri) });
+        const word = unknownWord(finding);
+        const document = this.located();
+        const uses = word && document ? findWord(document, word) : [];
+        const issue = healthIssue(finding, i => this.name(i));
+        const fits = !document || !issue.suggestion || fitsEverywhere(document.getText(), uses.map(range => document.offsetAt(range.start)), issue.suggestion);
+        this.drafts.push({
+            ...issue, suggestion: fits ? issue.suggestion : undefined, range: uses[0] ?? this.place(iri),
+            ...(uses.length ? { reasons: uses.slice(0, MOST_USES_SHOWN).map(range => ({ text: 'used here', range })), reasonsAreExamples: true } : {})
+        });
     }
 
     private addSharedLabels(): void {

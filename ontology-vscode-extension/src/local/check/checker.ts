@@ -3,6 +3,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { OntologyText, currentOntology, isLarge, openText } from '../documents';
 import { olderVersion } from '../git';
+import { findRuleSources } from '../rules/ruleSources';
 import { Helper, HelperEnd, Memory, explainEnd, memoryFor } from '../helper';
 import { Severity } from '../issues/issue';
 import { pause } from '../numbers';
@@ -37,6 +38,7 @@ export class Checker {
     readonly rules: RuleCheck;
     readonly checkedFiles = new Set<string>();
     beingChecked: string | undefined;
+    afterCheck: () => void = () => undefined;
     private turn = 0;
     private running: CheckRun | null = null;
     private current: { request: string; summary: Promise<CheckSummary | null> } | null = null;
@@ -53,7 +55,7 @@ export class Checker {
     async check(options: CheckOptions = {}): Promise<CheckSummary | null> {
         const document = options.file ? await openText(options.file) : await currentOntology();
         if (!document) {
-            void vscode.window.showInformationMessage('Open an .owl, .ttl or .rdf file first.');
+            void vscode.window.showInformationMessage('Open an ontology file first, for example .owl, .ttl, .rdf or .jsonld.');
             return null;
         }
         if (!this.available) {
@@ -113,7 +115,7 @@ export class Checker {
         const since = this.session.baseline?.name ?? 'your last commit';
         file.comparing = compared === 'late';
         if (compared !== 'late') { markNew(file, compared, since); }
-        this.show(file);
+        this.show(file, document);
         this.log('Quick check of ' + path.basename(file.file) + ': ' + (Date.now() - started) + ' ms, memory ' + memory);
         const current = (): boolean => this.session.file === file;
         const update = (): void => { if (current()) { this.update(); } };
@@ -141,14 +143,15 @@ export class Checker {
         });
     }
 
-    private show(file: CheckedFile): void {
+    private show(file: CheckedFile, document: OntologyText): void {
         const { session } = this;
-        if (session.file?.file !== file.file) { session.fixes.clear(); }
+        if (session.file?.file !== file.file) { session.fixes.clear(); } else { keepRuleIssues(file, session.file, document); }
         if (session.selected && !file.byIri.has(session.selected)) { session.selected = null; }
         session.file = file;
         this.beingChecked = undefined;
         this.checkedFiles.add(file.file);
         this.update();
+        this.afterCheck();
     }
 
     private update(): void {
@@ -170,8 +173,14 @@ export class Checker {
     }
 }
 
+function keepRuleIssues(file: CheckedFile, earlier: CheckedFile, document: OntologyText): void {
+    if (file.failure || file.report.error || !findRuleSources(document).length) { return; }
+    file.issues = [...file.issues, ...earlier.issues.filter(issue => issue.fromRules)];
+    file.rules = 'running';
+}
+
 function summaryOf(file: CheckedFile, milliseconds: number): CheckSummary {
-    const issues = openIssues(file);
+    const issues = openIssues(file).filter(i => !i.fromRules);
     return {
         issues: issues.length,
         serious: issues.filter(i => i.severity === Severity.Serious).length,

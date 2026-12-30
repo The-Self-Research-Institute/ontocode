@@ -4,6 +4,7 @@ import { FixHistory } from '../fixing/fixHistory';
 import type { Baseline } from '../git';
 import type { Issue } from '../issues/issue';
 import { CheckedFile, openIssues } from './checkedFile';
+import type { Comparison } from './comparison';
 
 export interface FolderFile {
     name: string;
@@ -16,6 +17,7 @@ export class Session implements vscode.Disposable {
     file: CheckedFile | null = null;
     folder: FolderFile[] | null = null;
     baseline: Baseline | null = null;
+    comparison: Comparison | null = null;
     selected: string | null = null;
     readonly fixes = new FixHistory();
     readonly hidden = new Set<string>();

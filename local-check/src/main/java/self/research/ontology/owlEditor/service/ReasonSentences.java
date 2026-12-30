@@ -48,6 +48,14 @@ final class ReasonSentences {
             case OWLObjectPropertyAssertionAxiom a -> name(a.getSubject()) + " " + name(a.getProperty()) + " " + name(a.getObject());
             case OWLFunctionalObjectPropertyAxiom a -> name(a.getProperty()) + " allows only one value";
             case OWLFunctionalDataPropertyAxiom a -> name(a.getProperty()) + " allows only one value";
+            case OWLInverseFunctionalObjectPropertyAxiom a -> "no two things share the same value of " + name(a.getProperty());
+            case OWLTransitiveObjectPropertyAxiom a -> name(a.getProperty()) + " carries on step by step";
+            case OWLSymmetricObjectPropertyAxiom a -> name(a.getProperty()) + " works in both directions";
+            case OWLAsymmetricObjectPropertyAxiom a -> name(a.getProperty()) + " works in one direction only";
+            case OWLIrreflexiveObjectPropertyAxiom a -> "nothing has " + name(a.getProperty()) + " to itself";
+            case OWLInverseObjectPropertiesAxiom a -> name(a.getFirstProperty()) + " and " + name(a.getSecondProperty()) + " are the same link from two sides";
+            case OWLSubObjectPropertyOfAxiom a -> name(a.getSubProperty()) + " is a kind of " + name(a.getSuperProperty());
+            case OWLSubDataPropertyOfAxiom a -> name(a.getSubProperty()) + " is a kind of " + name(a.getSuperProperty());
             default -> name(axiom);
         };
     }
@@ -74,7 +82,7 @@ final class ReasonSentences {
 
     private String entityName(OWLEntity entity) {
         String label = label(entity);
-        return label == null ? fragment(entity.getIRI()) : label;
+        return label == null ? OntologyComparison.fragment(entity.getIRI()) : label;
     }
 
     private String kindOf(OWLSubClassOfAxiom axiom, String about) {
@@ -92,10 +100,5 @@ final class ReasonSentences {
         String word = name(object);
         boolean vowel = !word.isEmpty() && "aeiouAEIOU".indexOf(word.charAt(0)) >= 0;
         return (vowel ? " is an " : " is a ") + word;
-    }
-
-    private static String fragment(IRI iri) {
-        String text = iri.toString();
-        return text.substring(Math.max(text.lastIndexOf('#'), text.lastIndexOf('/')) + 1);
     }
 }

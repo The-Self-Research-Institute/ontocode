@@ -14,6 +14,13 @@ export interface Block {
 
 const MOST_LINES_IN_A_BLOCK = 80;
 const HEADER_LINES = 400;
+const DESCRIPTIONS = [
+    ['^\\s*(?:Class|ObjectProperty|DataProperty|AnnotationProperty|Individual):\\s*\\S*[#/:]', '(?![\\w-])'],
+    ['Declaration\\(\\w+\\([^)\\n]*[#/:]', '>?\\)\\)'],
+    ['<Declaration>\\s*<\\w+ \\w+="[^"]*[#/:]?', '"'],
+    ['"@id"\\s*:\\s*"[^"]*[#/:]', '"'],
+    ['^\\s*"[^"]*[#/:]', '"\\s*:\\s*\\{']
+];
 const outlines = new WeakMap<OntologyText, { version: number; blocks: Map<string, Block> }>();
 
 export function blocksOf(document: OntologyText): Map<string, Block> {
@@ -34,13 +41,24 @@ export function blocksOf(document: OntologyText): Map<string, Block> {
 }
 
 export function findEntity(document: OntologyText, iri: string): vscode.Range | null {
-    const block = blocksOf(document).get(iri);
-    if (!block) { return null; }
+    const blocks = blocksOf(document);
+    const block = blocks.get(iri);
+    if (!block) { return blocks.size ? null : findDescription(document, iri); }
     const text = document.getText().slice(block.start, block.nameEnd);
     const name = localName(iri);
     const at = text.lastIndexOf(name);
     const start = block.start + Math.max(0, at);
     return new vscode.Range(document.positionAt(start), document.positionAt(at < 0 ? block.nameEnd : start + name.length));
+}
+
+function findDescription(document: OntologyText, iri: string): vscode.Range | null {
+    const name = escapeForPattern(localName(iri));
+    const start = DESCRIPTIONS.map(([before, after]) => new RegExp(before + '(' + name + ')' + after, 'm').exec(document.getText()))
+        .filter(match => match !== null).map(match => match.index + match[0].lastIndexOf(match[1]))[0];
+    if (start !== undefined) { return new vscode.Range(document.positionAt(start), document.positionAt(start + localName(iri).length)); }
+    const id = /^(.+)_([^_]+)$/.exec(localName(iri));
+    const line = id ? new RegExp('^id:\\s*' + escapeForPattern(id[1] + ':' + id[2]) + '\\s*$', 'm').exec(document.getText()) : null;
+    return line ? wholeLine(document, document.positionAt(line.index).line) : findUse(document, iri);
 }
 
 export function findStatement(document: OntologyText, iris: string[]): vscode.Range | null {
@@ -59,6 +77,12 @@ export function findUse(document: OntologyText, iri: string): vscode.Range | nul
     const match = new RegExp('[#/:;]' + escapeForPattern(localName(iri)) + '(?![\\w-]|\\.\\w)').exec(document.getText());
     if (!match) { return null; }
     return new vscode.Range(document.positionAt(match.index + 1), document.positionAt(match.index + match[0].length));
+}
+
+export function findWord(document: OntologyText, word: string): vscode.Range[] {
+    const uses = document.getText().matchAll(new RegExp('(?<![\\w:-])' + escapeForPattern(word) + '(?![\\w-])', 'g'));
+    return [...uses].map(({ index }) =>
+        new vscode.Range(document.positionAt(index), document.positionAt(index + word.length)));
 }
 
 export function findLine(document: OntologyText, pattern: RegExp): vscode.Range | null {

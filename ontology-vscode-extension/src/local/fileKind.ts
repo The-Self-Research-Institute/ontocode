@@ -1,4 +1,4 @@
-import { SHACL } from './text/format';
+import { SHACL, formatOf, uncheckedStyle } from './text/format';
 
 const ONTOLOGY_TERMS = /\bowl:(Ontology|Class|ObjectProperty|DatatypeProperty|AnnotationProperty|NamedIndividual)\b|\brdfs:Class\b|\brdf:Property\b/;
 const FULL_ONTOLOGY_TERMS = /owl#(Ontology|Class|ObjectProperty|DatatypeProperty|AnnotationProperty|NamedIndividual)["'>]|rdf-schema#Class["'>]|22-rdf-syntax-ns#Property["'>]/;
@@ -17,5 +17,6 @@ export function holdsOnlyShaclRules(text: string): boolean {
 }
 
 export function holdsOnlyData(text: string): boolean {
-    return !describesAnOntology(text) && !holdsShaclRules(text);
+    const format = formatOf(text);
+    return (format === 'turtle' || format === 'xml') && !uncheckedStyle(text) && !describesAnOntology(text) && !holdsShaclRules(text);
 }

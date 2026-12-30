@@ -15,9 +15,10 @@ const MOST_FILES = 200;
 const MOST_NEARBY = 60;
 
 export async function checkFolder(helper: Helper, session: Session, display: Display): Promise<number> {
-    const uris = await vscode.workspace.findFiles(ONTOLOGY_GLOB, '**/node_modules/**', MOST_FILES);
+    const found = await vscode.workspace.findFiles(ONTOLOGY_GLOB, '**/node_modules/**', MOST_FILES + 1);
+    const uris = found.slice(0, MOST_FILES);
     if (!uris.length) {
-        void vscode.window.showInformationMessage('There are no .owl, .ttl or .rdf files in the open folder.');
+        void vscode.window.showInformationMessage('There are no ontology files in the open folder.');
         return 0;
     }
     display.busy('Checking ' + plural(uris.length, 'file'));
@@ -28,8 +29,10 @@ export async function checkFolder(helper: Helper, session: Session, display: Dis
     display.update();
     session.refresh();
     const serious = files.filter(f => f.serious).length;
-    const missing = files.length < uris.length ? ', ' + (uris.length - files.length) + ' not checked' : '';
-    display.message((serious ? '$(error)' : '$(pass)') + ' Folder: ' + plural(files.length, 'file') + ', '
+    const unchecked = uris.length - files.length;
+    const more = found.length > MOST_FILES;
+    const missing = (unchecked ? ', ' + unchecked + ' not checked' : '') + (more ? ', only the first ' + MOST_FILES + ' were tried' : '');
+    display.message((serious ? '$(error)' : unchecked || more ? '$(warning)' : '$(pass)') + ' Folder: ' + plural(files.length, 'file') + ', '
         + serious + ' with serious problems' + missing);
     await vscode.commands.executeCommand('workbench.actions.view.problems');
     return files.length;

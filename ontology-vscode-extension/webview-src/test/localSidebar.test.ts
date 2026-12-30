@@ -9,6 +9,7 @@ import { Session } from '../../src/local/check/session';
 import { TextSnapshot } from '../../src/local/documents';
 import type { CheckReport, Entity } from '../../src/local/report';
 import { detailsView } from '../../src/local/views/detailsView';
+import { entitiesView } from '../../src/local/views/entitiesView';
 import { issuesView } from '../../src/local/views/issuesView';
 import type { Row } from '../../src/local/views/row';
 
@@ -40,6 +41,42 @@ function sessionWith(report: Partial<CheckReport>, more: Partial<CheckedFile> = 
 
 const labels = (rows: Row[]) => rows.map((row) => row.label);
 
+describe('the Entities list', () => {
+  const RULES = `@prefix ex: <http://example.org/hills#> .
+@prefix other: <http://example.org/other#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+ex:Berg ex:name "Berg" ; other:height 3 ; ex:height 3 .
+ex:Hill a owl:Class .
+ex:HillShape a sh:NodeShape ; sh:targetClass ex:Hill ; sh:property ex:NameRule .
+ex:NameRule sh:path ex:name .
+`;
+  const EX = 'http://example.org/hills#';
+  const SH = 'http://www.w3.org/ns/shacl#';
+  const names: Entity[] = [
+    { iri: EX + 'Hill', kind: 'class', label: null }, { iri: SH + 'NodeShape', kind: 'class', label: null },
+    { iri: EX + 'HillShape', kind: 'individual', label: null }, { iri: 'file:/C:/farm/hills.ttl', kind: 'individual', label: null },
+    ...[EX + 'name', EX + 'height', 'http://example.org/other#height', SH + 'path', SH + 'property'].map((iri): Entity => ({ iri, kind: 'annotationProperty', label: null })),
+  ];
+
+  it('shows the names of the file, not the words of SHACL', () => {
+    const document = new TextSnapshot('C:/farm/hills.ttl', RULES);
+    const session = new Session();
+    session.file = checkedFile(document, { file: document.fileName, brief: false, entities: names }, {
+      nearby: [], older: null, memory: '512m', thoroughSeconds: 30, failure: null, large: false, seen: RULES,
+    });
+    const rows = entitiesView(session, true);
+    expect(rows.map((row) => [row.label, row.description, row.children ? labels(row.children()) : []])).toEqual([
+      ['Classes', '1', ['Hill']],
+      ['Properties', '3', ['height', 'height', 'name']],
+      ['SHACL rules', '2', ['HillShape', 'NameRule']],
+      ['Other names', '1', ['Berg']],
+      ['3 standard words not shown', undefined, []],
+    ]);
+    expect(rows[1].children().map((row) => row.description).sort()).toEqual(['', 'ex:height', 'other:height']);
+  });
+});
+
 describe('the Issues list', () => {
   it('always starts with "Check this file"', () => {
     const states = [
@@ -68,6 +105,71 @@ describe('the Issues list', () => {
     ]);
   });
 
+  it('says that SWRL rules were left out', () => {
+    expect(labels(issuesView(sessionWith({ rules: 2 })))).toEqual([
+      'Check this file', 'SWRL rules were not run', 'No problems found in what was checked',
+    ]);
+  });
+
+  it('names a rule file only when it is another file or could not be used', () => {
+    const rule = { name: 'the rules in this file', sameFile: true, uri: vscode.Uri.file('C:/farm/farm.ttl'), note: '1 problem', unusable: false, faulty: false, notes: [] };
+    const other = { ...rule, name: 'rules.ttl', sameFile: false };
+    const ruleRows = [rule, { ...rule, unusable: true }, other, { ...other, unusable: true }];
+    expect(labels(issuesView(sessionWith({}, { ruleRows }))).slice(2)).toEqual([
+      'Not checked against the rules in this file', 'Also checked against rules.ttl', 'Not checked against rules.ttl',
+    ]);
+  });
+
+  it('never shows a tick when the rules were not checked', () => {
+    const item = { text: '', show: vi.fn(), dispose: vi.fn() };
+    vscode.window.createStatusBarItem = () => item;
+    const rule = { name: 'rules.ttl', sameFile: false, uri: vscode.Uri.file('C:/farm/rules.ttl'), note: 'not used', unusable: true, faulty: false, notes: [] };
+    const statusFor = (report: Partial<CheckReport>, ruleRows: object[]) => {
+      new Display(sessionWith(report, { ruleRows } as Partial<CheckedFile>)).update();
+      return item.text;
+    };
+    expect(statusFor({}, [])).toBe('$(pass) Ontology: no problems');
+    expect(statusFor({}, [rule])).toBe('$(warning) Ontology: not checked against the rules');
+    expect(statusFor({ findings: [missingLabel('Cow')] }, [rule])).toBe('$(warning) Ontology: 1 problem, not checked against the rules');
+    expect(statusFor({}, [{ ...rule, unusable: false, faulty: true }])).toBe('$(warning) Ontology: no problems, but the rules have mistakes');
+  });
+
+  it('points to every place where an unknown word is used', () => {
+    const message = 'Unknown OWL word. rdfs:subClassOf is not a word of that standard vocabulary, and it is used 1 times. To fix: replace it in Code view.';
+    const session = sessionWith({ findings: [{ code: 'STRUCTURAL_INTEGRITY', iri: 'http://example.org/x', label: null, message }] });
+    const [issue] = session.file!.issues;
+    expect([issue.short, issue.range?.start.line]).toEqual(['Unknown word: rdfs:subClassOf', 9]);
+    expect(issue.text).toContain('replace it in the file');
+  });
+
+  it('starts with a verdict that says where to begin', () => {
+    const [, serious] = issuesView(sessionWith({ findings: NAMES.map(missingLabel), impossible: [FARM + 'Cow'] }));
+    expect([serious.label, serious.description]).toEqual(['Not ready: 1 serious problem', 'start at line 7']);
+    const [, smaller] = issuesView(sessionWith({ findings: NAMES.map(missingLabel) }));
+    expect([smaller.label, smaller.description]).toEqual(['5 problems, 1 cause', 'start at line 5']);
+    expect(labels(issuesView(sessionWith({ findings: [missingLabel('Cow')] })))).toEqual(['Check this file', 'Problems']);
+  });
+
+  it('groups broken rules by cause, the biggest first', () => {
+    const issue = (n: number, cause: string) => ({ id: cause + n, code: 'SHACL', severity: 1, text: `Track ${n}, ${cause}`, reasons: [{ text: 'why' }], fromRules: true, cause: { key: cause, text: cause } });
+    const issues = [issue(1, 'speed: too high'), issue(1, 'date: wrong type'), issue(2, 'date: wrong type'), ...[1, 2, 3].map((n) => issue(n, 'gauge: wrong type'))];
+    const [, , problems] = issuesView(sessionWith({}, { issues } as unknown as Partial<CheckedFile>));
+    const rows = problems.children();
+    expect(rows.map((row) => [row.label, row.description])).toEqual([
+      ['gauge: wrong type', '3 places'], ['date: wrong type', '2 places'], ['Track 1, speed: too high', undefined],
+    ]);
+    expect(labels(rows[0].children())).toEqual(['Track 1, gauge: wrong type', 'Track 2, gauge: wrong type', 'Track 3, gauge: wrong type']);
+  });
+
+  it('points to the last written line when the file ends too early', () => {
+    const document = new TextSnapshot('C:/farm/cut.ttl', TEXT + ':Goat a owl:Class ;\n\n');
+    const file = checkedFile(document, { file: document.fileName, brief: false, error: 'Unparsable', errorText: 'Unexpected end of file' }, {
+      nearby: [], older: null, memory: '512m', thoroughSeconds: 30, failure: null, large: false, seen: undefined,
+    });
+    setIssues(file, document);
+    expect([file.issues[0].text, file.issues[0].range?.start.line]).toEqual(['Not checked: the last statement is not finished', TEXT.split('\n').length - 1]);
+  });
+
   it('shows only the reason when the file could not be read', () => {
     const rows = issuesView(sessionWith({ error: 'ParseException', errorLine: 2, errorText: 'A dot is missing' }));
     expect(labels(rows)).toEqual(['Check this file', 'Not checked: a typing mistake in or just above line 2']);
@@ -76,23 +178,23 @@ describe('the Issues list', () => {
 
   it('puts serious problems first and groups many of one kind', () => {
     const session = sessionWith({ findings: NAMES.map(missingLabel), impossible: [FARM + 'Cow'] });
-    const [, serious, problems] = issuesView(session);
+    const [, , serious, problems] = issuesView(session);
     expect([serious.label, serious.description]).toEqual(['Serious problems', '1']);
-    expect(labels(serious.children())).toEqual(['Cow can\'t have members']);
+    expect(labels(serious.children())).toEqual(['7: Cow can\'t have members']);
     expect([problems.label, problems.description]).toEqual(['Problems', '5']);
     const [group] = problems.children();
     expect([group.label, group.description]).toEqual(['Missing label', '5']);
-    expect(labels(group.children())).toEqual(['Fix…', ...NAMES.map((name) => name + ' has no label')]);
+    expect(labels(group.children())).toEqual(['Fix…', ...NAMES.map((name, i) => `${i + 5}: ${name} has no label`)]);
   });
 
   it('separates new problems from those of the last commit', () => {
     const session = sessionWith({ findings: ['Cow', 'Pig'].map(missingLabel) }, { since: 'your last commit' });
     session.file.issues[1].isNew = true;
-    const [, fresh, old] = issuesView(session);
+    const [, , fresh, old] = issuesView(session);
     expect([fresh.label, labels(fresh.children())]).toEqual([
-      'New since your last commit', ['Pig has no label'],
+      'New since your last commit', ['8: Pig has no label'],
     ]);
-    expect([old.label, labels(old.children())]).toEqual(['Already in your last commit', ['Cow has no label']]);
+    expect([old.label, labels(old.children())]).toEqual(['Already in your last commit', ['7: Cow has no label']]);
   });
 
   it('tells how many issues are hidden and how to get them back', () => {

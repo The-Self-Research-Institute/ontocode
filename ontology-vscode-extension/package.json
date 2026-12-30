@@ -1,7 +1,7 @@
 {
   "name": "ontocode-studio",
   "displayName": "OntoCode Studio",
-  "description": "Edit, query and reason over OWL/RDF ontologies: SPARQL, reasoner, graph view, AI-assisted edits with undo and team collaboration. Free plan, no card.",
+  "description": "Find out what is wrong with your OWL, RDF, Turtle or SHACL file, and fix it. No account needed. Sign in for projects, SPARQL, AI and teamwork.",
   "version": "1.2.13",
   "publisher": "SelfResearchInstitute",
   "license": "MIT",
@@ -15,7 +15,7 @@
     "theme": "dark"
   },
   "engines": {
-    "vscode": "^1.150.0"
+    "vscode": "^1.106.0"
   },
   "categories": [
     "Programming Languages",
@@ -24,16 +24,26 @@
     "Other"
   ],
   "keywords": [
-    "owl",
     "ontology",
+    "owl",
     "rdf",
     "turtle",
-    "sparql",
+    "shacl",
+    "validation",
+    "checker",
+    "linter",
     "reasoner",
-    "hermit",
-    "swrl",
+    "sparql",
+    "protege",
+    "obo",
+    "json-ld",
+    "knowledge graph",
     "semantic web",
-    "knowledge graph"
+    "linked data",
+    "swrl",
+    "hermit",
+    "consistency",
+    "manchester syntax"
   ],
   "activationEvents": [
     "onCommand:ontocode.edit",
@@ -127,6 +137,16 @@
         "icon": "$(close)"
       },
       {
+        "command": "ontocode.check.compareFile",
+        "title": "Compare with another file…",
+        "category": "OntoCode"
+      },
+      {
+        "command": "ontocode.check.closeComparison",
+        "title": "Close the comparison",
+        "category": "OntoCode"
+      },
+      {
         "command": "ontocode.check.compareWith",
         "title": "Show what is new since…",
         "category": "OntoCode",
@@ -208,7 +228,7 @@
       },
       {
         "command": "ontocode.refreshSidebar",
-        "title": "OntoCode Studio: Refresh Sidebar",
+        "title": "Refresh Sidebar",
         "category": "OntoCode Studio",
         "icon": "$(refresh)"
       },
@@ -219,12 +239,12 @@
       },
       {
         "command": "ontocode.editLargeFile",
-        "title": "OntoCode Studio: Edit Ontology File",
+        "title": "Edit Ontology File",
         "category": "OntoCode Studio"
       },
       {
         "command": "ontocode.logout",
-        "title": "OntoCode Studio: Logout",
+        "title": "Logout",
         "category": "OntoCode Studio"
       },
       {
@@ -235,22 +255,22 @@
       },
       {
         "command": "ontocode.showCollaborationStatus",
-        "title": "OntoCode Studio: Show Collaboration Status",
+        "title": "Show Collaboration Status",
         "category": "OntoCode Studio"
       },
       {
         "command": "ontocode.configureZotero",
-        "title": "OntoCode Studio: Configure Zotero API Key",
+        "title": "Configure Zotero API Key",
         "category": "OntoCode Studio"
       },
       {
         "command": "ontocode.testZoteroConnection",
-        "title": "OntoCode Studio: Test Zotero Connection",
+        "title": "Test Zotero Connection",
         "category": "OntoCode Studio"
       },
       {
         "command": "ontocode.testInvitationFlow",
-        "title": "OntoCode Studio: Test Invitation Flow",
+        "title": "Test Invitation Flow",
         "category": "OntoCode Studio"
       },
       {
@@ -285,6 +305,14 @@
     ],
     "menus": {
       "commandPalette": [
+        {
+          "command": "ontocode.testInvitationFlow",
+          "when": "false"
+        },
+        {
+          "command": "ontocode.check.closeComparison",
+          "when": "false"
+        },
         {
           "command": "ontocode.check.closeFolder",
           "when": "false"
@@ -361,7 +389,7 @@
       "editor/title": [
         {
           "command": "ontocode.check",
-          "when": "resourceScheme == file && resourceExtname =~ /\\.(owl|ttl|rdf)$/i",
+          "when": "resourceScheme == file && resourceExtname =~ /\\.(owl|ttl|rdf|owx|ofn|omn|obo|rdfs|turtle|shacl|n3|nt|nq|trig|trix|jsonld|rj)$/i",
           "group": "navigation"
         },
         {
@@ -371,6 +399,11 @@
         }
       ],
       "view/title": [
+        {
+          "command": "ontocode.check.compareFile",
+          "when": "view == ontocode.issues",
+          "group": "1_list@0"
+        },
         {
           "command": "ontocode.check",
           "when": "view == ontocode.issues",
@@ -537,9 +570,41 @@
           "Turtle"
         ],
         "extensions": [
-          ".ttl"
+          ".ttl",
+          ".turtle",
+          ".shacl",
+          ".n3",
+          ".nt",
+          ".nq",
+          ".trig"
         ],
         "configuration": "./languages/turtle-language-configuration.json"
+      },
+      {
+        "id": "xml",
+        "extensions": [
+          ".rdf",
+          ".rdfs",
+          ".owx",
+          ".trix"
+        ]
+      },
+      {
+        "id": "json",
+        "extensions": [
+          ".rj"
+        ]
+      },
+      {
+        "id": "owl-text",
+        "aliases": [
+          "OWL text (Functional, Manchester, OBO)"
+        ],
+        "extensions": [
+          ".ofn",
+          ".omn",
+          ".obo"
+        ]
       }
     ],
     "configuration": {
@@ -628,7 +693,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "@types/vscode": "^1.150.0",
+    "@types/vscode": "~1.106.0",
     "@types/ws": "^8.5.13",
     "@typescript-eslint/eslint-plugin": "^8.76.0",
     "@typescript-eslint/parser": "^8.76.0",

@@ -24,8 +24,16 @@ export function placeOfRule(source: RuleSource, finding: RuleFinding): vscode.Ra
 
 export function placeOfMistake(source: RuleSource, text: string): vscode.Range | undefined {
     const index = indexOfRules(source);
-    const use = unknownTerm(index, text) ?? unsupportedTerm(index, text) ?? contradictingRule(index, text) ?? namedShape(index, text);
+    const use = unsupportedTerm(index, text) ?? contradictingRule(index, text) ?? namedShape(index, text);
     return use ? index.rangeOf(use) : undefined;
+}
+
+export function placesOfWord(source: RuleSource, iri: string): vscode.Range[] {
+    return usesOfWord(source, iri).map(use => indexOfRules(source).rangeOf(use));
+}
+
+export function usesOfWord(source: RuleSource, iri: string): EntityUse[] {
+    return indexOfRules(source).uses(iri);
 }
 
 function indexOfRules(source: RuleSource): EntityIndex {
@@ -34,11 +42,6 @@ function indexOfRules(source: RuleSource): EntityIndex {
 
 function termIri(term: string): string {
     return term === 'owl:imports' ? OWL + 'imports' : SHACL + term.slice('sh:'.length);
-}
-
-function unknownTerm(index: EntityIndex, text: string): EntityUse | undefined {
-    const match = /^sh:(\S+) is not a SHACL term/.exec(text);
-    return match ? index.uses(SHACL + match[1])[0] : undefined;
 }
 
 function unsupportedTerm(index: EntityIndex, text: string): EntityUse | undefined {

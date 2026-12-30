@@ -4,7 +4,7 @@ import { localName, suggestLabel } from '../../../webview-src/utils/healthLabelS
 import type { CheckedFile } from '../check/checkedFile';
 import type { Session } from '../check/session';
 import type { StatementObject } from '../text/change';
-import { WrittenLabel, addStatement, changeText, commonLabelLanguage, labelsOf, renameEntity } from '../text/edits';
+import { WrittenLabel, addStatement, changeText, commonLabelLanguage, labelsOf, renameEntity, splitPredicate } from '../text/edits';
 import { RDFS } from '../text/format';
 import { compareNames } from '../views/outline';
 import type { FileEditor } from './fileEditor';
@@ -24,7 +24,7 @@ export class EntityEdits {
             prompt: 'Adds one line to ' + path.basename(file.file) + (language ? ' (language: ' + language + ')' : '')
                 + '. Undo and Save work as usual.'
         }))?.trim();
-        return text ? this.add(iri, LABEL, { text, language }, 'label added', 'MISSING_LABEL') : false;
+        return text ? this.add(file.file, iri, LABEL, { text, language }, 'label added', 'MISSING_LABEL') : false;
     }
 
     async changeLabel(iri: string, given?: string): Promise<boolean> {
@@ -39,7 +39,7 @@ export class EntityEdits {
         });
         if (!text || text === label.text) { return false; }
         return this.editor.apply({
-            action: 'change', subject: iri, predicate: LABEL, object: label, replacement: text,
+            on: file.file, action: 'change', subject: iri, predicate: LABEL, object: label, replacement: text,
             plan: content => changeText(content, iri, LABEL, label, text),
             done: checked => {
                 const entity = checked.byIri.get(iri);
@@ -64,14 +64,29 @@ export class EntityEdits {
             }
         });
         return name && name !== oldName
-            ? this.renameTo(iri, start + name, false, () => oldName + ' renamed to ' + name) : false;
+            ? this.renameTo(file.file, iri, start + name, false, () => oldName + ' renamed to ' + name) : false;
     }
 
-    async useSuggestion(iri: string, suggestion: string): Promise<boolean> {
-        return this.renameTo(iri, suggestion, true, file => {
+    async useSuggestion(iri: string, suggestion: string, code: string): Promise<boolean> {
+        const current = this.editable();
+        if (!current) { return false; }
+        return this.renameTo(current.file, iri, suggestion, true, file => {
             const description = localName(iri) + ' changed to ' + localName(suggestion);
-            markFixed(file, iri, 'NAME', description);
+            markFixed(file, iri, code, description);
             return description;
+        });
+    }
+
+    async splitWord(iri: string, into: string[], code: string): Promise<boolean> {
+        const current = this.editable();
+        if (!current) { return false; }
+        return this.editor.apply({
+            on: current.file, action: 'split', subject: iri, replacement: into.join(' '), plan: text => splitPredicate(text, iri, into),
+            done: file => {
+                const description = localName(iri) + ' changed to ' + into.map(localName).join(' and ');
+                markFixed(file, iri, code, description);
+                return description;
+            }
         });
     }
 
@@ -79,7 +94,7 @@ export class EntityEdits {
         const file = this.editable();
         if (!file) { return false; }
         const parent = given ?? await this.pickParent(file, iri);
-        return parent ? this.add(iri, RDFS + 'subClassOf', { iri: parent }, 'parent added') : false;
+        return parent ? this.add(file.file, iri, RDFS + 'subClassOf', { iri: parent }, 'parent added') : false;
     }
 
     private editable(): CheckedFile | null {
@@ -87,9 +102,9 @@ export class EntityEdits {
         return file && this.editor.canEdit(file) ? file : null;
     }
 
-    private add(iri: string, predicate: string, object: StatementObject, what: string, solves?: string): Promise<boolean> {
+    private add(on: string, iri: string, predicate: string, object: StatementObject, what: string, solves?: string): Promise<boolean> {
         return this.editor.apply({
-            action: 'add', subject: iri, predicate, object,
+            on, action: 'add', subject: iri, predicate, object,
             plan: text => addStatement(text, iri, predicate, object),
             done: file => {
                 const description = this.session.name(iri) + ': ' + what;
@@ -99,9 +114,9 @@ export class EntityEdits {
         });
     }
 
-    private renameTo(iri: string, to: string, allowExisting: boolean, done: (file: CheckedFile) => string): Promise<boolean> {
+    private renameTo(on: string, iri: string, to: string, allowExisting: boolean, done: (file: CheckedFile) => string): Promise<boolean> {
         return this.editor.apply({
-            action: 'rename', subject: iri, replacement: to, plan: text => renameEntity(text, iri, to, allowExisting), done
+            on, action: 'rename', subject: iri, replacement: to, plan: text => renameEntity(text, iri, to, allowExisting), done
         });
     }
 

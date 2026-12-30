@@ -73,12 +73,16 @@ function foundText(file: CheckedFile, real: Issue[]): string {
 
 function cleanText(file: CheckedFile): string {
     if (file.rules === 'running') { return 'Ontology: checking SHACL rules'; }
-    return file.unchecked ? '$(info) Ontology: no contradictions, labels not checked' : '$(pass) Ontology: no problems';
+    if (file.ruleRows.some(rule => rule.unusable)) { return '$(warning) Ontology: not checked against the rules'; }
+    if (file.ruleRows.some(rule => rule.faulty)) { return '$(warning) Ontology: no problems, but the rules have mistakes'; }
+    if (file.unchecked) { return '$(info) Ontology: no contradictions, labels not checked'; }
+    return file.report.rules ? '$(info) Ontology: no problems, SWRL rules not run' : '$(pass) Ontology: no problems';
 }
 
 function tail(file: CheckedFile): string {
     if (file.thorough === 'running' || file.comparing || file.rules === 'running') { return ' $(sync~spin)'; }
-    return isPartial(file) ? ' (quick check only)' : '';
+    const rulesLeftOut = file.ruleRows.some(rule => rule.unusable) && file.issues.some(i => !i.fixed && i.severity !== Severity.Hint);
+    return (rulesLeftOut ? ', not checked against the rules' : '') + (isPartial(file) ? ' (quick check only)' : '');
 }
 
 function tooltip(file: CheckedFile): string | undefined {

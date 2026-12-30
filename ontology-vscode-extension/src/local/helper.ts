@@ -28,6 +28,7 @@ export class Helper {
     constructor(folder: string, private readonly log: (text: string) => void) {
         this.java = path.join(folder, 'java', 'bin', process.platform === 'win32' ? 'java.exe' : 'java');
         this.libraries = path.join(folder, 'lib');
+        if (process.platform !== 'win32') { allowToRun(this.java); }
     }
 
     get installed(): boolean {
@@ -84,6 +85,14 @@ export class Helper {
     private didNotStart(error: NodeJS.ErrnoException): HelperEnd {
         this.log('Java did not start: ' + error.message);
         return { kind: error.code === 'ENOENT' ? 'missing' : 'blocked', detail: error.code ?? error.message };
+    }
+}
+
+function allowToRun(program: string): void {
+    try {
+        fs.chmodSync(program, 0o755);
+    } catch {
+        return;
     }
 }
 

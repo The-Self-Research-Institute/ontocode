@@ -38,6 +38,7 @@ public final class LocalCheckMain {
             case "check-all" -> checkAll(Path.of(rest[0]), out);
             case "rules" -> LocalRulesCheck.run(Path.of(rest[0]), Arrays.asList(rest).subList(1, rest.length),
                     report -> print(out, report));
+            case "compare" -> print(out, OntologyComparison.between(Path.of(rest[0]), Path.of(rest[1]), Path.of(rest[2])));
             case "edit" -> out.println(EditVerifier.verify(in.readAllBytes(), rest));
             default -> throw new IllegalArgumentException("Unknown command: " + command);
         }

@@ -1,3 +1,4 @@
+import { localName } from '../../../webview-src/utils/healthLabelSuggestion';
 import type { CheckedFile } from '../check/checkedFile';
 import type { Entity } from '../report';
 
@@ -8,6 +9,7 @@ export class Outline {
     private readonly childrenByParent = new Map<string, string[]>();
     private readonly withParent = new Set<string>();
     private readonly labelCounts = new Map<string, number>();
+    private readonly webNameCounts = new Map<string, number>();
 
     static of(file: CheckedFile): Outline {
         const known = outlines.get(file) ?? new Outline(file);
@@ -22,6 +24,9 @@ export class Outline {
             this.withParent.add(edge.from);
         }
         for (const entity of file.entities) {
+            if (file.names.standard.has(entity.iri)) { continue; }
+            const webName = entity.kind + '|' + localName(entity.iri);
+            if (!entity.label) { this.webNameCounts.set(webName, (this.webNameCounts.get(webName) ?? 0) + 1); }
             if (entity.label) { this.labelCounts.set(labelKey(entity), (this.labelCounts.get(labelKey(entity)) ?? 0) + 1); }
         }
     }
@@ -37,6 +42,11 @@ export class Outline {
     sharesItsLabel(iri: string): boolean {
         const entity = this.file.byIri.get(iri);
         return Boolean(entity?.label) && (this.labelCounts.get(labelKey(entity as Entity)) ?? 0) > 1;
+    }
+
+    sharesItsWebName(iri: string): boolean {
+        const entity = this.file.byIri.get(iri);
+        return Boolean(entity && !entity.label) && (this.webNameCounts.get(entity?.kind + '|' + localName(iri)) ?? 0) > 1;
     }
 
     linked(iri: string, type: string, direction: 'from' | 'to'): string[] {

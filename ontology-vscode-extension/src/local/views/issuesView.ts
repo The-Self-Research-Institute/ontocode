@@ -4,9 +4,11 @@ import { Severity, kindName } from '../issues/issue';
 import type { Issue } from '../issues/issue';
 import { count, plural } from '../numbers';
 import type { RuleRow } from '../rules/ruleIssues';
+import { comparisonRows } from './comparisonRows';
 import { IssueRows } from './issueRows';
 import { compareNames } from './outline';
 import { Row, RowOptions, command } from './row';
+import { verdictRows } from './verdict';
 
 const LINK = 'textLink.foreground';
 
@@ -16,10 +18,12 @@ export function issuesView(session: Session): Row[] {
     const visible = session.visibleIssues();
     return [
         checkRow(file),
+        ...comparisonRows(session.comparison),
         ...(session.folder ? [folderRow(session.folder)] : []),
         ...[...session.fixes.unsaved].reverse().map(text =>
             new Row(text, { icon: 'pass', description: 'not saved yet', tooltip: 'Save to keep it, or undo it.' })),
         ...(file.failure || file.report.error ? new IssueRows(file).flat(visible) : [
+            ...verdictRows(visible),
             ...stateRows(file, session.baseline?.name ?? 'your last commit'),
             ...issueSections(file, visible),
             ...hiddenRows(session, visible.length),
@@ -54,22 +58,27 @@ function issueSections(file: CheckedFile, visible: Issue[]): Row[] {
         }),
         ...(file.since ? sinceSections(file.since, problems, visible, section) : section('Problems', problems, { icon: 'warning', open: true })),
         ...(!file.since && !visible.length && file.rules !== 'running' ? [new Row(cleanText(file), { icon: 'pass' })] : []),
-        ...section('Hints', hints, { icon: 'info', open: !serious.length && !problems.length })
+        ...section('Worth a look', hints, {
+            icon: 'info', open: !serious.length && !problems.length, tooltip: 'These may be fine. They are not counted as problems.'
+        })
     ];
 }
 
 function sinceSections(since: string, problems: Issue[], visible: Issue[],
     section: (title: string, issues: Issue[], options: RowOptions) => Row[]): Row[] {
     const fresh = problems.filter(i => i.isNew);
-    const nothing = visible.some(i => i.isNew) ? [] : [new Row('Nothing new since ' + since, { icon: 'pass' })];
+    const unknown = problems.filter(i => i.fromRules && i.isNew === undefined);
+    const nothing = visible.some(i => i.isNew) || unknown.length ? [] : [new Row('Nothing new since ' + since, { icon: 'pass' })];
     return [
         ...(fresh.length ? section('New since ' + since, fresh, { icon: 'git-commit', open: true }) : nothing),
-        ...section('Already in ' + since, problems.filter(i => !i.isNew), { icon: 'history' })
+        ...section('Already in ' + since, problems.filter(i => !i.isNew && !unknown.includes(i)), { icon: 'history' }),
+        ...section('Rule problems not compared with ' + since, unknown, { icon: 'question' })
     ];
 }
 
 function cleanText(file: CheckedFile): string {
-    return file.unchecked ? 'No contradictions found' : 'No problems found';
+    if (file.unchecked) { return 'No contradictions found'; }
+    return file.report.rules || file.ruleRows.some(rule => rule.unusable) ? 'No problems found in what was checked' : 'No problems found';
 }
 
 function hiddenRows(session: Session, visible: number): Row[] {
@@ -87,9 +96,10 @@ function hiddenRows(session: Session, visible: number): Row[] {
 
 function ruleRows(file: CheckedFile): Row[] {
     if (file.rules === 'running') { return [new Row('Checking SHACL rules', { icon: 'sync~spin' })]; }
-    const icon = (rule: RuleRow): string => (rule.unusable ? 'circle-slash' : rule.mistakes ? 'warning' : 'checklist');
-    return file.ruleRows.map(rule => new Row('Rules: ' + rule.name, {
-        icon: icon(rule), description: rule.note, tooltip: rule.note,
+    const shown = (rule: RuleRow): boolean => rule.unusable || !rule.sameFile;
+    return file.ruleRows.filter(shown).map(rule => new Row((rule.unusable ? 'Not checked against ' : 'Also checked against ') + rule.name, {
+        icon: rule.unusable || rule.faulty ? 'warning' : 'checklist', color: rule.unusable || rule.faulty ? 'list.warningForeground' : undefined,
+        description: rule.note, tooltip: rule.note + '\nSHACL rules say what the data must look like. Click to open them.',
         command: { command: 'vscode.open', title: 'Open', arguments: [rule.uri] },
         children: rule.notes.length ? () => rule.notes.map(note => new Row(note, { icon: 'circle-small' })) : undefined
     }));
@@ -104,6 +114,10 @@ function stateRows(file: CheckedFile, since: string): Row[] {
             icon: 'info', description: 'only contradictions were',
             tooltip: (file.style ? 'This file is written in ' + file.style + '. ' : '')
                 + 'Labels, loops and unused parts are checked only in files written as RDF/XML, Turtle or N-Triples.'
+        })] : []),
+        ...(file.report.rules ? [new Row('SWRL rules were not run', {
+            icon: 'warning', color: 'list.warningForeground', description: plural(file.report.rules, 'rule'),
+            tooltip: 'This check leaves out the if-then rules (SWRL) in this file, so problems that only show up with them are missing here.'
         })] : []),
         ...thoroughRows(file),
         ...(file.comparing ? [new Row('Comparing with ' + since, { icon: 'sync~spin' })] : [])

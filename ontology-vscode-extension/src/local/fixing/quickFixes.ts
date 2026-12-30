@@ -22,6 +22,7 @@ export class QuickFixes implements vscode.CodeActionProvider {
 }
 
 function titleOf(issue: Issue): string {
+    if (issue.splitInto) { return 'Change to ' + issue.splitInto.map(localName).join(' and '); }
     if (issue.suggestion) { return 'Change to ' + localName(issue.suggestion); }
     return issue.code === 'MISSING_LABEL' ? 'Add a label to ' + localName(issue.iri ?? '') + '…' : 'Fix: ' + issue.text + '…';
 }

@@ -26,7 +26,8 @@ function failureIssue(failure: HelperEnd, memory: Memory): IssueDraft {
 }
 
 function unreadableIssue(document: OntologyText, report: CheckReport, memory: Memory): IssueDraft {
-    const range = wholeLine(document, Math.max(0, (report.errorLine ?? 0) - 1));
+    const endedEarly = !report.errorLine && /end of (file|input)/i.test(report.errorText ?? '');
+    const range = wholeLine(document, endedEarly ? lastWrittenLine(document) : Math.max(0, (report.errorLine ?? 0) - 1));
     if (/OutOfMemory/.test(report.error ?? '')) {
         return { severity: Severity.Serious, code: 'MEMORY', text: MEMORY_TEXT, reasons: [moreMemory(memory)], range };
     }
@@ -34,9 +35,15 @@ function unreadableIssue(document: OntologyText, report: CheckReport, memory: Me
         severity: Severity.Serious, code: 'UNREADABLE', range,
         text: report.errorLine
             ? 'Not checked: a typing mistake in or just above line ' + report.errorLine
-            : 'Not checked: this file cannot be read as an ontology',
-        reasons: report.errorText ? [{ text: report.errorText, range }] : []
+            : endedEarly ? 'Not checked: the last statement is not finished' : 'Not checked: this file cannot be read as an ontology',
+        reasons: report.errorText ? [{ text: endedEarly ? 'The file ends before the closing dot or bracket' : report.errorText, range }] : []
     };
+}
+
+function lastWrittenLine(document: OntologyText): number {
+    let line = document.lineCount - 1;
+    while (line > 0 && !document.lineAt(line).text.trim()) { line--; }
+    return line;
 }
 
 function strictIssue(document: OntologyText, report: CheckReport): IssueDraft {

@@ -22,12 +22,14 @@ export interface Issue {
     short?: string;
     iri?: string;
     suggestion?: string;
+    splitInto?: string[];
     range?: vscode.Range;
     reasons: IssueReason[];
     reasonsAreExamples?: boolean;
     isNew?: boolean;
     fixed?: string;
     fromRules?: boolean;
+    cause?: { key: string; text: string };
 }
 
 export type IssueDraft = Omit<Issue, 'id' | 'reasons'> & { key?: string; reasons?: IssueReason[] };

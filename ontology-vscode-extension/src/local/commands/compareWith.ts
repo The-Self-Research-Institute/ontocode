@@ -5,24 +5,23 @@ import { Baseline, Commit, gitApi } from '../git';
 
 const MOST_COMMITS = 40;
 
-type VersionItem = vscode.QuickPickItem & { baseline: Baseline | null | 'ask' };
+type VersionItem = vscode.QuickPickItem & { baseline: Baseline | null | 'ask' | 'file' };
 
-export async function pickBaseline(session: Session): Promise<boolean> {
+export async function pickBaseline(session: Session): Promise<boolean | 'file'> {
     if (!session.file) { return false; }
     const api = await gitApi();
-    if (!api) {
-        return tell(vscode.workspace.isTrusted ? 'Comparing needs Git, and VS Code has no Git here.'
-            : 'Comparing needs Git, and VS Code keeps Git off until you trust this folder.');
-    }
+    if (!api) { return 'file'; }
     const uri = vscode.Uri.file(session.file.file);
     const repository = api.getRepository(uri);
-    if (!repository) { return tell('This file is not in a Git folder.'); }
+    if (!repository) { return 'file'; }
     const commits = await repository.log({ maxEntries: MOST_COMMITS, path: uri.fsPath });
-    const items: VersionItem[] = [...commits.map(commitItem), { label: 'A branch or tag…', baseline: 'ask' }];
+    const items: VersionItem[] = [...commits.map(commitItem), { label: 'A branch or tag…', baseline: 'ask' },
+        { label: 'Another file…', description: 'lists what only one of the two files says', baseline: 'file' }];
     const picked = await vscode.window.showQuickPick(items, {
         title: 'Show what is new since', placeHolder: 'Pick an earlier version of ' + path.basename(uri.fsPath), matchOnDescription: true
     });
     if (!picked) { return false; }
+    if (picked.baseline === 'file') { return 'file'; }
     const baseline = picked.baseline === 'ask' ? await askForReference() : picked.baseline;
     if (baseline === undefined) { return false; }
     session.baseline = baseline;
@@ -44,9 +43,4 @@ async function askForReference(): Promise<Baseline | undefined> {
         title: 'Branch or tag', validateInput: value => (/^-|\s/.test(value) ? 'Not a branch or tag name' : undefined)
     });
     return reference ? { reference, name: '“' + reference + '”' } : undefined;
-}
-
-function tell(text: string): false {
-    void vscode.window.showInformationMessage(text);
-    return false;
 }

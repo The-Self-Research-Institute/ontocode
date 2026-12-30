@@ -1,8 +1,13 @@
 import { localName } from '../../../webview-src/utils/healthLabelSuggestion';
 import type { Finding } from '../report';
+import { OWL, RDF, RDFS } from '../text/format';
 import { IssueDraft, IssueReason, Severity } from './issue';
 
 const HINT_CODES = new Set(['ISOLATED_CLASS', 'UNUSED_PROPERTY', 'LABEL_LANGUAGE']);
+const PLAIN_HINTS: Record<string, string> = {
+    ISOLATED_CLASS: ' is not linked to any other class and has no members',
+    UNUSED_PROPERTY: ' is described, but not used in this file'
+};
 const SINGULAR: Record<string, string> = { properties: 'property', classes: 'class', 'custom datatypes': 'custom datatype' };
 
 export interface Undeclared {
@@ -16,6 +21,15 @@ export function undeclaredNames(finding: Finding): Undeclared | null {
     if (!match) { return null; }
     const names = match[3].replace(/ and \d+ more$/, '').split(', ');
     return { amount: Number(match[1]), what: match[2], names };
+}
+
+export function unknownWord(finding: Finding): string | null {
+    return /^Unknown OWL word\. (\S+) is not a word/.exec(finding.message)?.[1] ?? null;
+}
+
+function betterWord(finding: Finding): string | undefined {
+    const [, prefix, name] = /Did you mean (owl|rdfs|rdf):(\w+)\?/.exec(finding.message) ?? [];
+    return prefix ? { owl: OWL, rdfs: RDFS, rdf: RDF }[prefix] + name : undefined;
 }
 
 export function dataFileIssue(findings: Finding[]): IssueDraft {
@@ -41,13 +55,22 @@ export function healthIssue(finding: Finding, name: (iri: string) => string): Is
         return { severity: Severity.Problem, code: finding.code, iri, text: localName(finding.iri ?? '') + ' has no label' };
     }
     const undeclared = undeclaredNames(finding);
+    const word = unknownWord(finding);
+    const message = finding.message.replace(/ in Code view\b/g, ' in the file');
+    if (word) {
+        return {
+            severity: Severity.Problem, code: finding.code, iri: finding.iri ?? undefined, key: finding.message,
+            text: message, short: 'Unknown word: ' + word, suggestion: betterWord(finding)
+        };
+    }
     return {
         severity: HINT_CODES.has(finding.code) ? Severity.Hint : Severity.Problem,
         code: finding.code,
         iri,
         key: finding.message,
-        text: (iri ? name(iri) + ': ' : '') + finding.message,
-        short: undeclared ? undeclared.amount + ' undeclared ' + wordFor(undeclared) : undefined
+        text: (iri ? name(iri) + ': ' : '') + message,
+        short: undeclared ? undeclared.amount + ' undeclared ' + wordFor(undeclared)
+            : iri && PLAIN_HINTS[finding.code] ? name(iri) + PLAIN_HINTS[finding.code] : undefined
     };
 }
 

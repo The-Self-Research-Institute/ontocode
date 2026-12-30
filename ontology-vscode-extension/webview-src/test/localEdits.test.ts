@@ -7,7 +7,9 @@ import {
   commonLabelLanguage,
   labelsOf,
   removeStatement,
+  fitsEverywhere,
   renameEntity,
+  splitPredicate,
 } from '../../src/local/text/edits';
 import { OWL, RDF, RDFS } from '../../src/local/text/format';
 
@@ -127,6 +129,38 @@ describe('changing a Turtle file', () => {
   it('does not delete a comment that stands between two parents', () => {
     const text = TURTLE.replace(':Animal , :Vegetarian', ':Animal , # see the vet\n        :Vegetarian');
     expect(removeStatement(text, COW, PARENT, { iri: ANIMAL }).refusal).toBe('a comment stands in the way');
+  });
+});
+
+describe('a better word must fit its place', () => {
+  const OWL_WORDS = 'http://www.w3.org/2002/07/owl#';
+  const at = (text: string, word: string) => [text.indexOf(word)];
+
+  it.each([
+    [':A a owl:class .', 'owl:class', 'Class', true],
+    [':A a :B , owl:class .', 'owl:class', 'Class', true],
+    [':p owl:functionalProperty true .', 'owl:functionalProperty', 'FunctionalProperty', false],
+    [':A owl:disjointwith :B .', 'owl:disjointwith', 'disjointWith', true],
+  ])('%s', (text, word, better, fits) => {
+    expect(fitsEverywhere(text, at(text, word), OWL_WORDS + better)).toBe(fits);
+  });
+});
+
+describe('splitting one word into two', () => {
+  const SH = 'http://www.w3.org/ns/shacl#';
+  const both = [SH + 'minLength', SH + 'maxLength'];
+  const head = `@prefix sh: <${SH}> .\n@prefix : <${FARM}> .\n`;
+
+  it('keeps the value, also inside brackets and in full addresses', () => {
+    const text = head + `:A sh:property [ sh:path :code ; sh:length   16 ] ; <${SH}length> "8" .\n`;
+    expect(changed(text, splitPredicate(text, SH + 'length', both))).toBe(
+      head + `:A sh:property [ sh:path :code ; sh:minLength   16 ; sh:maxLength   16 ] ; <${SH}minLength> "8" ; <${SH}maxLength> "8" .\n`,
+    );
+  });
+
+  it('changes nothing when a value is more than a number or a text', () => {
+    const text = head + ':A sh:length [ :b 1 ] .\n';
+    expect(splitPredicate(text, SH + 'length', both).changes).toBeUndefined();
   });
 });
 

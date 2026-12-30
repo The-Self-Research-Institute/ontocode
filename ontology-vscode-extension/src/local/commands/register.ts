@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import type { Checker, CheckOptions } from '../check/checker';
+import type { FileComparison } from '../check/comparison';
 import type { Display } from '../check/display';
 import type { Session } from '../check/session';
 import type { EditorPlaces } from '../editor';
@@ -15,12 +16,14 @@ import { checkFolder } from './checkFolder';
 import { pickBaseline } from './compareWith';
 import { findByName } from './findByName';
 import { findUses } from './findUses';
+import { pickOtherFile } from './pickFile';
 import { saveIssues } from './saveIssues';
 
 export interface CommandParts {
     helper: Helper;
     session: Session;
     checker: Checker;
+    comparison: FileComparison;
     display: Display;
     places: EditorPlaces;
     search: FolderSearch;
@@ -41,7 +44,12 @@ export function registerCommands(parts: CommandParts): vscode.Disposable[] {
     return Object.entries(all).map(([id, action]) => vscode.commands.registerCommand('ontocode.' + id, action));
 }
 
-function checkCommands({ helper, session, checker, display, showLog }: CommandParts): Record<string, Action> {
+function checkCommands({ helper, session, checker, comparison, display, showLog }: CommandParts): Record<string, Action> {
+    const compareFile = async (given?: unknown): Promise<void> => {
+        if (!await checkedFirst(session) || !session.file) { return; }
+        const other = typeof given === 'string' ? given : await pickOtherFile(session.file.file);
+        if (other) { await comparison.start(other); }
+    };
     return {
         'check': (options?: CheckOptions | vscode.Uri) => checker.check(options instanceof vscode.Uri ? {} : options),
         'check.longer': () => (session.file ? checker.check({ ...LONGER_CHECK, file: session.file.file }) : null),
@@ -51,8 +59,11 @@ function checkCommands({ helper, session, checker, display, showLog }: CommandPa
             session.refresh();
         },
         'check.compareWith': async () => {
-            if (await checkedFirst(session) && await pickBaseline(session)) { await checker.check({ file: session.file?.file }); }
+            const picked = await checkedFirst(session) && await pickBaseline(session);
+            if (picked === 'file') { await compareFile(); } else if (picked) { await checker.check({ file: session.file?.file }); }
         },
+        'check.compareFile': compareFile,
+        'check.closeComparison': () => comparison.close(),
         'check.showLog': showLog
     };
 }

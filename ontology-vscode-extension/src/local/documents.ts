@@ -1,9 +1,13 @@
 import * as fs from 'fs';
 import * as vscode from 'vscode';
 import { LineStarts } from './lineStarts';
+import { formatOf, uncheckedStyle } from './text/format';
 
-export const ONTOLOGY_FILE = /\.(owl|ttl|rdf)$/i;
-export const ONTOLOGY_GLOB = '**/*.{owl,ttl,rdf}';
+export const ONTOLOGY_ENDINGS = ['owl', 'ttl', 'rdf', 'owx', 'ofn', 'omn', 'obo', 'rdfs', 'turtle', 'shacl', 'n3', 'nt', 'nq', 'trig', 'trix', 'jsonld', 'rj'];
+export const ONTOLOGY_FILE = new RegExp('\\.(' + ONTOLOGY_ENDINGS.join('|') + ')$', 'i');
+export const ONTOLOGY_GLOB = '**/*.{' + ONTOLOGY_ENDINGS.join(',') + '}';
+export const TURTLE_FILE = /\.(ttl|turtle|shacl)$/i;
+const EDITABLE_FILE = /\.(owl|ttl|turtle|shacl|rdf|rdfs)$/i;
 export const LARGEST_EDITABLE = 50 * 1024 * 1024;
 
 export interface OntologyText {
@@ -14,6 +18,7 @@ export interface OntologyText {
     readonly lineCount: number;
     getText(): string;
     positionAt(offset: number): vscode.Position;
+    offsetAt(position: vscode.Position): number;
     lineAt(line: number): { text: string; firstNonWhitespaceCharacterIndex: number };
 }
 
@@ -39,11 +44,20 @@ export class TextSnapshot implements OntologyText {
         return this.lines.positionAt(offset);
     }
 
+    offsetAt({ line, character }: vscode.Position): number {
+        return this.lines.startOf(line) + character;
+    }
+
     lineAt(line: number): { text: string; firstNonWhitespaceCharacterIndex: number } {
         const end = line + 1 < this.lines.count ? this.lines.startOf(line + 1) - 1 : this.text.length;
         const text = this.text.slice(this.lines.startOf(line), end).replace(/\r$/, '');
         return { text, firstNonWhitespaceCharacterIndex: Math.max(0, text.search(/\S/)) };
     }
+}
+
+export function isEditable({ fileName }: OntologyText, text: string): boolean {
+    const format = formatOf(text);
+    return EDITABLE_FILE.test(fileName) && (format === 'turtle' || (format === 'xml' && !uncheckedStyle(text)));
 }
 
 let lastLarge: TextSnapshot | null = null;

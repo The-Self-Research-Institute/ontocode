@@ -3,12 +3,13 @@ export const RDFS = 'http://www.w3.org/2000/01/rdf-schema#';
 export const OWL = 'http://www.w3.org/2002/07/owl#';
 export const SHACL = 'http://www.w3.org/ns/shacl#';
 
-export type TextFormat = 'xml' | 'turtle' | 'functional' | 'manchester';
+export type TextFormat = 'xml' | 'turtle' | 'functional' | 'manchester' | 'other';
 
 const HEAD_LENGTH = 6000;
 
 export function formatOf(text: string): TextFormat {
     const head = text.slice(0, HEAD_LENGTH);
+    if (/^\s*(?:[{[]\s*["{}\]]|format-version:)|<TriX\b/.test(head)) { return 'other'; }
     if (/<(?:\w+:)?RDF\b|<\?xml|<!DOCTYPE/.test(head)) { return 'xml'; }
     if (/^\s*(?:Prefix|Ontology)\s*\(/m.test(head)) { return 'functional'; }
     if (/^\s*(?:Prefix|Ontology):/m.test(head)) { return 'manchester'; }

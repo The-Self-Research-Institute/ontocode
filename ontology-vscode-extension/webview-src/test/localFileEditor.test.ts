@@ -14,6 +14,7 @@ const TEXT = '@prefix : <http://example.org/farm#> .\n:daisy a :Cow .\n';
 const NAMED = '@prefix : <http://example.org/farm#> .\n:daisy a :Cow ; :name "Daisy" .\n';
 
 const addName: EditRequest = {
+  on: COWS,
   action: 'add',
   subject: DAISY,
   predicate: NAME,
@@ -123,6 +124,13 @@ describe('changing the file', () => {
     });
     expect(await editor.apply(addName)).toBe(false);
     expectNothingChanged(typed);
+  });
+
+  it('changes nothing when another file is open by the time you answer', async () => {
+    session.file = { ...session.file!, file: 'C:/farm/goats.ttl' };
+    expect(await editor.apply(addName)).toBe(false);
+    expectNothingChanged();
+    expect(showWarningMessage).toHaveBeenCalledWith(expect.stringContaining('another file'));
   });
 
   it('changes nothing when you say no', async () => {

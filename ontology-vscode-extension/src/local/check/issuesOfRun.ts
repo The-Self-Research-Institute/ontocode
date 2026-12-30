@@ -21,7 +21,7 @@ export function markNew(file: CheckedFile, older: CheckReport | null, since: str
     const text = file.older?.text;
     const document = text === null || text === undefined ? null : new TextSnapshot(file.file, text);
     const before = older ? new Set(issuesOf(document, older, file.nearby, false, document !== null).issues.map(i => i.id)) : null;
-    for (const issue of file.issues) { issue.isNew = before !== null && !issue.fromRules && !before.has(issue.id); }
+    for (const issue of file.issues.filter(i => !i.fromRules)) { issue.isNew = before !== null && !before.has(issue.id); }
 }
 
 export function issuesOfTrial(file: CheckedFile, text: string, quick: CheckReport, thorough: ThoroughReport | null): Issue[] {

@@ -55,6 +55,13 @@ class EditVerifierTest {
     }
 
     @Test
+    void splitsOnePropertyIntoTwoWithTheSameValue() {
+        String[] edit = {"split", NS + "is", "", "", "", "", "", NS + "min " + NS + "max"};
+        assertEquals("OK", verify(HEAD + ":A :is 16 ; :x :B .", HEAD + ":A :min 16 ; :max 16 ; :x :B .", edit));
+        assertTrue(verify(HEAD + ":A :is 16 .", HEAD + ":A :min 16 ; :max 17 .", edit).startsWith("WRONG"));
+    }
+
+    @Test
     void refusesTextThatCannotBeRead() {
         assertTrue(verify(HEAD + ":A :b :C .", ":A :b", "rename", NS + "A", "", "", "", "", "", NS + "Z")
                 .startsWith("WRONG not readable"));

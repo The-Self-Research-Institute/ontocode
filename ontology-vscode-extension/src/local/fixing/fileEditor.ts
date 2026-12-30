@@ -20,7 +20,8 @@ export interface Proposal {
 }
 
 export interface EditRequest {
-    action: 'add' | 'remove' | 'change' | 'rename';
+    on: string;
+    action: 'add' | 'remove' | 'change' | 'rename' | 'split';
     subject: string;
     predicate?: string;
     object?: StatementObject;
@@ -48,12 +49,14 @@ export class FileEditor {
     }
 
     canEdit(file: CheckedFile): boolean {
-        return !file.large || refuse('VS Code does not let extensions change files above 50 MB');
+        if (file.large) { return refuse('VS Code does not let extensions change files above 50 MB'); }
+        return file.editable || refuse('this kind of file can be checked, but not changed from here. Please change the text yourself');
     }
 
     async apply(request: EditRequest): Promise<boolean> {
-        const file = this.services.session.file;
-        if (!file || !this.canEdit(file)) { return false; }
+        const { file } = this.services.session;
+        if (file?.file !== request.on) { return refuse('you moved to another file while this edit was open. Go back and try again'); }
+        if (!this.canEdit(file)) { return false; }
         const editing = { file: file.file, saveAfter: false };
         this.editing = editing;
         try {

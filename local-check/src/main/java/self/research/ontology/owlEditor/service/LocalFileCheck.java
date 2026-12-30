@@ -4,7 +4,6 @@ import org.semanticweb.elk.owlapi.ElkReasonerFactory;
 import org.semanticweb.owlapi.model.AxiomType;
 import org.semanticweb.owlapi.model.OWLOntology;
 import self.research.ontology.common.LenientHermitReasonerFactory;
-import self.research.ontology.owlEditor.util.SharedFileDocumentSource;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -49,12 +48,17 @@ final class LocalFileCheck {
         report.put("brief", brief);
         report.put("findings", List.of());
         NearbyOntologies nearby = NearbyOntologies.around(original);
-        try {
-            health(file, report);
-            OWLOntology ontology = load(file, nearby, report);
+        try (ReadableOntology readable = ReadableOntology.of(file)) {
+            if (!readable.needsOntologyFirst()) health(ReadableOntology.triplesOf(readable, original), report);
+            OWLOntology ontology = load(readable, nearby, report);
+            if (readable.needsOntologyFirst()) health(readable.triples(ontology), report);
             reason(ontology, brief, report);
-            if (!brief && Files.size(file) < MISTAKE_SEARCH_BYTES) addMistake(file, report);
+            if (!brief && !readable.converted() && Files.size(file) < MISTAKE_SEARCH_BYTES) addMistake(file, report);
             loaded.set(ontology);
+        } catch (ReadableOntology.Unreadable e) {
+            report.put("error", describe(e));
+            if (e.line() > 0) report.put("errorLine", e.line());
+            report.put("errorText", SyntaxMistake.firstLine(e.getMessage()));
         } catch (Throwable e) {
             report.put("error", describe(e));
             if (e instanceof Exception) addMistake(file, report);
@@ -77,9 +81,9 @@ final class LocalFileCheck {
         report.put("healthMs", millisSince(start));
     }
 
-    private static OWLOntology load(Path file, NearbyOntologies nearby, Map<String, Object> report) throws Exception {
+    private static OWLOntology load(ReadableOntology readable, NearbyOntologies nearby, Map<String, Object> report) throws Exception {
         long start = System.nanoTime();
-        OWLOntology ontology = nearby.offlineManager().loadOntologyFromOntologyDocument(SharedFileDocumentSource.of(file));
+        OWLOntology ontology = readable.load(nearby);
         report.putAll(new OntologyOutline(ontology, new ReasonSentences(ontology)).describe());
         report.put("loadMs", millisSince(start));
         return ontology;

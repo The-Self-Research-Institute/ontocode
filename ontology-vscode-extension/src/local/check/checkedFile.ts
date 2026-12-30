@@ -1,10 +1,11 @@
-import type { OntologyText } from '../documents';
+import { OntologyText, isEditable } from '../documents';
 import type { OlderVersion } from '../git';
 import type { HelperEnd, Memory } from '../helper';
 import type { Issue } from '../issues/issue';
 import type { CheckReport, Edge, Entity, EntityDetails } from '../report';
 import type { RuleRow } from '../rules/ruleIssues';
 import { uncheckedStyle } from '../text/format';
+import { FileNames, NO_NAMES, namesIn } from './fileNames';
 
 export type ThoroughState = '' | 'running' | 'done' | 'stopped' | 'failed';
 
@@ -18,6 +19,7 @@ export interface CheckedFile {
     entities: Entity[];
     edges: Edge[];
     byIri: Map<string, Entity>;
+    names: FileNames;
     details: Record<string, EntityDetails>;
     deprecated: Set<string>;
     issues: Issue[];
@@ -26,6 +28,7 @@ export interface CheckedFile {
     older: OlderVersion | null;
     unchecked: boolean;
     style: string;
+    editable: boolean;
     slowChecks: string[];
     memory: Memory;
     thoroughSeconds: number;
@@ -54,12 +57,14 @@ export function checkedFile(document: OntologyText, report: CheckReport, facts: 
         entities,
         edges: report.edges ?? [],
         byIri: new Map(entities.map(e => [e.iri, e])),
+        names: failed ? NO_NAMES : namesIn(document, entities),
         details: report.more ?? {},
         deprecated: new Set(report.deprecated ?? []),
         issues: [],
         leftOut: 0,
         unchecked,
         style: unchecked ? uncheckedStyle(text) : '',
+        editable: !facts.large && isEditable(document, text),
         slowChecks: health.filter(([, , reason]) => reason === 'TIME_LIMIT').map(([code]) => code),
         thorough: report.deepComing ? 'running' : '',
         thoroughProblem: '',

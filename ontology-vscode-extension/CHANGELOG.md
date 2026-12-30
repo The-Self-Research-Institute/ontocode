@@ -4,6 +4,14 @@ All notable changes to OntoCode Studio are listed here, newest first. The same n
 
 ## [1.2.13] - 2026-12-17
 
+**Check files in the VS Code sidebar**
+
+- VS Code — Check an OWL, RDF or Turtle file straight from the sidebar, without an account. Open the file and click Check this file. The check runs on your computer and the file is not sent to our servers.
+- VS Code — Each problem is explained in plain words and takes you to the item that has it. Fix… offers changes you can choose from. The result is checked before it is written to your file, and Ctrl+Z takes it back.
+- VS Code — Find by name, Find all uses, details and a small graph work on the open file. You can also check every file in a folder, see only what is new since an earlier version, compare two files to see what one of them lost, and save the list for Excel (CSV).
+- VS Code — The check reads 17 file types: .owl, .rdf, .rdfs, .ttl, .turtle, .shacl, .owx, .ofn, .omn, .obo, .nt, .nq, .n3, .trig, .trix, .jsonld and .rj. It also runs on older VS Code versions, from 1.106.
+- VS Code — The full editor, projects and AI assistance are still there after you sign in.
+
 **OWL 2 profiles**
 
 - OWL 2 profiles — A new Profiles check tells you whether your ontology fits OWL 2 DL, EL, QL and RL. Open it from the toolbar button. The Profiles page groups the problems by kind, gives a short reason for each, and shows the expression that causes it.
@@ -20,10 +28,26 @@ All notable changes to OntoCode Studio are listed here, newest first. The same n
 
 **Graph View**
 
+- Graph View — Large ontologies open with a small first screen, and the rest loads as you click or scroll. The new List view shows every class in one long list, each below its parent, with a Find a class box.
+- Graph View — Network opens at a readable size and stays steady while more classes load.
+- Graph View — VOWL is easier to read on large ontologies: big drawings open on their biggest groups, clicking a class places its neighbours around it, and a key explains the lines.
+- Graph View — Expand All asks first when it would draw thousands of boxes.
 - Graph View — Export the graph as PNG or SVG with a light or dark background.
 - Graph View — Copy a link that opens the same graph view (mode, selection, focus and zoom) for other project members.
 - Graph View — WebVOWL JSON and TTL exports now match the original WebVOWL files, including header annotations, prefixes, union groups and data ranges.
 - Dashboard — Hovering the header shows the full workspace name and version.
+
+**Names and large files**
+
+- Entities — Renaming a class or property changes only the name you see and keeps its language. Names in other languages are no longer deleted.
+- Entities — A class has the same name everywhere: in the tree, lists, details, search and Graph View.
+- Large files — Deleting a class from a very large ontology no longer takes many minutes, and it can be undone. Class details, name search and usage are much faster too.
+
+**Shape rules (SHACL)**
+
+- Shape rules — Rule files can now have up to 5,000 statements instead of 512, enough for public rule files such as DCAT-AP. Servers with little memory allow 2,000.
+- Shape rules — A rule that only checks a text pattern is no longer reported as empty.
+- Shape rules — Save the Health report as a spreadsheet (.csv) with one row per problem, or as a SHACL file (.ttl).
 
 **Security and platform**
 

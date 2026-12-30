@@ -15,6 +15,7 @@ interface Drawing {
 
 export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable {
     private readonly webviews = new Set<vscode.Webview>();
+    private readonly tabs = new Set<vscode.WebviewPanel>();
     private readonly subscriptions: vscode.Disposable[];
     private readonly folder: vscode.Uri;
     private neighbours: { file: CheckedFile; edges: Map<string, Edge[]> } | null = null;
@@ -31,16 +32,24 @@ export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable 
     }
 
     openLarge(): void {
-        const { selected } = this.session;
-        const title = 'Graph: ' + (selected ? this.session.name(selected) : 'ontology');
         const column = { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true };
-        const panel = vscode.window.createWebviewPanel('ontocode.graphLarge', title, column, this.options());
-        panel.onDidDispose(() => this.webviews.delete(panel.webview));
-        this.fill(panel.webview, true);
+        const panel = vscode.window.createWebviewPanel('ontocode.graphLarge', this.title(), column, this.options());
+        const { webview } = panel;
+        this.tabs.add(panel);
+        panel.onDidDispose(() => {
+            this.tabs.delete(panel);
+            this.webviews.delete(webview);
+        });
+        this.fill(webview, true);
     }
 
     dispose(): void {
         this.subscriptions.forEach(subscription => subscription.dispose());
+    }
+
+    private title(): string {
+        const { selected } = this.session;
+        return 'Graph: ' + (selected ? this.session.name(selected) : 'ontology');
     }
 
     private options(): vscode.WebviewOptions {
@@ -59,6 +68,7 @@ export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable 
     private send(): void {
         if (!this.webviews.size) { return; }
         const content = this.content();
+        this.tabs.forEach(tab => { tab.title = this.title(); });
         this.webviews.forEach(webview => { void webview.postMessage(content); });
     }
 

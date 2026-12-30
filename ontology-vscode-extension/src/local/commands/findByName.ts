@@ -16,8 +16,12 @@ const KINDS: Record<EntityKind, string> = {
 };
 
 export function findByName(session: Session, places: EditorPlaces, typed = ''): void {
-    const items: NameItem[] = (session.file?.entities ?? [])
-        .map(e => ({ label: session.name(e.iri), description: KINDS[e.kind], detail: e.iri, alwaysShow: true }))
+    const names = session.file?.names;
+    const entities = (session.file?.entities ?? []).filter(e => !names?.standard.has(e.iri));
+    const items: NameItem[] = [
+        ...entities.map(e => ({ iri: e.iri, kind: KINDS[e.kind] })), ...(names?.untyped ?? []).map(iri => ({ iri, kind: 'other name' })),
+        ...(names?.rules ?? []).filter(iri => !session.file?.byIri.has(iri)).map(iri => ({ iri, kind: 'SHACL rule' }))
+    ].map(({ iri, kind }) => ({ label: session.name(iri), description: kind, detail: iri, alwaysShow: true }))
         .sort((a, b) => compareNames(a.label, b.label));
     const picker: vscode.QuickPick<NameItem> = vscode.window.createQuickPick();
     const show = (value: string): void => {

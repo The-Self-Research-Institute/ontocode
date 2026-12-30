@@ -6,6 +6,11 @@ import { XmlReference, scanXml } from './xmlScan';
 import { addToTurtle, changeInTurtle, removeFromTurtle } from './turtleEdits';
 import { addToXml, changeInXml, removeFromXml } from './xmlEdits';
 
+const SIMPLE_VALUE = /^\s+(?:\d+|"[^"\\\n]*"(?:\^\^[\w:]+)?)(?=\s*(?:[;\]]|\.\s))/;
+const LONGEST_SIMPLE_VALUE = 200;
+const AFTER_TYPE = /(?:^|[\s;[])(?:a|rdf:type)\s+(?:[^\s,;]+\s*,\s*)*$/;
+const LONGEST_TYPE_LIST = 300;
+
 export interface WrittenLabel {
     text: string;
     language: string;
@@ -52,6 +57,30 @@ export function renameEntity(text: string, from: string, to: string, allowExisti
     return planFor(text, {
         xml: () => rename(scanXml(text).references, r => renameInXml(r, oldName, newName)),
         turtle: () => rename(scanTurtle(text).references, r => renameInTurtle(r, oldName, newName))
+    });
+}
+
+export function fitsEverywhere(text: string, places: number[], better: string): boolean {
+    const isType = /^[A-Z]/.test(localName(better));
+    return places.every(start => AFTER_TYPE.test(text.slice(Math.max(0, start - LONGEST_TYPE_LIST), start)) === isType);
+}
+
+export function splitPredicate(text: string, iri: string, into: string[]): ChangePlan {
+    const [first, ...others] = into.map(localName);
+    const refusal = 'only one simple value after the word can be split';
+    return planFor(text, {
+        xml: () => ({ refusal }),
+        turtle: () => {
+            const changes = scanTurtle(text).references.filter(r => r.iri === iri).flatMap(reference => {
+                const [value] = SIMPLE_VALUE.exec(text.slice(reference.end, reference.end + LONGEST_SIMPLE_VALUE)) ?? [];
+                const renamed = renameInTurtle(reference, localName(iri), first);
+                if (!value || !renamed) { return [null]; }
+                const end = reference.end + value.length;
+                const more = others.map(name => ' ; ' + text.slice(reference.start, reference.end).replace(localName(iri), name) + value).join('');
+                return [renamed, { start: end, end, text: more }];
+            });
+            return changes.length && !changes.includes(null) ? { changes: changes as TextChange[] } : { refusal };
+        }
     });
 }
 

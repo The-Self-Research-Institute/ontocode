@@ -25,7 +25,7 @@ function familyOf(iri: string): string {
     return iri.slice(0, iri.length - name.length) + '|' + (numbered ? numbered[1] : '');
 }
 
-function closest(iri: string, candidates: string[]): string | undefined {
+export function closest(iri: string, candidates: string[]): string | undefined {
     const name = localName(iri).toLowerCase();
     if (/\d/.test(name) || name.length <= 3) { return undefined; }
     const allowed = name.length < 6 ? 1 : 2;

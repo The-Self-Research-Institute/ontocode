@@ -20,8 +20,9 @@ export class IssueFixer {
             void vscode.window.showInformationMessage('The list has changed. Please check the file again.');
             return false;
         }
-        if (issue.iri) { this.session.select(issue.iri); }
-        if (issue.iri && issue.suggestion) { return this.edits.useSuggestion(issue.iri, issue.suggestion); }
+        if (issue.iri && file.byIri.has(issue.iri)) { this.session.select(issue.iri); }
+        if (issue.iri && issue.suggestion) { return this.edits.useSuggestion(issue.iri, issue.suggestion, issue.code); }
+        if (issue.iri && issue.splitInto) { return this.edits.splitWord(issue.iri, issue.splitInto, issue.code); }
         if (issue.iri && issue.code === 'MISSING_LABEL') { return this.edits.addLabel(issue.iri); }
         return this.askWhatIsWrong(issue, rulesLast(issue.reasons.filter(reason => canRemove(file, reason))));
     }

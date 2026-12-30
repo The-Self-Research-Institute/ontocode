@@ -4,7 +4,7 @@ import type { CheckedFile } from '../check/checkedFile';
 import { Issue, kindName } from '../issues/issue';
 import { plural } from '../numbers';
 
-const SEVERITY_NAMES = ['Serious', 'Problem', 'Hint'];
+const SEVERITY_NAMES = ['Serious', 'Problem', 'Worth a look'];
 const HEADINGS = ['File', 'New', 'How serious', 'Kind', 'Problem', 'Reason', 'Line', 'Web address'];
 const BYTE_ORDER_MARK = '\ufeff';
 
@@ -26,7 +26,7 @@ export function issuesAsCsv(file: CheckedFile): string {
 function rowOf(file: CheckedFile, issue: Issue): string[] {
     return [
         path.basename(file.file),
-        file.since ? (issue.isNew ? 'yes' : 'no') : '',
+        file.since && !(issue.fromRules && issue.isNew === undefined) ? (issue.isNew ? 'yes' : 'no') : '',
         SEVERITY_NAMES[issue.severity],
         kindName(issue.code),
         issue.text,

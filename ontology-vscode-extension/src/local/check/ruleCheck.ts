@@ -1,6 +1,7 @@
 import * as path from 'path';
-import type { OntologyText } from '../documents';
+import { OntologyText, TextSnapshot } from '../documents';
 import type { Helper, HelperRun } from '../helper';
+import type { Issue } from '../issues/issue';
 import type { RuleReport } from '../report';
 import { ruleResults } from '../rules/ruleIssues';
 import { RuleSource, findRuleSources } from '../rules/ruleSources';
@@ -26,22 +27,24 @@ export class RuleCheck {
         if (!sources.length) { return; }
         file.rules = 'running';
         onChange();
-        const reports = await this.reports(document, sources);
+        const reports = await this.reports(document, sources, document.isDirty ? document.getText() : null);
+        if (!stillCurrent()) { return; }
+        const older = file.older ? await this.reports(document, sources, file.older.content) : null;
         if (!stillCurrent()) { return; }
         this.remember(file.file, sources);
         const { issues, rows } = ruleResults(document, sources, reports);
-        file.issues = [...file.issues, ...issues];
+        if (older) { markNewFindings(issues, new TextSnapshot(file.file, file.older?.text ?? ''), sources, older); }
+        file.issues = [...file.issues.filter(issue => !issue.fromRules), ...issues];
         file.ruleRows = rows;
         file.rules = 'done';
         onChange();
     }
 
-    private async reports(document: OntologyText, sources: RuleSource[]): Promise<RuleReport[]> {
+    private async reports(document: OntologyText, sources: RuleSource[], content: string | Buffer | null): Promise<RuleReport[]> {
         const folder = new TemporaryFolder();
         const reports: RuleReport[] = [];
         try {
-            const data = document.isDirty
-                ? folder.write('unsaved' + path.extname(document.fileName), document.getText()) : document.fileName;
+            const data = content === null ? document.fileName : folder.write('data' + path.extname(document.fileName), content);
             const args = sources.map((source, i) => {
                 if (source.place === 'inside') { return 'inside'; }
                 return source.unsaved ? folder.write('rules' + i + '.ttl', source.text) : source.file;
@@ -62,4 +65,11 @@ export class RuleCheck {
             this.filesByRuleFile.set(key, this.filesUsing(key).add(file));
         }
     }
+}
+
+function markNewFindings(issues: Issue[], older: OntologyText, sources: RuleSource[], reports: RuleReport[]): void {
+    const compared = reports.filter(r => !r.refused && (!r.status || r.status === 'COMPLETE'));
+    if (compared.length < sources.length) { return; }
+    const before = new Set(ruleResults(older, sources, compared).issues.map(i => i.id));
+    for (const issue of issues) { issue.isNew = !before.has(issue.id); }
 }

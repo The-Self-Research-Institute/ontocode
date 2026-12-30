@@ -60,11 +60,36 @@ export interface CheckReport extends Reasoning {
     imports?: string[];
     missing?: string[];
     deepComing?: boolean;
+    rules?: number;
 }
 
 export interface ThoroughReport extends Reasoning {
     deep: 'done' | 'stopped' | 'failed';
     message?: string;
+}
+
+export interface ComparedItem {
+    text: string;
+    iris: string[];
+    language?: string;
+}
+
+export interface ComparedSide {
+    entities: ComparedItem[];
+    entitiesTotal: number;
+    statements: ComparedItem[];
+    statementsTotal: number;
+    names: ComparedItem[];
+    namesTotal: number;
+    otherLanguage?: number;
+}
+
+export interface ComparisonReport {
+    onlyThere?: ComparedSide;
+    onlyHere?: ComparedSide;
+    unnamed?: number;
+    moved?: { amount: number; from?: string; to?: string };
+    error?: string;
 }
 
 export interface RuleReport {
