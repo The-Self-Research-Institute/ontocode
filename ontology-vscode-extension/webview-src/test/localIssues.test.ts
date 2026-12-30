@@ -3,7 +3,7 @@ import { checkedFile, type CheckedFile } from '../../src/local/check/checkedFile
 import { markNew, setIssues } from '../../src/local/check/issuesOfRun';
 import { issuesAsCsv } from '../../src/local/commands/saveIssues';
 import { TextSnapshot } from '../../src/local/documents';
-import { holdsOnlyData, holdsOnlyShaclRules } from '../../src/local/fileKind';
+import { holdsOnlyData, holdsOnlyShaclRules, holdsShaclRules } from '../../src/local/fileKind';
 import { Severity, type Issue } from '../../src/local/issues/issue';
 import { unknownNames } from '../../src/local/names';
 import type { CheckReport, Entity } from '../../src/local/report';
@@ -85,7 +85,18 @@ describe('turning a check into a list of issues', () => {
     const { issues } = check(text, {
       entities: [...ENTITIES, entity('Vegitarian', null)], missing: ['http://example.org/base'],
     });
-    expect(issues.map((issue) => issue.text)).toEqual(['Import not found in this folder: http://example.org/base']);
+    expect(issues.map((issue) => issue.text)).toEqual(['This file imports http://example.org/base, which is not in this folder']);
+  });
+
+  it('points to the line of each import that is not here, and calls only a missing file a problem', () => {
+    const text = ONTOLOGY + `<${FARM}> owl:imports <http://example.org/x> ,\n    <http://example.org/x/y> ,\n    <parts/base.ttl> .\n`;
+    const { issues } = check(text, { missing: ['http://example.org/x', 'http://example.org/x/y', 'file:/C:/farm/parts/base.ttl'] });
+    const lines = text.split('\n');
+    expect(issues.map((issue) => [issue.severity, issue.short, lines[issue.range.start.line].trim()])).toEqual([
+      [Severity.Hint, 'Not in this folder: x', `<${FARM}> owl:imports <http://example.org/x> ,`],
+      [Severity.Hint, 'Not in this folder: y', '<http://example.org/x/y> ,'],
+      [Severity.Problem, 'File not found: base.ttl', '<parts/base.ttl> .'],
+    ]);
   });
 
   it('gives one hint for a data file instead of one problem per group', () => {
@@ -160,6 +171,14 @@ describe('recognising names and files', () => {
     expect(unknownNames([FARM + 'Cow'], described(['Animal', 'Plant', 'Coral']))).toEqual([{ iri: FARM + 'Cow' }]);
   });
 
+  it('finds a slip in the words of a numbered name when the same number exists', () => {
+    const samples = described(['LiquidSample_1485', 'LiquidSample_0002', 'SolidSample_1485', 'OBI_0000012']);
+    expect(unknownNames([FARM + 'LiuqidSample_1485'], samples)).toEqual([
+      { iri: FARM + 'LiuqidSample_1485', suggestion: FARM + 'LiquidSample_1485' },
+    ]);
+    expect(unknownNames([FARM + 'LiuqidSample_7777', FARM + 'OBIB_0000012'], samples)).toEqual([]);
+  });
+
   it('suggests nothing for numbered or very short names', () => {
     const numbered = described(['GO_0000001', 'GO_0000002', 'GO_0000003', 'Pig', 'Hen', 'Dog']);
     expect(unknownNames([FARM + 'GO_0000004', FARM + 'Pit'], numbered).map((u) => u.suggestion)).toEqual([
@@ -182,6 +201,25 @@ describe('recognising names and files', () => {
     const rules = '@prefix sh: <http://www.w3.org/ns/shacl#> .\n:CowShape a sh:NodeShape .\n';
     expect([ONTOLOGY, rules, ':daisy :eats :grass .'].map(holdsOnlyData)).toEqual([false, false, true]);
     expect([ONTOLOGY, rules, rules + ONTOLOGY].map(holdsOnlyShaclRules)).toEqual([false, true, false]);
+  });
+
+  it('needs more than a SHACL prefix to count as rules', () => {
+    const shacl = 'http://www.w3.org/ns/shacl#';
+    const without = [
+      `@prefix sh: <${shacl}> .\n:Fish a owl:Class .`,
+      `PREFIX sh: <${shacl}>\n:Bush a owl:Class ; rdfs:seeAlso ex.sh:Fish .`,
+      `<rdf:RDF xmlns:sh="${shacl}"><owl:Class rdf:about="#Fish"/></rdf:RDF>`,
+      `<!DOCTYPE rdf:RDF [<!ENTITY sh "${shacl}">]><rdf:RDF xmlns:sh="${shacl}"/>`,
+    ];
+    const withRules = [
+      `@prefix sh: <${shacl}> .\n:FishShape a sh:NodeShape .`,
+      `@prefix : <${shacl}> .\nex:FishShape a :NodeShape .`,
+      `@prefix sh: <${shacl}> .\n:FishShape a <${shacl}NodeShape> .`,
+      `<rdf:RDF xmlns:sh="${shacl}"><sh:NodeShape rdf:about="#FishShape"/></rdf:RDF>`,
+      `<!DOCTYPE rdf:RDF [<!ENTITY sh "${shacl}">]><rdf:RDF><rdf:type rdf:resource="&sh;NodeShape"/></rdf:RDF>`,
+    ];
+    expect(without.map(holdsShaclRules)).toEqual(without.map(() => false));
+    expect(withRules.map(holdsShaclRules)).toEqual(withRules.map(() => true));
   });
 });
 

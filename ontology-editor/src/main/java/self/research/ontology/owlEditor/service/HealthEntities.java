@@ -22,7 +22,8 @@ final class HealthEntities {
     private final int limit;
     private static final int NAMES_SHOWN = 8;
     private static final List<String> BUILTIN = List.of(OWL.NAMESPACE, RDF.NAMESPACE, RDFS.NAMESPACE,
-            "http://www.w3.org/2001/XMLSchema#", "http://www.w3.org/2003/11/swrl#", "http://www.w3.org/2003/11/swrlb#");
+            "http://www.w3.org/2001/XMLSchema#", "http://www.w3.org/2003/11/swrl#", "http://www.w3.org/2003/11/swrlb#",
+            HealthShaclTrial.SH);
     private static final Set<String> CLASS_LINKS = Set.of(RDFS.SUBCLASSOF.stringValue(), OWL.EQUIVALENTCLASS.stringValue(),
             OWL.DISJOINTWITH.stringValue());
 

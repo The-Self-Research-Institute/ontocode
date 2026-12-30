@@ -50,6 +50,26 @@ describe('showing the results of SHACL rules', () => {
     expect(rows).toMatchObject([{ name: 'rules.ttl', note: '1 problem', unusable: false }]);
   });
 
+  it('says what to do when nothing describes the value', () => {
+    const found = [{ ...tooOld, constraint: 'ClassConstraintComponent', value: `<${FARM}acme>`, valueHasNoType: true }];
+    const [{ reasons }] = ruleResults(document, [nearby], [{ n: 0, found }]).issues;
+    expect(reasons.map((reason) => reason.short)).toContain('nothing here says what acme is');
+    expect(reasons[2].text).toBe('Nothing here says what acme is. If another file describes it, import that file with owl:imports.');
+  });
+
+  it('does not call a file without rules a rule file', () => {
+    expect(ruleResults(document, [nearby], [{ n: 0, rules: 0, warnings: [], status: 'COMPLETE', found: [] }]).rows).toEqual([]);
+  });
+
+  it('says what stayed open because an imported file is not here', () => {
+    const { rows } = ruleResults(document, [nearby], [{ n: 0, status: 'COMPLETE', found: [], undecided: 2, missing: ['http://example.org/base'] }]);
+    expect(rows[0].note).toBe('2 results left open');
+    expect(rows[0].notes).toEqual([
+      'It imports a file that is not in this folder: http://example.org/base',
+      '2 results left open, because an imported file is not here',
+    ]);
+  });
+
   it('names the value when several values break the same rule', () => {
     const text = `@prefix : <${FARM}> .\n:daisy a :Cow ;\n    :name :DaisyName ;\n    :name "Daisy" ;\n    :name "Daisy"@de .\n`;
     const language = { ...tooOld, path: `<${FARM}name>`, constraint: 'LanguageInConstraintComponent' };

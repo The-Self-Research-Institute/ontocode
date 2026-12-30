@@ -100,6 +100,8 @@ export interface RuleReport {
     status?: string;
     why?: string | null;
     unmatched?: string[];
+    missing?: string[];
+    undecided?: number;
     found?: RuleFinding[];
 }
 
@@ -113,4 +115,5 @@ export interface RuleFinding {
     path: string | null;
     value: string | null;
     constraint: string | null;
+    valueHasNoType?: boolean;
 }

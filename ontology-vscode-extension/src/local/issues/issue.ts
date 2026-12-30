@@ -36,7 +36,7 @@ export type IssueDraft = Omit<Issue, 'id' | 'reasons'> & { key?: string; reasons
 
 const OWN_KIND_NAMES: Record<string, string> = {
     SAME: 'Same name used twice',
-    IMPORT: 'Import not found',
+    IMPORT: 'Imported file not here',
     DATATYPE: 'Data type outside the OWL 2 list',
     CONTRADICTION: 'Contradiction',
     IMPOSSIBLE: 'Class that can\'t have members',

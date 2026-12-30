@@ -72,6 +72,18 @@ class LocalFileCheckTest {
         assertFalse(broken.containsKey("entities"));
     }
 
+    @Test
+    void doesNotCallTheWordsOfShaclUndeclared() throws IOException {
+        String rule = """
+                @prefix sh: <http://www.w3.org/ns/shacl#> .
+                :MeatShape a sh:NodeShape ; sh:targetClass :Meat ; sh:property [ sh:path :topping ; sh:minCount 1 ] .
+                :topping a owl:ObjectProperty .
+                """;
+        var findings = check(CLASSES + rule, 0).getFirst().get("findings").toString();
+        assertFalse(findings.contains("never declared"), findings);
+        assertTrue(check(CLASSES + rule + ":x :unknown :y .", 0).getFirst().get("findings").toString().contains("never declared: unknown"));
+    }
+
     private static Map<String, Object> reportOf(Path file) {
         List<Map<String, Object>> reports = new ArrayList<>();
         new LocalFileCheck(reports::add).run(new LocalFileCheck.Request(file, file, null, 0));

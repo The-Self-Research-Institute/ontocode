@@ -32,6 +32,7 @@ export interface CommandParts {
     fixer: IssueFixer;
     graph: GraphView;
     showLog: () => void;
+    openReportPage: () => PromiseLike<boolean>;
 }
 
 type EntityArgument = Row | string | undefined;
@@ -44,7 +45,7 @@ export function registerCommands(parts: CommandParts): vscode.Disposable[] {
     return Object.entries(all).map(([id, action]) => vscode.commands.registerCommand('ontocode.' + id, action));
 }
 
-function checkCommands({ helper, session, checker, comparison, display, showLog }: CommandParts): Record<string, Action> {
+function checkCommands({ helper, session, checker, comparison, display, showLog, openReportPage }: CommandParts): Record<string, Action> {
     const compareFile = async (given?: unknown): Promise<void> => {
         if (!await checkedFirst(session) || !session.file) { return; }
         const other = typeof given === 'string' ? given : await pickOtherFile(session.file.file);
@@ -64,7 +65,8 @@ function checkCommands({ helper, session, checker, comparison, display, showLog 
         },
         'check.compareFile': compareFile,
         'check.closeComparison': () => comparison.close(),
-        'check.showLog': showLog
+        'check.showLog': showLog,
+        'reportProblem': openReportPage
     };
 }
 

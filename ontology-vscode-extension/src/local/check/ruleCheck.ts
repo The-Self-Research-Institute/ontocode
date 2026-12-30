@@ -44,12 +44,13 @@ export class RuleCheck {
         const folder = new TemporaryFolder();
         const reports: RuleReport[] = [];
         try {
-            const data = content === null ? document.fileName : folder.write('data' + path.extname(document.fileName), content);
-            const args = sources.map((source, i) => {
-                if (source.place === 'inside') { return 'inside'; }
-                return source.unsaved ? folder.write('rules' + i + '.ttl', source.text) : source.file;
+            const copyOf = (original: string, name: string, text: string | Buffer): string[] => ['--original', original, folder.write(name, text)];
+            const data = content === null ? [document.fileName] : copyOf(document.fileName, 'data' + path.extname(document.fileName), content);
+            const args = sources.flatMap((source, i) => {
+                if (source.place === 'inside') { return ['inside']; }
+                return source.unsaved ? copyOf(source.file, 'rules' + i + '.ttl', source.text) : [source.file];
             });
-            const run = this.helper.run<RuleReport>(['rules', data, ...args], report => reports.push(report));
+            const run = this.helper.run<RuleReport>(['rules', ...data, ...args], report => reports.push(report));
             this.running = run;
             await run.done;
             if (this.running === run) { this.running = null; }

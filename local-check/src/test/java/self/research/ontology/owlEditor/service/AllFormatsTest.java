@@ -46,7 +46,7 @@ class AllFormatsTest {
         assertEquals(1, ((List<?>) report.get("impossible")).size(), "impossible classes in " + ending);
         assertTrue(report.get("findings").toString().contains("MISSING_LABEL"), ending + ": " + report.get("health"));
         List<Map<String, Object>> rules = new ArrayList<>();
-        LocalRulesCheck.run(file, List.of(Files.writeString(folder.resolve("rules.ttl"), RULES).toString()), rules::add);
+        LocalRulesCheck.run(CheckedCopy.of(file), List.of(CheckedCopy.of(Files.writeString(folder.resolve("rules.ttl"), RULES))), rules::add);
         assertEquals("COMPLETE", rules.getFirst().get("status"));
         if (!ending.equals("obo")) assertEquals(1, ((List<?>) rules.getFirst().get("found")).size(), "broken rules in " + ending);
     }

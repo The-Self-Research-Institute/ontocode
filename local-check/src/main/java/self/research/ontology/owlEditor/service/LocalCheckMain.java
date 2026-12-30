@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Deque;
 import java.util.List;
@@ -36,8 +37,7 @@ public final class LocalCheckMain {
         switch (command) {
             case "check" -> check(rest, out);
             case "check-all" -> checkAll(Path.of(rest[0]), out);
-            case "rules" -> LocalRulesCheck.run(Path.of(rest[0]), Arrays.asList(rest).subList(1, rest.length),
-                    report -> print(out, report));
+            case "rules" -> rules(rest, out);
             case "compare" -> print(out, OntologyComparison.between(Path.of(rest[0]), Path.of(rest[1]), Path.of(rest[2])));
             case "edit" -> out.println(EditVerifier.verify(in.readAllBytes(), rest));
             default -> throw new IllegalArgumentException("Unknown command: " + command);
@@ -54,6 +54,16 @@ public final class LocalCheckMain {
             new LocalFileCheck(report -> print(out, report))
                     .run(new LocalFileCheck.Request(Path.of(file), Path.of(file), null, 0));
         }
+    }
+
+    private static void rules(String[] args, PrintStream out) throws Exception {
+        Deque<String> left = new ArrayDeque<>(List.of(args));
+        List<CheckedCopy> files = new ArrayList<>();
+        while (!left.isEmpty()) {
+            String next = left.pop();
+            files.add(next.equals("--original") ? new CheckedCopy(Path.of(left.pop()), Path.of(left.pop())) : CheckedCopy.of(Path.of(next)));
+        }
+        LocalRulesCheck.run(files.getFirst(), files.subList(1, files.size()), report -> print(out, report));
     }
 
     private static LocalFileCheck.Request request(String[] args) {

@@ -28,16 +28,20 @@ export interface RuleRow {
 
 export function ruleResults(document: OntologyText, sources: RuleSource[], reports: RuleReport[]): { issues: Issue[]; rows: RuleRow[] } {
     const issues: Issue[] = [];
-    const rows = sources.map((source, i) => {
+    const rows = sources.flatMap((source, i) => {
         const report = reports.find(r => r.n === i);
-        if (!report) { return emptyRow(source); }
+        if (!report) { return [emptyRow(source)]; }
         const named = valuesToName(report.found ?? []);
         const drafts = [...(source.place === 'own' ? mistakes(source, report) : []),
             ...(report.found ?? []).map(finding => findingIssue(document, source, finding, named.has(finding)))];
         issues.push(...drafts.map(d => ({ ...finishIssue({ ...d, range: d.range ?? headerOf(document) }), fromRules: true })));
-        return rowFor(source, report);
+        return holdsNoRules(report) ? [] : [rowFor(source, report)];
     });
     return { issues, rows };
+}
+
+function holdsNoRules(report: RuleReport): boolean {
+    return report.rules === 0 && !report.refused && !report.warnings?.length;
 }
 
 function mistakes(source: RuleSource, report: RuleReport): IssueDraft[] {
@@ -74,6 +78,7 @@ function findingIssue(document: OntologyText, source: RuleSource, finding: RuleF
     const who = finding.label ?? (finding.iri ? localName(finding.iri) : 'Unnamed item');
     const message = plainMessage(finding.message);
     const rule = placeOfRule(source, finding);
+    const value = finding.valueHasNoType && finding.value ? localName(withoutBrackets(finding.value)) : '';
     const what = (property ? localName(property) + ': ' : '') + checkWord(finding);
     return {
         cause: { key: [source.file, finding.shape, finding.path, finding.constraint].join('|'), text: what },
@@ -88,7 +93,10 @@ function findingIssue(document: OntologyText, source: RuleSource, finding: RuleF
             short: rule ? 'the rule' : undefined,
             range: rule,
             uri: rule && source.place === 'nearby' ? vscode.Uri.file(source.file) : undefined
-        }],
+        }, ...(value ? [{
+            text: 'Nothing here says what ' + value + ' is. If another file describes it, import that file with owl:imports.',
+            short: 'nothing here says what ' + value + ' is'
+        }] : [])],
         range: placeOf(document, finding.iri, property)
     };
 }
@@ -116,6 +124,8 @@ function rowFor(source: RuleSource, report: RuleReport): RuleRow {
         note: noteFor(report, own, unusable),
         notes: [
             ...(report.refused ? [plainRefusal(report.refused)] : []),
+            ...(report.missing ?? []).map(iri => 'It imports a file that is not in this folder: ' + iri),
+            ...(report.undecided ? [plural(report.undecided, 'result') + ' left open, because an imported file is not here'] : []),
             ...(own ? [] : warnings.map(w => 'In the rules: ' + w)),
             ...unmatched.map(name => '“' + name + '” matches nothing in this file'),
             ...(unmatched.length === MOST_UNMATCHED ? ['Only the first ' + MOST_UNMATCHED + ' of these are shown'] : [])
@@ -126,6 +136,7 @@ function rowFor(source: RuleSource, report: RuleReport): RuleRow {
 function noteFor(report: RuleReport, own: boolean, unusable: boolean): string {
     if (report.refused) { return 'not used'; }
     if (unusable) { return statusNote(report); }
+    if (report.undecided && !report.found?.length) { return plural(report.undecided, 'result') + ' left open'; }
     const warnings = report.warnings?.length ?? 0;
     const found = report.found?.length ?? 0;
     if (own && warnings) { return plural(warnings, 'mistake') + ' in the rules'; }

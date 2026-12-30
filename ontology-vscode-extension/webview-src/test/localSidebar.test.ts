@@ -40,6 +40,10 @@ function sessionWith(report: Partial<CheckReport>, more: Partial<CheckedFile> = 
 }
 
 const labels = (rows: Row[]) => rows.map((row) => row.label);
+const issueLabels = (rows: Row[]) => {
+  expect(rows.at(-1)?.command?.command).toBe('ontocode.reportProblem');
+  return labels(rows.slice(0, -1));
+};
 
 describe('the Entities list', () => {
   const RULES = `@prefix ex: <http://example.org/hills#> .
@@ -95,18 +99,18 @@ describe('the Issues list', () => {
   });
 
   it('says so when nothing was found', () => {
-    expect(labels(issuesView(sessionWith({})))).toEqual(['Check this file', 'No problems found']);
+    expect(issueLabels(issuesView(sessionWith({})))).toEqual(['Check this file', 'No problems found']);
   });
 
   it('does not say "no problems" when only a part was checked', () => {
     const session = sessionWith({ health: [['MISSING_LABEL', 'UNAVAILABLE', null]] });
-    expect(labels(issuesView(session))).toEqual([
+    expect(issueLabels(issuesView(session))).toEqual([
       'Check this file', 'Labels were not checked', 'No contradictions found',
     ]);
   });
 
   it('says that SWRL rules were left out', () => {
-    expect(labels(issuesView(sessionWith({ rules: 2 })))).toEqual([
+    expect(issueLabels(issuesView(sessionWith({ rules: 2 })))).toEqual([
       'Check this file', 'SWRL rules were not run', 'No problems found in what was checked',
     ]);
   });
@@ -115,7 +119,7 @@ describe('the Issues list', () => {
     const rule = { name: 'the rules in this file', sameFile: true, uri: vscode.Uri.file('C:/farm/farm.ttl'), note: '1 problem', unusable: false, faulty: false, notes: [] };
     const other = { ...rule, name: 'rules.ttl', sameFile: false };
     const ruleRows = [rule, { ...rule, unusable: true }, other, { ...other, unusable: true }];
-    expect(labels(issuesView(sessionWith({}, { ruleRows }))).slice(2)).toEqual([
+    expect(issueLabels(issuesView(sessionWith({}, { ruleRows }))).slice(2)).toEqual([
       'Not checked against the rules in this file', 'Also checked against rules.ttl', 'Not checked against rules.ttl',
     ]);
   });
@@ -147,7 +151,7 @@ describe('the Issues list', () => {
     expect([serious.label, serious.description]).toEqual(['Not ready: 1 serious problem', 'start at line 7']);
     const [, smaller] = issuesView(sessionWith({ findings: NAMES.map(missingLabel) }));
     expect([smaller.label, smaller.description]).toEqual(['5 problems, 1 cause', 'start at line 5']);
-    expect(labels(issuesView(sessionWith({ findings: [missingLabel('Cow')] })))).toEqual(['Check this file', 'Problems']);
+    expect(issueLabels(issuesView(sessionWith({ findings: [missingLabel('Cow')] })))).toEqual(['Check this file', 'Problems']);
   });
 
   it('groups broken rules by cause, the biggest first', () => {
@@ -172,7 +176,7 @@ describe('the Issues list', () => {
 
   it('shows only the reason when the file could not be read', () => {
     const rows = issuesView(sessionWith({ error: 'ParseException', errorLine: 2, errorText: 'A dot is missing' }));
-    expect(labels(rows)).toEqual(['Check this file', 'Not checked: a typing mistake in or just above line 2']);
+    expect(issueLabels(rows)).toEqual(['Check this file', 'Not checked: a typing mistake in or just above line 2']);
     expect(labels(rows[1].children())).toEqual(['A dot is missing']);
   });
 
@@ -201,7 +205,7 @@ describe('the Issues list', () => {
     const session = sessionWith({ findings: NAMES.map(missingLabel) });
     session.hidden.add('MISSING_LABEL');
     const rows = issuesView(session);
-    expect(labels(rows)).toEqual(['Check this file', 'No problems found', '5 hidden']);
+    expect(issueLabels(rows)).toEqual(['Check this file', 'No problems found', '5 hidden']);
     expect(rows[2].command.command).toBe('ontocode.issues.showAll');
   });
 

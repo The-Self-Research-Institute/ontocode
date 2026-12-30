@@ -1,8 +1,8 @@
 # 🧩 OntoCode Studio
 
-**Find out what is wrong with your ontology, and fix it. Right inside VS Code, without an account.**
+**See the exact line where your ontology goes wrong, and fix it. Right inside VS Code, without an account.**
 
-Open an OWL, RDF, Turtle or SHACL file and OntoCode Studio checks it on your own computer. It shows each problem in plain words, with the lines that cause it, and offers a fix you can undo. Your file is not uploaded.
+Open an OWL, RDF, Turtle or SHACL file and OntoCode Studio checks it on your own computer. It shows each problem in plain words and takes you to the line that causes it. This works for broken SHACL rules too. Many problems come with a fix you can undo. Your file is not uploaded.
 
 Sign in when you want more: projects, SPARQL, AI assistance, change review and teamwork. The Free plan needs no credit card.
 Part of the [OntoCode Studio platform](https://github.com/The-Self-Research-Institute/ontocode).
@@ -30,6 +30,10 @@ Nothing else to install: the checking part and its Java come with the extension.
 - **What changed**: compare with an earlier Git version or with another file, and see what one of them lost
 
 It does not run SWRL rules, and says so when a file has them.
+
+### Ontologies in several files
+
+When your file imports another one (`owl:imports`), keep a copy of that file in the same folder, or list it in a `catalog-v001.xml` as Protégé does. The check then reads both, and reports only the problems of the file you opened. If an imported file is not there, the check says so and leaves open what it cannot know. Nothing is fetched from the internet.
 
 ### Files it reads
 

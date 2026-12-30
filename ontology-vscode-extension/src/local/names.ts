@@ -1,6 +1,8 @@
 import { localName } from '../../webview-src/utils/healthLabelSuggestion';
 
 const ENOUGH_NEIGHBOURS = 3;
+const LONG_FAMILY_NAME = 7;
+const MOST_TYPING_SLIPS = 2;
 
 export interface UnknownName {
     iri: string;
@@ -15,8 +17,21 @@ export function unknownNames(used: string[], described: Set<string>): UnknownNam
     }
     return used
         .filter(iri => !described.has(iri) && localName(iri) !== iri)
-        .filter(iri => (families.get(familyOf(iri))?.length ?? 0) >= ENOUGH_NEIGHBOURS)
-        .map(iri => ({ iri, suggestion: closest(iri, families.get(familyOf(iri)) ?? []) }));
+        .map(iri => ({ iri, neighbours: families.get(familyOf(iri)) ?? [], sameNumber: sameNumberInCloseFamily(iri, families, described) }))
+        .filter(({ neighbours, sameNumber }) => neighbours.length >= ENOUGH_NEIGHBOURS || sameNumber)
+        .map(({ iri, neighbours, sameNumber }) => ({ iri, suggestion: sameNumber ?? closest(iri, neighbours) }));
+}
+
+function sameNumberInCloseFamily(iri: string, families: Map<string, string[]>, described: Set<string>): string | undefined {
+    const [place, family] = familyOf(iri).split('|');
+    if (family.length < LONG_FAMILY_NAME) { return undefined; }
+    const number = iri.slice(place.length + family.length);
+    return [...families.keys()]
+        .map(key => key.split('|'))
+        .filter(([otherPlace, other]) => otherPlace === place && other !== family && other.length >= LONG_FAMILY_NAME
+            && typingDistance(family.toLowerCase(), other.toLowerCase(), MOST_TYPING_SLIPS) <= MOST_TYPING_SLIPS)
+        .map(([, other]) => place + other + number)
+        .find(candidate => described.has(candidate));
 }
 
 function familyOf(iri: string): string {

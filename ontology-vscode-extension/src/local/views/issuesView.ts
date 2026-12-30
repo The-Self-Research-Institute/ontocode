@@ -28,7 +28,12 @@ export function issuesView(session: Session): Row[] {
             ...issueSections(file, visible),
             ...hiddenRows(session, visible.length),
             ...ruleRows(file)
-        ])
+        ]),
+        new Row('Report a problem', {
+            icon: 'feedback', description: 'or tell us what is missing',
+            tooltip: 'Opens a page in your browser, no account needed. Nothing from your file is sent.',
+            command: command('reportProblem', 'Report a problem')
+        })
     ];
 }
 

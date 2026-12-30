@@ -40,6 +40,7 @@ function start(context: vscode.ExtensionContext, log: (text: string) => void, sh
     const checker = new Checker(helper, session, display, log);
     const comparison = new FileComparison(helper, session);
     checker.afterCheck = () => comparison.again();
+    const openReportPage = (): PromiseLike<boolean> => vscode.env.openExternal(vscode.Uri.parse(context.extension.packageJSON.bugs.url));
     const services = { helper, session, checker, display, places };
     const editor = new FileEditor(services);
     const edits = new EntityEdits(session, editor);
@@ -50,7 +51,7 @@ function start(context: vscode.ExtensionContext, log: (text: string) => void, sh
     const graph = new GraphView(context.extensionUri, session);
     context.subscriptions.push(
         session, display, graph, new Sidebar(session),
-        ...registerCommands({ ...services, comparison, search, edits, removal, fixer, graph, showLog }),
+        ...registerCommands({ ...services, comparison, search, edits, removal, fixer, graph, showLog, openReportPage }),
         vscode.window.registerWebviewViewProvider('ontocode.graph', graph, { webviewOptions: { retainContextWhenHidden: true } }),
         vscode.languages.registerDefinitionProvider(FILES, navigation),
         vscode.languages.registerReferenceProvider(FILES, navigation),

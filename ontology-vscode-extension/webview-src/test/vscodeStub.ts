@@ -33,6 +33,10 @@ export class Uri {
     return new Uri(fsPath);
   }
 
+  static parse(value: string): Uri {
+    return new Uri(value);
+  }
+
   static joinPath(base: Uri, ...parts: string[]): Uri {
     return new Uri([base.fsPath, ...parts].join('/'));
   }
@@ -184,6 +188,7 @@ export const ViewColumn = { One: 1, Beside: -2 };
 const nothing = async (): Promise<undefined> => undefined;
 
 export const commands: any = { executeCommand: nothing };
+export const env: any = { openExternal: nothing };
 export const extensions: any = { getExtension: () => undefined };
 export const languages: any = { createDiagnosticCollection: () => ({ set() {}, dispose() {} }) };
 export const window: any = {

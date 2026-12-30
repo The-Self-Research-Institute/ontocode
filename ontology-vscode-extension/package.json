@@ -1,7 +1,7 @@
 {
   "name": "ontocode-studio",
   "displayName": "OntoCode Studio",
-  "description": "Find out what is wrong with your OWL, RDF, Turtle or SHACL file, and fix it. No account needed. Sign in for projects, SPARQL, AI and teamwork.",
+  "description": "Shows the exact line of each problem in your OWL, RDF, Turtle or SHACL file, and helps you fix it. No account needed. Sign in for projects, SPARQL, AI and teamwork.",
   "version": "1.2.13",
   "publisher": "SelfResearchInstitute",
   "license": "MIT",
@@ -155,6 +155,11 @@
       {
         "command": "ontocode.check.showLog",
         "title": "Show the log",
+        "category": "OntoCode"
+      },
+      {
+        "command": "ontocode.reportProblem",
+        "title": "Report a problem",
         "category": "OntoCode"
       },
       {
@@ -428,6 +433,11 @@
           "command": "ontocode.check.showLog",
           "when": "view == ontocode.issues",
           "group": "2_log"
+        },
+        {
+          "command": "ontocode.reportProblem",
+          "when": "view == ontocode.issues",
+          "group": "2_log@2"
         },
         {
           "command": "ontocode.find",

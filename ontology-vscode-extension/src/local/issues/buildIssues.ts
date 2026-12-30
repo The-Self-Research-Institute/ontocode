@@ -3,10 +3,9 @@ import { localName } from '../../../webview-src/utils/healthLabelSuggestion';
 import type { OntologyText } from '../documents';
 import { holdsOnlyData, holdsOnlyShaclRules } from '../fileKind';
 import { unknownNames } from '../names';
-import { blocksOf, findEntity, findLine, findStatement, findUse, findWord, headerOf } from '../places';
+import { blocksOf, findEntity, findImport, findStatement, findUse, findWord, headerOf } from '../places';
 import type { Entity, Finding, Reason, Reasoning } from '../report';
 import { fitsEverywhere } from '../text/edits';
-import { escapeForPattern } from '../text/format';
 import { dataFileIssue, healthIssue, undeclaredNames, unknownWord } from './healthIssues';
 import { Issue, IssueDraft, IssueReason, Severity, finishIssue } from './issue';
 
@@ -73,10 +72,18 @@ class IssueBuilder {
     private addMissingImports(): void {
         const document = this.located();
         for (const iri of this.missing) {
+            const file = iri.startsWith('file:');
+            const name = localName(iri.replace(/[/#]$/, ''));
             this.drafts.push({
-                severity: Severity.Problem, code: 'IMPORT', key: iri, text: 'Import not found in this folder: ' + iri,
-                short: 'Not found: ' + localName(iri.replace(/[/#]$/, '')),
-                range: (document && findLine(document, new RegExp('imports.*' + escapeForPattern(iri)))) ?? undefined
+                severity: file ? Severity.Problem : Severity.Hint, code: 'IMPORT', key: iri,
+                text: file ? 'This file imports ' + name + ', but there is no such file' : 'This file imports ' + iri + ', which is not in this folder',
+                short: (file ? 'File not found: ' : 'Not in this folder: ') + name,
+                range: (document && findImport(document, iri)) ?? undefined,
+                reasons: [{
+                    text: file ? 'Correct the path, or put the file there.'
+                        : 'Nothing is fetched from the internet, so what it says was not checked. To include it, save a copy in this folder and check again.',
+                    short: file ? 'correct the path, or put the file there' : 'save a copy here to include it'
+                }]
             });
         }
     }

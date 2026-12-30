@@ -92,6 +92,13 @@ export function findLine(document: OntologyText, pattern: RegExp): vscode.Range 
     return null;
 }
 
+export function findImport(document: OntologyText, iri: string): vscode.Range | null {
+    const written = iri.startsWith('file:') ? localName(iri) : iri;
+    const uses = document.getText().matchAll(new RegExp('(?<=[<"/])' + escapeForPattern(written) + '(?=[>"])', 'g'));
+    const [use] = [...uses].filter(({ index }) => /\bimports?\b[^;]*$/i.test(document.getText().slice(Math.max(0, index - 4000), index)));
+    return use ? wholeLine(document, document.positionAt(use.index).line) : null;
+}
+
 export function wholeLine(document: OntologyText, line: number): vscode.Range {
     if (line >= document.lineCount) { return new vscode.Range(line, 0, line, 1); }
     const { text, firstNonWhitespaceCharacterIndex: start } = document.lineAt(line);
