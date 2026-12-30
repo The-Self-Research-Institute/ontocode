@@ -1,4 +1,4 @@
-export const NAMES_BELOW = 0.6;
+export const READABLE_RADIUS_PX = 22;
 const MOST_NAMES = 80;
 const FONT_PX = 12;
 const CHAR_PX = 6.6;
@@ -12,9 +12,9 @@ export interface HubName { x: number; y: number; text: string; size: number }
 const shorten = (label: string): string => label.length > LONGEST ? `${label.slice(0, LONGEST - 1)}…` : label;
 
 export function pickHubNames<T extends Placed>(circles: T[], radiusOf: (circle: T) => number, seen: Seen): HubName[] {
-  if (seen.k >= NAMES_BELOW || seen.k <= 0) return [];
+  if (seen.k <= 0) return [];
   const bySize = circles
-    .filter(c => c.label && Number.isFinite(c.x) && Number.isFinite(c.y))
+    .filter(c => c.label && Number.isFinite(c.x) && Number.isFinite(c.y) && radiusOf(c) * seen.k < READABLE_RADIUS_PX)
     .sort((a, b) => radiusOf(b) - radiusOf(a));
   const taken: Array<{ left: number; right: number; y: number }> = [];
   const names: HubName[] = [];

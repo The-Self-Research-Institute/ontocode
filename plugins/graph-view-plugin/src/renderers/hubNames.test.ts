@@ -6,7 +6,8 @@ const radius = (c: { size: number }) => c.size;
 const seen = (k: number) => ({ x: 100, y: 100, k, width: 1000, height: 600 });
 
 describe('names beside the circles when zoomed out', () => {
-  it('names nothing while the circles can still be read', () => {
+  it('names nothing while the circle can still be read, however far out', () => {
+    expect(pickHubNames([circle('binding', 0, 120)], radius, seen(0.4))).toEqual([]);
     expect(pickHubNames([circle('binding', 0, 60)], radius, seen(0.8))).toEqual([]);
   });
 
