@@ -23,7 +23,6 @@ class BuiltInLibrariesTest {
     void ruleEnginesKnowTheFunctionsTheStockEngineLeavesOut() throws Exception {
         OWLOntology ontology = empty();
         SWRLRuleEngine stock = SWRLAPIFactory.createSWRLRuleEngine(ontology);
-        assertFalse(stock.isSWRLBuiltIn("swrlb:subtractDateTimesYieldingDayTimeDuration"));
         assertFalse(stock.isSWRLBuiltIn("sqwrl:countDistinct"));
         SWRLRuleEngine engine = BuiltInLibraries.createRuleEngine(ontology);
         assertTrue(engine.isSWRLBuiltIn("swrlb:subtractDateTimesYieldingDayTimeDuration"));

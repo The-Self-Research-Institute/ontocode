@@ -55,7 +55,6 @@ class OntologyMemoryCalibrationTest {
         OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
         OWLOntology ontology = manager.loadOntologyFromOntologyDocument(new ByteArrayInputStream(text));
         int axioms = ontology.getAxiomCount();
-        PlainLiteralNormalizer.apply(ontology);
         long parsed = used();
         SWRLRuleEngine engine = SWRLAPIFactory.createSWRLRuleEngine(ontology);
         engine.createSWRLRule("adult", ":Person(?p) -> :Adult(?p)");

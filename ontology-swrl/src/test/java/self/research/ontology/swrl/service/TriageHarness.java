@@ -72,7 +72,6 @@ final class TriageHarness {
         }
         OWLOntology ontology = bare();
         ontology.getOWLOntologyManager().addAxioms(ontology, new HashSet<>(ruleAxioms));
-        PlainLiteralNormalizer.apply(ontology);
         return ontology;
     }
 

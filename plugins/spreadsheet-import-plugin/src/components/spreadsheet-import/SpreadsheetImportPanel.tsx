@@ -513,15 +513,15 @@ const SpreadsheetImportPanel: React.FC<SpreadsheetImportPanelProps> = ({
 
   return (
     <div className="h-full flex flex-col overflow-hidden" style={{ backgroundColor: "var(--color-background)" }}>
-      <div className="flex items-center gap-3 px-4 py-2 border-b bg-theme-surface" style={{ borderColor: "var(--color-border)" }}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 border-b bg-theme-surface" style={{ borderColor: "var(--color-border)" }}>
         <FileSpreadsheet size={18} className="text-purple-600" />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1 basis-40">
           <h2 className="text-sm font-semibold">Spreadsheet Import</h2>
           <p className="text-[11px] text-gray-500 truncate">
             Turn spreadsheet rows into classes, individuals and property values with transformation rules.
           </p>
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto min-w-0 flex items-center gap-2">
           {workbook && (
             <span className="text-xs text-gray-600 truncate max-w-[280px]" title={workbook.fileName}>
               {workbook.fileName}
@@ -537,7 +537,7 @@ const SpreadsheetImportPanel: React.FC<SpreadsheetImportPanelProps> = ({
           <button
             onClick={openFilePicker}
             disabled={uploading}
-            className="flex items-center gap-1.5 px-3 py-1 text-xs rounded-sm bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-50"
+            className="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-3 py-1 text-xs rounded-sm bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-50"
           >
             {uploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
             {workbook ? "Upload another file" : "Upload spreadsheet"}

@@ -529,7 +529,7 @@ const TopMenuBar = ({
   return (
     <header
       ref={menuRef}
-      className="ontocode-top-menu text-xs flex items-center px-1 sm:px-2 relative border-b h-8 shrink-0 min-w-0"
+      className="ontocode-top-menu text-xs flex items-center px-1 sm:px-2 relative border-b min-h-8 md:h-8 max-md:flex-wrap shrink-0 min-w-0"
       style={{
         backgroundColor: "var(--color-background)",
         color: "var(--color-text)",
@@ -539,16 +539,16 @@ const TopMenuBar = ({
       <div className="flex items-center gap-1 p-1 sm:p-2 mr-1 sm:mr-2 shrink-0">
         <OntoCodeLogo size={20} />
       </div>
-      <div className="flex items-center">
+      <div className="flex items-center max-md:flex-wrap">
         {menuItems.map((item) => (
-          <div key={item} className="relative shrink-0">
+          <div key={item} className="relative max-md:static shrink-0">
             <button
               onClick={() => {
                 const next = openMenu === item ? null : item;
                 setOpenMenu(next);
                 if (!next || next !== "View") { setAnnotationSubmenuOpen(false); setCustomTemplateEditing(false); }
               }}
-              className={`ontocode-top-menu-button cursor-pointer disabled:cursor-not-allowed px-2 sm:px-3 py-1 rounded-xs transition-colors relative whitespace-nowrap ${openMenu === item ? "is-open" : ""}`}
+              className={`ontocode-top-menu-button cursor-pointer disabled:cursor-not-allowed px-1.5 sm:px-3 py-1 rounded-xs transition-colors relative whitespace-nowrap ${openMenu === item ? "is-open" : ""}`}
             >
               {item}
               {item === "Tools" && hasPluginUpdates && (
@@ -560,7 +560,7 @@ const TopMenuBar = ({
             </button>
             {openMenu === item && (
               <div
-                className={`ontocode-top-menu-dropdown absolute left-0 mt-1 ${item === "File" || item === "Edit" ? "w-[min(360px,calc(100vw-1rem))]" : "w-48 max-w-[calc(100vw-1rem)]"} bg-theme-surface border rounded-lg shadow-xl z-20 overflow-hidden`}
+                className={`ontocode-top-menu-dropdown absolute left-0 max-md:left-2 max-md:top-full mt-1 ${item === "File" || item === "Edit" ? "w-[min(360px,calc(100vw-1rem))]" : "w-48 max-w-[calc(100vw-1rem)]"} bg-theme-surface border rounded-lg shadow-xl z-20 overflow-hidden`}
                 style={{ borderColor: "var(--color-border)" }}
               >
                 {item === "Tools" ? (
@@ -14989,8 +14989,8 @@ const updateItemInState = useCallback(
             </ResizableAside>
             <main className="flex-1 p-2 bg-gray-50">
               <div className="border bg-white h-full flex flex-col">
-                <div className="flex items-center justify-between text-xs border-b shrink-0">
-                  <div className="flex">
+                <div className="flex flex-wrap items-center justify-between gap-y-1 text-xs border-b shrink-0">
+                  <div className="flex whitespace-nowrap">
                     <button
                       onClick={() => setClassInstancesView("direct")}
                       className={`px-3 py-1.5 border-r font-semibold ${classInstancesView === "direct" ? "bg-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}
@@ -15010,17 +15010,17 @@ const updateItemInState = useCallback(
                       All ({filteredInstances.length})
                     </button>
                   </div>
-                  <div className="px-2 flex items-center gap-2">
+                  <div className="px-2 py-1 flex items-center gap-2 max-md:w-full">
                     <input
                       value={classInstancesQuery}
                       onChange={(e) => setClassInstancesQuery(e.target.value)}
                       placeholder="Filter individuals..."
-                      className="px-2 py-1 text-xs border rounded-sm"
+                      className="min-w-0 flex-1 px-2 py-1 text-xs border rounded-sm"
                     />
                     {selectedClassForIndividuals && (
                       <button
                         onClick={() => setCreateIndividualForClassOpen(true)}
-                        className="px-2 py-1 text-xs bg-purple-600 text-white rounded-sm hover:bg-purple-700"
+                        className="shrink-0 whitespace-nowrap px-2 py-1 text-xs bg-purple-600 text-white rounded-sm hover:bg-purple-700"
                       >
                         + Add Individual
                       </button>

@@ -1,6 +1,7 @@
 package self.research.ontology.swrl.service;
 
 import org.junit.jupiter.api.Test;
+import self.research.ontology.swrl.builtin.SqwrlRowWindow;
 import org.mockito.Mockito;
 import org.swrlapi.sqwrl.SQWRLResult;
 
@@ -30,7 +31,7 @@ class SqwrlLoadMeasureTest {
         Mockito.when(result.next()).thenAnswer(i -> served.incrementAndGet() <= rows);
         AtomicInteger n = new AtomicInteger();
         return SwrlEngineService.readSqwrlRows(result, COLS, limit, maxBytes, countLimit,
-                v -> "http://example.org/ontology#Individual" + n.incrementAndGet());
+                v -> "http://example.org/ontology#Individual" + n.incrementAndGet(), SqwrlRowWindow.of(""));
     }
 
     @Test

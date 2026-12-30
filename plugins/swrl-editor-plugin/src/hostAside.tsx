@@ -6,6 +6,7 @@ type HostAsideProps = {
   minWidth?: number;
   maxWidth?: number;
   side?: 'left' | 'right';
+  stackBelow?: number;
   className?: string;
   children: React.ReactNode;
 };

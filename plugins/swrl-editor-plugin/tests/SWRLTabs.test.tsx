@@ -274,7 +274,7 @@ describe('OWL 2 RL tab', () => {
     api.post.mockResolvedValue({ ...ok, unsupportedRules: ['prp-spo2'], truncated: true, returnedCount: 1000, derivedCount: 5000 });
     await render(<Owl2RlPanel projectId="p1" draftMode={false} />);
     await click(button('Compute OWL 2 RL closure'));
-    expect(text()).toContain('does not apply some standard rules, such as property chains');
+    expect(text()).toContain('does not apply some standard rules');
     expect(text()).toContain('Not applied: property chains.');
     expect(text()).not.toContain('prp-spo2');
     await click(container.querySelector('[data-testid="owl2rl-unsupported"] button') as HTMLElement);

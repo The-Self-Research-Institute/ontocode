@@ -58,8 +58,8 @@
 
         <!-- OWLAPI 5.5.0 for main services (Java 21 compatible) -->
         <owlapi.version>5.5.1</owlapi.version>
-        <!-- SWRLAPI versions - only used by ontology-swrl module which has its own OWLAPI -->
-        <swrlapi.version>2.1.4</swrlapi.version>
+        <!-- SWRLAPI versions - only used by the ontology-swrl module -->
+        <swrlapi.version>3.0.0</swrlapi.version>
         <lombok.version>1.18.48</lombok.version>
     </properties>
 
@@ -221,7 +221,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-enforcer-plugin</artifactId>
-                <version>3.7.0</version>
+                <version>3.8.0</version>
                 <executions>
                     <execution>
                         <id>ban-openllet-pellet</id>

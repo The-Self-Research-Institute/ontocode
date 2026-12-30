@@ -80,9 +80,10 @@ test('functions that were once refused or wrong are listed as working', () => {
   }
 });
 
-test('only the list functions are still marked unavailable, each with a note saying why', () => {
+test('exactly the functions the engine cannot run are marked unavailable, each with a note saying why', () => {
   const unavailable = listed.filter(item => item.status === 'unavailable').map(item => item.fullName).sort();
-  assert.deepEqual(unavailable, ['length', 'first', 'rest', 'empty', 'member', 'sublist', 'listConcat', 'listIntersection', 'listSubtraction'].map(name => `swrlb:${name}`).sort());
+  assert.deepEqual(unavailable, ['length', 'first', 'rest', 'empty', 'member', 'sublist', 'listConcat', 'listIntersection', 'listSubtraction'].map(name => `swrlb:${name}`)
+    .concat(['swrlx:makeOWLIndividual', 'sqwrl:notNthGreatest', 'tbox:dpra', 'tbox:dua', 'tbox:dda', 'tbox:hka', 'rbox:spoca', 'rbox:dpda']).sort());
   for (const item of listed.filter(entry => entry.status === 'unavailable')) {
     assert.ok(item.note && item.note.includes('does not implement'), item.fullName);
   }
@@ -92,5 +93,41 @@ test('functions whose corrected behaviour has a real limit keep a note', () => {
   for (const full of ['swrlb:divide', 'swrlb:round', 'swrlb:addYearMonthDurationToDateTime', 'swrlb:addDayTimeDurationToTime', 'swrlb:date']) {
     const found = listed.find(item => item.fullName === full);
     assert.ok(found.note && found.note.length > 10, full);
+  }
+});
+
+test('no function is left without a checked status', () => {
+  assert.deepEqual(listed.filter(item => /not checked/i.test(item.note || '')).map(item => item.fullName), []);
+});
+
+test('ontology queries show the number of values the engine accepts', () => {
+  const values = full => listed.find(item => item.fullName === full).signature.split(',').length;
+  for (const full of ['tbox:cd', 'tbox:opd', 'tbox:dpd', 'tbox:apd', 'tbox:fopa', 'rbox:spa', 'rbox:topa']) assert.equal(values(full), 1, full);
+  for (const full of ['tbox:sca', 'tbox:opda', 'rbox:sopa', 'rbox:iopa', 'abox:sia']) assert.equal(values(full), 2, full);
+  for (const full of ['abox:nopaa', 'abox:ndpaa']) assert.equal(values(full), 3, full);
+});
+
+test('the row functions the service now counts correctly no longer carry the wrong-rows warning', () => {
+  assert.deepEqual(listed.filter(item => /wrong rows/.test(item.note || '')).map(item => item.fullName), []);
+});
+
+test('every ontology query that works has a full example query, and one that cannot run has none', () => {
+  for (const item of listed.filter(entry => /^(abox|tbox|rbox):/.test(entry.fullName))) {
+    if (item.status === 'unavailable') assert.equal(item.example, '', item.fullName);
+    else assert.match(item.example, /-> sqwrl:select\(/, item.fullName);
+    assert.notEqual(item.example, item.signature, item.fullName);
+  }
+});
+
+test('only before and after offer comparing two single date-times', () => {
+  assert.deepEqual(listed.filter(item => /to compare two date-times/.test(item.note || '')).map(item => item.fullName),
+    ['temporal:before', 'temporal:notBefore', 'temporal:after', 'temporal:notAfter']);
+});
+
+test('time comparisons that need two real periods say so', () => {
+  for (const name of ['meets', 'metBy', 'startedBy', 'finishes']) {
+    const found = listed.find(item => item.fullName === `temporal:${name}`);
+    assert.equal(found.status, 'caution', name);
+    assert.match(found.note, /two periods.*never true/, name);
   }
 });

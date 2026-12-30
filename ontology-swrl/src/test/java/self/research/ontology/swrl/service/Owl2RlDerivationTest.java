@@ -98,11 +98,11 @@ class Owl2RlDerivationTest {
     }
 
     @Test
-    void propertyChainsAreNotDerivedBecauseTheEngineHasNoRuleForThem() {
+    void propertyChainsAreDerived() {
         SwrlEngineService.Owl2RlResult result = service.deriveOwl2Rl(PROJECT, null);
 
-        assertFalse(hasDescription(result, "ObjectPropertyAssertion(<" + NS + "registeredIn> <" + NS + "bolt> <" + NS + "oslo>)"));
-        assertTrue(result.unsupportedRules().contains("prp-spo2"), result.unsupportedRules().toString());
+        assertTrue(hasDescription(result, "ObjectPropertyAssertion(<" + NS + "registeredIn> <" + NS + "bolt> <" + NS + "oslo>)"));
+        assertFalse(result.unsupportedRules().contains("prp-spo2"), result.unsupportedRules().toString());
     }
 
     @Test

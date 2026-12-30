@@ -126,7 +126,7 @@ fi
 
 if $run_swrl; then
     use_jdk "$JDK27_HOME"
-    step "Maven — ontology-swrl (separate JVM, owlapi 4.x)"
+    step "Maven — ontology-swrl (separate JVM)"
     cd "$SCRIPT_DIR"
     mvn package -pl shared/swrlapi-clean,ontology-swrl -DskipTests -q
 
