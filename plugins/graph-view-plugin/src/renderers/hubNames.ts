@@ -1,4 +1,4 @@
-export const READABLE_RADIUS_PX = 22;
+export const READABLE_RADIUS_PX = 15;
 const MOST_NAMES = 80;
 const FONT_PX = 12;
 const CHAR_PX = 6.6;
@@ -31,6 +31,17 @@ export function pickHubNames<T extends Placed>(circles: T[], radiusOf: (circle: 
     names.push({ x: circle.x! + beside, y: circle.y!, text, size: FONT_PX / seen.k });
   }
   return names;
+}
+
+type Styled = { style: { opacity: string } };
+const strength = (element: Styled | null): number => Number(element?.style.opacity || 1);
+
+export function litOnly<T>(circles: T[], drawn: Iterable<Styled & { __data__?: unknown; querySelector(selector: string): Styled | null }>): T[] {
+  const faded = new Set<unknown>();
+  for (const group of drawn) {
+    if (strength(group) * strength(group.querySelector('.node-shape')) < 1) faded.add(group.__data__);
+  }
+  return faded.size ? circles.filter(circle => !faded.has(circle)) : circles;
 }
 
 export function drawHubNames(layer: SVGGElement, names: HubName[], ink: string, halo: string): void {

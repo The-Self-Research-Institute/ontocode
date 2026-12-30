@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 interface Props {
   edges: ReadonlyArray<{ type: string }>;
   dark: boolean;
+  ringed?: boolean;
 }
 
 const CLOSED = 'ontocode.vowlKeyClosed';
@@ -24,7 +25,7 @@ const wasClosed = (): boolean => {
   try { return localStorage.getItem(CLOSED) === '1'; } catch { return false; }
 };
 
-export function VowlKey({ edges, dark }: Props) {
+export function VowlKey({ edges, dark, ringed }: Props) {
   const [closed, setClosed] = useState(wasClosed);
   const ink = dark ? '#e2e8f0' : '#1f2937';
   const toggle = () => {
@@ -48,7 +49,9 @@ export function VowlKey({ edges, dark }: Props) {
             </React.Fragment>
           ))}
           <span />
-          <span>Bigger circle = more connections. Click one to see only its own.</span>
+          <span>{ringed
+            ? 'Circles of one colour share a parent class. Point at a circle to see its other lines.'
+            : 'Bigger circle = more connections. Click one to see only its own.'}</span>
         </div>
       )}
     </div>

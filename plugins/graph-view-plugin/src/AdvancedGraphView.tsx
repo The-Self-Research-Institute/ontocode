@@ -85,11 +85,12 @@ import type { ShareViewLink } from './components/ShareViewDialog';
 import { WebGLGraphView, buildBenchmarkData, type WebGLCameraHandle, type NetworkViewState, type NetworkFocusState } from './renderers/WebGLGraphView';
 import { dragHeat } from './renderers/dragHeat';
 import { laterClick } from './renderers/laterClick';
+import { familiesOf, familyFills, placeRing, ruledWith } from './renderers/vowlRing';
 import { branchOf, frameFor, frameWhile, LEAST_SCALE, neighboursOf, READABLE_SCALE, transformAround, type DrawingFrame } from './renderers/drawingFrame';
 import { VowlKey } from './components/VowlKey';
 import { FindClass, type Found } from './components/FindClass';
 import { drawFoldBadge, foldLabel, sizeFoldBadges, whileSettling } from './renderers/foldBadge';
-import { drawHubNames, pickHubNames } from './renderers/hubNames';
+import { drawHubNames, litOnly, pickHubNames } from './renderers/hubNames';
 import { separateCircles, vowlClassSize } from './renderers/vowlCircles';
 import { fitInCircle, linesOfName, writeOnCard } from './renderers/nameLines';
 import { clearLabelsOfCards } from './renderers/clearLabels';
@@ -727,6 +728,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   const [entrancePhase, setEntrancePhase] = useState<'pending' | 'playing' | 'done'>('pending');
   const userInteractedRef = useRef(false);
   const pendingToggleFrameRef = useRef<string | null>(null);
+  const renameHubsRef = useRef<() => void>(() => undefined);
   const clicks = useRef(laterClick()).current;
   const isBranchTree = visualizationType === 'ontograph' && (ontographLayoutType === 'tree' || ontographLayoutType === 'horizontal');
   const drawingFrameRef = useRef<DrawingFrame | null>(null);
@@ -1123,6 +1125,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
   const [focusOpened, setFocusOpened] = useState<ReadonlySet<string>>(new Set<string>());
   const lastOpenedRef = useRef<string | null>(null);
+  const ringCentreRef = useRef<string | null>(null);
+  ringCentreRef.current = focusedNodeId;
   useEffect(() => {
     lastOpenedRef.current = null;
     setFocusOpened(new Set<string>());
@@ -1168,6 +1172,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     }
 
     if (focusIncludeProperties) {
+      for (const id of ruledWith(focusedNodeId, allEdges)) result.add(id);
       for (const e of allEdges) {
         if (
           (e.type === 'propertyRelation' || e.type === 'domain' || e.type === 'range') &&
@@ -3085,6 +3090,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       });
       const restLen = simLinks.map((l: any) => linkDistance(l));
 
+      const UNLINKED_PULL = 8;
       simulation.force('vowlGravity', (v7alpha: number) => {
         const alpha = v7alpha * 0.1;
 
@@ -3115,8 +3121,9 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         const gk = alpha * (nodeCount > 1500 ? 0.045 : 0.025);
         for (const node of simNodes) {
           if (node.x == null || node.y == null) continue;
-          node.x += (mainCenter.x - node.x) * gk;
-          node.y += (mainCenter.y - node.y) * gk;
+          const pull = v3.get(node)?.weight ? gk : gk * UNLINKED_PULL;
+          node.x += (mainCenter.x - node.x) * pull;
+          node.y += (mainCenter.y - node.y) * pull;
         }
 
         const q = d3.quadtree(simNodes as any[], (d: any) => d.x, (d: any) => d.y);
@@ -3304,6 +3311,11 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       .on('mouseout', () => {
         setHoveredEdgeId(null);
       }) : null;
+
+    const ringCentre = visualizationType === 'vowl' ? ringCentreRef.current : null;
+    const families = familiesOf(allEdges);
+    const ringed = !!ringCentre && placeRing(d3Nodes, renderEdges, ringCentre, nodeRadiusFor, { x: width / 2, y: height / 2 }, families);
+    const sideLine = (d: any) => ringed && d.from !== ringCentre && d.to !== ringCentre;
 
     const link = g.append('g')
       .attr('class', 'links')
@@ -3680,6 +3692,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     };
     updateRestrictionBadges();
 
+    linkLabel.classed('side-line', sideLine);
+    linkLabelBg.classed('side-line', sideLine);
     linkLabelBg.attr('display', (_d, i) => ((linkLabel.nodes()[i] as SVGTextElement | undefined)?.textContent ? null : 'none'));
 
     const updateLinkLabelBackgrounds = () => {
@@ -4264,6 +4278,12 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
           .style('pointer-events', 'none');
       }
     });
+
+    if (ringed) {
+      const fills = familyFills(d3Nodes, ringCentre!, families);
+      node.filter(d => fills.has(d.id)).select('.node-shape').attr('fill', d => fills.get(d.id)!);
+    }
+    link.classed('side-line', sideLine);
 
     node.selectAll<SVGGraphicsElement, D3Node>('.node-shape').each(function() {
       const el = d3.select(this);
@@ -4905,6 +4925,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       setSelectedNodeInfo(original);
       setShowPropertyPanel(true);
       if (vowlOptions.isolateOnSelect && visualizationType === 'vowl') {
+        setFocusParentDepth(1);
+        setFocusChildDepth(1);
         enterFocusMode(original.id);
       }
       if (original.type === 'class') {
@@ -4958,8 +4980,10 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     const hubLayer = visualizationType === 'vowl' ? g.append('g').node() : null;
     const nameHubs = (at: { x: number; y: number; k: number }) => {
-      if (hubLayer) drawHubNames(hubLayer, pickHubNames(simNodes as any[], nodeRadiusFor, { x: at.x, y: at.y, k: at.k, width: svgRef.current?.clientWidth ?? 0, height: svgRef.current?.clientHeight ?? 0 }), tc('#ffffff', '#111827'), tc('#111827', '#ffffff'));
+      if (hubLayer) drawHubNames(hubLayer, pickHubNames(litOnly(simNodes as any[], g.node()!.querySelectorAll<SVGGElement>('g.node') as any), nodeRadiusFor, { x: at.x, y: at.y, k: at.k, width: svgRef.current?.clientWidth ?? 0, height: svgRef.current?.clientHeight ?? 0 }), tc('#ffffff', '#111827'), tc('#111827', '#ffffff'));
     };
+
+    renameHubsRef.current = () => nameHubs(currentTransformRef.current ?? d3.zoomIdentity);
 
     const zoom = d3.zoom<SVGSVGElement, unknown>()
       .scaleExtent([treeMinZoom, 10])
@@ -5483,11 +5507,15 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         return focusNodeIds.has(n.id) ? 1 : 0.1;
       });
 
+    g.selectAll('.side-line').classed('side-lit', (d: any) => !!hoveredNode && !awayFromHover(d));
+
     g.selectAll('.disjoint-symbol')
       .style('opacity', (d: any) => {
         if (!focusActive) return fadeForHover(d, 1);
         return focusEdgeIds.has(d.id) ? fadeForHover(d, 1) : 0.1;
       });
+
+    renameHubsRef.current();
 
   }, [selectedNodes, selectedEdgeId, hoveredEdgeId, hoveredNode, visualizationType, settings.showLabels, allEdges, searchQuery, searchFilterMode, searchFocusIds, vowlChipDensityOk, vowlOptions.isolateOnSelect, webglActive, outline.shown]);
 
@@ -5534,7 +5562,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       const close = window.setTimeout(() => {
         const opened = lastOpenedRef.current;
         if (opened) glideToNodeIds(branchOf(frameFor(opened, false), allEdges), 1.1);
-        else glideToNodeIds(neighboursOf(focusedNodeId, allEdges), 1.4, new Set([focusedNodeId]), READABLE_SCALE);
+        else glideToNodeIds(neighboursOf(focusedNodeId, allEdges), 1.4, new Set([focusedNodeId]));
       }, 700);
       return () => clearTimeout(close);
     }
@@ -8103,7 +8131,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                 }}
               />
             )}
-            {visualizationType === 'vowl' && !webglActive && !outline.shown && <VowlKey edges={filteredEdges} dark={isDarkTheme} />}
+            {visualizationType === 'vowl' && !webglActive && !outline.shown && <VowlKey edges={filteredEdges} dark={isDarkTheme} ringed={!!focusedNodeId} />}
             {visualizationType === 'vowl' && !outline.shown && <FindClass dark={isDarkTheme} onFind={findClasses} onPick={id => { void showNeighbours(id); }} />}
             {webglActive && !outline.shown && (
               <WebGLGraphView
@@ -8332,6 +8360,9 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                   }
                   [data-testid="graph-svg"] .zoomed-out .edge-path {
                     vector-effect: non-scaling-stroke;
+                  }
+                  [data-testid="graph-svg"] .side-line:not(.side-lit) {
+                    opacity: 0.12 !important;
                   }
                   @keyframes ontocode-node-pulse {
                     0%, 100% { stroke-opacity: 1; }
