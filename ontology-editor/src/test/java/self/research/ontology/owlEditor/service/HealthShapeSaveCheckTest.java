@@ -94,6 +94,14 @@ class HealthShapeSaveCheckTest {
     }
 
     @Test
+    void importingTheShaclVocabularyItselfIsAccepted() {
+        for (String vocabulary : new String[] {"sh:", "<http://www.w3.org/ns/shacl>"}) {
+            assertNull(inspect("<urn:x> a <http://www.w3.org/2002/07/owl#Ontology> ; <http://www.w3.org/2002/07/owl#imports> " + vocabulary
+                    + " .\nex:S a sh:NodeShape ; sh:targetClass ex:P ; sh:property [ sh:path ex:n ; sh:minCount 1 ] ."), vocabulary);
+        }
+    }
+
+    @Test
     void emptyAndBlankTextIsRefused() {
         assertEquals("SHAPES_EMPTY", HealthShapeSaveCheck.inspect(null).reason());
         assertEquals("SHAPES_EMPTY", HealthShapeSaveCheck.inspect("").reason());

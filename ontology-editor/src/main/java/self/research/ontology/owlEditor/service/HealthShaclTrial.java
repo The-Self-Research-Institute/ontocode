@@ -108,6 +108,7 @@ class HealthShaclTrial {
                 @Override public void triple(Triple triple) {
                     String predicate = triple.getPredicate().getURI();
                     if (predicate.equals(OWL_IMPORTS)) {
+                        if (isShaclVocabulary(triple.getObject())) return;
                         throw new TrialLimit("SHAPES_UNSUPPORTED", "owl:imports");
                     }
                     if (predicate.startsWith(SH) && EXCLUDED.contains(predicate.substring(SH.length()))) {
@@ -123,6 +124,10 @@ class HealthShaclTrial {
             shapes.close();
             throw e;
         }
+    }
+
+    private static boolean isShaclVocabulary(Node imported) {
+        return imported.isURI() && (imported.getURI().equals(SH) || (imported.getURI() + "#").equals(SH));
     }
 
     static TrialResult validate(String text, Graph data, long deadline, int maxIssues) {

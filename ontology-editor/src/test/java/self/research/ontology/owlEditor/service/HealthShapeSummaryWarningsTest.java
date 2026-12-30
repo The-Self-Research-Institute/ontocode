@@ -69,6 +69,15 @@ class HealthShapeSummaryWarningsTest {
     }
 
     @Test
+    void theW3cTestVocabularyIsNoTypingMistake() {
+        Summary summary = summarize("@prefix sht: <http://www.w3.org/ns/shacl-test#> .\n"
+                + "ex:S a sh:NodeShape ; sh:targetClass ex:P ; sh:property [ sh:path ex:n ; sh:minCount 1 ] .\n"
+                + "ex:T a sht:Validate ; sht:shapesGraph ex:G ; sht:dataGraph ex:G .");
+        assertEquals("COMPLETE", summary.status());
+        assertTrue(summary.warnings().isEmpty(), summary.warnings().toString());
+    }
+
+    @Test
     void everyRealShaclTermAcrossTheSupportedVocabularyRaisesNoFalseWarning() {
         Summary summary = summarize("ex:S a sh:NodeShape ; sh:targetClass ex:P ; sh:deactivated false ; sh:severity sh:Info ; sh:name \"n\" ; sh:description \"d\" ; sh:order 1 ;\n"
                 + "  sh:closed false ; sh:ignoredProperties ( ex:x ) ;\n"

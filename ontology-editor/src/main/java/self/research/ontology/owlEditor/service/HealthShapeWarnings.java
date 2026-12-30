@@ -16,6 +16,7 @@ import java.util.stream.Stream;
 final class HealthShapeWarnings {
     private static final String SH = HealthShaclTrial.SH;
     private static final String SH_FAMILY = "http://www.w3.org/ns/sh";
+    private static final Set<String> RELATIVES = Set.of("http://www.w3.org/ns/shacl-test#", "http://www.w3.org/ns/shex#");
     private static final Node RDF_TYPE = NodeFactory.createURI("http://www.w3.org/1999/02/22-rdf-syntax-ns#type");
     private static final int VOCABULARY_FLOOR = 20;
     private static final int WARNING_LIMIT = 10;
@@ -46,7 +47,7 @@ final class HealthShapeWarnings {
             if (!VOCABULARY.isEmpty() && !VOCABULARY.contains(name)) {
                 found.add("sh:" + name + " is not a SHACL term, so it has no effect. Check the spelling.");
             }
-        } else if (space.startsWith(SH_FAMILY) && VOCABULARY.contains(name)) {
+        } else if (space.startsWith(SH_FAMILY) && !RELATIVES.contains(space) && VOCABULARY.contains(name)) {
             found.add(name + " comes from " + space + ", not the SHACL namespace " + SH + ", so it has no effect.");
         }
     }
