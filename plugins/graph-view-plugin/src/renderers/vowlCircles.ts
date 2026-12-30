@@ -8,6 +8,10 @@ export interface Circle {
 const BUSY_LINKS = 20;
 const GAP = 12;
 const PASSES = 120;
+const CROWD = 40;
+const ROOMY_GAP = 90;
+
+export const gapFor = (circles: number, spacing: 'fit' | 'spread'): number => (spacing === 'spread' && circles > CROWD ? ROOMY_GAP : GAP);
 
 export function vowlClassSize(links: number, nodeSize: number): number {
   return Math.round(nodeSize * (1.6 + 1.3 * Math.min(1, Math.sqrt(links / BUSY_LINKS))));
@@ -22,10 +26,10 @@ const shift = (circle: Circle, dx: number, dy: number): void => {
   }
 };
 
-export function separateCircles<T extends Circle>(circles: T[], radiusOf: (circle: T) => number, passes = PASSES): void {
+export function separateCircles<T extends Circle>(circles: T[], radiusOf: (circle: T) => number, passes = PASSES, gap = GAP): void {
   const placed = circles.filter(c => Number.isFinite(c.x) && Number.isFinite(c.y));
   if (placed.length < 2) return;
-  const radius = new Map(placed.map(c => [c, radiusOf(c) + GAP / 2]));
+  const radius = new Map(placed.map(c => [c, radiusOf(c) + gap / 2]));
   const cell = 2 * Math.max(...radius.values());
   const keyOf = (column: number, row: number) => `${column}:${row}`;
   for (let pass = 0; pass < passes; pass++) {

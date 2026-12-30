@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { familiesOf, familyFills, placeRing, ruledWith, type Ringed } from './vowlRing';
+import { familiesOf, placeRing, ruledWith, type Ringed } from './vowlRing';
 
 const make = (count: number): Ringed[] => Array.from({ length: count + 1 }, (_, i) => ({ id: `n${i}`, type: 'class', label: `class ${i}` }));
 const spokes = (count: number) => Array.from({ length: count }, (_, i) => ({ from: `n${i + 1}`, to: 'n0', type: 'subClassOf' }));
@@ -27,13 +27,9 @@ describe('a class with its neighbours around it', () => {
     expect(nodes[1].fx).toBeUndefined();
   });
 
-  it('gives each family one colour, and none when there is only one family', () => {
-    const nodes = make(3);
-    const families = familiesOf([{ from: 'n1', to: 'a', type: 'subClassOf' }, { from: 'n2', to: 'a', type: 'subClassOf' }, { from: 'n3', to: 'b', type: 'subClassOf' }]);
-    const fills = familyFills(nodes, 'n0', families);
-    expect(fills.get('n1')).toBe(fills.get('n2'));
-    expect(fills.get('n1')).not.toBe(fills.get('n3'));
-    expect(familyFills(nodes.slice(0, 3), 'n0', families).size).toBe(0);
+  it('takes each class\'s first parent as its family', () => {
+    const families = familiesOf([{ from: 'n1', to: 'a', type: 'subClassOf' }, { from: 'n1', to: 'b', type: 'subClassOf' }, { from: 'n2', to: 'b', type: 'restriction' }]);
+    expect([...families]).toEqual([['n1', 'a']]);
   });
 });
 
