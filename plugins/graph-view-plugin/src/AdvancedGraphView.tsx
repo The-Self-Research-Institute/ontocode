@@ -1221,10 +1221,10 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     applies: visualizationType === 'vowl' && !webglActive && !searchQuery && !sidebarSearchTerm
   });
   const groups = focusedNodeIds ? null : grouping.groups;
-  const chooseEverything = (everything: boolean) => {
+  const chooseEverything = (everything: boolean, message: GraphMessageContent | null = null) => {
     nodePositionsRef.current.clear();
     grouping.setEverything(everything);
-    if (everything) drawAllNodes(null);
+    if (everything) drawAllNodes(message);
     requestViewportFitAfterBulkExpand();
   };
   const visibleNodes = useMemo(() => {
@@ -7175,7 +7175,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         shown: headerVisible,
         total: headerTotal,
         showInNetwork: webglSupported ? () => { showNetwork(); drawAllNodes(null); } : undefined,
-        drawAll: () => drawAllNodes(drawingAll(allNodes.length))
+        drawAll: () => (groups ? chooseEverything(true, drawingAll(allNodes.length)) : drawAllNodes(drawingAll(allNodes.length)))
       });
     }
     return expandOffer({
@@ -8001,7 +8001,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
               }
             }}
             onExpandAll={() => {
-              if (groups) return chooseEverything(true);
+              if (groups && allNodes.length <= MOST_IN_A_DRAWING) return chooseEverything(true);
               if (!lazy.active && (webglActive || allNodes.length <= MOST_IN_A_DRAWING)) return drawAllNodes(null);
               setGraphMessage(!lazy.active && headerVisible >= headerTotal ? allDrawn(headerTotal) : { type: 'expand' });
             }}

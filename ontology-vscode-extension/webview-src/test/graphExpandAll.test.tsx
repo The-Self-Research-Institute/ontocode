@@ -1,6 +1,6 @@
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { buttonNamed, choose, container, find, iri, outlineIsOpen, press, pretend, requests, server, show, waitFor } from "./outlinePage";
+import { buttonNamed, choose, container, find, iri, outlineIsOpen, parents, press, pretend, requests, server, show, waitFor } from "./outlinePage";
 import { pretendSigma, stage } from "./pretendSigma";
 
 vi.mock("sigma", (original) => pretendSigma(original as any));
@@ -189,6 +189,34 @@ describe("Expand All on a large ontology", () => {
     expect(message()).toBe("");
     await expandAll();
     expect(message()).toMatch(/^All 2,40\d nodes are drawn now\./);
+  }, 60_000);
+
+  it("asks first when VOWL shows its biggest groups", async () => {
+    Object.assign(pretend, { offersOutline: false, total: 1900 });
+    await show({}, "vowl-groups");
+    await waitFor(() => expect(find("vowl-groups")).not.toBeNull());
+    const before = boxes();
+    await expandAll();
+    expect(message()).toMatch(/^This drawing shows \d+ of 2,40\d nodes\. All of them together would be slow and too small to read here\./);
+    expect(boxes()).toBe(before);
+    expect(before).toBeLessThan(60);
+  });
+
+  it("does not offer to draw all of more than 3,000 nodes from the biggest groups", async () => {
+    const extra = Array.from({ length: 700 }, (_, i) => iri(`extra${i}`));
+    for (const id of extra) { parents[id] = [iri("c0001")]; }
+    try {
+      Object.assign(pretend, { offersOutline: false, total: 1900 });
+      await show({}, "vowl-too-many");
+      await waitFor(() => expect(find("vowl-groups")).not.toBeNull());
+      const before = boxes();
+      await expandAll();
+      expect(message()).toMatch(/^This drawing shows \d+ of 3,10\d nodes\./);
+      expect(message()).not.toContain("Draw all");
+      expect(boxes()).toBe(before);
+    } finally {
+      for (const id of extra) { delete parents[id]; }
+    }
   });
 
   it.each(["outline", "tree"])("asks before it loads everything for an export, and says that it is working (%s)", async (view) => {
