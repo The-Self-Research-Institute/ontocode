@@ -428,6 +428,26 @@ public class CorrectedSwrlb extends org.swrlapi.builtins.swrlb.SWRLBuiltInLibrar
     }
 
     @Override
+    public boolean yearMonthDuration(List<SWRLBuiltInArgument> a) throws SWRLBuiltInException {
+        shape(a, 3);
+        return emitDuration(a, XsdValues.formatYearMonth(Math.addExact(Math.multiplyExact(whole(1, a), 12L), whole(2, a))));
+    }
+
+    @Override
+    public boolean dayTimeDuration(List<SWRLBuiltInArgument> a) throws SWRLBuiltInException {
+        shape(a, 5);
+        BigDecimal minutes = BigDecimal.valueOf(whole(1, a)).multiply(BigDecimal.valueOf(1440))
+                .add(BigDecimal.valueOf(whole(2, a)).multiply(BigDecimal.valueOf(60))).add(BigDecimal.valueOf(whole(3, a)));
+        return emitDuration(a, XsdValues.formatDayTime(minutes.multiply(BigDecimal.valueOf(60)).add(getArgumentAsADecimal(4, a))));
+    }
+
+    @Override
+    public boolean addDayTimeDurations(List<SWRLBuiltInArgument> a) throws SWRLBuiltInException {
+        shape(a, 3);
+        return emitDuration(a, XsdValues.formatDayTime(dayTime(1, a).add(dayTime(2, a))));
+    }
+
+    @Override
     public boolean subtractYearMonthDurations(List<SWRLBuiltInArgument> a) throws SWRLBuiltInException {
         shape(a, 3);
         return emitDuration(a, XsdValues.formatYearMonth(yearMonth(1, a) - yearMonth(2, a)));
@@ -545,6 +565,30 @@ public class CorrectedSwrlb extends org.swrlapi.builtins.swrlb.SWRLBuiltInLibrar
             LocalDate shifted = source.value().toLocalDate().plusMonths(months);
             return emit(a, new XsdValues.DateTime(LocalDateTime.of(shifted, source.value().toLocalTime()), source.zone()).format(), "dateTime");
         } catch (IllegalArgumentException | java.time.DateTimeException e) {
+            throw new SWRLBuiltInException(e.getMessage());
+        }
+    }
+
+    @Override
+    public boolean addDayTimeDurationToDateTime(List<SWRLBuiltInArgument> a) throws SWRLBuiltInException {
+        shape(a, 3);
+        return shiftDateTimeBySeconds(a, dayTime(2, a));
+    }
+
+    @Override
+    public boolean subtractDayTimeDurationFromDateTime(List<SWRLBuiltInArgument> a) throws SWRLBuiltInException {
+        shape(a, 3);
+        return shiftDateTimeBySeconds(a, dayTime(2, a).negate());
+    }
+
+    private boolean shiftDateTimeBySeconds(List<SWRLBuiltInArgument> a, BigDecimal seconds) throws SWRLBuiltInException {
+        try {
+            XsdValues.DateTime source = XsdValues.parseDateTime(text(1, a));
+            BigInteger nanos = seconds.movePointRight(9).toBigInteger();
+            BigInteger[] parts = nanos.divideAndRemainder(BigInteger.valueOf(1_000_000_000L));
+            LocalDateTime shifted = source.value().plusSeconds(parts[0].longValueExact()).plusNanos(parts[1].longValueExact());
+            return emit(a, new XsdValues.DateTime(shifted, source.zone()).format(), "dateTime");
+        } catch (IllegalArgumentException | ArithmeticException | java.time.DateTimeException e) {
             throw new SWRLBuiltInException(e.getMessage());
         }
     }

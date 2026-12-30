@@ -12,7 +12,7 @@ const fn = (prefix: string, name: string, description: string, args: string, exa
   note,
 });
 
-const UNCHECKED = 'Not checked in this release.';
+const POINT_ONLY = 'The first value is a single date-time; give a second time span as start and finish. With a single date-time first, this was never true in our tests.';
 const NOT_IMPLEMENTED = 'The rule engine lists this function but does not implement it, so a rule that uses it cannot run.';
 
 const b = (name: string, description: string, args: string, example: string, status: Status = 'ok', note?: string) =>
@@ -128,7 +128,7 @@ const x = (name: string, description: string, args: string, example: string, sta
 const INDIVIDUALS: BuiltInInfo[] = [
   x('makeOWLThing', 'Creates a new individual for each value, so a rule can conclude something about a new thing.', '?newIndividual, ?value', 'swrlx:makeOWLThing(?x, ?r)', 'caution', 'The new individuals get random names and are not saved in the ontology.'),
   x('createOWLThing', 'Creates a new individual.', '?newIndividual, ?value', 'swrlx:createOWLThing(?x, ?r)', 'caution', 'The new individuals get random names and are not saved in the ontology.'),
-  x('makeOWLIndividual', 'Creates a new individual of a class for each value.', '?newIndividual, ?value', 'swrlx:makeOWLIndividual(?x, ?r)', 'caution', UNCHECKED),
+  x('makeOWLIndividual', 'Creates a new individual of a class for each value.', '?newIndividual, ?value', 'swrlx:makeOWLIndividual(?x, ?r)', 'unavailable', NOT_IMPLEMENTED),
   x('makeOWLClass', 'Creates a new class for each value.', '?newClass, ?value', 'swrlx:makeOWLClass(?c, ?r)', 'caution', 'The new class gets a random name and is not saved in the ontology. It is a class, not an individual, so it cannot be used as the individual of a conclusion.'),
   x('invokeSWRLBuiltIn', 'Calls another built-in by its name.', '"builtin", index, ?args', 'swrlx:invokeSWRLBuiltIn("swrlb:greaterThan", 2, 1)', 'caution', 'Only checked with constant arguments.'),
 ];
@@ -150,14 +150,18 @@ const T_DESCRIPTIONS: Array<[string, string]> = [
   ['intersects', 'The two time spans share some time.'],
 ];
 
-const TESTED_TEMPORAL = new Set(['before', 'after', 'equals', 'notBefore']);
+const NEVER_TRUE_FOR_A_DATE = new Set(['meets', 'metBy', 'overlappedBy', 'startedBy', 'finishes', 'finishedBy']);
+const SPAN_NOTE = 'The first value is a single date-time. The second can be a date-time, or a time span given as start and finish.';
 
 const temporalRelations: BuiltInInfo[] = [];
 for (const [name, description] of T_DESCRIPTIONS) {
   const negated = 'not' + name.charAt(0).toUpperCase() + name.slice(1);
-  const checked = TESTED_TEMPORAL.has(name);
-  temporalRelations.push(fn('temporal', name, description, '?start1, ?start2, "Days"', `temporal:${name}(?a, "2024-12-31T00:00:00", "Days")`, checked ? 'ok' : 'caution', checked ? undefined : UNCHECKED));
-  temporalRelations.push(fn('temporal', negated, 'Opposite of temporal:' + name + '.', '?start1, ?start2, "Days"', `temporal:${negated}(?a, "2024-12-31T00:00:00", "Days")`, TESTED_TEMPORAL.has(negated) ? 'ok' : 'caution', TESTED_TEMPORAL.has(negated) ? undefined : UNCHECKED));
+  const status: Status = NEVER_TRUE_FOR_A_DATE.has(name) ? 'caution' : 'ok';
+  const note = NEVER_TRUE_FOR_A_DATE.has(name) ? POINT_ONLY : SPAN_NOTE;
+  const example = ['before', 'after', 'equals'].includes(name) ? '?a, "2024-12-31T00:00:00", "Days"' : '?a, "2024-01-01T00:00:00", "2024-12-31T00:00:00", "Days"';
+  const args = '?dateTime, ?start, ?finish, "Days"';
+  temporalRelations.push(fn('temporal', name, description, args, `temporal:${name}(${example})`, status, note));
+  temporalRelations.push(fn('temporal', negated, 'Opposite of temporal:' + name + '.', args, `temporal:${negated}(${example})`, status, note.replace('never true', 'always true')));
 }
 
 const temporalDuration: BuiltInInfo[] = [
@@ -178,6 +182,8 @@ const temporalDuration: BuiltInInfo[] = [
 const q = (name: string, description: string, args: string, example: string, status: Status = 'ok', note?: string) =>
   fn('sqwrl', name, description, args, example, status, note);
 
+const FROM_THE_START = 'Gives the wrong rows: the engine counts from the start, not the end. Use sqwrl:orderByDescending with sqwrl:nthSlice or sqwrl:notNthSlice instead.';
+
 const SQWRL_RESULT: BuiltInInfo[] = [
   q('select', 'Chooses the columns of the result table.', '?x, ?y', 'sqwrl:select(?person, ?age)'),
   q('selectDistinct', 'Chooses the columns and drops repeated rows.', '?x', 'sqwrl:selectDistinct(?city)'),
@@ -194,7 +200,7 @@ const SQWRL_RESULT: BuiltInInfo[] = [
   q('limit', 'Keeps only the first rows.', 'n', 'sqwrl:limit(10)'),
   q('nth', 'Keeps only row number n (counting from 1) of the sorted result.', 'n', 'sqwrl:nth(2)', 'caution', 'Needs sqwrl:orderBy.'),
   q('nthSlice', 'Keeps a block of rows starting at row n.', 'n, size', 'sqwrl:nthSlice(2, 3)', 'caution', 'Needs sqwrl:orderBy.'),
-  q('nthLastSlice', 'Keeps a block of rows counted from the end.', 'n, size', 'sqwrl:nthLastSlice(1, 2)', 'caution', 'Needs sqwrl:orderBy.'),
+  q('nthLastSlice', 'Keeps a block of rows counted from the end.', 'n, size', 'sqwrl:nthLastSlice(1, 2)', 'caution', FROM_THE_START),
   q('firstN', 'Keeps the first n rows of the sorted result.', 'n', 'sqwrl:firstN(3)', 'caution', 'Needs sqwrl:orderBy.'),
   q('lastN', 'Keeps the last n rows of the sorted result.', 'n', 'sqwrl:lastN(3)', 'caution', 'Needs sqwrl:orderBy.'),
   q('greatestN', 'Keeps the n rows with the biggest values.', 'n', 'sqwrl:greatestN(3)', 'caution', 'Needs sqwrl:orderBy.'),
@@ -202,13 +208,13 @@ const SQWRL_RESULT: BuiltInInfo[] = [
   q('notNth', 'Drops row number n.', 'n', 'sqwrl:notNth(1)', 'caution', 'Needs sqwrl:orderBy.'),
   q('notFirstN', 'Drops the first n rows.', 'n', 'sqwrl:notFirstN(1)', 'caution', 'Needs sqwrl:orderBy.'),
   q('notLastN', 'Drops the last n rows.', 'n', 'sqwrl:notLastN(1)', 'caution', 'Needs sqwrl:orderBy.'),
-  q('notNthSlice', 'Drops a block of rows starting at row n.', 'n, size', 'sqwrl:notNthSlice(1, 1)', 'caution', UNCHECKED),
-  q('notNthLastSlice', 'Drops a block of rows counted from the end.', 'n, size', 'sqwrl:notNthLastSlice(1, 1)', 'caution', UNCHECKED),
-  q('nthGreatestSlice', 'Keeps a block of rows starting at the nth biggest value.', 'n, size', 'sqwrl:nthGreatestSlice(1, 2)', 'caution', UNCHECKED),
-  q('notNthGreatestSlice', 'Drops a block of rows starting at the nth biggest value.', 'n, size', 'sqwrl:notNthGreatestSlice(1, 2)', 'caution', UNCHECKED),
-  q('notNthGreatest', 'Drops the row with the nth biggest value.', 'n', 'sqwrl:notNthGreatest(2)', 'caution', UNCHECKED),
-  q('notGreatestN', 'Drops the n rows with the biggest values.', 'n', 'sqwrl:notGreatestN(1)', 'caution', UNCHECKED),
-  q('notLeastN', 'Drops the n rows with the smallest values.', 'n', 'sqwrl:notLeastN(1)', 'caution', UNCHECKED),
+  q('notNthSlice', 'Drops a block of rows starting at row n.', 'n, size', 'sqwrl:notNthSlice(1, 1)', 'caution', 'Needs sqwrl:orderBy.'),
+  q('notNthLastSlice', 'Drops a block of rows counted from the end.', 'n, size', 'sqwrl:notNthLastSlice(1, 1)', 'caution', FROM_THE_START),
+  q('nthGreatestSlice', 'Keeps a block of rows starting at the nth biggest value.', 'n, size', 'sqwrl:nthGreatestSlice(1, 2)', 'caution', 'Needs sqwrl:orderBy.'),
+  q('notNthGreatestSlice', 'Drops a block of rows starting at the nth biggest value.', 'n, size', 'sqwrl:notNthGreatestSlice(1, 2)', 'caution', 'Needs sqwrl:orderBy.'),
+  q('notNthGreatest', 'Drops the row with the nth biggest value.', 'n', 'sqwrl:notNthGreatest(2)', 'unavailable', NOT_IMPLEMENTED),
+  q('notGreatestN', 'Drops the n rows with the biggest values.', 'n', 'sqwrl:notGreatestN(1)', 'caution', 'Needs sqwrl:orderBy.'),
+  q('notLeastN', 'Drops the n rows with the smallest values.', 'n', 'sqwrl:notLeastN(1)', 'caution', 'Needs sqwrl:orderBy.'),
   q('nthLast', 'Row number n counted from the end.', 'n', 'sqwrl:nthLast(1)', 'caution', 'Needs sqwrl:orderBy.'),
   q('nthGreatest', 'The nth biggest value.', 'n', 'sqwrl:nthGreatest(2)', 'caution', 'Needs sqwrl:orderBy.'),
   q('notNthLast', 'Drops row number n counted from the end.', 'n', 'sqwrl:notNthLast(1)', 'caution', 'Needs sqwrl:orderBy. Only n = 1 (drop the last row) is available.'),
@@ -222,15 +228,15 @@ const SQWRL_COLLECTIONS: BuiltInInfo[] = [
   q('isEmpty', 'True when a collection has no items.', '?collection', 'sqwrl:isEmpty(?s)'),
   q('notEmpty', 'True when a collection has items.', '?collection', 'sqwrl:notEmpty(?s)'),
   q('element', 'Each item of a collection, one row per item.', '?item, ?collection', 'sqwrl:element(?e, ?s)'),
-  q('notElement', 'True when a value is not in a collection.', '?value, ?collection', 'sqwrl:notElement(?v, ?s)', 'caution', UNCHECKED),
+  q('notElement', 'True when a value is not in a collection.', '?value, ?collection', 'sqwrl:notElement(?v, ?s)'),
   q('contains', 'True when the first collection holds every item of the second collection.', '?collection1, ?collection2', 'sqwrl:contains(?a, ?b)', 'ok', 'Both values are collections made with sqwrl:makeSet or sqwrl:makeBag. To test a single value use sqwrl:element.'),
   q('notContains', 'True when the first collection does not hold every item of the second collection.', '?collection1, ?collection2', 'sqwrl:notContains(?a, ?b)', 'ok', 'Both values are collections made with sqwrl:makeSet or sqwrl:makeBag. To test a single value use sqwrl:notElement.'),
   q('first', 'First item of a collection.', '?item, ?collection', 'sqwrl:first(?e, ?s)'),
   q('last', 'Last item of a collection.', '?item, ?collection', 'sqwrl:last(?e, ?s)'),
-  q('notFirst', 'True when a value is not the first item of a collection.', '?item, ?collection', 'sqwrl:notFirst(?e, ?s)', 'caution', UNCHECKED),
-  q('notLast', 'True when a value is not the last item of a collection.', '?item, ?collection', 'sqwrl:notLast(?e, ?s)', 'caution', UNCHECKED),
-  q('notGreatest', 'True when a value is not the biggest item of a collection.', '?item, ?collection', 'sqwrl:notGreatest(?e, ?s)', 'caution', UNCHECKED),
-  q('notLeast', 'True when a value is not the smallest item of a collection.', '?item, ?collection', 'sqwrl:notLeast(?e, ?s)', 'caution', UNCHECKED),
+  q('notFirst', 'A collection without its first item.', '?result, ?collection', 'sqwrl:notFirst(?t, ?s)', 'ok', 'The result is a collection. Use sqwrl:element to read its items.'),
+  q('notLast', 'A collection without its last item.', '?result, ?collection', 'sqwrl:notLast(?t, ?s)', 'ok', 'The result is a collection. Use sqwrl:element to read its items.'),
+  q('notGreatest', 'A collection without its biggest item.', '?result, ?collection', 'sqwrl:notGreatest(?t, ?s)', 'ok', 'The result is a collection. Use sqwrl:element to read its items.'),
+  q('notLeast', 'A collection without its smallest item.', '?result, ?collection', 'sqwrl:notLeast(?t, ?s)', 'ok', 'The result is a collection. Use sqwrl:element to read its items.'),
   q('greatest', 'Biggest item of a collection.', '?item, ?collection', 'sqwrl:greatest(?e, ?s)'),
   q('least', 'Smallest item of a collection.', '?item, ?collection', 'sqwrl:least(?e, ?s)'),
   q('union', 'Items found in either collection.', '?result, ?a, ?b', 'sqwrl:union(?u, ?a, ?b)'),
@@ -243,38 +249,65 @@ const SQWRL_COLLECTIONS: BuiltInInfo[] = [
   q('notIntersects', 'True when two collections share no item.', '?a, ?b', 'sqwrl:notIntersects(?a, ?b)'),
 ];
 
-const ABOX: Array<[string, string, string]> = [
+const PAIRS = 'When one statement names three or more items, only neighbouring pairs are returned: A and B, B and C, but not A and C.';
+
+const ABOX: Array<[string, string, string, Status?, string?]> = [
   ['caa', 'Class assertions: which individual belongs to which class.', '?class, ?individual'],
   ['dpaa', 'Data property assertions: individual, property and value.', '?individual, ?property, ?value'],
   ['opaa', 'Object property assertions: individual, property and the other individual.', '?individual, ?property, ?other'],
   ['ndpaa', 'Negative data property assertions.', '?individual, ?property, ?value'],
   ['nopaa', 'Negative object property assertions.', '?individual, ?property, ?other'],
-  ['sia', 'Same-individual assertions.', '?individual1, ?individual2'],
-  ['dia', 'Different-individual assertions.', '?individual1, ?individual2'],
+  ['sia', 'Same-individual assertions.', '?individual1, ?individual2', 'ok', PAIRS],
+  ['dia', 'Different-individual assertions.', '?individual1, ?individual2', 'ok', PAIRS],
 ];
 
-const TBOX: Array<[string, string]> = [
-  ['sca', 'Subclass axioms.'], ['eca', 'Equivalent class axioms.'], ['dca', 'Disjoint class axioms.'], ['dua', 'Disjoint union axioms.'],
-  ['hka', 'Has-key axioms.'], ['cd', 'Class declarations.'], ['dd', 'Datatype declarations.'], ['dda', 'Datatype definition axioms.'],
-  ['dpd', 'Data property domain axioms.'], ['dpra', 'Data property range axioms.'], ['dpda', 'Data property domain axioms (alternate form).'],
-  ['opd', 'Object property domain axioms.'], ['opra', 'Object property range axioms.'], ['opda', 'Object property domain axioms (alternate form).'],
-  ['apd', 'Annotation property domain axioms.'], ['fdpa', 'Functional data property axioms.'], ['fopa', 'Functional object property axioms.'],
-  ['ifopa', 'Inverse functional object property axioms.'],
+const NO_COLUMN = 'Works in the condition part, but the datatype itself cannot be shown as a result column.';
+
+const TBOX: Array<[string, string, string, Status?, string?]> = [
+  ['sca', 'Subclass statements: the class and its parent.', '?subclass, ?parent'],
+  ['eca', 'Equivalent class statements.', '?class1, ?class2', 'ok', PAIRS],
+  ['dca', 'Disjoint class statements.', '?class1, ?class2', 'ok', PAIRS],
+  ['cd', 'Every declared class.', '?class'],
+  ['dd', 'Every declared datatype.', '?datatype', 'caution', NO_COLUMN],
+  ['opd', 'Every declared object property.', '?property'],
+  ['dpd', 'Every declared data property.', '?property'],
+  ['apd', 'Every declared annotation property.', '?property'],
+  ['opda', 'Object property domains: the property and its domain class.', '?property, ?class'],
+  ['opra', 'Object property ranges: the property and its range class.', '?property, ?class'],
+  ['dpda', 'Data property domains: the property and its domain class.', '?property, ?class'],
+  ['fopa', 'Functional object properties.', '?property'],
+  ['fdpa', 'Functional data properties.', '?property'],
+  ['ifopa', 'Inverse functional object properties.', '?property'],
+  ['dpra', 'Data property ranges.', '?property, ?range', 'unavailable', NOT_IMPLEMENTED],
+  ['dua', 'Disjoint union statements.', '?class, ?other', 'unavailable', NOT_IMPLEMENTED],
+  ['dda', 'Datatype definitions.', '?datatype, ?range', 'unavailable', NOT_IMPLEMENTED],
+  ['hka', 'Key statements (owl:hasKey).', '?class, ?property', 'unavailable', NOT_IMPLEMENTED],
 ];
 
-const RBOX: Array<[string, string]> = [
-  ['sdpa', 'Sub data property axioms.'], ['sopa', 'Sub object property axioms.'], ['spa', 'Sub property axioms.'], ['spoca', 'Sub property chain axioms.'], ['dpda', 'Data property domain axioms.'],
-  ['edpa', 'Equivalent data property axioms.'], ['eopa', 'Equivalent object property axioms.'], ['djdpa', 'Disjoint data property axioms.'],
-  ['djopa', 'Disjoint object property axioms.'], ['iopa', 'Inverse object property axioms.'], ['iropa', 'Irreflexive object property axioms.'],
-  ['ropa', 'Reflexive object property axioms.'], ['aopa', 'Asymmetric object property axioms.'], ['topa', 'Transitive object property axioms.'],
+const RBOX: Array<[string, string, string, Status?, string?]> = [
+  ['sopa', 'Sub-property statements between object properties.', '?property, ?parent'],
+  ['sdpa', 'Sub-property statements between data properties.', '?property, ?parent'],
+  ['eopa', 'Equivalent object properties.', '?property1, ?property2', 'ok', PAIRS],
+  ['edpa', 'Equivalent data properties.', '?property1, ?property2', 'ok', PAIRS],
+  ['djopa', 'Disjoint object properties.', '?property1, ?property2', 'ok', PAIRS],
+  ['djdpa', 'Disjoint data properties.', '?property1, ?property2', 'ok', PAIRS],
+  ['iopa', 'Inverse object properties.', '?property, ?inverse'],
+  ['topa', 'Transitive object properties.', '?property'],
+  ['spa', 'Symmetric object properties.', '?property'],
+  ['aopa', 'Asymmetric object properties.', '?property'],
+  ['ropa', 'Reflexive object properties.', '?property'],
+  ['iropa', 'Irreflexive object properties.', '?property'],
+  ['spoca', 'Property chain statements.', '?chain, ?property', 'unavailable', NOT_IMPLEMENTED],
+  ['dpda', 'Data property domains. Use tbox:dpda instead.', '?property, ?class', 'unavailable', NOT_IMPLEMENTED],
 ];
 
-const AXIOM_NOTE = 'Reads the ontology axioms. ' + UNCHECKED;
+const axiomQuery = (prefix: string, [name, description, args, status, note]: [string, string, string, Status?, string?]) =>
+  fn(prefix, name, description, args, `${prefix}:${name}(${args})`, status ?? 'ok', note);
 
 const AXIOM_QUERIES: BuiltInInfo[] = [
-  ...ABOX.map(([name, description, args]) => fn('abox', name, description, args, `abox:${name}(${args.split(', ').join(', ')})`, ['caa', 'dpaa', 'opaa'].includes(name) ? 'ok' : 'caution', ['caa', 'dpaa', 'opaa'].includes(name) ? undefined : AXIOM_NOTE)),
-  ...TBOX.map(([name, description]) => fn('tbox', name, description, '?a, ?b', `tbox:${name}(?a, ?b)`, 'caution', AXIOM_NOTE)),
-  ...RBOX.map(([name, description]) => fn('rbox', name, description, '?a, ?b', `rbox:${name}(?a, ?b)`, 'caution', AXIOM_NOTE)),
+  ...ABOX.map(item => axiomQuery('abox', item)),
+  ...TBOX.map(item => axiomQuery('tbox', item)),
+  ...RBOX.map(item => axiomQuery('rbox', item)),
 ];
 
 export const SWRL_BUILTINS: BuiltInCategory[] = [

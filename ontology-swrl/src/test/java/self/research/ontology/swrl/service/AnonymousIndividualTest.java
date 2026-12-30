@@ -51,7 +51,6 @@ class AnonymousIndividualTest {
     private static OWLOntology parse() {
         try {
             OWLOntology ontology = OWLManager.createOWLOntologyManager().loadOntologyFromOntologyDocument(new StringDocumentSource(DOC));
-            PlainLiteralNormalizer.apply(ontology);
             return ontology;
         } catch (Exception e) {
             throw new IllegalStateException(e);

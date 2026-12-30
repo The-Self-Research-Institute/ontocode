@@ -80,9 +80,10 @@ test('functions that were once refused or wrong are listed as working', () => {
   }
 });
 
-test('only the list functions are still marked unavailable, each with a note saying why', () => {
+test('exactly the functions the engine cannot run are marked unavailable, each with a note saying why', () => {
   const unavailable = listed.filter(item => item.status === 'unavailable').map(item => item.fullName).sort();
-  assert.deepEqual(unavailable, ['length', 'first', 'rest', 'empty', 'member', 'sublist', 'listConcat', 'listIntersection', 'listSubtraction'].map(name => `swrlb:${name}`).sort());
+  assert.deepEqual(unavailable, ['length', 'first', 'rest', 'empty', 'member', 'sublist', 'listConcat', 'listIntersection', 'listSubtraction'].map(name => `swrlb:${name}`)
+    .concat(['swrlx:makeOWLIndividual', 'sqwrl:notNthGreatest', 'tbox:dpra', 'tbox:dua', 'tbox:dda', 'tbox:hka', 'rbox:spoca', 'rbox:dpda']).sort());
   for (const item of listed.filter(entry => entry.status === 'unavailable')) {
     assert.ok(item.note && item.note.includes('does not implement'), item.fullName);
   }
@@ -92,5 +93,24 @@ test('functions whose corrected behaviour has a real limit keep a note', () => {
   for (const full of ['swrlb:divide', 'swrlb:round', 'swrlb:addYearMonthDurationToDateTime', 'swrlb:addDayTimeDurationToTime', 'swrlb:date']) {
     const found = listed.find(item => item.fullName === full);
     assert.ok(found.note && found.note.length > 10, full);
+  }
+});
+
+test('no function is left without a checked status', () => {
+  assert.deepEqual(listed.filter(item => /not checked/i.test(item.note || '')).map(item => item.fullName), []);
+});
+
+test('ontology queries show the number of values the engine accepts', () => {
+  const values = full => listed.find(item => item.fullName === full).signature.split(',').length;
+  for (const full of ['tbox:cd', 'tbox:opd', 'tbox:dpd', 'tbox:apd', 'tbox:fopa', 'rbox:spa', 'rbox:topa']) assert.equal(values(full), 1, full);
+  for (const full of ['tbox:sca', 'tbox:opda', 'rbox:sopa', 'rbox:iopa', 'abox:sia']) assert.equal(values(full), 2, full);
+  for (const full of ['abox:nopaa', 'abox:ndpaa']) assert.equal(values(full), 3, full);
+});
+
+test('functions that count rows from the wrong end carry a warning', () => {
+  for (const full of ['sqwrl:nthLastSlice', 'sqwrl:notNthLastSlice']) {
+    const found = listed.find(item => item.fullName === full);
+    assert.equal(found.status, 'caution', full);
+    assert.match(found.note, /wrong rows/, full);
   }
 });

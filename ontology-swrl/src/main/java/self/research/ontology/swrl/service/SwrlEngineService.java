@@ -6,7 +6,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import self.research.ontology.swrl.builtin.BuiltInLibraries;
 import self.research.ontology.swrl.builtin.SqwrlRewrites;
@@ -56,16 +55,6 @@ public class SwrlEngineService {
 
     @Value("${swrl.execution-timeout-seconds:30}")
     private int executionTimeoutSeconds;
-
-    @Value("${swrl.engine-cache-ttl-hours:24}")
-    private int engineCacheTtlHours;
-
-    private final EngineCache<SWRLRuleEngine> engineCache = new EngineCache<>(20, engine -> logger.debug("Disposed an evicted SWRL engine"));
-
-    @Value("${ontocode.capacity.swrl-execute.engine-cache-max-size:${swrl.engine.cache.max-size:20}}")
-    public void setEngineCacheMaxSize(int maxSize) {
-        engineCache.setMaxSize(maxSize);
-    }
 
     @Value("${ontocode.capacity.swrl-execute.workers:${swrl.execution.workers:2}}")
     private int executionWorkers = 2;
@@ -193,20 +182,6 @@ public class SwrlEngineService {
 
     // Stable namespace-to-prefix mapping per project (ensures consistent prefix names across calls)
     private final Map<String, Map<String, String>> projectNamespacePrefixes = new ConcurrentHashMap<>();
-
-    /**
-     * ✅ NEW: Cleanup stale engines periodically
-     */
-    @Scheduled(fixedDelayString = "${swrl.cache-cleanup-interval-ms:3600000}") // Default: 1 hour
-    public void cleanupStaleEngines() {
-        long cutoffTime = System.currentTimeMillis() - TimeUnit.HOURS.toMillis(engineCacheTtlHours);
-        int removedCount = engineCache.evictOlderThan(cutoffTime);
-
-        if (removedCount > 0) {
-            logger.info("Cleaned up {} stale SWRL engines. Active engines: {}", 
-                       removedCount, engineCache.size());
-        }
-    }
 
     /**
      * Translates SWRLAPI's "Invalid SWRL atom predicate '...'" into a message naming the
@@ -779,7 +754,6 @@ public class SwrlEngineService {
                                              long startTime, Timer.Sample sample) throws Exception {
         OWLOntology ontology = fetch(projectId, draftUserId);
         ensureNamespacePrefixes(projectId, ontology);
-        PropertyChainFacts.Outcome chainFacts = PropertyChainFacts.materialize(ontology);
         Set<String> requested = new LinkedHashSet<>(ruleIds);
         List<OntologyRules.Entry> entries = OntologyRules.prepare(ontology,
                 entry -> entry.enabled() && (requested.contains(entry.id()) || requested.contains(entry.name())), true);
@@ -855,7 +829,6 @@ public class SwrlEngineService {
         result.setCompletion(skipped.isEmpty() ? "completed" : "completed_with_warnings");
         result.setExecutionMode("selected");
         SelectedRuleAttribution.apply(result, engine, selectedRules, assertedBefore, inferredAxioms, presented.ordered(), presented.conclusions());
-        chainFacts.describe(result);
         TolerantOntologyLoading.noteSkippedImports(result, ontology);
         return result;
     }
@@ -901,7 +874,6 @@ public class SwrlEngineService {
         OWLOntologyManager manager = TolerantOntologyLoading.manager();
         OWLOntology ontology = manager.loadOntologyFromOntologyDocument(
                 new org.semanticweb.owlapi.io.StringDocumentSource(ontologyText));
-        PlainLiteralNormalizer.apply(ontology);
         registerBlankNodePrefix(ontology);
         Set<OWLAxiom> original = new HashSet<>(ontology.getAxioms());
         SWRLRuleEngine engine = BuiltInLibraries.createRuleEngine(ontology);
@@ -1100,7 +1072,7 @@ public class SwrlEngineService {
     private boolean ensureNamespacePrefixes(String projectId, OWLOntology ontology) {
         String defaultNs = null;
         try {
-            com.google.common.base.Optional<IRI> ontIRI = ontology.getOntologyID().getOntologyIRI();
+            java.util.Optional<IRI> ontIRI = ontology.getOntologyID().getOntologyIRI();
             if (ontIRI.isPresent()) {
                 defaultNs = ontIRI.get().toString();
                 if (!defaultNs.endsWith("#") && !defaultNs.endsWith("/")) {
@@ -1198,7 +1170,7 @@ public class SwrlEngineService {
         // Determine the default namespace from ontology IRI
         String defaultNs = null;
         try {
-            com.google.common.base.Optional<IRI> ontIRI = ontology.getOntologyID().getOntologyIRI();
+            java.util.Optional<IRI> ontIRI = ontology.getOntologyID().getOntologyIRI();
             if (ontIRI.isPresent()) {
                 defaultNs = ontIRI.get().toString();
                 if (!defaultNs.endsWith("#") && !defaultNs.endsWith("/")) {
@@ -1339,7 +1311,6 @@ public class SwrlEngineService {
 
     @CacheEvict(value = {"ruleEngines", "ontologies", "executionResults"}, key = "#projectId")
     public void clearCache(String projectId) {
-        engineCache.remove(projectId);
         logger.info("Cleared cache for project: {}", projectId);
     }
 
@@ -1348,14 +1319,8 @@ public class SwrlEngineService {
      */
     public Map<String, Object> getCacheStats() {
         return Map.of(
-            "activateEngines", engineCache.size(),
-            "oldestEngineAge", getOldestEngineAge(),
             "memoryUsage", getApproximateMemoryUsage()
         );
-    }
-
-    private long getOldestEngineAge() {
-        return engineCache.oldestAgeMillis();
     }
 
     private String getApproximateMemoryUsage() {
@@ -1395,7 +1360,6 @@ public class SwrlEngineService {
 
         OWLOntology ontology = fetch(projectId, draftUserId);
         ensureNamespacePrefixes(projectId, ontology);
-        PropertyChainFacts.Outcome chainFacts = PropertyChainFacts.materialize(ontology);
         OntologyRules.removeAll(ontology);
         SWRLRuleEngine engine = BuiltInLibraries.createRuleEngine(ontology);
 
@@ -1427,7 +1391,6 @@ public class SwrlEngineService {
         result.setOmittedTrivialCount(0);
         result.setTruncated(truncated);
         result.setExecutionMode("test");
-        chainFacts.describe(result);
         return result;
     }
 
@@ -1534,8 +1497,8 @@ public class SwrlEngineService {
         OWLOntology ontology = fetch(projectId, draftUserId);
         ensureNamespacePrefixes(projectId, ontology);
         OntologyRules.prepare(ontology, OntologyRules.Entry::enabled);
-        if (PlainLiteralNormalizer.needsDoubleNumbers(queryText)) {
-            PlainLiteralNormalizer.numbersAsDouble(ontology);
+        if (DoubleNumbers.neededFor(queryText)) {
+            DoubleNumbers.apply(ontology);
         }
         org.swrlapi.sqwrl.SQWRLQueryEngine queryEngine = BuiltInLibraries.createQueryEngine(ontology);
 

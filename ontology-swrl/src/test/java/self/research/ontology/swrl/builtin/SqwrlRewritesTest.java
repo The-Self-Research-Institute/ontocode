@@ -17,7 +17,7 @@ class SqwrlRewritesTest {
                 SqwrlRewrites.sliceAliases("A(?x) -> sqwrl:select(?x) ^ sqwrl:orderByDescending(?x) ^ sqwrl:nthLast(2)"));
         assertEquals("A(?x) -> sqwrl:select(?x) ^ sqwrl:orderByDescending(?x) ^ sqwrl:nth(1)",
                 SqwrlRewrites.sliceAliases("A(?x) -> sqwrl:select(?x) ^ sqwrl:orderBy(?x) ^ sqwrl:nthGreatest( 1 )"));
-        assertEquals("A(?x) -> sqwrl:select(?x) ^ sqwrl:orderBy(?x) ^ sqwrl:notNthLastSlice(1, 1)",
+        assertEquals("A(?x) -> sqwrl:select(?x) ^ sqwrl:orderBy(?x) ^ sqwrl:notLastN(1)",
                 SqwrlRewrites.sliceAliases("A(?x) -> sqwrl:select(?x) ^ sqwrl:orderBy(?x) ^ sqwrl:notNthLast(1)"));
         String notSecondLast = "A(?x) -> sqwrl:select(?x) ^ sqwrl:orderBy(?x) ^ sqwrl:notNthLast(2)";
         assertEquals(notSecondLast, SqwrlRewrites.sliceAliases(notSecondLast));
