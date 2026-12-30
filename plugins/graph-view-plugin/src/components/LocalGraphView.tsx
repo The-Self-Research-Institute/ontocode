@@ -25,6 +25,7 @@ import {
   wordPoint
 } from './localGraphLayout';
 import type { SimLink, SimNode } from './localGraphLayout';
+import { startAround } from './localGraphStart';
 import { LocalGraphLegend, LocalGraphToolbar } from './LocalGraphToolbar';
 
 interface LocalGraphViewProps {
@@ -214,6 +215,7 @@ export const LocalGraphView: React.FC<LocalGraphViewProps> = ({
       });
     nodeSelection.call(drag);
 
+    startAround(subgraph.nodes, subgraph.links, focusNodeId, width / 2, h / 2);
     const simulation = d3
       .forceSimulation<SimNode>(subgraph.nodes)
       .force(
