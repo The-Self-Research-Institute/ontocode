@@ -601,9 +601,9 @@
   },
   "scripts": {
     "vscode:prepublish": "npm run bundle:extension",
-    "compile": "tsc -p ./",
+    "compile": "node node_modules/typescript7/bin/tsc -p ./",
     "typecheck": "node node_modules/typescript7/bin/tsc --noEmit -p ./",
-    "watch": "tsc -watch -p ./",
+    "watch": "node node_modules/typescript7/bin/tsc -watch -p ./",
     "pretest": "npm run compile && npm run lint",
     "lint": "eslint src",
     "test": "node ./out/test/runTest.js",
@@ -630,7 +630,7 @@
     "@types/node": "^26.6.12",
     "@types/vscode": "^1.150.0",
     "@types/ws": "^8.5.13",
-    "@typescript-eslint/eslint-plugin": "^8.76.0",
+    "@typescript-eslint/eslint-plugin": "^8.77.0",
     "@typescript-eslint/parser": "^8.76.0",
     "@vscode/test-web": "^0.0.81",
     "@vscode/vsce": "^4.1.1",
@@ -645,14 +645,14 @@
     "stream-browserify": "^3.0.0",
     "stream-http": "^3.2.0",
     "terser-webpack-plugin": "^5.3.16",
-    "ts-loader": "^9.5.4",
+    "ts-loader": "^10.0.0",
     "typescript": "~6.0.0",
-    "typescript7": "npm:typescript@^7.0.2",
+    "typescript7": "npm:typescript@^7.1.2",
     "url": "^0.11.4",
     "util": "^0.12.5",
-    "webpack": "^5.103.0",
+    "webpack": "^5.114.3",
     "webpack-bundle-analyzer": "^5.0.1",
-    "webpack-cli": "^7.3.1"
+    "webpack-cli": "^7.3.4"
   },
   "dependencies": {
     "@stomp/stompjs": "^7.0.0",
@@ -666,6 +666,9 @@
     "url": "https://github.com/The-Self-Research-Institute/ontocode.git"
   },
   "overrides": {
+    "ts-loader": {
+      "typescript": "$typescript"
+    },
     "minimatch@^10.0.0": "11.0.10",
     "minimatch@^10.2.6": "11.0.10",
     "@secretlint/secretlint-rule-preset-recommend": "13.1.0",
