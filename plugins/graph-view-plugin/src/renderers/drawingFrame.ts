@@ -40,6 +40,17 @@ export function neighboursOf(nodeId: string, edges: ReadonlyArray<{ from: string
   return ids;
 }
 
+export function withoutStrays<T extends { x?: number; y?: number }>(nodes: readonly T[]): T[] {
+  const placed = nodes.filter(n => Number.isFinite(n.x) && Number.isFinite(n.y));
+  if (placed.length < 20) return placed;
+  const middleOf = (values: number[]) => values.sort((a, b) => a - b)[values.length >> 1];
+  const x = middleOf(placed.map(n => n.x!));
+  const y = middleOf(placed.map(n => n.y!));
+  const away = (n: T) => Math.hypot(n.x! - x, n.y! - y);
+  const nearly = placed.map(away).sort((a, b) => a - b)[Math.floor(placed.length * 0.98) - 1];
+  return placed.filter(n => away(n) <= nearly * 2);
+}
+
 export function transformAround(points: Point[], heart: Point | null, width: number, height: number, maxScale: number, leastScale: number): ZoomTransform {
   const xs = points.map(({ x }) => x);
   const ys = points.map(({ y }) => y);

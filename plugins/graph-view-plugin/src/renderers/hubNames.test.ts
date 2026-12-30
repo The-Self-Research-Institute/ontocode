@@ -27,7 +27,7 @@ describe('names beside the circles when zoomed out', () => {
   });
 
   it('shortens a very long name', () => {
-    expect(pickHubNames([circle('a'.repeat(90), 0, 60)], radius, seen(0.2))[0].text).toHaveLength(40);
+    expect(pickHubNames([circle('a'.repeat(90), 0, 60)], radius, seen(0.2))[0].text).toHaveLength(24);
   });
 });
 
@@ -37,5 +37,13 @@ describe('names while some circles are faded', () => {
   it('drops the names of faded circles', () => {
     const [chosen, away, hovered] = [{}, {}, {}];
     expect(litOnly([chosen, away, hovered], [group(chosen), group(away, '0.1'), group(hovered, '1', '0.3')])).toEqual([chosen]);
+  });
+});
+
+describe('room for a name', () => {
+  it('never writes one across another circle, even a faded one', () => {
+    const [named, beside] = [circle('binding', 0, 60), circle('neighbour', 200, 60)];
+    expect(pickHubNames([named], radius, seen(0.2))).toHaveLength(1);
+    expect(pickHubNames([named], radius, seen(0.2), [named, beside])).toEqual([]);
   });
 });

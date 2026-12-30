@@ -86,7 +86,7 @@ import { WebGLGraphView, buildBenchmarkData, type WebGLCameraHandle, type Networ
 import { dragHeat } from './renderers/dragHeat';
 import { laterClick } from './renderers/laterClick';
 import { familiesOf, familyFills, placeRing, ruledWith } from './renderers/vowlRing';
-import { branchOf, frameFor, frameWhile, LEAST_SCALE, neighboursOf, READABLE_SCALE, transformAround, type DrawingFrame } from './renderers/drawingFrame';
+import { branchOf, frameFor, frameWhile, LEAST_SCALE, neighboursOf, READABLE_SCALE, transformAround, withoutStrays, type DrawingFrame } from './renderers/drawingFrame';
 import { VowlKey } from './components/VowlKey';
 import { FindClass, type Found } from './components/FindClass';
 import { drawFoldBadge, foldLabel, sizeFoldBadges, whileSettling } from './renderers/foldBadge';
@@ -508,6 +508,8 @@ const computeVowlLayout = (
     }
   };
 };
+
+const BUSY_LINES = 150;
 
 export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   projectId,
@@ -4980,7 +4982,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     const hubLayer = visualizationType === 'vowl' ? g.append('g').node() : null;
     const nameHubs = (at: { x: number; y: number; k: number }) => {
-      if (hubLayer) drawHubNames(hubLayer, pickHubNames(litOnly(simNodes as any[], g.node()!.querySelectorAll<SVGGElement>('g.node') as any), nodeRadiusFor, { x: at.x, y: at.y, k: at.k, width: svgRef.current?.clientWidth ?? 0, height: svgRef.current?.clientHeight ?? 0 }), tc('#ffffff', '#111827'), tc('#111827', '#ffffff'));
+      if (hubLayer) drawHubNames(hubLayer, pickHubNames(litOnly(simNodes as any[], g.node()!.querySelectorAll<SVGGElement>('g.node') as any), nodeRadiusFor, { x: at.x, y: at.y, k: at.k, width: svgRef.current?.clientWidth ?? 0, height: svgRef.current?.clientHeight ?? 0 }, simNodes as any[]), tc('#ffffff', '#111827'), tc('#111827', '#ffffff'));
     };
 
     renameHubsRef.current = () => nameHubs(currentTransformRef.current ?? d3.zoomIdentity);
@@ -6459,7 +6461,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       let found = 0;
       let nMinX = Infinity, nMinY = Infinity, nMaxX = -Infinity, nMaxY = -Infinity;
       const pad = Math.max(24, (settings.nodeSize || 20) * 1.2);
-      for (const n of simNodes) {
+      for (const n of withoutStrays(simNodes)) {
         if ((n as any).__isChip || n.x == null || n.y == null) continue;
         if (!Number.isFinite(n.x) || !Number.isFinite(n.y)) continue;
         found++;
@@ -8364,6 +8366,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                   [data-testid="graph-svg"] .side-line:not(.side-lit) {
                     opacity: 0.12 !important;
                   }
+                  ${filteredEdges.length > BUSY_LINES ? '[data-testid="graph-svg"] .zoomed-out .edge-path { opacity: 0.3; }' : ''}
                   @keyframes ontocode-node-pulse {
                     0%, 100% { stroke-opacity: 1; }
                     50% { stroke-opacity: 0.45; }
