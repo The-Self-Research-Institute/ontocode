@@ -34,3 +34,15 @@ export function writeOnCard(text: SVGTextElement, name: string, width: number): 
   const box = select(text).text(null).attr('dx', null).attr('dy', null);
   lines.forEach((line, i) => box.append('tspan').attr('x', starts[i] - width / 2).attr('y', i === 0 ? -4 : 11).text(line));
 }
+
+export function fitInCircle(text: SVGTextElement): void {
+  const circle = text.parentElement?.querySelector(':scope > circle.node-shape');
+  if (!circle) return;
+  const radius = Number(circle.getAttribute('r'));
+  const { x, y, width, height } = text.getBBox();
+  const reach = Math.hypot(Math.max(-x, x + width), Math.max(-y, y + height));
+  if (!reach) return;
+  const room = (radius / reach).toFixed(3);
+  text.setAttribute('data-room', room);
+  if (reach > radius) text.setAttribute('transform', `scale(${room})`);
+}

@@ -86,7 +86,8 @@ import { WebGLGraphView, buildBenchmarkData, type WebGLCameraHandle, type Networ
 import { dragHeat } from './renderers/dragHeat';
 import { laterClick } from './renderers/laterClick';
 import { branchOf, frameFor, frameWhile, LEAST_SCALE, READABLE_SCALE, transformAround, type DrawingFrame } from './renderers/drawingFrame';
-import { linesOfName, writeOnCard } from './renderers/nameLines';
+import { separateCircles, vowlClassSize } from './renderers/vowlCircles';
+import { fitInCircle, linesOfName, writeOnCard } from './renderers/nameLines';
 import { clearLabelsOfCards } from './renderers/clearLabels';
 import { isWebGLAvailable } from './renderers/graphAdapter';
 import { announceGraphMutation, installGraphCacheInvalidation, subscribeGraphRefresh } from './services/mutationRefresh';
@@ -2238,7 +2239,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         .attr('id', id)
         .attr('viewBox', '0 0 10 10')
         .attr('refX', 10).attr('refY', 5)
-        .attr('markerWidth', 8).attr('markerHeight', 8)
+        .attr('markerUnits', 'userSpaceOnUse')
+        .attr('markerWidth', 12).attr('markerHeight', 12)
         .attr('orient', 'auto')
         .append('path').attr('d', 'M0,0 L10,5 L0,10 Z')
         .attr('fill', vowlArrowFill);
@@ -2275,7 +2277,9 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       else if (type === 'domain') vowlColor = tc('#cbd5e1', '#666666');
       else if (type === 'range') vowlColor = tc('#cbd5e1', '#666666');
 
-      appendArrowMarker(`arrow-vowl-${type}`, vowlColor, type === 'subClassOf' || type === 'subPropertyOf');
+      const hollow = type === 'subClassOf' || type === 'subPropertyOf';
+      appendArrowMarker(`arrow-vowl-${type}`, vowlColor, hollow);
+      defs.select(`#arrow-vowl-${type}`).attr('markerUnits', 'userSpaceOnUse').attr('markerWidth', hollow ? 17 : 12).attr('markerHeight', hollow ? 17 : 12);
     });
 
     Object.entries(EDGE_TYPE_COLORS).forEach(([type, color]) => {
@@ -2372,16 +2376,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         if (isThingNode) {
           baseSize = Math.max(10, Math.round(settings.nodeSize * 0.72));
         } else if (node.type === 'class') {
-          const charWidthPx = vowlOptions.labelFontSize * (7 / 11);
-          const avgScale = (vowlOptions.nodeWidthScale + vowlOptions.nodeHeightScale) / 2;
-          const longestWord = (node.label || '').split(/[\s_]+/)
-            .reduce((m, w) => Math.max(m, w.length), 0);
-          const visibleChars = Math.min(Math.max(longestWord, 6), 14);
-          const desiredDiameter = (visibleChars * charWidthPx + 8) / 0.86;
-          const fittedSize = desiredDiameter / (2.7 * avgScale);
-          const minSize = Math.round(settings.nodeSize * 1.15);
-          const maxSize = Math.round(settings.nodeSize * 2.9);
-          baseSize = Math.max(minSize, Math.min(Math.round(fittedSize), maxSize));
+          baseSize = vowlClassSize(nodeDegreeMap.get(node.id) || 0, settings.nodeSize);
         } else if (node.type === 'datatype') {
           baseSize = Math.round(settings.nodeSize * 1.05);
         } else if (node.type === 'individual') {
@@ -3254,6 +3249,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       if (graphDebug()) console.log(`[AdvancedGraphView] Pre-calculated ${preTicks} ticks ${hasSavedPositions ? '(incremental, positions preserved)' : 'for stable initial positions'}`);
     }
 
+    const keepCirclesApart = () => separateCircles(simNodes.filter((n: any) => !n.__isChip), nodeRadiusFor);
+    if (visualizationType === 'vowl') keepCirclesApart();
 
     if (isSpatial3D) {
       simulation.force('depthOrbit', () => {
@@ -4444,7 +4441,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
         const el = d3.select(this);
         el.text(null);
-        const startDy = -((lines.length - 1) * 0.55);
+        const startDy = 0.35 - (lines.length - 1) * 0.55;
         lines.forEach((text: string, i: number) => {
           el.append('tspan')
             .attr('x', 0)
@@ -4452,6 +4449,10 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             .text(text);
         });
       });
+    }
+    if (visualizationType === 'vowl') {
+      node.select<SVGTextElement>('.node-label-text').each(function() { fitInCircle(this); });
+      node.append('title').text(d => d.label);
     }
     if (visualizationType === 'ontograph' && !(isLargeGraph && viewportBoundsRef.current.scale < 0.5)) {
       node.select<SVGTextElement>('.node-label-text').each(function(d) {
@@ -4941,12 +4942,13 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         if (visualizationType === 'vowl') {
           const k = event.transform.k;
           const HIDE_LABEL_ZOOM_THRESHOLD = 0.14;
+          g.classed('zoomed-out', k < 1);
           const labelSelection = g.selectAll<SVGTextElement, unknown>('text.node-label-text');
           labelSelection.style('display', k < HIDE_LABEL_ZOOM_THRESHOLD ? 'none' : 'inline');
           labelSelection.attr('font-size', function () {
             const base = parseFloat(this.getAttribute('data-base-font-size') || '');
             if (!base) return null;
-            return k <= 1 ? base * Math.min(1 / k, 1.6) : base;
+            return k <= 1 ? base * Math.max(1, Math.min(1 / k, 1.6, Number(this.getAttribute('data-room') ?? 1.6))) : base;
           });
         }
       })
@@ -4962,6 +4964,15 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         };
         applyViewportCullingRef.current();
       });
+
+    if (visualizationType === 'vowl') {
+      simulation.on('end.apart', () => {
+        keepCirclesApart();
+        tickCount = -1;
+        ticking = false;
+        (simulation.on('tick') as () => void)();
+      });
+    }
 
     zoomRef.current = zoom;
     svg.call(zoom as any);
@@ -8238,6 +8249,9 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                   }
                   [data-testid="graph-svg"] .edge-path {
                     transition: stroke-opacity 200ms ease, stroke-width 160ms ease;
+                  }
+                  [data-testid="graph-svg"] .zoomed-out .edge-path {
+                    vector-effect: non-scaling-stroke;
                   }
                   @keyframes ontocode-node-pulse {
                     0%, 100% { stroke-opacity: 1; }
