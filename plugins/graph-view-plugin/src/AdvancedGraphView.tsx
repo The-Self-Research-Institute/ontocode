@@ -85,13 +85,15 @@ import type { ShareViewLink } from './components/ShareViewDialog';
 import { WebGLGraphView, buildBenchmarkData, type WebGLCameraHandle, type NetworkViewState, type NetworkFocusState } from './renderers/WebGLGraphView';
 import { dragHeat } from './renderers/dragHeat';
 import { laterClick } from './renderers/laterClick';
-import { familiesOf, familyFills, placeRing, ruledWith } from './renderers/vowlRing';
+import { familiesOf, placeRing, ruledWith } from './renderers/vowlRing';
+import { firstOfRing, GroupsNotice, RING_PAGE, RingMore, useGroupsFirst } from './components/GroupsFirst';
 import { branchOf, frameFor, frameWhile, LEAST_SCALE, neighboursOf, READABLE_SCALE, transformAround, withoutStrays, type DrawingFrame } from './renderers/drawingFrame';
 import { VowlKey } from './components/VowlKey';
 import { FindClass, type Found } from './components/FindClass';
+import { SpacingChoice, useSpacing, type Spacing } from './components/SpacingChoice';
 import { drawFoldBadge, foldLabel, sizeFoldBadges, whileSettling } from './renderers/foldBadge';
 import { drawHubNames, litOnly, pickHubNames } from './renderers/hubNames';
-import { separateCircles, vowlClassSize } from './renderers/vowlCircles';
+import { gapFor, separateCircles, vowlClassSize } from './renderers/vowlCircles';
 import { fitInCircle, linesOfName, writeOnCard } from './renderers/nameLines';
 import { clearLabelsOfCards } from './renderers/clearLabels';
 import { isWebGLAvailable } from './renderers/graphAdapter';
@@ -1128,7 +1130,20 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   const [focusOpened, setFocusOpened] = useState<ReadonlySet<string>>(new Set<string>());
   const lastOpenedRef = useRef<string | null>(null);
   const ringCentreRef = useRef<string | null>(null);
+  const [spacing, setSpacing] = useSpacing();
+  const chooseSpacing = (next: Spacing) => {
+    if (next === spacing) return;
+    nodePositionsRef.current.clear();
+    setSpacing(next);
+    window.setTimeout(() => {
+      if (next === 'fit') handleFitRef.current();
+      else if (svgRef.current && zoomRef.current) d3.select(svgRef.current).call(zoomRef.current.scaleTo as any, READABLE_SCALE);
+    }, 2500);
+  };
   ringCentreRef.current = focusedNodeId;
+  const [ringLimit, setRingLimit] = useState(RING_PAGE);
+  const ringTotalRef = useRef(0);
+  useEffect(() => setRingLimit(RING_PAGE), [focusedNodeId]);
   useEffect(() => {
     lastOpenedRef.current = null;
     setFocusOpened(new Set<string>());
@@ -1161,10 +1176,6 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       frontier = next;
     }
 
-    for (const e of allEdges) {
-      if (e.type === 'subClassOf' && focusOpened.has(e.to)) result.add(e.from);
-    }
-
     if (focusIncludeIndividuals) {
       for (const e of allEdges) {
         if (e.type === 'instanceOf' && result.has(e.to)) {
@@ -1186,8 +1197,13 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       }
     }
 
-    return result;
-  }, [focusedNodeId, focusParentDepth, focusChildDepth, focusIncludeProperties, focusIncludeIndividuals, allEdges, focusOpened]);
+    ringTotalRef.current = result.size - 1;
+    const ring = visualizationType === 'vowl' ? firstOfRing(result, focusedNodeId, ringLimit, allNodes) : result;
+    for (const e of allEdges) {
+      if (e.type === 'subClassOf' && focusOpened.has(e.to)) ring.add(e.from);
+    }
+    return ring;
+  }, [focusedNodeId, focusParentDepth, focusChildDepth, focusIncludeProperties, focusIncludeIndividuals, allEdges, focusOpened, visualizationType, ringLimit, allNodes]);
 
   const enterFocusMode = useCallback((nodeId: string) => {
     if (networkFocusRef.current?.id !== nodeId) networkFocusRef.current = null;
@@ -1199,7 +1215,19 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   }, []);
   useEffect(() => exitFocusMode, [projectId, exitFocusMode]);
 
+  const grouping = useGroupsFirst({
+    nodes: allNodes, edges: allEdges, totalClasses: classTotalRef.current, project: projectId,
+    applies: visualizationType === 'vowl' && !searchQuery && !sidebarSearchTerm
+  });
+  const groups = focusedNodeIds ? null : grouping.groups;
+  const chooseEverything = (everything: boolean) => {
+    nodePositionsRef.current.clear();
+    grouping.setEverything(everything);
+    if (everything) drawAllNodes(null);
+    requestViewportFitAfterBulkExpand();
+  };
   const visibleNodes = useMemo(() => {
+    if (groups) return allNodes.filter(n => groups.shown.has(n.id));
     if (focusedNodeIds) {
       const filtered = allNodes.filter(n => focusedNodeIds.has(n.id));
       console.log('[AdvancedGraphView] 🎯 FOCUS MODE active — showing', filtered.length, 'nodes around', focusedNodeId);
@@ -1208,7 +1236,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     const filtered = allNodes.filter(n => visibleNodeIds.has(n.id));
     graphLog('[AdvancedGraphView] visibleNodes:', filtered.length, '/', allNodes.length);
     return filtered;
-  }, [allNodes, visibleNodeIds, focusedNodeIds, focusedNodeId]);
+  }, [allNodes, visibleNodeIds, focusedNodeIds, focusedNodeId, groups]);
 
   const visibleEntryCount = useMemo(
     () => allNodes.filter(n => visibleNodeIds.has(n.id)).length,
@@ -1261,7 +1289,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   const loadedClassCount = useMemo(() => allNodes.filter(n => n.type === 'class' && n.id !== OWL_THING).length, [allNodes]);
   const notLoadedCount = Math.max(0, classTotalRef.current - loadedClassCount);
   const headerTotal = (webglActive ? sharedIdInfo.uniqueIds.length : allNodes.length) + notLoadedCount;
-  const headerVisible = webglActive ? visibleUniqueCount : visibleEntryCount;
+  const headerVisible = webglActive ? visibleUniqueCount : groups ? groups.shown.size : visibleEntryCount;
   const sharedIdWarning = webglActive && sharedIdInfo.sharedIds > 0
     ? `${sharedIdInfo.sharedIds} IRIs are used by more than one entity (punning: ${Array.from(sharedIdInfo.groups.entries()).map(([key, count]) => `${count} ${key}`).join(', ')}) — each is shown as one node`
     : null;
@@ -1283,6 +1311,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     if (vowlDegreeVisibleRef.current !== hierarchyState.visible) beforeDegreeRef.current = hierarchyState;
     const { newExpandedIds, newVisibleIds } = visibilityForDegree(allNodes, allEdges, classDegrees, degree);
     vowlDegreeVisibleRef.current = newVisibleIds;
+    grouping.setEverything(true);
     setVowlDegree(degree);
     updateHierarchyState(() => ({ visible: newVisibleIds, expanded: newExpandedIds }));
     requestViewportFitAfterBulkExpand();
@@ -1291,6 +1320,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     const before = beforeDegreeRef.current;
     if (before) updateHierarchyState(() => before);
     setVowlDegree(null);
+    grouping.setEverything(false);
     setVowlDegreeCloseToken(token => token + 1);
     requestViewportFitAfterBulkExpand();
   };
@@ -1306,6 +1336,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   }, [classDegrees, vowlDegree]);
 
   const visibleEdges = useMemo(() => {
+    if (groups) return allEdges.filter(e => groups.shown.has(e.from) && groups.shown.has(e.to));
     if (focusedNodeIds) {
       const edges = allEdges.filter(e => focusedNodeIds.has(e.from) && focusedNodeIds.has(e.to));
       console.log('[AdvancedGraphView] 🎯 FOCUS MODE edges:', edges.length);
@@ -1365,7 +1396,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     }
 
     return edges;
-  }, [allEdges, visibleNodeIds, allNodes.length, allNodes, focusedNodeIds, visibleEntryCount]);
+  }, [allEdges, visibleNodeIds, allNodes.length, allNodes, focusedNodeIds, visibleEntryCount, groups]);
 
   const namespaceOfIri = (iri: string): string | null => {
     if (!iri || !iri.startsWith('http')) return null;
@@ -2848,7 +2879,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       if ((n as any).__isChip) return (n as any).__chipRadius || size;
       if (n.type === 'datatype' || n.label === 'Literal') return size * 1.65;
       const avgScale = (vowlOptions.nodeWidthScale + vowlOptions.nodeHeightScale) / 2;
-      return size * 1.35 * avgScale + 4;
+      return Math.max(groups?.counts.has(n.id) ? 48 : 0, size * 1.35 * avgScale + 4);
     };
 
     const linkDistance = (edge: D3Edge): number => {
@@ -3273,11 +3304,12 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       if (graphDebug()) console.log(`[AdvancedGraphView] Pre-calculated ${preTicks} ticks ${hasSavedPositions ? '(incremental, positions preserved)' : 'for stable initial positions'}`);
     }
 
-    const keepCirclesApart = () => separateCircles(simNodes.filter((n: any) => !n.__isChip), nodeRadiusFor);
+    const gap = gapFor(d3Nodes.length, spacing);
+    const keepCirclesApart = () => separateCircles(simNodes.filter((n: any) => !n.__isChip), nodeRadiusFor, undefined, gap);
     if (visualizationType === 'vowl') {
       keepCirclesApart();
       const circles = simNodes.filter((n: any) => !n.__isChip);
-      simulation.force('apart', () => separateCircles(circles, nodeRadiusFor, 3));
+      simulation.force('apart', () => separateCircles(circles, nodeRadiusFor, 3, gap));
     }
 
     if (isSpatial3D) {
@@ -4281,10 +4313,6 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       }
     });
 
-    if (ringed) {
-      const fills = familyFills(d3Nodes, ringCentre!, families);
-      node.filter(d => fills.has(d.id)).select('.node-shape').attr('fill', d => fills.get(d.id)!);
-    }
     link.classed('side-line', sideLine);
 
     node.selectAll<SVGGraphicsElement, D3Node>('.node-shape').each(function() {
@@ -4501,7 +4529,13 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       node.each(function(d) {
         const group = this as SVGGElement;
         const radius = Number(group.querySelector('circle.node-shape')?.getAttribute('r'));
-        if (d.type !== 'class' || !radius) return;
+        if (d.type !== 'class' || !radius || (d.id === ringCentre && ringTotalRef.current > ringLimit)) return;
+        const linked = groups?.counts.get(d.id);
+        if (linked) {
+          d3.select(group).append('text').attr('class', 'group-count').attr('y', radius * 0.68).attr('text-anchor', 'middle').attr('font-size', 11).attr('font-weight', 700).attr('pointer-events', 'none')
+            .attr('fill', tc('#ffffff', '#000000')).text(`${linked} linked`);
+          return;
+        }
         const fold = foldLabel(lazy.state(d.id)?.total ?? getChildren(d.id, allEdges, allNodes).length, drawnChildren.get(d.id) ?? 0, expandedNodeIds.has(d.id));
         if (fold) drawFoldBadge(group, fold, radius, () => { void openFamily(d.id, fold !== '−'); });
       });
@@ -4926,7 +4960,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       setSelectedNodes(new Set([d.id]));
       setSelectedNodeInfo(original);
       setShowPropertyPanel(true);
-      if (vowlOptions.isolateOnSelect && visualizationType === 'vowl') {
+      if ((vowlOptions.isolateOnSelect || groups?.counts.has(d.id)) && visualizationType === 'vowl') {
         setFocusParentDepth(1);
         setFocusChildDepth(1);
         enterFocusMode(original.id);
@@ -5294,7 +5328,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       if (entranceTimeout) clearTimeout(entranceTimeout);
       if (smoothWheelRaf != null) cancelAnimationFrame(smoothWheelRaf);
     };
-  }, [filteredNodes, filteredEdges, settings.nodeSize, settings.showArrows, settings.tooltips, settings.physics, allEdges, allNodes, expandedNodeIds, classDistance, datatypeDistance, isLayoutPaused, visualizationType, ontographLayoutType, graphAnalytics, colorByCluster, sizeByInfluence, isDarkTheme, prefersReducedMotion, projectId, vowlOptions, webglActive, outline.shown]);
+  }, [filteredNodes, filteredEdges, settings.nodeSize, settings.showArrows, settings.tooltips, settings.physics, allEdges, allNodes, expandedNodeIds, classDistance, datatypeDistance, isLayoutPaused, visualizationType, ontographLayoutType, graphAnalytics, colorByCluster, sizeByInfluence, isDarkTheme, prefersReducedMotion, projectId, vowlOptions, webglActive, outline.shown, spacing]);
 
   useEffect(() => {
     if (visualizationType !== 'ontograph' || ontographLayoutType === 'spring') return;
@@ -7962,6 +7996,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
               }
             }}
             onExpandAll={() => {
+              if (groups) return chooseEverything(true);
               if (!lazy.active && (webglActive || allNodes.length <= MOST_IN_A_DRAWING)) return drawAllNodes(null);
               setGraphMessage(!lazy.active && headerVisible >= headerTotal ? allDrawn(headerTotal) : { type: 'expand' });
             }}
@@ -8133,8 +8168,11 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                 }}
               />
             )}
-            {visualizationType === 'vowl' && !webglActive && !outline.shown && <VowlKey edges={filteredEdges} dark={isDarkTheme} ringed={!!focusedNodeId} />}
+            {visualizationType === 'vowl' && !webglActive && !outline.shown && <VowlKey edges={filteredEdges} dark={isDarkTheme} ringed={!!focusedNodeId} grouped={!!groups} />}
+            {visualizationType === 'vowl' && !outline.shown && !focusedNodeId && grouping.available && <GroupsNotice dark={isDarkTheme} groups={grouping.available} everything={grouping.everything} total={grouping.available.classes} onChoose={chooseEverything} onMore={() => { nodePositionsRef.current.clear(); grouping.showMore(); requestViewportFitAfterBulkExpand(); }} />}
+            {visualizationType === 'vowl' && !outline.shown && !!focusedNodeId && ringTotalRef.current > ringLimit && <RingMore dark={isDarkTheme} shown={ringLimit} total={ringTotalRef.current} onMore={() => setRingLimit(limit => limit + RING_PAGE)} />}
             {visualizationType === 'vowl' && !outline.shown && <FindClass dark={isDarkTheme} onFind={findClasses} onPick={id => { void showNeighbours(id); }} />}
+            {visualizationType === 'vowl' && !outline.shown && !focusedNodeId && !grouping.available && <SpacingChoice dark={isDarkTheme} spacing={spacing} onChoose={chooseSpacing} />}
             {webglActive && !outline.shown && (
               <WebGLGraphView
                 key={`network-${networkLinkViewToken}`}
@@ -8366,7 +8404,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                   [data-testid="graph-svg"] .side-line:not(.side-lit) {
                     opacity: 0.12 !important;
                   }
-                  ${filteredEdges.length > BUSY_LINES ? '[data-testid="graph-svg"] .zoomed-out .edge-path { opacity: 0.3; }' : ''}
+                  ${filteredEdges.length > BUSY_LINES ? '[data-testid="graph-svg"] .zoomed-out .edge-path { opacity: 0.75; }' : ''}
                   @keyframes ontocode-node-pulse {
                     0%, 100% { stroke-opacity: 1; }
                     50% { stroke-opacity: 0.45; }

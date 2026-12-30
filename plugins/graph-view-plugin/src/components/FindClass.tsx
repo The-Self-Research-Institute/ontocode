@@ -51,8 +51,8 @@ export function FindClass({ dark, onFind, onPick }: Props) {
           if (event.key === 'Escape') setText('');
           if (event.key === 'Enter' && found?.length) pick(found[0]);
         }}
-        placeholder="Find a class to see its neighbours"
-        aria-label="Find a class to see its neighbours"
+        placeholder="Search a class by name"
+        aria-label="Search a class by name"
         style={{ ...box, width: '100%', boxSizing: 'border-box', padding: '8px 10px', fontSize: 14 }}
       />
       {found && (

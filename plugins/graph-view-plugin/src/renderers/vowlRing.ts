@@ -14,7 +14,6 @@ const GAP = 30;
 const WIDER_THAN_TALL = 1.35;
 const LEAST_RADIUS = 230;
 const FITS_ONE_RING = 24;
-const FAMILY_FILLS = ['#5b7fb8', '#2f8f80', '#8a6bb8', '#b0744a', '#a85a7c', '#6f8a3a'];
 
 const RULE_LINKS = new Set(['restriction', 'equivalentClass', 'disjointWith']);
 
@@ -29,16 +28,6 @@ export function familiesOf(edges: ReadonlyArray<Edge>): Map<string, string> {
     if (type === 'subClassOf' && !families.has(from)) families.set(from, to);
   }
   return families;
-}
-
-export function familyFills(nodes: ReadonlyArray<Ringed>, centreId: string, families: Map<string, string>): Map<string, string> {
-  const members = nodes.filter(n => n.type === 'class' && n.id !== centreId && families.get(n.id) !== centreId);
-  const names = [...new Set(members.map(n => families.get(n.id)).filter((f): f is string => !!f))].sort();
-  if (names.length < 2) return new Map();
-  return new Map(members.flatMap(n => {
-    const family = families.get(n.id);
-    return family ? [[n.id, FAMILY_FILLS[names.indexOf(family) % FAMILY_FILLS.length]] as const] : [];
-  }));
 }
 
 function stepsFrom(centreId: string, edges: ReadonlyArray<Edge>): Map<string, number> {
