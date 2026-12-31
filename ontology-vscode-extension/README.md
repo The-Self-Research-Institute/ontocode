@@ -19,6 +19,8 @@ Part of the [OntoCode Studio platform](https://github.com/The-Self-Research-Inst
 2. Click the **OntoCode Studio** icon in the Activity Bar (the strip of icons on the left edge of VS Code). The check starts by itself. You can also click **Check this file**.
 3. Click a problem to go to its line. Click **Fix…** to see what a repair would change, then decide. `Ctrl+Z` takes it back.
 
+![Checking an ontology file in the VS Code sidebar, seeing why Morphine cannot have members, and fixing it](https://raw.githubusercontent.com/The-Self-Research-Institute/links/main/ontocode/gifs/check-and-fix.gif)
+
 Nothing else to install: the checking part and its Java come with the extension.
 
 ### What it finds
