@@ -23,7 +23,7 @@ The reasoner called "FaCT++" in older versions is JFact, a Java version of it.
 
 SWRLAPI is BSD-2-Clause. We ship it with two parts removed: the bundled JEP maths library, which is GPL, and the SWRLAPI maths functions that need it.
 
-Some scanners also report GPL-2.0 for SWRLAPI. We searched the 2.1.3 source code and found no GPL text. One file, `NaturalOrderComparator.java`, has its own BSD-style and zlib-style notices, and both allow this use.
+Some scanners also report GPL-2.0 for SWRLAPI. We searched the source code of the version we ship, 3.0.0, and of its Drools engine, and found no GPL text. One file, `NaturalOrderComparator.java`, has its own BSD-style and zlib-style notices, and both allow this use.
 
 ## Not shipped
 

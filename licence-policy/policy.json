@@ -81,7 +81,7 @@
       "version": "3.0.0",
       "ecosystem": "maven",
       "licence": "BSD-2-Clause",
-      "evidence": "https://github.com/protegeproject/swrlapi (LICENSE); GPL-2.0-only in the FOSSA scan is a misdetection; the 2.1.3 sources contain no GPL text; third-party NaturalOrderComparator is Zlib/Cougaar",
+      "evidence": "https://github.com/protegeproject/swrlapi (LICENSE); GPL-2.0-only in the FOSSA scan is a misdetection; the 3.0.0 sources (swrlapi and swrlapi-drools-engine) contain no GPL text; third-party NaturalOrderComparator is Zlib/Cougaar",
       "reviewer": "pending"
     },
     {

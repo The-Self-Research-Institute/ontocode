@@ -16,7 +16,10 @@ import common
 
 OUT = common.ROOT / "THIRD_PARTY_NOTICES.md"
 PROGRAMS = common.ROOT / "licence-policy" / "shipped-programs.json"
-SWRLAPI_TEXT = common.ROOT / "licenses" / "swrlapi" / "LICENSE.txt"
+SWRLAPI_TEXTS = {
+    "edu.stanford.swrl:swrlapi": ["LICENSE.txt", "NaturalOrderComparator-NOTICE.txt"],
+    "edu.stanford.swrl:swrlapi-drools-engine": ["LICENSE.txt"],
+}
 ZERO_BSD = common.ROOT / "licence-policy" / "0BSD.txt"
 LGPL = common.ROOT / "licenses" / "lgpl"
 USED_IN = {
@@ -403,8 +406,9 @@ def main():
     policy = common.load_policy()
     packages = merge([*maven_packages(policy), *npm_packages(policy)])
     for p in packages:
-        if p["name"] == "edu.stanford.swrl:swrlapi":
-            p["files"] = {"licenses/swrlapi/LICENSE.txt": tidy(SWRLAPI_TEXT.read_text(encoding="utf-8"))}
+        for name in SWRLAPI_TEXTS.get(p["name"], []):
+            path = f"licenses/swrlapi/{name}"
+            p["files"][path] = tidy((common.ROOT / path).read_text(encoding="utf-8"))
     revision = subprocess.run(["git", "rev-parse", "HEAD"], cwd=common.ROOT, capture_output=True, text=True, check=True).stdout.strip()
     programs = json.loads(PROGRAMS.read_text(encoding="utf-8"))
     text, problems = render(packages, programs, policy, revision, datetime.date.today().isoformat())
