@@ -744,8 +744,8 @@
     "ts-loader": {
       "typescript": "$typescript"
     },
-    "minimatch@^10.0.0": "11.0.10",
-    "minimatch@^10.2.6": "11.0.10",
+    "minimatch@^10.0.0": "11.0.25",
+    "minimatch@^10.2.6": "11.0.25",
     "@secretlint/secretlint-rule-preset-recommend": "13.1.0",
     "xml2js": "^0.6.2"
   }
