@@ -103,6 +103,7 @@ import { isWebGLAvailable } from './renderers/graphAdapter';
 import { announceGraphMutation, installGraphCacheInvalidation, subscribeGraphRefresh } from './services/mutationRefresh';
 import { clearEntityDetailsCache } from './hooks/useEntityDetails';
 import { OutlineView } from './outline/OutlineView';
+import { DrawingMap } from './renderers/DrawingMap';
 import { outlineActions } from './outline/outlineActions';
 import { GONE, type OutlineRow } from './outline/outlineApi';
 import { useGraphOutline } from './outline/useGraphOutline';
@@ -6394,11 +6395,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   };
 
   const zoomBy = (factor: number) => {
-    if (webglActive) {
-      webglCamRef.current?.zoomBy(factor);
-      return;
-    }
-    if (svgRef.current && zoomRef.current) {
+    if (webglActive) webglCamRef.current?.zoomBy(factor);
+    else if (svgRef.current && zoomRef.current) {
       cameraTransition(d3.select(svgRef.current), 300).call(zoomRef.current.scaleBy as any, factor, chosenOnScreen());
     }
   };
@@ -8413,6 +8411,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                 {showGrid && <rect width="100%" height="100%" fill="url(#grid)" />}
                 <g ref={gRef} />
             </svg>
+            {visualizationType !== 'spatial3d' && <DrawingMap svgRef={svgRef} gRef={gRef} zoomRef={zoomRef} simulationRef={simulationRef} dark={isDarkTheme} moveMs={prefersReducedMotion ? 0 : CAMERA_MS} onMove={() => { userInteractedRef.current = true; noteHandMove(); }} />}
             </>
             )}
 
