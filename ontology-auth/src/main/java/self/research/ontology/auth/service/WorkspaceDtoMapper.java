@@ -39,7 +39,10 @@ public class WorkspaceDtoMapper {
         dto.put("updatedAt", workspace.getUpdatedAt());
 
         boolean showInvitationTokens = workspace.canManageInvitationsByEmail(CurrentUserEmail.get());
+        String viewer = CurrentUserEmail.get();
+        boolean stillInvited = workspace.hasPendingInvitation(viewer) && !workspace.isMemberByEmail(viewer);
         List<Map<String, Object>> members = workspace.getMembers().stream()
+                .filter(m -> !stillInvited || viewer.equalsIgnoreCase(m.getEmail()))
                 .map(m -> {
                     Map<String, Object> memberDTO = new HashMap<>();
                     memberDTO.put("userId", m.getUserId());

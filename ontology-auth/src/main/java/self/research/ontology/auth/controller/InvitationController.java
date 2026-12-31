@@ -15,6 +15,7 @@ import self.research.ontology.auth.repository.InvitationRepository;
 import self.research.ontology.auth.repository.UserRepository;
 import self.research.ontology.auth.repository.WorkspaceRepository;
 import self.research.ontology.auth.service.InvitationService;
+import self.research.ontology.auth.service.VsCodeInvitationLink;
 import self.research.ontology.auth.service.ProjectService;
 import self.research.ontology.auth.service.SystemSettingsService;
 
@@ -461,7 +462,10 @@ public class InvitationController {
                 Invitation invitation = invitationOpt.get();
                 
                 Optional<Workspace> workspaceOpt = workspaceRepository.findByWorkspaceId(invitation.getWorkspaceId());
-                if (workspaceOpt.isEmpty() || !workspaceOpt.get().canManageInvitations(userOpt.get().getId())) {
+                boolean declining = "PENDING".equals(invitation.getStatus())
+                        && email.equalsIgnoreCase(invitation.getInviteeEmail());
+                if (workspaceOpt.isEmpty()
+                        || (!declining && !workspaceOpt.get().canManageInvitations(userOpt.get().getId()))) {
                     return ResponseEntity.status(403).body(Map.of("error", "Access denied"));
                 }
                 Workspace workspace = workspaceOpt.get();
@@ -553,7 +557,7 @@ public class InvitationController {
         
         // Add invitation links
         String webLink = baseUrl + "/invite?token=" + invitation.getInvitationToken();
-        String vscodeLink = "vscode://self.ontocode-extension/invite?token=" + invitation.getInvitationToken();
+        String vscodeLink = VsCodeInvitationLink.of(invitation.getInvitationToken());
         dto.put("invitationLink", webLink);
         dto.put("webLink", webLink);
         dto.put("vscodeLink", vscodeLink);

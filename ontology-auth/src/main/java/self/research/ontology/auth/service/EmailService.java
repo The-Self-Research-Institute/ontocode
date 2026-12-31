@@ -40,8 +40,7 @@ public class EmailService {
     public void sendInvitationEmail(self.research.ontology.auth.model.Invitation invitation) {
         // Generate both VS Code extension and webview links using configured base URL
         String webviewLink = baseUrl + "/?token=" + invitation.getInvitationToken();
-        // Use correct extension identifier: publisher.extensionName
-        String vscodeInvitationLink = "vscode://self.ontocode-extension/invite?token=" + invitation.getInvitationToken();
+        String vscodeInvitationLink = VsCodeInvitationLink.of(invitation.getInvitationToken());
         
         String htmlContent = String.format("""
             <!DOCTYPE html>

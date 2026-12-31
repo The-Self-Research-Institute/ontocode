@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.util.HtmlUtils;
+import self.research.ontology.auth.service.VsCodeInvitationLink;
 
 import java.util.regex.Pattern;
 
@@ -29,7 +30,7 @@ public class WebInvitationController {
                     + "<title>OntoCode Invitation</title></head><body><p>This invitation link is not valid.</p></body></html>");
         }
         log.info("Web invitation accessed");
-        return page(HttpStatus.OK, invitationPage("vscode://self.ontocode-extension/invite?token=" + token));
+        return page(HttpStatus.OK, invitationPage(VsCodeInvitationLink.of(token)));
     }
 
     private static ResponseEntity<String> page(HttpStatus status, String html) {

@@ -51,6 +51,12 @@ public class WorkspaceBillingService {
                 () -> workspaceService.getWorkspace(workspaceId));
     }
 
+    private boolean isInvited(String workspaceId, User user) {
+        return workspaceService.getWorkspace(workspaceId)
+                .filter(workspace -> workspace.hasPendingInvitation(user.getEmail()))
+                .isPresent();
+    }
+
     public ResponseEntity<?> getSubscription(String workspaceId) {
         try {
             WorkspaceCaller caller = resolveWithAccess(workspaceId);
@@ -168,7 +174,9 @@ public class WorkspaceBillingService {
 
     public ResponseEntity<?> selectWorkspace(String workspaceId) {
         try {
-            WorkspaceCaller caller = resolveWithAccess(workspaceId);
+            WorkspaceCaller caller = WorkspaceCaller.resolve(userRepository,
+                    user -> workspaceService.hasAccess(workspaceId, user.getId()) || isInvited(workspaceId, user),
+                    () -> workspaceService.getWorkspace(workspaceId));
             if (caller.failed()) {
                 return caller.failure();
             }

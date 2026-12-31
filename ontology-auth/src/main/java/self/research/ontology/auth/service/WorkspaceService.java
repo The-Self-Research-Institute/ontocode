@@ -406,16 +406,14 @@ public class WorkspaceService {
         }
 
         // Capture userId before removal so we can clean up project editor links.
-        String removedUserId = null;
-        WorkspaceMember memberToRemove = workspace.getMember(memberIdentifier);
-        if (memberToRemove != null) {
-            removedUserId = memberToRemove.getUserId();
-        } else {
-            WorkspaceMember memberByEmail = workspace.getMemberByEmail(memberIdentifier);
-            if (memberByEmail != null) {
-                removedUserId = memberByEmail.getUserId();
-            }
-        }
+        String removedUserId = workspace.getMembers().stream()
+                .map(WorkspaceMember::getUserId)
+                .filter(memberIdentifier::equals)
+                .findFirst()
+                .orElseGet(() -> {
+                    WorkspaceMember memberByEmail = workspace.getMemberByEmail(memberIdentifier);
+                    return memberByEmail == null ? null : memberByEmail.getUserId();
+                });
 
         // Try to remove by userId first, then by email
         boolean removed = workspace.removeMemberByIdOrEmail(memberIdentifier);
@@ -658,7 +656,7 @@ public class WorkspaceService {
             String email = userOpt.get().getEmail();
             if (email != null && workspace.isMemberByEmail(email)) {
                 // Self-heal: fix the corrupted userId on the member record
-                WorkspaceMember member = workspace.getMemberByEmail(email);
+                WorkspaceMember member = workspace.getJoinedMemberByEmail(email);
                 if (member != null && !userId.equals(member.getUserId())) {
                     log.warn("[hasAccess] Self-healing member userId for email={} in workspace={}: {} -> {}",
                             email, workspaceId, member.getUserId(), userId);
@@ -712,7 +710,7 @@ public class WorkspaceService {
         if (userOpt.isPresent()) {
             String email = userOpt.get().getEmail();
             if (email != null) {
-                WorkspaceMember emailMember = workspace.getMemberByEmail(email);
+                WorkspaceMember emailMember = workspace.getJoinedMemberByEmail(email);
                 if (emailMember != null) {
                     return emailMember.getRole();
                 }
