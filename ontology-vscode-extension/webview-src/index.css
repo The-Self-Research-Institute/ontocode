@@ -1275,6 +1275,11 @@ textarea.code-editor-textarea {
 .assistant-markdown th, .assistant-markdown td { border: 1px solid rgba(0, 0, 0, 0.12); padding: 2px 6px; text-align: left; }
 .assistant-markdown hr { border: 0; border-top: 1px solid rgba(0, 0, 0, 0.12); margin: 0.5rem 0; }
 
+.doi-link:hover {
+  background-color: rgba(0, 212, 255, 0.25) !important;
+  border-color: rgba(0, 212, 255, 0.5) !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .chat-message-enter,
   .chat-chip-enter,

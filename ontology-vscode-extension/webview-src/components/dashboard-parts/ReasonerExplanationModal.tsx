@@ -70,6 +70,11 @@ export const ReasonerExplanationModal = ({
                     The ontology is consistent; no inconsistency causes detected.
                   </div>
                 )}
+                {data.downgradedWarning && (
+                  <div className="mt-2 rounded-sm border border-amber-200 bg-amber-50 px-2 py-1 text-xs text-amber-800">
+                    {data.downgradedWarning}
+                  </div>
+                )}
               </div>
 
               {causes.length === 0 ? (

@@ -169,9 +169,6 @@ const InviteAcceptPage: React.FC<InviteAcceptPageProps> = ({ token: propToken, o
             }
             
             setError(errorMessage);
-            if (onError) {
-                onError();
-            }
         } finally {
             setAccepting(false);
         }
@@ -198,14 +195,14 @@ const InviteAcceptPage: React.FC<InviteAcceptPageProps> = ({ token: propToken, o
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                             </svg>
                         </div>
-                        <h2 className="text-2xl font-bold text-gray-900 mb-2">Invalid Invitation</h2>
+                        <h2 className="text-2xl font-bold text-gray-900 mb-2">Invitation not accepted</h2>
                         <p className="text-gray-600 mb-6">{error}</p>
                         <div className="flex flex-col gap-3">
                             <button
                                 onClick={() => { onError && onError(); }}
                                 className="w-full px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
                             >
-                                Go to Login
+                                {user ? "Continue" : "Go to Login"}
                             </button>
                         </div>
                     </div>

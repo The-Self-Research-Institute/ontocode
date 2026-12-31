@@ -153,6 +153,7 @@ import { IMPORT_SETTLE_POLLS, isPostCompletionProgress, isProjectStatusCompleted
 import { formatQueueWait, importStageLabel, sanitizeImportMessage } from "../utils/importStatusText";
 import { safeHref } from "../utils/safeUrl";
 import { extractDeclarationCountsPatch } from "./dashboard-parts/dashboardUtils";
+import { ReasonerResultNote, announceConsistency, unfinishedCheck } from "./dashboard-parts/ConsistencyNotice";
 import { toFriendlyErrorMessage } from "./codeAssistantPanelHelpers";
 import { normalizeRole, parseWorkspaceRole, isWorkspaceViewerRole } from "../utils/roles";
 import {
@@ -2811,6 +2812,7 @@ const Dashboard: React.FC<DashboardProps> = ({
           return;
         }
         applyPayload({ hierarchy: snapshotClassTree(snapshot) }, false, snapshot);
+        announceReasonerNote(snapshot);
         return;
       }
 
@@ -2884,6 +2886,7 @@ const Dashboard: React.FC<DashboardProps> = ({
           return;
         }
         setInferredObjectPropertyHierarchy(snapshotObjectPropertyTree(snapshot));
+        announceReasonerNote(snapshot);
         return;
       }
 
@@ -2951,6 +2954,7 @@ const Dashboard: React.FC<DashboardProps> = ({
           return;
         }
         setInferredDataPropertyHierarchy(snapshotDataPropertyTree(snapshot));
+        announceReasonerNote(snapshot);
         return;
       }
 
@@ -3600,14 +3604,14 @@ const Dashboard: React.FC<DashboardProps> = ({
         }
       }
       if (currentProjectIdRef.current !== checkedProjectId || data?.stale) return;
-      setConsistencyResult(data);
-
-      const inconsistent = data?.consistent === false || data?.isConsistent === false;
-      if (inconsistent) {
-        notificationService.error("Ontology Inconsistent", "Open the explanation to inspect the causes.");
-      } else {
-        notificationService.success("Consistency Checked", `${selectedReasoner} reports the ontology is consistent`);
+      const unfinished = unfinishedCheck(data);
+      if (unfinished) {
+        setConsistencyResult({ error: unfinished });
+        notificationService.warning("Consistency not checked", unfinished);
+        return;
       }
+      setConsistencyResult(data);
+      announceConsistency(data, selectedReasoner);
     } catch (error: any) {
       if (isReasoningJobCancelled(error)) {
         return;
@@ -14082,6 +14086,7 @@ const updateItemInState = useCallback(
           return (
             <div className="h-full flex flex-col">
               {renderDesktopFusekiBanner()}
+              <ReasonerResultNote results={reasonerResults} consistency={consistencyResult} />
               <div className="flex-1 min-h-0">
                 <PluginComponent
                   projectId={projectId || ""}
@@ -14093,7 +14098,7 @@ const updateItemInState = useCallback(
                   isReasonerLoading={isReasonerLoading}
                   reasonerProgress={reasonerProgress}
                   reasonerResults={reasonerResults}
-                  consistencyResult={consistencyResult}
+                  consistencyResult={consistencyResult?.error ? null : consistencyResult}
                   inferredClassHierarchy={inferredClassHierarchy}
                   inferredObjectPropertyHierarchy={inferredObjectPropertyHierarchy}
                   inferredDataPropertyHierarchy={inferredDataPropertyHierarchy}

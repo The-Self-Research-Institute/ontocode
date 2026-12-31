@@ -19,8 +19,11 @@ import self.research.ontology.auth.service.SystemSettingsService;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class InvitationAcceptAutoAddTest {
@@ -79,6 +82,21 @@ class InvitationAcceptAutoAddTest {
         assertEquals(200, controller.acceptInvitation("tok").getStatusCode().value());
 
         verify(projectService).autoAddNewWorkspaceMember(workspace, "u-new", "new", "new@x.org", Workspace.WorkspaceRole.MEMBER);
+    }
+
+    @Test
+    void anOldInvitationAsOwnerIsRefusedAndLeavesTheWorkspaceAlone() {
+        workspace.addPendingMember("new@x.org", Workspace.WorkspaceRole.OWNER, "tok");
+        invitation("OWNER");
+        assertEquals(400, controller.acceptInvitation("tok").getStatusCode().value());
+        assertEquals(Workspace.MemberStatus.PENDING, workspace.getMemberByEmail("new@x.org").getStatus());
+
+        workspace.cancelPendingMember("tok");
+        assertEquals(400, controller.acceptInvitation("tok").getStatusCode().value());
+        assertNull(workspace.getMember("u-new"));
+
+        verify(invitations, never()).acceptInvitation("tok", "u-new");
+        verifyNoInteractions(projectService);
     }
 
     @Test

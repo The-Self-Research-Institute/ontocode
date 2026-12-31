@@ -331,6 +331,12 @@ describe("inferred class expand from the snapshot", () => {
     expect(inferredChildrenFromSnapshot(undefined, "A")).toBeNull();
   });
 
+  it("keeps the note about skipped imports in a reused consistency answer", () => {
+    expect(snapshotToConsistencyResult(snapshot({ downgradedWarning: "b.owl was skipped" }), "p1"))
+      .toMatchObject({ consistent: true, downgradedWarning: "b.owl was skipped" });
+    expect(snapshotToConsistencyResult(snapshot(), "p1")).not.toHaveProperty("downgradedWarning");
+  });
+
   it("maps an inconsistent snapshot onto the old shapes", () => {
     const inconsistent = snapshot({
       consistent: false,

@@ -50,6 +50,7 @@ public class InvitationService {
             log.info("Found existing pending invitation for: {}. Resending...", inviteeEmail);
 
             invitation.setCreatedAt(java.time.LocalDateTime.now());
+            invitation.setRole(role);
             invitation = invitationRepository.save(invitation);
         } else {
 

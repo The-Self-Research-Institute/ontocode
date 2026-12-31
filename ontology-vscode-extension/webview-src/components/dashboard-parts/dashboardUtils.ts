@@ -314,14 +314,6 @@ export const combineReasonerResults = (classificationPayload: any, statsPayload?
 };
 
 export const showNotification = (message: string, type: "info" | "error" | "warning" = "info") => {
-  if (window.vscode) {
-    window.vscode.postMessage({
-      type: "notification",
-      level: type,
-      message,
-    });
-    return;
-  }
   const titleByType: Record<typeof type, string> = {
     info: "Notice",
     warning: "Heads up",

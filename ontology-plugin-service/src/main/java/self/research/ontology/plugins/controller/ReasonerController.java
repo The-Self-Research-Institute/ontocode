@@ -1,6 +1,5 @@
 package self.research.ontology.plugins.controller;
 
-import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.model.*;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 import org.slf4j.Logger;
@@ -16,6 +15,7 @@ import org.springframework.web.client.RestTemplate;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import self.research.ontology.common.ReasoningFriendlyErrors;
+import self.research.ontology.common.owl.OntologyImports;
 import self.research.ontology.plugins.config.RequestUserIds;
 import self.research.ontology.plugins.service.ReasonerService;
 import self.research.ontology.plugins.service.ReasonerType;
@@ -648,7 +648,7 @@ public class ReasonerController {
 
     private OWLOntology loadOntologyFromStream(String projectId, InputStream inputStream, String sourceDescription) {
         try {
-            OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+            OWLOntologyManager manager = OntologyImports.manager();
             log.info("Loading ontology for {} from {}", projectId, sourceDescription);
             OWLOntology ontology = manager.loadOntologyFromOntologyDocument(inputStream);
             log.info("Ontology loaded successfully: {} axioms", ontology.getAxiomCount());
@@ -697,7 +697,7 @@ public class ReasonerController {
                 result.put("reasonerType", type.getDisplayName());
                 result.put("durationMs", duration);
                 result.put("projectId", projectId);
-                noteLeftOutRules(result, type);
+                noteLeftOut(result, type, ontology);
 
                 if (!isConsistent) {
                     Set<OWLClass> unsatisfiable = reasonerService.getUnsatisfiableClasses(ontology, type);
@@ -727,7 +727,7 @@ public class ReasonerController {
         try {
             log.info("Checking what-if consistency for project {} key {} with {}", projectId, whatIfKey, reasonerType);
             ontology = ontologyContent != null && !ontologyContent.isBlank()
-                    ? loadOntologyFromContent(ontologyContent)
+                    ? parse(ontologyContent.getBytes(StandardCharsets.UTF_8))
                     : loadWhatIfOntology(projectId, whatIfKey);
             ReasonerType type = ReasonerType.parse(reasonerType);
 
@@ -740,6 +740,7 @@ public class ReasonerController {
             result.put("reasonerType", type.getDisplayName());
             result.put("durationMs", duration);
             result.put("projectId", projectId);
+            noteLeftOut(result, type, ontology);
 
             if (!isConsistent) {
                 OWLOntology loaded = ontology;
@@ -765,12 +766,8 @@ public class ReasonerController {
         }
     }
 
-    private OWLOntology loadOntologyFromContent(String content) throws Exception {
-        OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
-        try (InputStream inputStream = new java.io.ByteArrayInputStream(
-                content.getBytes(StandardCharsets.UTF_8))) {
-            return manager.loadOntologyFromOntologyDocument(inputStream);
-        }
+    private static OWLOntology parse(byte[] document) throws Exception {
+        return OntologyImports.manager().loadOntologyFromOntologyDocument(new java.io.ByteArrayInputStream(document));
     }
 
     private OWLOntology loadWhatIfOntology(String projectId, String whatIfKey) throws Exception {
@@ -782,10 +779,7 @@ public class ReasonerController {
             throw new OntologyNotFoundException("Editor service returned " + response.getStatusCode()
                     + " for what-if export of project " + projectId);
         }
-        OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
-        try (InputStream inputStream = new java.io.ByteArrayInputStream(response.getBody())) {
-            return manager.loadOntologyFromOntologyDocument(inputStream);
-        }
+        return parse(response.getBody());
     }
 
     private String editorWhatIfExportUrl(String projectId, String whatIfKey) {
@@ -855,6 +849,7 @@ public class ReasonerController {
 
                     Map<String, Object> classificationData = reasonerService.getClassificationResults(ontology, type);
 
+                    noteLeftOut(taskInfo, type, ontology);
                     if (taskInfo.replace("status", "RUNNING", "COMPLETED")) {
                         taskInfo.put("success", true);
                         taskInfo.put("durationMs", duration);
@@ -1009,6 +1004,7 @@ public class ReasonerController {
                 result.put("message", "Realization completed successfully");
                 result.put("instances", realizationData.get("instances"));
                 result.put("totalInstances", realizationData.get("totalInstances"));
+                noteLeftOut(result, type, ontology);
 
                 return ResponseEntity.ok(result);
             } finally {
@@ -1071,6 +1067,7 @@ public ResponseEntity<Map<String, Object>> explainInconsistency(
                 result.put("reasonerUpgraded", true);
             }
             result.putAll(explanation);
+            noteLeftOut(result, type, ontology);
 
             return ResponseEntity.ok(result);
         } finally {
@@ -1239,7 +1236,7 @@ public ResponseEntity<Map<String, Object>> explainInconsistency(
                 result.put("axioms", axiomsList);
                 result.put("totalInferredAxioms", inferredAxioms.size());
                 result.put("durationMs", duration);
-                noteLeftOutRules(result, type);
+                noteLeftOut(result, type, ontology);
 
                 return ResponseEntity.ok(result);
             } finally {
@@ -1252,11 +1249,9 @@ public ResponseEntity<Map<String, Object>> explainInconsistency(
         }
     }
 
-    private void noteLeftOutRules(Map<String, Object> result, ReasonerType type) {
-        if (type != ReasonerType.HERMIT) {
-            return;
-        }
-        String note = reasonerService.ruleNote();
+    private void noteLeftOut(Map<String, Object> result, ReasonerType type, OWLOntology ontology) {
+        String leftOutRules = type == ReasonerType.HERMIT ? reasonerService.ruleNote() : null;
+        String note = OntologyImports.withSkippedNote(leftOutRules, ontology.getOWLOntologyManager());
         if (note != null) {
             result.put("downgradedWarning", note);
         }
@@ -1290,6 +1285,7 @@ public ResponseEntity<Map<String, Object>> explainInconsistency(
                 Map<String, Object> stats = reasonerService.getReasonerStats(ontology, type);
                 stats.put("success", true);
                 stats.put("projectId", projectId);
+                noteLeftOut(stats, type, ontology);
 
                 return ResponseEntity.ok(stats);
             } finally {

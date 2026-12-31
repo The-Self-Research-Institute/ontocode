@@ -43,9 +43,10 @@ public class SecurityConfig {
 
                 .requestMatchers(HttpMethod.GET, "/api/plugins/**").permitAll()
 
-                .requestMatchers(HttpMethod.POST, "/api/plugins").authenticated()
-                .requestMatchers(HttpMethod.PUT, "/api/plugins/**").authenticated()
-                .requestMatchers(HttpMethod.DELETE, "/api/plugins/**").authenticated()
+                .requestMatchers(HttpMethod.DELETE, "/api/plugins/*/my-rating").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/plugins", "/api/plugins/").hasAuthority("ROLE_ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/plugins/**").hasAuthority("ROLE_ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/plugins/**").hasAuthority("ROLE_ADMIN")
 
                 .requestMatchers("/actuator/health").permitAll()
 
