@@ -1,4 +1,5 @@
 const path = require('path');
+const MinimizerPlugin = require('minimizer-webpack-plugin');
 
 module.exports = {
   mode: 'production',
@@ -30,6 +31,9 @@ module.exports = {
         exclude: /node_modules/
       }
     ]
+  },
+  optimization: {
+    minimizer: [new MinimizerPlugin({ minify: MinimizerPlugin.terserMinify })]
   },
   externals: {
     'react': {

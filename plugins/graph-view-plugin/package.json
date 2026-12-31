@@ -43,7 +43,7 @@
     "vscode": "^1.80.0"
   },
   "scripts": {
-    "build": "webpack --mode production",
+    "build": "webpack --mode production && node --check dist/index.js",
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run",
     "watch": "webpack --mode development --watch"
@@ -68,6 +68,8 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "minimizer-webpack-plugin": "^5.16.2",
+    "terser": "^5.51.4",
     "ts-loader": "^10.0.0",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2",
