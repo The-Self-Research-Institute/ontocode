@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parents[2]
 POLICY_PATH = ROOT / "licence-policy" / "policy.json"
 
 TEXT_RULES = [
+    (r"^public domain$", "Public-Domain"),
     (r"apache.*(2\.0|v2)|\bASL 2", "Apache-2.0"),
     (r"apache.*1\.1", "Apache-1.1"),
     (r"eclipse public license.*(2\.0|v2)|\bEPL[- ]?2", "EPL-2.0"),
@@ -50,6 +51,8 @@ def normalise(name, url=""):
     name = (name or "").strip()
     if not name and not url:
         return "unknown"
+    if re.fullmatch(r"(gnu )?lgpl", name, re.I) and re.search(r"lgpl-3\.0", url or "", re.I):
+        return "LGPL-3.0"
     for pattern, spdx in TEXT_RULES:
         if re.search(pattern, name, re.I):
             return spdx

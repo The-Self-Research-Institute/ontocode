@@ -911,7 +911,7 @@ branch_desktop_linux_remote_build() {
       ontology-gateway/pom.xml ontology-gateway/src/ \
       ontology-swrl/pom.xml ontology-swrl/src/ \
       ontology-reasoner-worker/pom.xml ontology-reasoner-worker/src/ \
-      licenses/ \
+      licenses/ THIRD_PARTY_NOTICES.md \
       electron-app/ ontology-vscode-extension/package.json ontology-vscode-extension/webview-src/ \
       plugins/ \
       "$build_target:$remote_dir/" || { rm -f "$desktop_webapp_env"; return 1; }

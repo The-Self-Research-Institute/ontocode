@@ -686,7 +686,7 @@
     ]
   },
   "scripts": {
-    "vscode:prepublish": "node scripts/verify-checker.js && npm run bundle:extension",
+    "vscode:prepublish": "node scripts/verify-checker.js && node scripts/copy-notices.js && npm run bundle:extension",
     "compile": "node node_modules/typescript7/bin/tsc -p ./",
     "typecheck": "node node_modules/typescript7/bin/tsc --noEmit -p ./",
     "watch": "node node_modules/typescript7/bin/tsc -watch -p ./",

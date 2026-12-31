@@ -50,6 +50,8 @@ extraResources:
     to: licenses
     filter:
       - "**/*"
+  - from: ../THIRD_PARTY_NOTICES.md
+    to: THIRD_PARTY_NOTICES.md
 
 # ── Windows ────────────────────────────────────────────────────────────────────
 win:

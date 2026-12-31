@@ -157,6 +157,7 @@ ontology-vscode-extension/images/screenshots/
 
 # Built extension packages
 *.vsix
+/ontology-vscode-extension/licenses/
 
 # Stray root-level package files (accidental `npm install` run from repo root)
 /package.json

@@ -19,11 +19,14 @@
     "BlueOak-1.0.0",
     "Python-2.0",
     "CC-BY-4.0",
-    "MIT-0"
+    "MIT-0",
+    "Public-Domain"
   ],
+  "choices": {
+    "dompurify": "Apache-2.0"
+  },
   "allowedByName": {
     "LGPL-2.1": [
-      "net.sourceforge.owlapi:org.semanticweb.hermit",
       "net.sourceforge.owlapi:jfact",
       "net.sf.trove4j:trove4j"
     ],
@@ -31,6 +34,7 @@
       "gnu.getopt:java-getopt"
     ],
     "LGPL-3.0": [
+      "net.sourceforge.owlapi:org.semanticweb.hermit",
       "net.sourceforge.owlapi:owlexplanation",
       "net.sourceforge.owlapi:telemetry"
     ]
@@ -74,10 +78,10 @@
     },
     {
       "package": "edu.stanford.swrl:swrlapi",
-      "version": "2.1.3",
+      "version": "3.0.0",
       "ecosystem": "maven",
       "licence": "BSD-2-Clause",
-      "evidence": "https://github.com/protegeproject/swrlapi (LICENSE); GPL-2.0-only in THIRD_PARTY_NOTICES.md is a scanner misdetection; sources contain no GPL; third-party NaturalOrderComparator is Zlib/Cougaar",
+      "evidence": "https://github.com/protegeproject/swrlapi (LICENSE); GPL-2.0-only in the FOSSA scan is a misdetection; the 2.1.3 sources contain no GPL text; third-party NaturalOrderComparator is Zlib/Cougaar",
       "reviewer": "pending"
     },
     {

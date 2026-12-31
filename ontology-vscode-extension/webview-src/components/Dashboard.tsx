@@ -537,7 +537,7 @@ const TopMenuBar = ({
         borderBottomColor: "var(--color-border)",
       }}
     >
-      <div className="flex items-center gap-1 p-1 sm:p-2 mr-1 sm:mr-2 shrink-0">
+      <div className="hidden sm:flex items-center gap-1 p-1 sm:p-2 mr-1 sm:mr-2 shrink-0">
         <OntoCodeLogo size={20} />
       </div>
       <div className="flex items-center max-md:flex-wrap">
@@ -549,7 +549,7 @@ const TopMenuBar = ({
                 setOpenMenu(next);
                 if (!next || next !== "View") { setAnnotationSubmenuOpen(false); setCustomTemplateEditing(false); }
               }}
-              className={`ontocode-top-menu-button cursor-pointer disabled:cursor-not-allowed px-1.5 sm:px-3 py-1 rounded-xs transition-colors relative whitespace-nowrap ${openMenu === item ? "is-open" : ""}`}
+              className={`ontocode-top-menu-button cursor-pointer disabled:cursor-not-allowed px-1 sm:px-3 py-1 rounded-xs transition-colors relative whitespace-nowrap ${openMenu === item ? "is-open" : ""}`}
             >
               {item}
               {item === "Tools" && hasPluginUpdates && (
