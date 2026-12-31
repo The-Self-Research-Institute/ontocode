@@ -86,6 +86,8 @@ import { WebGLGraphView, buildBenchmarkData, type WebGLCameraHandle, type Networ
 import { dragHeat } from './renderers/dragHeat';
 import { laterClick } from './renderers/laterClick';
 import { familiesOf, placeRing, ruledWith } from './renderers/vowlRing';
+import { isInferredEntity } from './utils/inferred';
+import { filtersForPanel, filtersFromPanel, filtersFromSaved, filtersToSave, isRelationShown, type SavedFilters } from './relationFilters';
 import { firstOfRing, GroupsNotice, RING_PAGE, RingMore, useGroupsFirst } from './components/GroupsFirst';
 import { branchOf, frameFor, frameWhile, LEAST_SCALE, neighboursOf, READABLE_SCALE, transformAround, withoutStrays, type DrawingFrame } from './renderers/drawingFrame';
 import { VowlKey } from './components/VowlKey';
@@ -367,10 +369,6 @@ const isSaneLayoutPoint = (p?: { x?: number | null; y?: number | null } | null):
 const graphDebug = () => typeof window !== 'undefined' && localStorage.getItem('ontocode.graphView.debug') === 'true';
 const graphLog = (...args: unknown[]) => {
   if (graphDebug()) console.log(...args);
-};
-
-const isInferredEntity = (item: { metadata?: Record<string, any>; [key: string]: any }) => {
-  return item?.metadata?.inferred === true || item?.metadata?.assertion === 'inferred' || item?.inferred === true || item?.isInferred === true;
 };
 
 const markAsserted = (graph: GraphData): GraphData => ({
@@ -890,13 +888,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     zoomTransform: { x: number; y: number; k: number };
     hierarchy: { visible: string[]; expanded: string[] };
     selectedNodeIds: string[];
-    filters: {
-      nodeTypes: NodeType[];
-      edgeTypes: EdgeType[];
-      searchQuery?: string;
-      namespaceFilter?: string[];
-      contextFilter?: string[];
-    };
+    filters: SavedFilters;
     vowlFilters: typeof vowlFilters;
     settings: Pick<GraphSettings, 'showLabels' | 'showArrows' | 'physics' | 'nodeSize' | 'edgeWidth'>;
     focusedNodeId: string | null;
@@ -1217,10 +1209,11 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   useEffect(() => exitFocusMode, [projectId, exitFocusMode]);
 
   const grouping = useGroupsFirst({
-    nodes: allNodes, edges: allEdges, totalClasses: classTotalRef.current, project: projectId,
-    applies: visualizationType === 'vowl' && !webglActive && !searchQuery && !sidebarSearchTerm
+    nodes: allNodes, edges: allEdges, totalClasses: classTotalRef.current, project: projectId, draft: context?.draftMode === true,
+    selected: selectedNodes, focused: focusedNodeId,
+    applies: visualizationType === 'vowl' && !webglActive && !searchQuery && !sidebarSearchTerm && !focusedNodeId
   });
-  const groups = focusedNodeIds ? null : grouping.groups;
+  const groups = grouping.groups;
   const chooseEverything = (everything: boolean, message: GraphMessageContent | null = null) => {
     nodePositionsRef.current.clear();
     grouping.setEverything(everything);
@@ -1558,11 +1551,13 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     return byId;
   }, [allNodes]);
 
+  const inVowl = visualizationType === 'vowl' && !webglActive;
+  const panelFilters = useMemo(() => filtersForPanel(filters, inVowl), [filters, inVowl]);
   const filteredEdges = useMemo(() => {
     const filterMode: VisualizationType = webglActive ? 'force' : visualizationType;
     const nodeIds = new Set(filteredNodes.map(n => n.id));
     let filtered = visibleEdges.filter(edge =>
-      (filters.edgeTypes.has(edge.type) || (edge.type === 'restriction' && filterMode === 'vowl')) &&
+      isRelationShown(filters, edge.type, filterMode === 'vowl') &&
       nodeIds.has(edge.from) &&
       nodeIds.has(edge.to) &&
       !(edge.metadata?.vowlOnly && filterMode !== 'vowl') &&
@@ -2140,7 +2135,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         
         graphLog('[AdvancedGraphView] ✅ Initial hierarchy — visible subset, expand with toolbar or double-click');
     } catch (error) {
-      if (signal.aborted) return;
+      if (signal.aborted || isAbort(error)) return;
       if (lazy.isActive()) fullLoadRef.current = false;
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       setError(lazy.isActive() ? `${errorMessage} The classes you had open are still here. Use Expand All to try again.` : errorMessage);
@@ -6629,13 +6624,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         expanded: Array.from(expandedNodeIds)
       },
       selectedNodeIds: Array.from(selectedNodes),
-      filters: {
-        nodeTypes: Array.from(filters.nodeTypes),
-        edgeTypes: Array.from(filters.edgeTypes),
-        searchQuery: filters.searchQuery,
-        namespaceFilter: filters.namespaceFilter,
-        contextFilter: filters.contextFilter
-      },
+      filters: filtersToSave(filters),
       vowlFilters,
       settings: {
         showLabels: settings.showLabels,
@@ -6716,14 +6705,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     }
     setVisualizationType(view.visualizationType);
     setOntographLayoutType(view.ontographLayoutType || 'vertical');
-    setFilters(prev => ({
-      ...prev,
-      nodeTypes: new Set(view.filters.nodeTypes),
-      edgeTypes: new Set(view.filters.edgeTypes),
-      searchQuery: view.filters.searchQuery,
-      namespaceFilter: view.filters.namespaceFilter,
-      contextFilter: view.filters.contextFilter
-    }));
+    setFilters(prev => filtersFromSaved(prev, view.filters));
     setVowlFilters(view.vowlFilters);
     if (view.vowlOptions) {
       if (view.id === SHARED_LINK_VIEW_ID) skipVowlOptionsPersistRef.current = true;
@@ -8833,8 +8815,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                 .filter((d: any) => d.id === nodeId)
                 .classed('hover-highlight', true);
             }}
-            filters={filters}
-            onFilterChange={(newFilters) => setFilters(newFilters)}
+            filters={panelFilters}
+            onFilterChange={(newFilters) => setFilters(prev => filtersFromPanel(prev, newFilters as GraphFilters, inVowl))}
             projectId={projectId}
             draftScope={draftScope}
             isExternalNode={isExternalNode}

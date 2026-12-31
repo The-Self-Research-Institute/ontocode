@@ -3,8 +3,10 @@ package self.research.ontology.owlEditor.service;
 import self.research.ontology.owlEditor.util.RdfXmlDefaults;
 import tools.jackson.databind.ObjectMapper;
 
+import java.io.ByteArrayOutputStream;
 import java.io.FileDescriptor;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
@@ -19,6 +21,7 @@ import java.util.List;
 public final class LocalCheckMain {
 
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final String REQUEST_ON_INPUT = "-";
 
     private LocalCheckMain() {
     }
@@ -31,6 +34,10 @@ public final class LocalCheckMain {
     }
 
     static void run(String[] args, InputStream in, PrintStream out) throws Exception {
+        if (args.length == 1 && args[0].equals(REQUEST_ON_INPUT)) {
+            run(JSON.readValue(firstLine(in), String[].class), in, out);
+            return;
+        }
         RdfXmlDefaults.apply();
         String command = args.length == 0 ? "" : args[0];
         String[] rest = args.length == 0 ? args : Arrays.copyOfRange(args, 1, args.length);
@@ -42,6 +49,14 @@ public final class LocalCheckMain {
             case "edit" -> out.println(EditVerifier.verify(in.readAllBytes(), rest));
             default -> throw new IllegalArgumentException("Unknown command: " + command);
         }
+    }
+
+    private static byte[] firstLine(InputStream in) throws IOException {
+        ByteArrayOutputStream line = new ByteArrayOutputStream();
+        for (int next = in.read(); next >= 0 && next != '\n'; next = in.read()) {
+            line.write(next);
+        }
+        return line.toByteArray();
     }
 
     private static void check(String[] args, PrintStream out) {

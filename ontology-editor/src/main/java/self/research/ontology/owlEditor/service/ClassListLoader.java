@@ -69,6 +69,9 @@ final class ClassListLoader {
     ClassTree loadTree(String projectId, Executor executor) {
         long start = System.currentTimeMillis();
         long rows = reader.countTreeLines(projectId, MOST_TREE_ROWS / ROWS_PER_TREE_LINE) * ROWS_PER_TREE_LINE;
+        if (rows < MOST_TREE_ROWS) {
+            rows += reader.countLabels(projectId, MOST_TREE_ROWS - rows);
+        }
         try (HeavyWorkAdmission.Hold ignored = heavyWork.admit(SparqlQueryContext.getUserId(), WorkKind.SPARQL_QUERY,
                 heavyWork.estimates().sparqlRows(rows))) {
             ClassTree tree = reader.readTree(projectId, executor);

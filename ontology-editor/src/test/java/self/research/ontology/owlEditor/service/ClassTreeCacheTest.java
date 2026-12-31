@@ -120,6 +120,23 @@ class ClassTreeCacheTest {
     }
 
     @Test
+    void onlyATreeThatIsStillHeldCountsAsWatched() {
+        ClassTree one = tree(100);
+        ClassTreeCache cache = new ClassTreeCache(one.bytes() + 10);
+        cache.viewed(PUBLIC);
+        assertFalse(cache.viewedWithin(PUBLIC, 60_000));
+        cache.put(PUBLIC, "1", one);
+        assertFalse(cache.viewedWithin(PUBLIC, 60_000));
+        cache.viewed(PUBLIC);
+        cache.put(PUBLIC, "2", tree(100));
+        assertTrue(cache.viewedWithin(PUBLIC, 60_000));
+
+        cache.put(new ClassTreeCache.Scope("other", "public"), "1", tree(100));
+
+        assertFalse(cache.viewedWithin(PUBLIC, 60_000));
+    }
+
+    @Test
     void aFailedReadIsNotRemembered() {
         ClassTreeCache cache = new ClassTreeCache(1_000_000);
         AtomicInteger tries = new AtomicInteger();

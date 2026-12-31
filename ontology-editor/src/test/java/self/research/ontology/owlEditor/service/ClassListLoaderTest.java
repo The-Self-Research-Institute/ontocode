@@ -1,5 +1,7 @@
 package self.research.ontology.owlEditor.service;
 
+import org.apache.jena.query.QueryFactory;
+import org.apache.jena.sparql.algebra.Algebra;
 import org.eclipse.rdf4j.query.QueryResults;
 import org.eclipse.rdf4j.query.TupleQueryResult;
 import org.eclipse.rdf4j.repository.RepositoryConnection;
@@ -143,6 +145,54 @@ class ClassListLoaderTest {
         assertTrue(page.classes().size() < 43);
     }
 
+    private static String translated(int classes, int languages) {
+        StringBuilder out = new StringBuilder();
+        for (int c = 0; c < classes; c++) {
+            for (int l = 0; l < languages; l++) {
+                out.append(":T").append(c).append(" a owl:Class ; rdfs:label \"name ").append(c).append(" in ").append(l)
+                        .append("\"@l").append((char) ('a' + l)).append(" .\n");
+            }
+            out.append(":T").append(c).append(" rdfs:label \"name ").append(c).append("\"@en .\n");
+        }
+        return out.toString();
+    }
+
+    @Test
+    void noClassIsMissingWhenEveryClassHasNamesInManyLanguages() throws Exception {
+        add(translated(30, 9));
+
+        ClassListPage page = new ClassListReader(data, 40).read(P, 1000, pool, nodes -> { });
+        ClassTree tree = new ClassListReader(data, 40).readTree(P, pool);
+
+        assertEquals(30, page.classes().size());
+        assertEquals(30, page.total());
+        assertFalse(page.truncated());
+        assertEquals(30, tree.size());
+        assertFalse(tree.hasAllNames());
+        for (int c = 0; c < 30; c++) {
+            assertEquals("name " + c, tree.label("http://ex/T" + c));
+        }
+    }
+
+    @Test
+    void theQuestionsForTheClassListNeverReadTheWholeGraphFirst() throws Exception {
+        add(translated(30, 9));
+        List<String> asked = new ArrayList<>();
+        when(data.execSelectInProjectGraph(Mockito.eq(P), anyString())).thenAnswer(inv -> {
+            synchronized (asked) {
+                asked.add(inv.getArgument(1));
+            }
+            return select(inv.getArgument(1));
+        });
+
+        new ClassListLoader(data, new ClassListReader(data, 40)).loadTree(P, pool);
+
+        for (String question : asked) {
+            String plan = Algebra.optimize(Algebra.compile(QueryFactory.create(question))).toString();
+            assertFalse(plan.contains("(leftjoin") || plan.contains("(join"), plan);
+        }
+    }
+
     @Test
     void theOtherNamesOfIndividualsDoNotUseUpTheRoomForThoseOfClasses() throws Exception {
         String skos = "<http://www.w3.org/2004/02/skos/core#altLabel>";
@@ -267,7 +317,31 @@ class ClassListLoaderTest {
         add(classes(25_000));
         loader.loadTree(P, pool);
 
-        assertEquals(List.of(new Estimates().sparqlRows((303 + 300 * 3) * 4), new Estimates().sparqlRows(400_000)), reserved);
+        assertEquals(List.of(new Estimates().sparqlRows((303 + 300 * 3) * 4 + 300), new Estimates().sparqlRows(400_000)), reserved);
+    }
+
+    @Test
+    void theTreeReservesMemoryForNamesInManyLanguages() throws Exception {
+        AtomicInteger rowsRead = new AtomicInteger();
+        when(data.execSelectInProjectGraph(Mockito.eq(P), anyString())).thenAnswer(inv -> {
+            List<org.eclipse.rdf4j.query.BindingSet> rows = QueryResults.asList(select(inv.getArgument(1)));
+            rowsRead.addAndGet(rows.size());
+            return new SimpleTupleQueryResult(List.of("c", "text", "parent", "n"), rows);
+        });
+        List<Long> reserved = new ArrayList<>();
+        HeavyWorkAdmission admission = Mockito.mock(HeavyWorkAdmission.class);
+        when(admission.estimates()).thenReturn(new Estimates());
+        when(admission.admit(any(), any(), anyLong())).thenAnswer(inv -> {
+            reserved.add(inv.getArgument(2));
+            return HeavyWorkAdmission.Hold.NONE;
+        });
+        ClassListLoader loader = new ClassListLoader(data);
+        loader.useGuards(admission, null);
+        add(translated(200, 20));
+
+        loader.loadTree(P, pool);
+
+        assertTrue(reserved.get(0) >= new Estimates().sparqlRows(rowsRead.get()), reserved + " for " + rowsRead.get() + " rows");
     }
 
     private List<ClassListPage> loadTogether(ClassListLoader loader, boolean draft) throws Exception {

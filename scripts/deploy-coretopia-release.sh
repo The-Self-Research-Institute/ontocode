@@ -1244,16 +1244,22 @@ EOF
     [[ -f "$vsix_file" ]] || { echo "ERROR: $vsix_file not found" >&2; exit 1; }
     echo "[progress][$m-vscode] npm run bundle:all"
     ENV_FILE="$vsix_file" npm run bundle:all || exit 1
-    echo "[progress][$m-vscode] npm run package"
-    npm run package || exit 1
+    for target in ${VSIX_TARGETS:-win32-x64 linux-x64 darwin-arm64}; do
+      echo "[progress][$m-vscode] npm run package ($target)"
+      rm -f ./*-"$target"-*.vsix
+      JAVA_HOME="${JDK27_HOME:-${JAVA_HOME:-}}" npm run package -- --target "$target" || exit 1
+    done
   } ) || return 1
-  local vsix
-  vsix="$(ls -t "$ROOT"/ontology-vscode-extension/*.vsix 2>/dev/null | head -1)"
-  if [[ -z "$vsix" ]]; then
-    echo "ERROR: no .vsix found after packaging" >&2
-    return 1
-  fi
-  check_release_addresses "$m" "$vsix" || return 1
+  local target vsix
+  for target in ${VSIX_TARGETS:-win32-x64 linux-x64 darwin-arm64}; do
+    vsix="$(ls "$ROOT"/ontology-vscode-extension/*-"$target"-*.vsix 2>/dev/null | head -1)"
+    if [[ -z "$vsix" ]]; then
+      echo "ERROR: no .vsix found for $target after packaging" >&2
+      return 1
+    fi
+    check_release_addresses "$m" "$vsix" || return 1
+    echo "[progress][$m-vscode] built $vsix"
+  done
   echo "[progress][$m-vscode] $(date '+%H:%M:%S') DONE"
 }
 

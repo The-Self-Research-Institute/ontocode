@@ -17,6 +17,7 @@ RUN npm config set fetch-retries 10 && \
 
 # Copy source code
 COPY ontology-vscode-extension ./
+COPY plugins /plugins
 
 # Install webview dependencies (required for bundle:all)
 RUN cd webview-src && \

@@ -121,7 +121,8 @@ final class ClassListReader {
         Set<String> deprecated = iris(projectId, "SELECT DISTINCT ?c WHERE { ?c owl:deprecated ?flag . "
                 + "FILTER(isIRI(?c) && LCASE(STR(?flag)) IN (\"true\", \"1\")) } LIMIT " + maxScanRows);
         found.otherNames().forEach((iri, names) -> otherNames.merge(iri, names, (more, labels) -> labels + "\n" + more));
-        return ClassTree.of(found.labels(), otherNames, parents, deprecated, found.total(), (boolean) first[1]);
+        return ClassTree.of(found.labels(), otherNames, parents, deprecated, found.total(),
+                (boolean) first[1] && ((Declared) second[0]).allNames());
     }
 
     private boolean readOtherNames(String projectId, Map<String, String> into) {
@@ -168,7 +169,8 @@ final class ClassListReader {
     private record Found(Map<String, String> labels, Map<String, String> otherNames, long total) {
     }
 
-    private record Declared(Map<String, String> labels, Map<String, String> otherNames, boolean cutShort, Set<String> withParents) {
+    private record Declared(Map<String, String> labels, Map<String, String> otherNames, boolean cutShort, boolean allNames,
+                            Set<String> withParents) {
     }
 
     private Found find(String projectId, Executor executor) {
@@ -207,6 +209,7 @@ final class ClassListReader {
                 + "SELECT ?c ?text WHERE { ?c a owl:Class . FILTER(isIRI(?c)) OPTIONAL { ?c rdfs:label ?text . FILTER(isLiteral(?text)) } } LIMIT "
                 + maxScanRows);
         int read = 0;
+        String last = null;
         while (rows.hasNext()) {
             BindingSet row = rows.next();
             read++;
@@ -214,13 +217,28 @@ final class ClassListReader {
             if (iri == null) {
                 continue;
             }
+            last = iri;
             if (row.getValue("text") instanceof Literal text) {
                 names.add(iri, text);
             } else {
                 labels.putIfAbsent(iri, null);
             }
         }
-        return new Declared(labels, otherNames, read >= maxScanRows, used(projectId, HAS_PARENT));
+        boolean allNames = read < maxScanRows;
+        boolean cutShort = !allNames && addUnreadClasses(projectId, labels, last);
+        return new Declared(labels, otherNames, cutShort, allNames, used(projectId, HAS_PARENT));
+    }
+
+    private boolean addUnreadClasses(String projectId, Map<String, String> labels, String last) {
+        Set<String> classes = iris(projectId, "SELECT DISTINCT ?c WHERE { ?c a owl:Class . FILTER(isIRI(?c)) } LIMIT " + maxScanRows);
+        Set<String> unread = new HashSet<>(classes);
+        unread.removeAll(labels.keySet());
+        if (last != null) {
+            unread.add(last);
+        }
+        Map<String, String> names = texts.texts(projectId, unread, EntityTextLookup.LABEL);
+        unread.forEach(iri -> labels.put(iri, names.get(iri)));
+        return classes.size() >= maxScanRows;
     }
 
     private Set<String> used(String projectId, List<String> uses) {
@@ -235,6 +253,11 @@ final class ClassListReader {
         return count(projectId, "SELECT (COUNT(*) AS ?n) WHERE { { SELECT ?c WHERE { { ?c a owl:Class } "
                 + "UNION { ?c rdfs:subClassOf ?parent } UNION { VALUES ?named { " + EntityTextLookup.values(EntityTextLookup.OTHER_NAMES)
                 + "} ?c ?named ?text " + OF_A_CLASS + " } } LIMIT " + most + " } }");
+    }
+
+    long countLabels(String projectId, long most) {
+        return count(projectId, "SELECT (COUNT(*) AS ?n) WHERE { { SELECT ?c WHERE { ?c a owl:Class . ?c rdfs:label ?text } LIMIT "
+                + most + " } }");
     }
 
     private long countDeclared(String projectId) {

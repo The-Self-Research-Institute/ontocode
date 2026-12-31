@@ -40,6 +40,7 @@ public class GraphTreeService {
     static final int MAX_WITH_PATHS = 2_000;
     private static final long QUIET_MILLIS = 1_500;
     private static final long LONGEST_WAIT_MILLIS = 10_000;
+    private static final long WATCHED_MILLIS = 10 * 60 * 1_000L;
 
     public record Start(long total, String revision, List<OntologyDto.TreeNode> classes, List<ClassTree.Branch> branches,
                         boolean outline) {
@@ -61,6 +62,7 @@ public class GraphTreeService {
     private final DesktopClassTree desktop;
     private final Map<String, Planned> waiting = new ConcurrentHashMap<>();
     private volatile long quietMillis = QUIET_MILLIS;
+    private volatile long watchedMillis = WATCHED_MILLIS;
     private final ScheduledExecutorService refresher = Executors.newSingleThreadScheduledExecutor(task -> {
         Thread thread = new Thread(task, "graph-tree-refresh");
         thread.setDaemon(true);
@@ -156,8 +158,10 @@ public class GraphTreeService {
     }
 
     private View keptView(String projectId, boolean inMemory, String revision) {
-        ClassTree seen = revision == null ? null : trees.cached(inMemory ? memoryScope(projectId) : scope(projectId), revision);
+        ClassTreeCache.Scope scope = inMemory ? memoryScope(projectId) : scope(projectId);
+        ClassTree seen = revision == null ? null : trees.cached(scope, revision);
         if (seen != null) {
+            trees.viewed(scope);
             return new View(seen, revision, nodes -> nodes);
         }
         View view = view(projectId, inMemory);
@@ -188,6 +192,7 @@ public class GraphTreeService {
         }
         Source source = source(projectId);
         ClassTree tree = trees.get(source.scope(), source.revision(), () -> load(projectId, source));
+        trees.viewed(source.scope());
         return new View(tree, source.revision(), nodes -> {
             queries.fillClasses(projectId, nodes);
             return nodes;
@@ -197,7 +202,7 @@ public class GraphTreeService {
     @EventListener
     public void onMainGraphChanged(MainGraphRevisionService.MainGraphChanged event) {
         String projectId = event.projectId();
-        if (!trees.holds(new ClassTreeCache.Scope(projectId, PUBLIC))) {
+        if (!trees.viewedWithin(new ClassTreeCache.Scope(projectId, PUBLIC), watchedMillis)) {
             return;
         }
         waiting.compute(projectId, (id, planned) -> {
@@ -220,6 +225,10 @@ public class GraphTreeService {
 
     void setQuietMillis(long millis) {
         quietMillis = millis;
+    }
+
+    void setWatchedMillis(long millis) {
+        watchedMillis = millis;
     }
 
     private void refresh(String projectId) {

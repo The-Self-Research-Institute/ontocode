@@ -3,6 +3,7 @@ package self.research.ontology.owlEditor.service;
 import self.research.ontology.common.admission.CacheAccount;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -30,6 +31,7 @@ final class ClassTreeCache {
     private final long maxBytes;
     private final long maxTreeBytes;
     private final Map<Scope, Entry> entries = new LinkedHashMap<>(16, 0.75f, true);
+    private final Map<Scope, Long> viewedAt = new HashMap<>();
     private final Map<Wanted, CompletableFuture<ClassTree>> loading = new ConcurrentHashMap<>();
     private CacheAccount account = RetainedMemory.detachedAccount("graphClassTrees");
     private long bytes;
@@ -122,6 +124,7 @@ final class ClassTreeCache {
     synchronized void put(Scope scope, String revision, ClassTree tree) {
         drop(entries.remove(scope));
         if (!canHold(tree)) {
+            viewedAt.remove(scope);
             return;
         }
         entries.put(scope, new Entry(revision, tree));
@@ -135,6 +138,7 @@ final class ClassTreeCache {
             evicted.add(entry.getKey());
         }
         evicted.forEach(old -> drop(entries.remove(old)));
+        evicted.forEach(viewedAt::remove);
     }
 
     private void drop(Entry entry) {
@@ -144,8 +148,15 @@ final class ClassTreeCache {
         }
     }
 
-    synchronized boolean holds(Scope scope) {
-        return entries.containsKey(scope);
+    synchronized void viewed(Scope scope) {
+        if (entries.containsKey(scope)) {
+            viewedAt.put(scope, System.currentTimeMillis());
+        }
+    }
+
+    synchronized boolean viewedWithin(Scope scope, long millis) {
+        Long seen = viewedAt.get(scope);
+        return seen != null && System.currentTimeMillis() - seen <= millis;
     }
 
     synchronized long bytes() {

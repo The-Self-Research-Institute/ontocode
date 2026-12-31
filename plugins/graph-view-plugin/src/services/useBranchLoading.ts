@@ -32,10 +32,22 @@ interface Live {
   others: GraphOthers;
   othersReady: Promise<void>;
   controller: AbortController;
+  asked: number;
+  answered: number;
+}
+
+async function readOthers(live: Live): Promise<boolean> {
+  const turn = ++live.asked;
+  const others = await live.service.fetchOthers();
+  if (turn < live.answered) return false;
+  live.answered = turn;
+  live.others = others;
+  return true;
 }
 
 export function useBranchLoading(options: Options) {
   const liveRef = useRef<Live | null>(null);
+  const openingRef = useRef<AbortController | null>(null);
   const createdRef = useRef<string[]>([]);
   const busyRef = useRef(new Set<string>());
   const refreshedRef = useRef(0);
@@ -74,6 +86,8 @@ export function useBranchLoading(options: Options) {
   }, []);
 
   const close = useCallback(() => {
+    openingRef.current?.abort();
+    openingRef.current = null;
     liveRef.current?.controller.abort();
     liveRef.current = null;
     createdRef.current = [];
@@ -85,6 +99,7 @@ export function useBranchLoading(options: Options) {
   const open = useCallback(async (apiBaseUrl: string, projectId: string, token: string | null, draft: boolean, signal: AbortSignal): Promise<boolean> => {
     close();
     const controller = new AbortController();
+    openingRef.current = controller;
     const stop = () => controller.abort();
     if (signal.aborted) stop();
     signal.addEventListener('abort', stop);
@@ -96,17 +111,16 @@ export function useBranchLoading(options: Options) {
         if (error instanceof GraphTooLargeError) return false;
         throw error;
       }
-      if (branches.total <= FULL_LOAD_LIMIT || controller.signal.aborted) return false;
+      controller.signal.throwIfAborted();
+      if (branches.total <= FULL_LOAD_LIMIT) return false;
       const service = new GraphDataFetchService(apiBaseUrl, projectId, token, draft, controller.signal);
-      const live: Live = { scope: `${projectId}|${draft}`, branches, service, others: NO_OTHERS, othersReady: Promise.resolve(), controller };
+      const live: Live = { scope: `${projectId}|${draft}`, branches, service, others: NO_OTHERS, othersReady: Promise.resolve(), controller, asked: 0, answered: 0 };
       liveRef.current = live;
       show(live, { visible: [THING, ...branches.ids()], expanded: [THING, ...branches.opened()], fresh: true });
-      live.othersReady = service.fetchOthers().then(others => {
-        live.others = others;
-        show(live);
-      }).catch(() => undefined);
+      live.othersReady = readOthers(live).then(isNewest => { if (isNewest) show(live); }).catch(() => undefined);
       return true;
     } finally {
+      if (openingRef.current === controller) openingRef.current = null;
       signal.removeEventListener('abort', stop);
     }
   }, [close, show]);
@@ -119,9 +133,8 @@ export function useBranchLoading(options: Options) {
     const before = live.service.othersSummary;
     live.service = live.service.again();
     try {
-      const others = await live.service.fetchOthers();
+      await readOthers(live);
       if (signal.aborted) return;
-      live.others = others;
     } catch (error) {
       if (signal.aborted) return;
       if (!isAbort(error)) live.service.othersSummary.failed.push(...before.failed);

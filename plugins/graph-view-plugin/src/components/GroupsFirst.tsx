@@ -1,9 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { nextAskedFor, NOTHING_ASKED, THING, type Node } from './askedFor';
 
-type Node = { id: string; type?: string; label?: string };
 type Edge = { from: string; to: string; type?: string };
 
-const THING = 'http://www.w3.org/2002/07/owl#Thing';
 const LARGE = 60;
 const LEAST_MEMBERS = 3;
 export const GROUP_PAGE = 12;
@@ -40,6 +39,12 @@ export function groupsOf(nodes: ReadonlyArray<Node>, edges: ReadonlyArray<Edge>,
   };
 }
 
+export function withAskedFor(groups: Groups, asked: ReadonlyArray<string>, nodes: ReadonlyArray<Node>): Groups {
+  const wanted = new Set(asked.filter(id => !groups.shown.has(id)));
+  const extra = wanted.size > 0 ? nodes.filter(n => wanted.has(n.id)) : [];
+  return extra.length > 0 ? { ...groups, shown: new Set([...groups.shown, ...extra.map(n => n.id)]) } : groups;
+}
+
 export function firstOfRing(ring: ReadonlySet<string>, centre: string, limit: number, nodes: ReadonlyArray<Node>): Set<string> {
   if (ring.size - 1 <= limit) return new Set(ring);
   const names = new Map(nodes.map(n => [n.id, n.label ?? n.id]));
@@ -53,16 +58,31 @@ interface Options {
   edges: ReadonlyArray<Edge>;
   applies: boolean;
   totalClasses: number;
-  project: unknown;
+  project: string;
+  draft: boolean;
+  selected: ReadonlySet<string>;
+  focused: string | null;
 }
 
-export function useGroupsFirst({ nodes, edges, applies, totalClasses, project }: Options) {
+const NONE: string[] = [];
+const DRAWN_WHEN_CHOSEN = new Set(['class', 'individual']);
+
+export function useGroupsFirst({ nodes, edges, applies, totalClasses, project, draft, selected, focused }: Options) {
   const [everything, setEverything] = useState(false);
   const [limit, setLimit] = useState(GROUP_PAGE);
   useEffect(() => { setEverything(false); setLimit(GROUP_PAGE); }, [project]);
   const found = useMemo(() => (applies ? groupsOf(nodes, edges, limit) : null), [applies, nodes, edges, limit]);
   const whole = found && found.classes >= totalClasses ? found : null;
-  return { groups: everything ? null : whole, available: whole, everything, setEverything, showMore: () => setLimit(shown => shown + GROUP_PAGE) };
+  const inGroups = whole && !everything ? whole : null;
+  const chosen = useMemo(() => (inGroups && selected.size > 0
+    ? nodes.filter(n => selected.has(n.id) && DRAWN_WHEN_CHOSEN.has(n.type ?? '') && !inGroups.shown.has(n.id)).map(n => n.id)
+    : NONE), [inGroups, selected, nodes]);
+  const [before, setBefore] = useState(NOTHING_ASKED);
+  const now = nextAskedFor(before, { scope: `${project}|${draft}`, nodes, total: totalClasses, chosen, centre: focused });
+  if (now !== before) setBefore(now);
+  const { asked, centre } = now;
+  const groups = useMemo(() => inGroups && withAskedFor(inGroups, centre ? [...asked, centre] : asked, nodes), [inGroups, asked, centre, nodes]);
+  return { groups, available: whole, everything, setEverything, showMore: () => setLimit(shown => shown + GROUP_PAGE) };
 }
 
 const panel = (dark: boolean): React.CSSProperties => ({

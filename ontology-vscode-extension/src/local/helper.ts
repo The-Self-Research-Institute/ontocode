@@ -6,6 +6,7 @@ export type Memory = '512m' | '1g' | '2g';
 
 const MAIN_CLASS = 'self.research.ontology.owlEditor.service.LocalCheckMain';
 const LIMITS = ['-Djdk.xml.entityExpansionLimit=10000000', '-Djdk.xml.totalEntitySizeLimit=2000000000'];
+const REQUEST_ON_INPUT = '-';
 const LINE_BREAK = 10;
 const KEPT_ERROR_TEXT = 6000;
 
@@ -49,16 +50,16 @@ export class Helper {
         return lines[lines.length - 1] === 'OK' ? 'as asked' : 'different';
     }
 
-    private start(args: string[], memory: Memory, onLine: (line: string) => void, input?: Buffer): HelperRun {
+    private start(args: string[], memory: Memory, onLine: (line: string) => void, input = Buffer.alloc(0)): HelperRun {
         let child: ChildProcess;
         try {
             const classpath = path.join(this.libraries, '*');
-            child = spawn(this.java, ['-Xmx' + memory, ...LIMITS, '-cp', classpath, MAIN_CLASS, ...args], { windowsHide: true });
+            child = spawn(this.java, ['-Xmx' + memory, ...LIMITS, '-cp', classpath, MAIN_CLASS, REQUEST_ON_INPUT], { windowsHide: true });
         } catch (error) {
             return { stop: () => undefined, done: Promise.resolve(this.didNotStart(error as NodeJS.ErrnoException)) };
         }
         child.stdin?.on('error', () => undefined);
-        child.stdin?.end(input);
+        child.stdin?.end(Buffer.concat([Buffer.from(JSON.stringify(args) + '\n'), input]));
         return { stop: () => { child.kill(); }, done: this.follow(child, onLine) };
     }
 

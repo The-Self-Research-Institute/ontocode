@@ -368,6 +368,34 @@ class GraphTreeServiceTest {
         assertTrue(inBackground > reads.get(), inBackground + " then " + reads.get());
     }
 
+    private int readsAfterAnEdit() throws Exception {
+        reads.set(0);
+        write(mainGraph(), ":E" + System.nanoTime() + " a owl:Class .");
+        graphs.onMainGraphChanged(new MainGraphRevisionService.MainGraphChanged(P));
+        Thread.sleep(400);
+        return reads.get();
+    }
+
+    @Test
+    void theTreeIsNotReadAgainAfterEditsOnceNobodyLooksAtIt() throws Exception {
+        write(mainGraph(), ":A a owl:Class .");
+        as("bob", false);
+        graphs.setWatchedMillis(1_000);
+        String seen = graphs.outline(P, false, null, "0-9", false).revision();
+
+        assertTrue(readsAfterAnEdit() > 0);
+        Thread.sleep(1_000);
+        assertEquals(0, readsAfterAnEdit());
+        assertEquals(0, readsAfterAnEdit());
+
+        String now = graphs.outline(P, false, null, "0-9", false).revision();
+        assertFalse(seen.equals(now));
+        Thread.sleep(700);
+        graphs.outline(P, false, now, "0-9", false);
+        Thread.sleep(500);
+        assertTrue(readsAfterAnEdit() > 0);
+    }
+
     @Test
     void scrollingGoesOnOnTheFirstVersionWhileOthersNeverStopEditing() throws Exception {
         write(mainGraph(), ":A a owl:Class . :B a owl:Class .");
