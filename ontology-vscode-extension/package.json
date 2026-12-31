@@ -158,6 +158,12 @@
         "category": "OntoCode"
       },
       {
+        "command": "ontocode.openHelp",
+        "title": "How it works",
+        "category": "OntoCode",
+        "icon": "$(question)"
+      },
+      {
         "command": "ontocode.reportProblem",
         "title": "Report a problem",
         "category": "OntoCode"
@@ -297,7 +303,7 @@
     "viewsWelcome": [
       {
         "view": "ontocode.issues",
-        "contents": "Check the open ontology file. Runs on this computer, no account needed.\n[Check this file](command:ontocode.check)"
+        "contents": "Check the open ontology file. Runs on this computer, no account needed.\n[Check this file](command:ontocode.check)\nNew here? [See how it works](command:ontocode.openHelp)."
       },
       {
         "view": "ontocode.details",
@@ -433,6 +439,11 @@
           "command": "ontocode.check.showLog",
           "when": "view == ontocode.issues",
           "group": "2_log"
+        },
+        {
+          "command": "ontocode.openHelp",
+          "when": "view == ontocode.issues",
+          "group": "navigation@3"
         },
         {
           "command": "ontocode.reportProblem",

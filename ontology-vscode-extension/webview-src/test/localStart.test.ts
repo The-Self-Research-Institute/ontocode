@@ -59,6 +59,19 @@ describe('starting the checks without sign-in', () => {
     expect(buttons.filter((command) => !registered.has(command))).toEqual([]);
   });
 
+  it('opens the guide of this extension inside VS Code from the help button', async () => {
+    const actions = new Map<string, () => unknown>();
+    vscode.commands.registerCommand = (id: string, action: () => unknown) => {
+      actions.set(id, action);
+      return disposable;
+    };
+    const run = vi.fn(async () => undefined);
+    vscode.commands.executeCommand = run;
+    startLocalCheck(context);
+    await actions.get('ontocode.openHelp')?.();
+    expect(run).toHaveBeenLastCalledWith('markdown.showPreview', vscode.Uri.joinPath(context.extensionUri, 'readme.md'));
+  });
+
   it('does not stop the rest of Studio when something goes wrong here', () => {
     vscode.commands.registerCommand = () => { throw new Error('command \'ontocode.check\' already exists'); };
     expect(() => startLocalCheck(context)).not.toThrow();
