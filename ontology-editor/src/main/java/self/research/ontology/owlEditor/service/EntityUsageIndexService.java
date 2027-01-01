@@ -65,8 +65,10 @@ public class EntityUsageIndexService {
             long start = System.currentTimeMillis();
             long revision = revisionService.getRevision(projectId);
 
-            Map<String, List<Map<String, String>>> byEntity = new LinkedHashMap<>();
+            Map<String, List<Map<String, String>>> annotations = new LinkedHashMap<>();
+            buildClassAnnotationUsages(projectId, annotations);
 
+            Map<String, List<Map<String, String>>> byEntity = new LinkedHashMap<>();
             buildSubclassUsages(projectId, byEntity);
             buildRestrictionUsages(projectId, byEntity);
             buildEquivalentUsages(projectId, byEntity);
@@ -77,7 +79,7 @@ public class EntityUsageIndexService {
             buildAnnotationRefUsages(projectId, byEntity);
 
             buildMembershipUsages(projectId, byEntity);
-            buildClassAnnotationUsages(projectId, byEntity);
+            annotations.forEach((entity, found) -> byEntity.computeIfAbsent(entity, key -> new ArrayList<>()).addAll(found));
             if (revisionService.getRevision(projectId) != revision) return;
             List<EntityUsageDocument> docs = new ArrayList<>();
             for (Map.Entry<String, List<Map<String, String>>> entry : byEntity.entrySet()) {
@@ -94,13 +96,15 @@ public class EntityUsageIndexService {
 
     private void buildSubclassUsages(String projectId, Map<String, List<Map<String, String>>> out) {
         String q = PREFIXES + """
-            SELECT DISTINCT ?parent ?child ?childLabel WHERE {
+            SELECT ?parent ?child (SAMPLE(?cl) AS ?childLabel) (SAMPLE(?pl) AS ?parentLabel) WHERE {
               ?child rdfs:subClassOf ?parent .
               FILTER(isIRI(?parent) && isIRI(?child))
-              OPTIONAL { ?child rdfs:label ?childLabel }
+              OPTIONAL { ?child rdfs:label ?cl }
+              OPTIONAL { ?parent rdfs:label ?pl }
             }
+            GROUP BY ?parent ?child
             """;
-        try (TupleQueryResult rs = datasetService.execSelect(projectId, q)) {
+        try (TupleQueryResult rs = PreferredNames.select(datasetService, projectId, q)) {
             while (rs.hasNext()) {
                 BindingSet sol = rs.next();
                 String parent = iri(sol, "parent");
@@ -111,7 +115,7 @@ public class EntityUsageIndexService {
                    .add(entry("subclass", child, label(sol, "childLabel", child), "SubClassOf " + parent));
 
                 out.computeIfAbsent(child, k -> new ArrayList<>())
-                   .add(entry("superclass", parent, localName(parent), "SuperClassOf"));
+                   .add(entry("superclass", parent, label(sol, "parentLabel", parent), "SuperClassOf"));
             }
         }
     }
@@ -134,6 +138,7 @@ public class EntityUsageIndexService {
                 BIND("hasValue" AS ?rtype)
               }
               FILTER(isIRI(?entity))
+              OPTIONAL {
               {
                 ?ownerClass rdfs:subClassOf ?r .
                 FILTER(isIRI(?ownerClass))
@@ -141,18 +146,19 @@ public class EntityUsageIndexService {
                 ?ownerClass owl:equivalentClass ?r .
                 FILTER(isIRI(?ownerClass))
               } UNION {
-                ?container owl:intersectionOf|owl:unionOf ?list .
-                ?list rdf:rest*/rdf:first ?r .
+                ?r ^rdf:first/(^rdf:rest)*/^(owl:intersectionOf|owl:unionOf) ?container .
                 { ?ownerClass rdfs:subClassOf ?container . FILTER(isIRI(?ownerClass)) }
                 UNION
                 { ?ownerClass owl:equivalentClass ?container . FILTER(isIRI(?ownerClass)) }
               }
+              }
+              FILTER(BOUND(?ownerClass))
               OPTIONAL { ?onProp rdfs:label ?propLabel }
               OPTIONAL { ?ownerClass rdfs:label ?ownerLabel }
             }
             LIMIT 200001
             """;
-        try (TupleQueryResult rs = datasetService.execSelect(projectId, q)) {
+        try (TupleQueryResult rs = PreferredNames.select(datasetService, projectId, q)) {
             int count = 0;
             while (rs.hasNext()) {
                 if (++count > 200000) throw new IllegalStateException("Usage index limit exceeded; live lookup required");
@@ -173,13 +179,15 @@ public class EntityUsageIndexService {
 
     private void buildEquivalentUsages(String projectId, Map<String, List<Map<String, String>>> out) {
         String q = PREFIXES + """
-            SELECT DISTINCT ?a ?b ?bLabel WHERE {
+            SELECT ?a ?b (SAMPLE(?bl) AS ?bLabel) (SAMPLE(?al) AS ?aLabel) WHERE {
               ?a owl:equivalentClass ?b .
               FILTER(isIRI(?a) && isIRI(?b) && ?a != ?b)
-              OPTIONAL { ?b rdfs:label ?bLabel }
+              OPTIONAL { ?b rdfs:label ?bl }
+              OPTIONAL { ?a rdfs:label ?al }
             }
+            GROUP BY ?a ?b
             """;
-        try (TupleQueryResult rs = datasetService.execSelect(projectId, q)) {
+        try (TupleQueryResult rs = PreferredNames.select(datasetService, projectId, q)) {
             while (rs.hasNext()) {
                 BindingSet sol = rs.next();
                 String a = iri(sol, "a");
@@ -188,20 +196,22 @@ public class EntityUsageIndexService {
                 out.computeIfAbsent(a, k -> new ArrayList<>())
                    .add(entry("equivalent", b, label(sol, "bLabel", b), "EquivalentClass"));
                 out.computeIfAbsent(b, k -> new ArrayList<>())
-                   .add(entry("equivalent", a, localName(a), "EquivalentClass"));
+                   .add(entry("equivalent", a, label(sol, "aLabel", a), "EquivalentClass"));
             }
         }
     }
 
     private void buildDisjointUsages(String projectId, Map<String, List<Map<String, String>>> out) {
         String q = PREFIXES + """
-            SELECT DISTINCT ?a ?b ?bLabel WHERE {
+            SELECT ?a ?b (SAMPLE(?bl) AS ?bLabel) (SAMPLE(?al) AS ?aLabel) WHERE {
               ?a owl:disjointWith ?b .
               FILTER(isIRI(?a) && isIRI(?b))
-              OPTIONAL { ?b rdfs:label ?bLabel }
+              OPTIONAL { ?b rdfs:label ?bl }
+              OPTIONAL { ?a rdfs:label ?al }
             }
+            GROUP BY ?a ?b
             """;
-        try (TupleQueryResult rs = datasetService.execSelect(projectId, q)) {
+        try (TupleQueryResult rs = PreferredNames.select(datasetService, projectId, q)) {
             while (rs.hasNext()) {
                 BindingSet sol = rs.next();
                 String a = iri(sol, "a");
@@ -210,7 +220,7 @@ public class EntityUsageIndexService {
                 out.computeIfAbsent(a, k -> new ArrayList<>())
                    .add(entry("disjoint", b, label(sol, "bLabel", b), "DisjointWith"));
                 out.computeIfAbsent(b, k -> new ArrayList<>())
-                   .add(entry("disjoint", a, localName(a), "DisjointWith"));
+                   .add(entry("disjoint", a, label(sol, "aLabel", a), "DisjointWith"));
             }
         }
     }
@@ -226,7 +236,7 @@ public class EntityUsageIndexService {
             }
             """;
         Map<String, Map<String, String>> groups = new LinkedHashMap<>();
-        try (TupleQueryResult rs = datasetService.execSelect(projectId, q)) {
+        try (TupleQueryResult rs = PreferredNames.select(datasetService, projectId, q)) {
             while (rs.hasNext()) {
                 BindingSet sol = rs.next();
                 String member = iri(sol, "member");
@@ -258,7 +268,7 @@ public class EntityUsageIndexService {
               OPTIONAL { ?prop rdfs:label ?propLabel }
             }
             """;
-        try (TupleQueryResult rs = datasetService.execSelect(projectId, q)) {
+        try (TupleQueryResult rs = PreferredNames.select(datasetService, projectId, q)) {
             while (rs.hasNext()) {
                 BindingSet sol = rs.next();
                 String cls = iri(sol, "cls");
@@ -282,7 +292,7 @@ public class EntityUsageIndexService {
             }
             LIMIT 100001
             """;
-        try (TupleQueryResult rs = datasetService.execSelect(projectId, q)) {
+        try (TupleQueryResult rs = PreferredNames.select(datasetService, projectId, q)) {
             int count = 0;
             while (rs.hasNext()) {
                 if (++count > 100000) throw new IllegalStateException("Usage index limit exceeded; live lookup required");
@@ -309,7 +319,7 @@ public class EntityUsageIndexService {
             }
             LIMIT 100001
             """;
-        try (TupleQueryResult rs = datasetService.execSelect(projectId, q)) {
+        try (TupleQueryResult rs = PreferredNames.select(datasetService, projectId, q)) {
             int count = 0;
             while (rs.hasNext()) {
                 if (++count > 100000) throw new IllegalStateException("Usage index limit exceeded; live lookup required");
@@ -336,7 +346,7 @@ public class EntityUsageIndexService {
                 }
                 LIMIT 100001
                 """;
-        try (TupleQueryResult rows = datasetService.execSelect(projectId, query)) {
+        try (TupleQueryResult rows = PreferredNames.select(datasetService, projectId, query)) {
             int count = 0;
             while (rows.hasNext()) {
                 if (++count > 100000) throw new IllegalStateException("Usage index limit exceeded; live lookup required");
@@ -355,12 +365,12 @@ public class EntityUsageIndexService {
                   ?entity ?prop ?value .
                   FILTER(isIRI(?entity) && (isIRI(?value) || isLiteral(?value)) && ?prop != rdf:type)
                   { ?prop a owl:AnnotationProperty }
-                  UNION { VALUES ?prop { rdfs:label rdfs:comment rdfs:seeAlso rdfs:isDefinedBy } }
+                  UNION { VALUES ?prop { rdfs:label rdfs:comment rdfs:seeAlso rdfs:isDefinedBy owl:deprecated owl:versionInfo owl:priorVersion owl:backwardCompatibleWith owl:incompatibleWith } }
                   OPTIONAL { ?prop rdfs:label ?propLabel }
                 }
                 LIMIT 100001
                 """;
-        try (TupleQueryResult rows = datasetService.execSelect(projectId, query)) {
+        try (TupleQueryResult rows = PreferredNames.select(datasetService, projectId, query)) {
             int count = 0;
             while (rows.hasNext()) {
                 if (++count > 100000) throw new IllegalStateException("Usage index limit exceeded; live lookup required");

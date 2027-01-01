@@ -4,23 +4,9 @@ import { localStorage, sessionStorage, graphApiBaseUrl, isScopedGraphHost } from
 import * as d3 from 'd3';
 import { createThemeColours, swapThemeColours } from './services/ExportThemeService';
 import {
-  RefreshCw,
-  ZoomIn,
-  ZoomOut,
-  Maximize2,
   Search,
   Filter,
-  Settings,
-  FileText,
-  Download,
-  AlertTriangle,
-  Edit3,
   Zap,
-  Grid,
-  LayoutGrid,
-  Orbit,
-  Home,
-  Camera,
   Box,
   GripVertical,
   Minus,
@@ -31,11 +17,7 @@ import {
   Plus,
   GitBranch,
   Trash2,
-  Maximize,
-  MinusSquare,
-  Save,
-  TrendingUp,
-  Crosshair
+  Save
 } from 'lucide-react';
 import type {
   OntologyNode,
@@ -51,18 +33,25 @@ import PluginUpdateService from './PluginUpdateService';
 import { authHeaders } from './utils/authHeaders';
 import { NODE_ACCENTS, nodeFill, nodeStroke } from './utils/nodePalette';
 import { vowlNotationService } from './services/VOWLNotationService';
-import { UnifiedSidebar } from './components/UnifiedSidebar';
 import { GraphViewSidebar } from './components/GraphViewSidebar';
 import { AnalyticsPanel } from './components/AnalyticsPanel';
-import { computeGraphAnalytics, getClusterColor } from './services/GraphAnalyticsService';
+import { getClusterColor } from './services/GraphAnalyticsService';
 import { createGraphDataFetchService } from './services/GraphDataFetchService';
+import { GraphLoadRunner, graphLoadNotice, isAbort, type GraphLoadSummary } from './services/graphLoad';
+import { BranchContext, useBranchLoading, type GraphData, type Reveal } from './services/useBranchLoading';
+import { MOST_AT_ONCE } from './services/graphBranches';
+import { GraphTooLargeError } from './services/graphRequests';
+import { GraphMessage, type GraphMessageContent } from './components/GraphMessage';
+import { GraphLoading } from './components/GraphLoading';
+import { SidePanel } from './components/SidePanel';
+import { allDrawn, allHereOffer, drawingAll, drawnSoFar, expandOffer, EXPORTING, exportOffer, MOST_IN_A_DRAWING, type GraphQuestion } from './components/expandOffer';
+import { ClassActionDialog, type PendingClassAction } from './components/ClassActionDialog';
+import { GraphLoadErrorPanel, GraphLoadNotice } from './components/GraphLoadStatus';
 import { buildWebVowlJson, fetchWebVowlHeader } from './services/WebVowlExportService';
 import { buildTurtle } from './services/TurtleExportService';
 import { buildShareLink, loadSharedView, saveSharedView } from './services/ShareLinkService';
-import { MatrixView } from './components/MatrixView';
 import * as layouts from './layouts';
 import {
-  getRootNodes,
   getChildren,
   getParents,
   hasChildren,
@@ -74,8 +63,8 @@ import {
   expandSeedsOneLevel,
   collapseSeedsOneLevel,
   expandSeedsToDepth,
-  initialGraphVisibility,
   smartInitialGraphVisibility,
+  visibilityAround,
   NETWORK_VISIBILITY_NODE_BUDGET,
   getExpansionStats,
   findPathToNode,
@@ -85,18 +74,42 @@ import {
 } from './HierarchicalLazyLoading';
 import { VowlDegreeControl } from './components/VowlDegreeControl';
 import { setAssistantKeyBridge } from './services/LlmInsightsService';
+import { useGraphAnalytics } from './hooks/useGraphAnalytics';
 import { useIsDarkTheme } from './hooks/useIsDarkTheme';
 import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion';
+import { useSlow } from './hooks/useSlow';
 import { loadLastView, saveLastView, loadUiPrefs, saveUiPrefs, OntographLayoutType, VowlDisplayOptions, DEFAULT_VOWL_OPTIONS } from './viewMemory';
 import { applyVowlTransform, isThingIri, vowlOriginalNodeId, buildVowlNeighborhoods, placeVowlNeighborhoods } from './vowlTransform';
 import { GraphToolbar, RELATIONSHIP_VISIBILITY_CONTROLS } from './components/GraphToolbar';
 import type { ShareViewLink } from './components/ShareViewDialog';
 import { WebGLGraphView, buildBenchmarkData, type WebGLCameraHandle, type NetworkViewState, type NetworkFocusState } from './renderers/WebGLGraphView';
+import { dragHeat } from './renderers/dragHeat';
+import { laterClick } from './renderers/laterClick';
+import { familiesOf, placeRing, ruledWith } from './renderers/vowlRing';
+import { isInferredEntity } from './utils/inferred';
+import { filtersForPanel, filtersFromPanel, filtersFromSaved, filtersToSave, isRelationShown, type SavedFilters } from './relationFilters';
+import { firstOfRing, GroupsNotice, RING_PAGE, RingMore, useGroupsFirst } from './components/GroupsFirst';
+import { branchOf, frameFor, frameWhile, LEAST_SCALE, neighboursOf, READABLE_SCALE, transformAround, withoutStrays, type DrawingFrame } from './renderers/drawingFrame';
+import { VowlKey } from './components/VowlKey';
+import { FindClass, type Found } from './components/FindClass';
+import { SpacingChoice, useSpacing, type Spacing } from './components/SpacingChoice';
+import { drawFoldBadge, foldLabel, sizeFoldBadges, whileSettling } from './renderers/foldBadge';
+import { drawHubNames, hideInnerNames, litOnly, pickHubNames } from './renderers/hubNames';
+import { alignSecondName, stackInverses, writeSecondName } from './renderers/inversePairs';
+import { gapFor, separateCircles, vowlClassSize } from './renderers/vowlCircles';
+import { fitInCircle, linesOfName, writeOnCard } from './renderers/nameLines';
+import { clearLabelsOfCards } from './renderers/clearLabels';
 import { isWebGLAvailable } from './renderers/graphAdapter';
 import { announceGraphMutation, installGraphCacheInvalidation, subscribeGraphRefresh } from './services/mutationRefresh';
 import { clearEntityDetailsCache } from './hooks/useEntityDetails';
+import { OutlineView } from './outline/OutlineView';
+import { DrawingMap } from './renderers/DrawingMap';
+import { outlineActions } from './outline/outlineActions';
+import { GONE, type OutlineRow } from './outline/outlineApi';
+import { useGraphOutline } from './outline/useGraphOutline';
 
 const SHARED_LINK_VIEW_ID = 'shared-link';
+const nodeOfRow = ({ id, label }: Pick<OutlineRow, 'id' | 'label'>): OntologyNode => ({ id, uri: id, label, type: 'class', metadata: {} });
 
 interface D3Node extends OntologyNode, d3.SimulationNodeDatum {
   x?: number;
@@ -127,6 +140,13 @@ interface AdvancedGraphViewProps {
 type AssertionViewMode = 'asserted' | 'inferred' | 'all';
 
 const LARGE_GRAPH_THRESHOLD = 800;
+const OWL_THING = 'http://www.w3.org/2002/07/owl#Thing';
+const SEARCH_PAUSE_MS = 350;
+const MIN_WIDTH_FOR_PANEL = 720;
+const PANEL_AFTER_MS = 350;
+const SAVING_IS_SLOW_MS = 1500;
+const SAVING: GraphMessageContent = { type: 'waiting', message: 'Saving… On a large ontology this can take a while.' };
+const selectText = (box: HTMLInputElement | null) => { box?.select(); };
 const BLOOM_MAX_VISIBLE = 300;
 const CALM_MAX_VISIBLE = 1500;
 const CAMERA_MS = 650;
@@ -259,6 +279,8 @@ type HierarchyState = {
   expanded: Set<string>;
 };
 
+let lastOpenedLink: string | null = null;
+
 type OntologyMutationOp = {
   type: string;
   iri: string;
@@ -266,6 +288,7 @@ type OntologyMutationOp = {
   parent?: string;
   property?: string;
   value?: string;
+  oldValue?: string;
   target?: string;
   classIri?: string;
 };
@@ -349,9 +372,10 @@ const graphLog = (...args: unknown[]) => {
   if (graphDebug()) console.log(...args);
 };
 
-const isInferredEntity = (item: { metadata?: Record<string, any>; [key: string]: any }) => {
-  return item?.metadata?.inferred === true || item?.metadata?.assertion === 'inferred' || item?.inferred === true || item?.isInferred === true;
-};
+const markAsserted = (graph: GraphData): GraphData => ({
+  nodes: graph.nodes.map(node => ({ ...node, metadata: { ...node.metadata, assertion: isInferredEntity(node) ? 'inferred' : 'asserted' } })),
+  edges: graph.edges.map(edge => ({ ...edge, metadata: { ...edge.metadata, assertion: isInferredEntity(edge) ? 'inferred' : 'asserted' } }))
+});
 
 const resolveNodeIri = (node?: OntologyNode | null): string | null => {
   if (!node) return null;
@@ -487,6 +511,8 @@ const computeVowlLayout = (
   };
 };
 
+const BUSY_LINES = 150;
+
 export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   projectId,
   context,
@@ -554,20 +580,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [ontologyMetadata, setOntologyMetadata] = useState<any | null>(null);
   const [classActionLoading, setClassActionLoading] = useState(false);
+  const savingIsSlow = useSlow(classActionLoading, SAVING_IS_SLOW_MS);
   const [classActionFeedback, setClassActionFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
-  type PendingClassAction =
-    | {
-        kind: 'create';
-        relation: 'child' | 'sibling';
-        targetNode: OntologyNode;
-        parentNode: OntologyNode;
-        label: string;
-      }
-    | {
-        kind: 'delete';
-        targetNode: OntologyNode;
-        childCount: number;
-      };
   const [pendingClassAction, setPendingClassAction] = useState<PendingClassAction | null>(null);
   const handlePendingActionCancel = useCallback(() => {
     if (classActionLoading) return;
@@ -718,8 +732,16 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   const [entrancePhase, setEntrancePhase] = useState<'pending' | 'playing' | 'done'>('pending');
   const userInteractedRef = useRef(false);
   const pendingToggleFrameRef = useRef<string | null>(null);
-  const treeFrameRef = useRef<{ nodeId: string; until: number } | null>(null);
-  const treeMinZoom = visualizationType === 'ontograph' && (ontographLayoutType === 'tree' || ontographLayoutType === 'horizontal') ? 0.03 : 0.1;
+  const renameHubsRef = useRef<() => void>(() => undefined);
+  const clicks = useRef(laterClick()).current;
+  const isBranchTree = visualizationType === 'ontograph' && (ontographLayoutType === 'tree' || ontographLayoutType === 'horizontal');
+  const drawingFrameRef = useRef<DrawingFrame | null>(null);
+  const movedByHandAtRef = useRef(0);
+  const noteHandMove = useCallback(() => {
+    movedByHandAtRef.current = Date.now();
+    drawingFrameRef.current = null;
+  }, []);
+  const treeMinZoom = isBranchTree ? 0.03 : 0.1;
   const hasSeenGraphRef = useRef(!isFirstEverOpen);
 
   useEffect(() => {
@@ -809,6 +831,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   const requestViewportFitAfterBulkExpand = useCallback(() => {
     setViewportFitToken((t) => t + 1);
   }, []);
+  const [networkFitToken, setNetworkFitToken] = useState(0);
+  useEffect(() => { if (networkFitToken) webglCamRef.current?.fitAll(); }, [networkFitToken]);
   const benchData = useMemo(() => {
     if (typeof window === 'undefined') return null;
     const n = parseInt(new URLSearchParams(window.location.search).get('bench') || '', 10);
@@ -834,6 +858,23 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   const [isLayoutPaused, setIsLayoutPaused] = useState(false);
 
   const [showSearch, setShowSearch] = useState(false);
+  const searchOpenedFromRef = useRef<HTMLElement | null>(null);
+  const toggleSearch = () => {
+    if (!showSearch) searchOpenedFromRef.current = document.activeElement as HTMLElement | null;
+    setShowSearch(!showSearch);
+  };
+  const closeSearch = () => {
+    setShowSearch(false);
+    searchOpenedFromRef.current?.focus();
+  };
+  const panelTimerRef = useRef<number | undefined>(undefined);
+  const openPanel = useCallback((after: number) => {
+    window.clearTimeout(panelTimerRef.current);
+    if (window.innerWidth < MIN_WIDTH_FOR_PANEL) return;
+    if (after === 0) setShowPropertyPanel(true);
+    else panelTimerRef.current = window.setTimeout(() => setShowPropertyPanel(true), after);
+  }, []);
+  useEffect(() => () => window.clearTimeout(panelTimerRef.current), [showPropertyPanel]);
   const [showFilters, setShowFilters] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showGrid, setShowGrid] = useState(false);
@@ -848,13 +889,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     zoomTransform: { x: number; y: number; k: number };
     hierarchy: { visible: string[]; expanded: string[] };
     selectedNodeIds: string[];
-    filters: {
-      nodeTypes: NodeType[];
-      edgeTypes: EdgeType[];
-      searchQuery?: string;
-      namespaceFilter?: string[];
-      contextFilter?: string[];
-    };
+    filters: SavedFilters;
     vowlFilters: typeof vowlFilters;
     settings: Pick<GraphSettings, 'showLabels' | 'showArrows' | 'physics' | 'nodeSize' | 'edgeWidth'>;
     focusedNodeId: string | null;
@@ -922,13 +957,25 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
   const persistSavedViews = useCallback((views: SavedGraphView[]) => {
     setSavedViews(views);
-    localStorage.setItem(savedViewsStorageKey, JSON.stringify(views));
+    try {
+      localStorage.setItem(savedViewsStorageKey, JSON.stringify(views));
+    } catch {
+      try {
+        localStorage.setItem(savedViewsStorageKey, JSON.stringify(views.map(({ networkPositions, ...view }) => view)));
+      } catch {
+        setClassActionFeedback({ type: 'error', message: 'This browser has no room left for saved views. Delete an old view and save again.' });
+      }
+    }
   }, [savedViewsStorageKey]);
 
+  const classTotalRef = useRef(0);
+  const reloadRef = useRef<() => Promise<unknown>>(async () => null);
+  const loadAroundRef = useRef<(id: string) => Promise<unknown>>(async () => null);
   const applyGraphForAssertionView = useCallback((
     mode: AssertionViewMode,
     assertedGraph: { nodes: OntologyNode[]; edges: OntologyEdge[] } | null,
-    inferredGraph: { nodes: OntologyNode[]; edges: OntologyEdge[] } | null
+    inferredGraph: { nodes: OntologyNode[]; edges: OntologyEdge[] } | null,
+    nextHierarchy?: (prev: HierarchyState) => HierarchyState
   ) => {
     const asserted = assertedGraph || { nodes: [], edges: [] };
     const inferred = inferredGraph || { nodes: [], edges: [] };
@@ -971,6 +1018,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     setAllEdges(nextEdges);
 
     setHierarchyState(prev => {
+      if (nextHierarchy) return nextHierarchy(prev);
       const kept = appliedHierarchyRef.current;
       if (kept && prev.visible === kept.visible && prev.expanded === kept.expanded) return prev;
       const { newExpandedIds, newVisibleIds } = smartInitialGraphVisibility(nextNodes, nextEdges);
@@ -1038,11 +1086,12 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     return { nodes: Array.from(nodeMap.values()), edges: Array.from(edgeMap.values()) };
   }, []);
 
-  const fetchInferredGraphData = useCallback(async (apiBaseUrl: string, authToken: string | null) => {
+  const fetchInferredGraphData = useCallback(async (apiBaseUrl: string, authToken: string | null, signal?: AbortSignal) => {
     setInferredGraphStatus('loading');
     try {
       const response = await fetch(`${apiBaseUrl}/api/ontology/${encodeURIComponent(projectId)}/reasoner/inferred-class-hierarchy?reasonerType=HERMIT`, {
-        headers: authHeaders(authToken)
+        headers: authHeaders(authToken),
+        signal
       });
       if (!response.ok) {
         throw new Error(`Reasoner hierarchy request failed: ${response.status}`);
@@ -1053,6 +1102,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       setInferredGraphStatus(inferred.nodes.length > 0 ? 'ready' : 'unavailable');
       return inferred;
     } catch (error) {
+      if (isAbort(error)) throw error;
       console.warn('[GraphView] Inferred graph data unavailable', error);
       inferredGraphRef.current = { nodes: [], edges: [] };
       setInferredGraphStatus('unavailable');
@@ -1071,6 +1121,27 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   const [sizeByInfluence, setSizeByInfluence] = useState(true);
   const [centralityThreshold, setCentralityThreshold] = useState(100);
 
+  const [focusOpened, setFocusOpened] = useState<ReadonlySet<string>>(new Set<string>());
+  const lastOpenedRef = useRef<string | null>(null);
+  const ringCentreRef = useRef<string | null>(null);
+  const [spacing, setSpacing] = useSpacing();
+  const chooseSpacing = (next: Spacing) => {
+    if (next === spacing) return;
+    nodePositionsRef.current.clear();
+    setSpacing(next);
+    window.setTimeout(() => {
+      if (next === 'fit') handleFitRef.current();
+      else if (svgRef.current && zoomRef.current) d3.select(svgRef.current).call(zoomRef.current.scaleTo as any, READABLE_SCALE);
+    }, 2500);
+  };
+  ringCentreRef.current = focusedNodeId;
+  const [ringLimit, setRingLimit] = useState(RING_PAGE);
+  const ringTotalRef = useRef(0);
+  useEffect(() => setRingLimit(RING_PAGE), [focusedNodeId]);
+  useEffect(() => {
+    lastOpenedRef.current = null;
+    setFocusOpened(new Set<string>());
+  }, [focusedNodeId]);
   const focusedNodeIds = useMemo<Set<string> | null>(() => {
     if (!focusedNodeId) return null;
     const result = new Set<string>([focusedNodeId]);
@@ -1108,6 +1179,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     }
 
     if (focusIncludeProperties) {
+      for (const id of ruledWith(focusedNodeId, allEdges)) result.add(id);
       for (const e of allEdges) {
         if (
           (e.type === 'propertyRelation' || e.type === 'domain' || e.type === 'range') &&
@@ -1119,17 +1191,38 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       }
     }
 
-    return result;
-  }, [focusedNodeId, focusParentDepth, focusChildDepth, focusIncludeProperties, focusIncludeIndividuals, allEdges]);
+    ringTotalRef.current = result.size - 1;
+    const ring = visualizationType === 'vowl' ? firstOfRing(result, focusedNodeId, ringLimit, allNodes) : result;
+    for (const e of allEdges) {
+      if (e.type === 'subClassOf' && focusOpened.has(e.to)) ring.add(e.from);
+    }
+    return ring;
+  }, [focusedNodeId, focusParentDepth, focusChildDepth, focusIncludeProperties, focusIncludeIndividuals, allEdges, focusOpened, visualizationType, ringLimit, allNodes]);
 
   const enterFocusMode = useCallback((nodeId: string) => {
+    if (networkFocusRef.current?.id !== nodeId) networkFocusRef.current = null;
     setFocusedNodeId(nodeId);
+    void loadAroundRef.current(nodeId);
   }, []);
   const exitFocusMode = useCallback(() => {
     setFocusedNodeId(null);
   }, []);
+  useEffect(() => exitFocusMode, [projectId, exitFocusMode]);
 
+  const grouping = useGroupsFirst({
+    nodes: allNodes, edges: allEdges, totalClasses: classTotalRef.current, project: projectId, draft: context?.draftMode === true,
+    selected: selectedNodes, focused: focusedNodeId,
+    applies: visualizationType === 'vowl' && !webglActive && !searchQuery && !sidebarSearchTerm && !focusedNodeId
+  });
+  const groups = grouping.groups;
+  const chooseEverything = (everything: boolean, message: GraphMessageContent | null = null) => {
+    nodePositionsRef.current.clear();
+    grouping.setEverything(everything);
+    if (everything) drawAllNodes(message);
+    requestViewportFitAfterBulkExpand();
+  };
   const visibleNodes = useMemo(() => {
+    if (groups) return allNodes.filter(n => groups.shown.has(n.id));
     if (focusedNodeIds) {
       const filtered = allNodes.filter(n => focusedNodeIds.has(n.id));
       console.log('[AdvancedGraphView] 🎯 FOCUS MODE active — showing', filtered.length, 'nodes around', focusedNodeId);
@@ -1138,22 +1231,26 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     const filtered = allNodes.filter(n => visibleNodeIds.has(n.id));
     graphLog('[AdvancedGraphView] visibleNodes:', filtered.length, '/', allNodes.length);
     return filtered;
-  }, [allNodes, visibleNodeIds, focusedNodeIds, focusedNodeId]);
+  }, [allNodes, visibleNodeIds, focusedNodeIds, focusedNodeId, groups]);
 
   const visibleEntryCount = useMemo(
     () => allNodes.filter(n => visibleNodeIds.has(n.id)).length,
     [allNodes, visibleNodeIds]
   );
 
+  const outlinePickRef = useRef<OntologyNode | null>(null);
   useEffect(() => {
     const nodeById = new Map(allNodes.map(n => [n.id, n] as const));
+    const picked = outlinePickRef.current;
+    if (picked && !nodeById.has(picked.id)) nodeById.set(picked.id, picked);
+    const again = (node: OntologyNode) => allNodes.find(n => n.id === node.id && n.type === node.type) ?? nodeById.get(node.id);
     setSelectedNodes(prev => {
       if (prev.size === 0) return prev;
       const kept = new Set(Array.from(prev).filter(id => nodeById.has(id)));
       return kept.size === prev.size ? prev : kept;
     });
-    setSelectedNodeInfo(prev => (prev ? nodeById.get(prev.id) ?? null : prev));
-    setHierarchyRootNode(prev => (prev ? nodeById.get(prev.id) ?? prev : prev));
+    setSelectedNodeInfo(prev => (prev ? again(prev) ?? null : prev));
+    setHierarchyRootNode(prev => (prev ? again(prev) ?? prev : prev));
     clearEntityDetailsCache();
   }, [allNodes]);
 
@@ -1184,8 +1281,10 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     [sharedIdInfo, visibleNodeIds]
   );
 
-  const headerTotal = webglActive ? sharedIdInfo.uniqueIds.length : allNodes.length;
-  const headerVisible = webglActive ? visibleUniqueCount : visibleEntryCount;
+  const loadedClassCount = useMemo(() => allNodes.filter(n => n.type === 'class' && n.id !== OWL_THING).length, [allNodes]);
+  const notLoadedCount = Math.max(0, classTotalRef.current - loadedClassCount);
+  const headerTotal = (webglActive ? sharedIdInfo.uniqueIds.length : allNodes.length) + notLoadedCount;
+  const headerVisible = webglActive ? visibleUniqueCount : groups ? groups.shown.size : visibleEntryCount;
   const sharedIdWarning = webglActive && sharedIdInfo.sharedIds > 0
     ? `${sharedIdInfo.sharedIds} IRIs are used by more than one entity (punning: ${Array.from(sharedIdInfo.groups.entries()).map(([key, count]) => `${count} ${key}`).join(', ')}) — each is shown as one node`
     : null;
@@ -1202,13 +1301,24 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     () => Array.from(classDegrees.values()).reduce((m, v) => Math.max(m, v), 0),
     [classDegrees]
   );
+  const beforeDegreeRef = useRef<HierarchyState | null>(null);
   const applyVowlDegree = useCallback((degree: number) => {
+    if (vowlDegreeVisibleRef.current !== hierarchyState.visible) beforeDegreeRef.current = hierarchyState;
     const { newExpandedIds, newVisibleIds } = visibilityForDegree(allNodes, allEdges, classDegrees, degree);
     vowlDegreeVisibleRef.current = newVisibleIds;
+    grouping.setEverything(true);
     setVowlDegree(degree);
     updateHierarchyState(() => ({ visible: newVisibleIds, expanded: newExpandedIds }));
     requestViewportFitAfterBulkExpand();
-  }, [allNodes, allEdges, classDegrees, updateHierarchyState, requestViewportFitAfterBulkExpand]);
+  }, [allNodes, allEdges, classDegrees, hierarchyState, updateHierarchyState, requestViewportFitAfterBulkExpand]);
+  const leaveVowlDegree = () => {
+    const before = beforeDegreeRef.current;
+    if (before) updateHierarchyState(() => before);
+    setVowlDegree(null);
+    grouping.setEverything(false);
+    setVowlDegreeCloseToken(token => token + 1);
+    requestViewportFitAfterBulkExpand();
+  };
   const vowlDegreeActive = vowlDegree !== null && vowlDegreeVisibleRef.current === visibleNodeIds;
   const degreeCollapseAvailable = webglActive ||
     visualizationType === 'vowl' ||
@@ -1221,6 +1331,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   }, [classDegrees, vowlDegree]);
 
   const visibleEdges = useMemo(() => {
+    if (groups) return allEdges.filter(e => groups.shown.has(e.from) && groups.shown.has(e.to));
     if (focusedNodeIds) {
       const edges = allEdges.filter(e => focusedNodeIds.has(e.from) && focusedNodeIds.has(e.to));
       console.log('[AdvancedGraphView] 🎯 FOCUS MODE edges:', edges.length);
@@ -1280,7 +1391,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     }
 
     return edges;
-  }, [allEdges, visibleNodeIds, allNodes.length, allNodes, focusedNodeIds, visibleEntryCount]);
+  }, [allEdges, visibleNodeIds, allNodes.length, allNodes, focusedNodeIds, visibleEntryCount, groups]);
 
   const namespaceOfIri = (iri: string): string | null => {
     if (!iri || !iri.startsWith('http')) return null;
@@ -1435,11 +1546,19 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     return filtered;
   }, [visibleNodes, filters, searchQuery, sidebarSearchTerm, visualizationType, vowlFilters, assertionView, vowlOptions, allEdges, webglActive]);
 
+  const firstNodeById = useMemo(() => {
+    const byId = new Map<string, OntologyNode>();
+    allNodes.forEach(node => { if (!byId.has(node.id)) byId.set(node.id, node); });
+    return byId;
+  }, [allNodes]);
+
+  const inVowl = visualizationType === 'vowl' && !webglActive;
+  const panelFilters = useMemo(() => filtersForPanel(filters, inVowl), [filters, inVowl]);
   const filteredEdges = useMemo(() => {
     const filterMode: VisualizationType = webglActive ? 'force' : visualizationType;
     const nodeIds = new Set(filteredNodes.map(n => n.id));
     let filtered = visibleEdges.filter(edge =>
-      (filters.edgeTypes.has(edge.type) || (edge.type === 'restriction' && filterMode === 'vowl')) &&
+      isRelationShown(filters, edge.type, filterMode === 'vowl') &&
       nodeIds.has(edge.from) &&
       nodeIds.has(edge.to) &&
       !(edge.metadata?.vowlOnly && filterMode !== 'vowl') &&
@@ -1467,8 +1586,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             return false;
           }
           
-          const sourceNode = allNodes.find(n => n.id === edge.from);
-          const targetNode = allNodes.find(n => n.id === edge.to);
+          const sourceNode = firstNodeById.get(edge.from);
+          const targetNode = firstNodeById.get(edge.to);
           
           if (sourceNode?.type === 'annotation') {
             return true;
@@ -1486,7 +1605,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         }
         
         if (edge.type === 'domain' || edge.type === 'range') {
-          const sourceNode = allNodes.find(n => n.id === edge.from);
+          const sourceNode = firstNodeById.get(edge.from);
           
           if (sourceNode?.type === 'objectProperty') {
             return vowlFilters.showObjectProperties;
@@ -1513,8 +1632,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       const beforeFilter = filtered.length;
       filtered = filtered.filter(edge => {
         if (edge.type === 'propertyRelation') {
-          const sourceNode = allNodes.find(n => n.id === edge.from);
-          const targetNode = allNodes.find(n => n.id === edge.to);
+          const sourceNode = firstNodeById.get(edge.from);
+          const targetNode = firstNodeById.get(edge.to);
           
           if (sourceNode?.type === 'annotation') {
             return filters.nodeTypes.has('annotation');
@@ -1567,7 +1686,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     }
     
     return filtered;
-  }, [visibleEdges, filteredNodes, filters, visualizationType, vowlFilters, allNodes, assertionView, vowlOptions, webglActive, ontographLayoutType]);
+  }, [visibleEdges, filteredNodes, filters, visualizationType, vowlFilters, firstNodeById, assertionView, vowlOptions, webglActive, ontographLayoutType]);
 
   const filteredNodeKey = useMemo(
     () => filteredNodes.map(n => n.id).sort().join('\u0001'),
@@ -1578,8 +1697,31 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     const hold = viewRestoreRef.current;
     return !!hold && hold.key === key && Date.now() < hold.until;
   };
+  const chosenClass = (): string | null => (selectedNodeInfo?.type === 'class' ? selectedNodeInfo.id : null);
+  const drawByBranches = () => {
+    const chosen = chosenClass();
+    if (!fullLoadRef.current) {
+      if (visibleNodeIds.size <= MOST_IN_A_DRAWING) return;
+      setGraphMessage(null);
+      updateHierarchyState(() => visibilityAround(allNodes, allEdges, chosen));
+      return;
+    }
+    fullLoadRef.current = false;
+    const picked = allNodes.find(node => node.id === chosen) ?? null;
+    if (!lazy.isActive()) {
+      outlinePickRef.current = picked;
+      setAllNodes([]);
+      setAllEdges([]);
+      updateHierarchyState(() => ({ visible: new Set<string>(), expanded: new Set<string>() }));
+    }
+    void loadAgainNow()
+      .then(() => (chosen ? lazy.ensure(chosen).then(() => openDrawingAt(chosen)) : null))
+      .finally(() => { if (outlinePickRef.current === picked) outlinePickRef.current = null; });
+  };
   const switchVisualizationType = (next: VisualizationType) => {
+    leaveOutline();
     rememberCurrentView();
+    drawByBranches();
     setSettings(prev => prev.renderer === 'webgl' ? { ...prev, renderer: 'svg' } : prev);
     setVisualizationType(next);
     if (next === 'ontograph' && ontographLayoutType === 'spring') {
@@ -1590,6 +1732,12 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       setClassDistance(170);
       setDatatypeDistance(85);
     }
+  };
+  const showNetwork = () => {
+    leaveOutline();
+    if (webglActive) return;
+    rememberCurrentView();
+    setSettings(prev => prev.renderer === 'webgl' ? prev : { ...prev, renderer: 'webgl' });
   };
   const rememberCurrentView = () => {
     if (webglActive) {
@@ -1618,18 +1766,6 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       setNetworkLinkView(null);
     }
   }, [networkLinkView, networkLinkUsable]);
-  const networkRestoreState = useMemo(() => {
-    if (!webglActive) return null;
-    if (networkLinkView && networkLinkUsable) return networkLinkView;
-    const remembered = viewMemoryRef.current.get('network');
-    return remembered?.network && remembered.nodeKey === filteredNodeKey ? remembered.network : null;
-  }, [webglActive, filteredNodeKey, networkLinkView, networkLinkUsable]);
-
-  const graphAnalytics = useMemo(
-    () => computeGraphAnalytics(filteredNodes, filteredEdges),
-    [filteredNodes, filteredEdges]
-  );
-
   const vowlChipDensityOk = useMemo(() =>
     visualizationType === 'vowl' &&
     filteredEdges.filter(e => e.type === 'propertyRelation' || e.type === 'subClassOf').length <= 400,
@@ -1668,19 +1804,19 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       
       if (edgeTypes.has('propertyRelation')) {
         const objProps = filteredEdges.filter(e => {
-          const target = allNodes.find(n => n.id === e.to);
-          const source = allNodes.find(n => n.id === e.from);
+          const target = firstNodeById.get(e.to);
+          const source = firstNodeById.get(e.from);
           return e.type === 'propertyRelation' && !isDataPropertyEdge(e, source, target) && source?.type !== 'annotation';
         }).length;
         
         const dataProps = filteredEdges.filter(e => {
-          const target = allNodes.find(n => n.id === e.to);
-          const source = allNodes.find(n => n.id === e.from);
+          const target = firstNodeById.get(e.to);
+          const source = firstNodeById.get(e.from);
           return e.type === 'propertyRelation' && isDataPropertyEdge(e, source, target);
         }).length;
         
         const annoProps = filteredEdges.filter(e => {
-          const source = allNodes.find(n => n.id === e.from);
+          const source = firstNodeById.get(e.from);
           return e.type === 'propertyRelation' && source?.type === 'annotation';
         }).length;
 
@@ -1728,13 +1864,165 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       
       return legend;
     }
-  }, [visualizationType, filteredNodes, filteredEdges, isExternalNode, allNodes, isDarkTheme]);
+  }, [visualizationType, filteredNodes, filteredEdges, isExternalNode, firstNodeById, isDarkTheme]);
 
   const renderTime = useRef(0);
 
   const draftScope = context?.draftMode === true;
 
-  const fetchGraphData = useCallback(async (opts?: { bypassCache?: boolean }) => {
+  const graphLoads = useRef(new GraphLoadRunner()).current;
+  const [loadSummary, setLoadSummary] = useState<GraphLoadSummary | null>(null);
+  const [graphMessage, setGraphMessage] = useState<GraphMessageContent | GraphQuestion | null>(null);
+  const closeGraphMessage = useCallback(() => setGraphMessage(null), []);
+  const fullLoadRef = useRef(false);
+  const assertionViewRef = useRef(assertionView);
+  assertionViewRef.current = assertionView;
+  const publishBranches = useCallback((graph: GraphData, reveal: Reveal) => {
+    const asserted = markAsserted(graph);
+    assertedGraphRef.current = asserted;
+    const known = new Set([...asserted.nodes, ...(inferredGraphRef.current?.nodes ?? [])].map(node => node.id));
+    const degreeSet = vowlDegreeVisibleRef.current;
+    applyGraphForAssertionView(assertionViewRef.current, asserted, inferredGraphRef.current, prev => {
+      const keep = (ids: Iterable<string>, more: Iterable<string> = []) => new Set([...ids, ...more].filter(id => known.has(id)));
+      const visible = keep(reveal.fresh ? [] : prev.visible, [
+        ...(reveal.visible ?? []),
+        ...(reveal.newcomers ?? []).filter(({ parent }) => prev.expanded.has(parent) && prev.visible.has(parent)).map(({ id }) => id)
+      ]);
+      if (!reveal.fresh && !reveal.visible && degreeSet === prev.visible) vowlDegreeVisibleRef.current = visible;
+      return { visible, expanded: keep(reveal.fresh ? [] : prev.expanded, reveal.expanded) };
+    });
+  }, [applyGraphForAssertionView]);
+  const lazy = useBranchLoading({
+    publish: publishBranches,
+    onSummary: setLoadSummary,
+    onMessage: (type, message) => setGraphMessage({ type, message }),
+    onTooLarge: () => {
+      lazy.close();
+      void reloadRef.current();
+    }
+  });
+  loadAroundRef.current = lazy.around;
+  const drawnWholeRef = useRef<string | null>(null);
+  classTotalRef.current = lazy.total;
+  const outline = useGraphOutline({
+    projectId,
+    userId: context?.userId,
+    draft: draftScope,
+    offered: lazy.outlineFor === `${projectId}|${draftScope}`,
+    blocked: assertionView !== 'asserted' || focusedNodeId !== null,
+    startWithDrawing: !!context?.initialGraphCode || !!benchData || drawnWholeRef.current === `${projectId}|${draftScope}` || new URLSearchParams(window.location.search).get('webgl') === '1',
+    onTooLarge: () => setGraphMessage({ type: 'error', message: 'This ontology is now too large for the list, so the drawing is shown instead.' })
+  });
+  const showOnGraph = outline.show;
+  useEffect(() => { if (outline.shown) setShowAnalytics(false); }, [outline.shown]);
+  const outlineStoreRef = useRef(outline.store);
+  outlineStoreRef.current = outline.store;
+  const chosenBeforeListRef = useRef<string | null>(null);
+  const openOutline = () => {
+    chosenBeforeListRef.current = chosenClass();
+    setGraphMessage(null);
+    rememberCurrentView();
+    if (searchQuery) void handleSearch('');
+    setShowSearch(false);
+    setShowAnalytics(false);
+    setSvgHoverCard(null);
+    setSelectedSavedViewId('');
+    setAssertionView('asserted');
+    exitFocusMode();
+    showOnGraph('outline');
+  };
+  const openDrawingAt = (id: string) => {
+    networkFocusRef.current = { id, depth: 1, isNew: true };
+    [...viewMemoryRef.current.keys()].filter(key => key !== 'network').forEach(key => viewMemoryRef.current.delete(key));
+    const loading = lazy.around(id, shown => visibleNodeIds.has(shown));
+    const frame = frameWhile(id, loading);
+    drawingFrameRef.current = frame;
+    void loading.then(() => { if (drawingFrameRef.current === frame) setTimesLoadedAround(times => times + 1); });
+  };
+  const leaveOutline = () => {
+    const chosen = chosenClass();
+    if (chosen && outline.shown && chosen !== chosenBeforeListRef.current) openDrawingAt(chosen);
+    else {
+      if (selectedNodeInfo && networkFocusRef.current?.id !== selectedNodeInfo.id) networkFocusRef.current = null;
+      drawingFrameRef.current = chosen ? frameFor(chosen, true) : null;
+    }
+    if (!outline.available && allNodes.length > 0) return;
+    const network = viewMemoryRef.current.get('network');
+    if (outline.shown && network) network.nodeKey = filteredNodeKey;
+    showOnGraph('drawing');
+  };
+  const networkRestoreState = useMemo(() => {
+    if (!webglActive || outline.shown) return null;
+    if (networkLinkView && networkLinkUsable) return networkLinkView;
+    const remembered = viewMemoryRef.current.get('network');
+    return remembered?.network && remembered.nodeKey === filteredNodeKey ? remembered.network : null;
+  }, [webglActive, outline.shown, filteredNodeKey, networkLinkView, networkLinkUsable]);
+
+  const graphAnalytics = useGraphAnalytics(filteredNodes, filteredEdges, showAnalytics || (!webglActive && !outline.shown));
+
+  const shownClassCount = useMemo(
+    () => (loadSummary?.onDemand ? allNodes.filter(n => n.type === 'class' && n.id !== OWL_THING && visibleNodeIds.has(n.id)).length : 0),
+    [loadSummary, allNodes, visibleNodeIds]
+  );
+  const loadNotice = graphLoadNotice(loadSummary && {
+    ...loadSummary,
+    classesShown: outline.shown ? loadSummary.classesTotal : loadSummary.classesShown
+  });
+  const headerLabel = loadSummary?.onDemand
+    ? `${shownClassCount.toLocaleString('en-US')} of ${loadSummary.classesTotal.toLocaleString('en-US')} classes`
+    : getExpansionStats(headerTotal, headerVisible);
+
+  useEffect(() => {
+    fullLoadRef.current = false;
+    setGraphMessage(null);
+    setSearchQuery('');
+    setSearchFocusIds(new Set());
+    preFilterVisibilityRef.current = null;
+    inferredGraphRef.current = null;
+    setInferredGraphStatus('idle');
+    return () => {
+      graphLoads.cancel();
+      lazy.close();
+    };
+  }, [projectId, draftScope, graphLoads, lazy.close]);
+
+  const loadInferredLater = useCallback((signal: AbortSignal) => {
+    if (assertionViewRef.current === 'asserted') {
+      inferredGraphRef.current = null;
+      setInferredGraphStatus('idle');
+      return;
+    }
+    fetchInferredGraphData(graphApiBaseUrl(), localStorage.getItem('authToken'), signal).then(inferred => {
+      const asserted = assertedGraphRef.current;
+      const mode = assertionViewRef.current;
+      if (signal.aborted || !asserted || !lazy.isActive() || mode === 'asserted') return;
+      const known = new Set([...(mode === 'inferred' ? [] : asserted.nodes), ...inferred.nodes].map(node => node.id));
+      applyGraphForAssertionView(mode, asserted, inferred, prev => {
+        const visible = new Set([...prev.visible].filter(id => known.has(id)));
+        if (visible.size > 0) return { visible, expanded: new Set([...prev.expanded].filter(id => known.has(id))) };
+        const first = smartInitialGraphVisibility(inferred.nodes, inferred.edges);
+        return { visible: first.newVisibleIds, expanded: first.newExpandedIds };
+      });
+    }).catch(() => undefined);
+  }, [applyGraphForAssertionView, fetchInferredGraphData, lazy.isActive]);
+
+  const loadGraphData = useCallback(async (signal: AbortSignal, opts?: { bypassCache?: boolean }) => {
+    if (lazy.isActive() && !fullLoadRef.current) {
+      try {
+        await lazy.refresh(signal);
+        if (!signal.aborted) {
+          setError(null);
+          loadInferredLater(signal);
+        }
+        return;
+      } catch (refreshError) {
+        if (!(refreshError instanceof GraphTooLargeError)) {
+          if (!isAbort(refreshError)) setError(refreshError instanceof Error ? refreshError.message : 'The graph could not be refreshed.');
+          return;
+        }
+        lazy.close();
+      }
+    }
     if (!projectId) {
       console.warn('[AdvancedGraphView D3] ⚠️ No projectId provided, skipping data fetch');
       setError('No project selected. Please select a project to view its ontology graph.');
@@ -1744,6 +2032,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     setLoading(true);
     setError(null);
+    if (!lazy.isActive()) setLoadSummary(null);
 
     console.log('[AdvancedGraphView D3] 📡 Fetching graph data for project:', projectId);
 
@@ -1773,17 +2062,25 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       const apiBaseUrl = graphApiBaseUrl();
       const authToken = localStorage.getItem('authToken');
 
+      if (!graphData && !fullLoadRef.current && await lazy.open(apiBaseUrl, projectId, authToken, draftScope, signal)) {
+        setLoading(false);
+        loadInferredLater(signal);
+        return;
+      }
+      if (signal.aborted) return;
+
       if (!graphData) {
         console.log('[AdvancedGraphView D3] 🔵 Cache miss — fetching from GraphDB...');
-        const fetchService = createGraphDataFetchService(apiBaseUrl, projectId, authToken, draftScope);
+        const fetchService = createGraphDataFetchService(apiBaseUrl, projectId, authToken, draftScope, signal);
         graphData = await fetchService.fetchGraphData();
+        if (signal.aborted) return;
 
         try {
           const serialized = JSON.stringify({ timestamp: Date.now(), data: graphData });
-          if (serialized.length <= CACHE_MAX_BYTES) {
+          if (!fullLoadRef.current && graphData.summary.failed.length === 0 && serialized.length <= CACHE_MAX_BYTES) {
             sessionStorage.setItem(cacheKey, serialized);
           } else {
-            console.log('[AdvancedGraphView D3] Skipping cache — payload exceeds', CACHE_MAX_BYTES, 'bytes');
+            console.log('[AdvancedGraphView D3] Skipping cache — incomplete, or larger than', CACHE_MAX_BYTES, 'bytes');
           }
         } catch (cacheErr) {
           console.warn('[AdvancedGraphView D3] Cache write failed (non-fatal):', cacheErr);
@@ -1817,44 +2114,62 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
           graphData.edges.filter((e: OntologyEdge) => e.type === 'propertyRelation').slice(0, 5)
         );
 
-        const assertedGraph = {
-          nodes: graphData.nodes.map((node: OntologyNode) => ({
-            ...node,
-            metadata: { ...node.metadata, assertion: isInferredEntity(node) ? 'inferred' : 'asserted' }
-          })),
-          edges: graphData.edges.map((edge: OntologyEdge) => ({
-            ...edge,
-            metadata: { ...edge.metadata, assertion: isInferredEntity(edge) ? 'inferred' : 'asserted' }
-          }))
-        };
+        const assertedGraph = markAsserted(graphData);
+        lazy.close();
         assertedGraphRef.current = assertedGraph;
+        setLoadSummary(graphData.summary ?? null);
 
         applyGraphForAssertionView(assertionView, assertedGraph, inferredGraphRef.current);
+        drawnWholeRef.current = `${projectId}|${draftScope}`;
         setLoading(false);
 
-        fetchInferredGraphData(apiBaseUrl, authToken)
+        if (!fullLoadRef.current || assertionView !== 'asserted') fetchInferredGraphData(apiBaseUrl, authToken, signal)
           .then((inferredGraph) => {
-            if (assertedGraphRef.current && assertionView !== 'asserted') {
+            if (!signal.aborted && assertedGraphRef.current && assertionView !== 'asserted') {
               applyGraphForAssertionView(assertionView, assertedGraphRef.current, inferredGraph);
             }
           })
           .catch((err) => {
+            if (isAbort(err)) return;
             console.warn('[AdvancedGraphView] Inferred graph prefetch failed (non-fatal):', err);
           });
         
         graphLog('[AdvancedGraphView] ✅ Initial hierarchy — visible subset, expand with toolbar or double-click');
     } catch (error) {
+      if (signal.aborted || isAbort(error)) return;
+      if (lazy.isActive()) fullLoadRef.current = false;
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      setError(errorMessage);
+      setError(lazy.isActive() ? `${errorMessage} The classes you had open are still here. Use Expand All to try again.` : errorMessage);
       console.error('[AdvancedGraphView D3] ❌ Error fetching graph data:', errorMessage, error);
       setLoading(false);
     }
-  }, [projectId, draftScope, updateHierarchyState, assertionView, applyGraphForAssertionView, fetchInferredGraphData]);
+  }, [projectId, draftScope, updateHierarchyState, assertionView, applyGraphForAssertionView, fetchInferredGraphData, loadInferredLater, lazy.isActive, lazy.refresh, lazy.open, lazy.close]);
+
+  const fetchGraphData = useCallback((opts?: { bypassCache?: boolean }) => {
+    outlineStoreRef.current?.reload();
+    return graphLoads.run(signal => loadGraphData(signal, opts));
+  }, [graphLoads, loadGraphData]);
+  reloadRef.current = () => fetchGraphData({ bypassCache: true });
+  const [loadsStarted, setLoadsStarted] = useState(0);
+  const loadAgainNow = useCallback(() => {
+    outlineStoreRef.current?.reload(true);
+    setLoading(false);
+    setLoadsStarted(started => started + 1);
+    return graphLoads.restart(signal => loadGraphData(signal, { bypassCache: true }));
+  }, [graphLoads, loadGraphData]);
+  const isExporting = loading && lazy.active && !fullLoadRef.current;
 
   useEffect(() => {
     if (!assertedGraphRef.current) return;
-    applyGraphForAssertionView(assertionView, assertedGraphRef.current, inferredGraphRef.current);
-  }, [assertionView, applyGraphForAssertionView]);
+    applyGraphForAssertionView(assertionView, assertedGraphRef.current, inferredGraphRef.current, lazy.isActive() ? prev => prev : undefined);
+  }, [assertionView, applyGraphForAssertionView, lazy.isActive]);
+
+  const inferredStatusRef = useRef(inferredGraphStatus);
+  inferredStatusRef.current = inferredGraphStatus;
+  useEffect(() => {
+    const isKnown = inferredStatusRef.current === 'loading' || inferredStatusRef.current === 'ready';
+    if (assertionView !== 'asserted' && !isKnown && (lazy.isActive() || fullLoadRef.current)) void reloadRef.current();
+  }, [assertionView, lazy.isActive]);
 
   useEffect(() => {
     if (!svgRef.current || filteredNodes.length === 0) return;
@@ -1886,6 +2201,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     themePairsRef.current = themePairs;
 
     const isLargeGraph = renderNodes.length > LARGE_GRAPH_THRESHOLD;
+    const cardWidth = (size: number) => size * (isBranchTree && !isLargeGraph ? 12 : 9);
+    const lettersOnCard = (size: number) => Math.max(8, Math.floor((cardWidth(size) - 32) / 7));
 
     if (graphDebug()) {
       console.log('[AdvancedGraphView D3] 🎨 Initializing D3 visualization');
@@ -1956,6 +2273,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     };
 
     g.selectAll('*').remove();
+    g.classed('zoomed-out', visualizationType === 'vowl' && (currentTransformRef.current?.k ?? 1) < 1);
 
     let defs = svg.select<SVGDefsElement>('defs');
     if (defs.empty()) {
@@ -1971,8 +2289,9 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         .attr('id', id)
         .attr('viewBox', '0 0 10 10')
         .attr('refX', 10).attr('refY', 5)
-        .attr('markerWidth', 8).attr('markerHeight', 8)
-        .attr('orient', 'auto')
+        .attr('markerUnits', 'userSpaceOnUse')
+        .attr('markerWidth', 12).attr('markerHeight', 12)
+        .attr('orient', 'auto-start-reverse')
         .append('path').attr('d', 'M0,0 L10,5 L0,10 Z')
         .attr('fill', vowlArrowFill);
     });
@@ -2008,7 +2327,9 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       else if (type === 'domain') vowlColor = tc('#cbd5e1', '#666666');
       else if (type === 'range') vowlColor = tc('#cbd5e1', '#666666');
 
-      appendArrowMarker(`arrow-vowl-${type}`, vowlColor, type === 'subClassOf' || type === 'subPropertyOf');
+      const hollow = type === 'subClassOf' || type === 'subPropertyOf';
+      appendArrowMarker(`arrow-vowl-${type}`, vowlColor, hollow);
+      defs.select(`#arrow-vowl-${type}`).attr('markerUnits', 'userSpaceOnUse').attr('markerWidth', hollow ? 17 : 12).attr('markerHeight', hollow ? 17 : 12);
     });
 
     Object.entries(EDGE_TYPE_COLORS).forEach(([type, color]) => {
@@ -2105,16 +2426,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         if (isThingNode) {
           baseSize = Math.max(10, Math.round(settings.nodeSize * 0.72));
         } else if (node.type === 'class') {
-          const charWidthPx = vowlOptions.labelFontSize * (7 / 11);
-          const avgScale = (vowlOptions.nodeWidthScale + vowlOptions.nodeHeightScale) / 2;
-          const longestWord = (node.label || '').split(/[\s_]+/)
-            .reduce((m, w) => Math.max(m, w.length), 0);
-          const visibleChars = Math.min(Math.max(longestWord, 6), 14);
-          const desiredDiameter = (visibleChars * charWidthPx + 8) / 0.86;
-          const fittedSize = desiredDiameter / (2.7 * avgScale);
-          const minSize = Math.round(settings.nodeSize * 1.15);
-          const maxSize = Math.round(settings.nodeSize * 2.9);
-          baseSize = Math.max(minSize, Math.min(Math.round(fittedSize), maxSize));
+          baseSize = vowlClassSize(nodeDegreeMap.get(node.id) || 0, settings.nodeSize);
         } else if (node.type === 'datatype') {
           baseSize = Math.round(settings.nodeSize * 1.05);
         } else if (node.type === 'individual') {
@@ -2203,7 +2515,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             height,
             orientation: 'vertical',
             nodeSpacing: isLarge ? 140 : 220,
-            levelSpacing: isLarge ? 220 : 340
+            levelSpacing: isLarge ? 220 : 260
           });
           break;
         case 'horizontal':
@@ -2257,7 +2569,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     const nodeMap = new Map(d3Nodes.map(n => [n.id, n]));
 
-    const d3Edges: D3Edge[] = renderEdges.map(edge => ({
+    const d3Edges: D3Edge[] = (visualizationType === 'vowl' ? stackInverses(renderEdges, allNodes) : renderEdges).map(edge => ({
       ...edge,
       source: nodeMap.get(edge.from)!,
       target: nodeMap.get(edge.to)!
@@ -2351,7 +2663,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     const nodeCount = d3Nodes.length;
 
-    const isVowlChipEdge = (d: any) => d.type === 'propertyRelation' || d.type === 'subClassOf';
+    const isVowlChipEdge = (d: any) => d.type === 'propertyRelation';
     const vowlChipsAlwaysVisible = visualizationType === 'vowl'
       && d3Edges.filter(isVowlChipEdge).length <= 600;
 
@@ -2375,7 +2687,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
           const s = e.source as D3Node;
           const t = e.target as D3Node;
           const chipId = `__vowlchip__${e.id}`;
-          const labelLen = String(e.label || (e.type === 'subClassOf' ? 'Subclass of' : '')).length;
+          const labelLen = Math.max(String(e.label || (e.type === 'subClassOf' ? 'Subclass of' : '')).length, String(e.metadata?.inverseLabel ?? '').length);
           const chipRadius = Math.max(18, Math.min(96, labelLen * 2.8 + 10));
 
           const sx = s.x ?? width / 2;
@@ -2564,7 +2876,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       if ((n as any).__isChip) return (n as any).__chipRadius || size;
       if (n.type === 'datatype' || n.label === 'Literal') return size * 1.65;
       const avgScale = (vowlOptions.nodeWidthScale + vowlOptions.nodeHeightScale) / 2;
-      return size * 1.35 * avgScale + 4;
+      return Math.max(groups?.counts.has(n.id) ? 48 : 0, size * 1.35 * avgScale + 4);
     };
 
     const linkDistance = (edge: D3Edge): number => {
@@ -2808,6 +3120,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       });
       const restLen = simLinks.map((l: any) => linkDistance(l));
 
+      const UNLINKED_PULL = 8;
       simulation.force('vowlGravity', (v7alpha: number) => {
         const alpha = v7alpha * 0.1;
 
@@ -2838,8 +3151,9 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         const gk = alpha * (nodeCount > 1500 ? 0.045 : 0.025);
         for (const node of simNodes) {
           if (node.x == null || node.y == null) continue;
-          node.x += (mainCenter.x - node.x) * gk;
-          node.y += (mainCenter.y - node.y) * gk;
+          const pull = v3.get(node)?.weight ? gk : gk * UNLINKED_PULL;
+          node.x += (mainCenter.x - node.x) * pull;
+          node.y += (mainCenter.y - node.y) * pull;
         }
 
         const q = d3.quadtree(simNodes as any[], (d: any) => d.x, (d: any) => d.y);
@@ -2987,6 +3301,13 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       if (graphDebug()) console.log(`[AdvancedGraphView] Pre-calculated ${preTicks} ticks ${hasSavedPositions ? '(incremental, positions preserved)' : 'for stable initial positions'}`);
     }
 
+    const gap = gapFor(d3Nodes.length, spacing);
+    const keepCirclesApart = () => separateCircles(simNodes.filter((n: any) => !n.__isChip), nodeRadiusFor, undefined, gap);
+    if (visualizationType === 'vowl') {
+      keepCirclesApart();
+      const circles = simNodes.filter((n: any) => !n.__isChip);
+      simulation.force('apart', () => separateCircles(circles, nodeRadiusFor, 3, gap));
+    }
 
     if (isSpatial3D) {
       simulation.force('depthOrbit', () => {
@@ -3021,6 +3342,11 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       .on('mouseout', () => {
         setHoveredEdgeId(null);
       }) : null;
+
+    const ringCentre = visualizationType === 'vowl' ? ringCentreRef.current : null;
+    const families = familiesOf(allEdges);
+    const ringed = !!ringCentre && placeRing(d3Nodes, renderEdges, ringCentre, nodeRadiusFor, { x: width / 2, y: height / 2 }, families);
+    const sideLine = (d: any) => ringed && d.from !== ringCentre && d.to !== ringCentre;
 
     const link = g.append('g')
       .attr('class', 'links')
@@ -3130,6 +3456,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         }
         return null;
       })
+      .attr('marker-start', d => (d.metadata?.inverseLabel ? 'url(#arrow-vowl-object)' : null))
       .style('cursor', 'pointer')
       .on('click', (event, d) => {
         event.stopPropagation();
@@ -3278,8 +3605,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         };
 
         if (visualizationType === 'vowl') {
-          if (d.type === 'disjointWith') return '';
-          const baseLabel = d.type === 'subClassOf' ? 'Subclass of' : (d.label || d.type || '');
+          if (d.type === 'disjointWith' || d.type === 'subClassOf') return '';
+          const baseLabel = d.label || d.type || '';
           return vowlOptions.compactNotation ? baseLabel : `${baseLabel}${buildCharSuffix(d)}`;
         }
 
@@ -3298,6 +3625,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
         return settings.showLabels ? (d.label || '') : '';
       })
+      .each(function (d) { writeSecondName(this as SVGTextElement, d.metadata?.inverseLabel); })
       .style('pointer-events', 'none')
       .style('opacity', d => {
         if (visualizationType === 'vowl') {
@@ -3396,6 +3724,10 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       });
     };
     updateRestrictionBadges();
+
+    linkLabel.classed('side-line', sideLine);
+    linkLabelBg.classed('side-line', sideLine);
+    linkLabelBg.attr('display', (_d, i) => ((linkLabel.nodes()[i] as SVGTextElement | undefined)?.textContent ? null : 'none'));
 
     const updateLinkLabelBackgrounds = () => {
       linkLabelBg.each(function(_d, i) {
@@ -3514,7 +3846,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       });
     };
 
-    if (vowlChipsAlwaysVisible) {
+    if (vowlChipsAlwaysVisible || isBranchTree) {
       updateLinkLabelBackgrounds();
     }
 
@@ -3553,6 +3885,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
           enterFocusMode(d.id);
           return;
         }
+        clicks.cancel();
+        selectNode(d);
         if (nodeRelationsMap.get(d.id)?.hasChildren) {
           handleToggleExpansion(d.id);
         }
@@ -3752,7 +4086,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
           .on('mouseout', handleNodeMouseOut);
       } else if (visualizationType === 'ontograph') {
         const simplifiedLOD = isLargeGraph && viewportBoundsRef.current.scale < 0.5;
-        const rectWidth = simplifiedLOD ? size * 5 : size * 9;
+        const rectWidth = simplifiedLOD ? size * 5 : cardWidth(size);
         const rectHeight = simplifiedLOD ? size * 1.8 : size * 2.6;
         const cornerRadius = 8;
         
@@ -3978,6 +4312,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       }
     });
 
+    link.classed('side-line', sideLine);
+
     node.selectAll<SVGGraphicsElement, D3Node>('.node-shape').each(function() {
       const el = d3.select(this);
       el.attr('data-base-fill', el.attr('fill') || 'none');
@@ -4004,7 +4340,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         if (visualizationType === 'ontograph') {
           const size = d.size || settings.nodeSize;
           const simplifiedLOD = isLargeGraph && viewportBoundsRef.current.scale < 0.5;
-          const rectWidth = simplifiedLOD ? size * 5 : size * 9;
+          const rectWidth = simplifiedLOD ? size * 5 : cardWidth(size);
           return -rectWidth / 2 + 16;
         }
         if (visualizationType === 'force') return 0;
@@ -4013,7 +4349,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       })
       .attr('dy', d => {
         if (visualizationType === 'vowl') return 5;
-        if (visualizationType === 'ontograph') return 6;
+        if (visualizationType === 'ontograph') return isLargeGraph && viewportBoundsRef.current.scale < 0.5 ? 6 : 11;
         if (visualizationType === 'force') return 4;
         if (visualizationType === 'spatial3d') return 4;
         return 4;
@@ -4113,7 +4449,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         }
         if (visualizationType === 'ontograph') {
           const s = d.size || settings.nodeSize;
-          const maxChars = Math.max(8, Math.floor((s * 9 - 32) / 7));
+          const maxChars = lettersOnCard(s);
           const label = d.label || '';
           return label.length > maxChars ? label.substring(0, maxChars - 2) + '..' : label;
         }
@@ -4167,34 +4503,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         if (isEquivStack) {
           lines = equivParts!;
         } else {
-          const maxLines = isDatatype ? 2 : 3;
-          const words: string[] = [];
-          for (const raw of fullLabel.split(/[\s_]+/).filter(Boolean)) {
-            let w = raw;
-            while (w.length > lineBudget) {
-              words.push(w.substring(0, Math.max(2, lineBudget - 1)) + '-');
-              w = w.substring(Math.max(2, lineBudget - 1));
-            }
-            words.push(w);
-          }
-          lines = [];
-          let cur = '';
-          let overflow = false;
-          for (const w of words) {
-            const candidate = cur ? cur + ' ' + w : w;
-            if (cur && candidate.length > lineBudget) {
-              if (lines.length === maxLines - 1) { overflow = true; break; }
-              lines.push(cur);
-              cur = w;
-            } else {
-              cur = candidate;
-            }
-          }
-          if (cur) {
-            if (overflow) cur = cur.substring(0, Math.max(1, lineBudget - 2)) + '..';
-            lines.push(cur);
-          }
-          if (lines.length === 0) lines = [fullLabel];
+          lines = linesOfName(fullLabel, new Array(isDatatype ? 2 : 3).fill(lineBudget));
         }
         lines = lines.map(l =>
           l.length > lineBudget ? l.substring(0, Math.max(1, lineBudget - 2)) + '..' : l
@@ -4202,13 +4511,38 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
         const el = d3.select(this);
         el.text(null);
-        const startDy = -((lines.length - 1) * 0.55);
+        const startDy = 0.35 - (lines.length - 1) * 0.55;
         lines.forEach((text: string, i: number) => {
           el.append('tspan')
             .attr('x', 0)
             .attr('dy', i === 0 ? `${startDy}em` : '1.1em')
             .text(text);
         });
+      });
+    }
+    if (visualizationType === 'vowl') {
+      node.select<SVGTextElement>('.node-label-text').each(function() { fitInCircle(this); });
+      node.append('title').text(d => d.label);
+      const drawnChildren = new Map<string, number>();
+      for (const e of filteredEdges) if (e.type === 'subClassOf') drawnChildren.set(e.to, (drawnChildren.get(e.to) ?? 0) + 1);
+      node.each(function(d) {
+        const group = this as SVGGElement;
+        const radius = Number(group.querySelector('circle.node-shape')?.getAttribute('r'));
+        if (d.type !== 'class' || !radius || (d.id === ringCentre && ringTotalRef.current > ringLimit)) return;
+        const linked = groups?.counts.get(d.id);
+        if (linked) {
+          d3.select(group).append('text').attr('class', 'group-count').attr('y', radius * 0.68).attr('text-anchor', 'middle').attr('font-size', 11).attr('font-weight', 700).attr('pointer-events', 'none')
+            .attr('fill', tc('#ffffff', '#000000')).text(`${linked} linked`);
+          return;
+        }
+        const fold = foldLabel(lazy.state(d.id)?.total ?? getChildren(d.id, allEdges, allNodes).length, drawnChildren.get(d.id) ?? 0, expandedNodeIds.has(d.id));
+        if (fold) drawFoldBadge(group, fold, radius, () => { void openFamily(d.id, fold !== '−'); });
+      });
+    }
+    if (visualizationType === 'ontograph' && !(isLargeGraph && viewportBoundsRef.current.scale < 0.5)) {
+      node.select<SVGTextElement>('.node-label-text').each(function(d) {
+        const size = d.size || settings.nodeSize;
+        if (d.label && d.label.length > lettersOnCard(size)) writeOnCard(this, d.label, cardWidth(size));
       });
     }
 
@@ -4276,9 +4610,11 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
           const px = -loopDy / loopDist;
           const py = loopDx / loopDist;
           const spread = 45;
+          const tipX = sourcePoint.x + loopDx * 4 / 3;
+          const tipY = sourcePoint.y + loopDy * 4 / 3;
           return `M${sourcePoint.x},${sourcePoint.y}` +
-            `C${chip.x + px * spread},${chip.y + py * spread}` +
-            ` ${chip.x - px * spread},${chip.y - py * spread}` +
+            `C${tipX + px * spread},${tipY + py * spread}` +
+            ` ${tipX - px * spread},${tipY - py * spread}` +
             ` ${sourcePoint.x},${sourcePoint.y}`;
         }
         const inDx = targetPoint.x - chip.x;
@@ -4322,7 +4658,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
           r = r * 1.35 * avgScale + 4;
         }
       } else if (visualizationType === 'ontograph') {
-        const w = r * 7.5;
+        const w = cardWidth(r) * 5 / 6;
         const h = r * 2.0;
         const absCos = Math.abs(dx / dist);
         const absSin = Math.abs(dy / dist);
@@ -4378,6 +4714,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         const chip = d.__chipNode as D3Node | undefined;
         if (chip && chip.x != null && chip.y != null) {
           d3.select(this).attr('x', chip.x).attr('y', chip.y);
+          alignSecondName(this as SVGTextElement);
           if (vowlChipsAlwaysVisible && (d.__chipW ?? 0) > 0) {
             const bg = linkLabelBg.nodes()[i] as SVGRectElement | undefined;
             if (bg) {
@@ -4437,6 +4774,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         d3.select(this)
           .attr('x', labelX)
           .attr('y', labelY);
+        alignSecondName(this as SVGTextElement);
 
         if (vowlChipsAlwaysVisible && (d.__chipW ?? 0) > 0) {
           const bg = linkLabelBg.nodes()[i] as SVGRectElement | undefined;
@@ -4446,6 +4784,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
           }
         }
       });
+      if (isBranchTree) clearLabelsOfCards(linkLabel.nodes() as SVGTextElement[], linkLabelBg.nodes() as SVGRectElement[], d3Edges, d3Nodes, cardWidth, settings.nodeSize);
     };
 
     const cullingEnabled = nodeCount > LARGE_GRAPH_THRESHOLD;
@@ -4565,20 +4904,22 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       });
     }
 
+    const heat = dragHeat(simulation);
     function dragStarted(event: any, d: D3Node) {
       userInteractedRef.current = true;
-      if (!event.active) simulation.alphaTarget(0.3).restart();
+      heat.press(event);
       d.fx = d.x;
       d.fy = d.y;
     }
 
     function dragged(event: any, d: D3Node) {
+      if (!heat.move(event, d3.zoomTransform(svgRef.current!).k)) return;
       d.fx = event.x;
       d.fy = event.y;
     }
 
     function dragEnded(event: any, d: D3Node) {
-      if (!event.active) simulation.alphaTarget(0);
+      heat.release();
       if (!editModeRef.current) {
         if (visualizationType === 'vowl' && vowlPinnedHubIdsRef.current.has(d.id)) {
           d.fx = d.x;
@@ -4610,17 +4951,23 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
           newSelected.add(d.id);
         }
         setSelectedNodes(newSelected);
-      } else {
-        const original = resolveVowlClone(d);
-        setSelectedNodes(new Set([d.id]));
-        setSelectedNodeInfo(original);
-        setShowPropertyPanel(true);
-        if (vowlOptions.isolateOnSelect && visualizationType === 'vowl') {
-          enterFocusMode(original.id);
-        }
-        if (original.type === 'class') {
-          setHierarchyRootNode(original);
-        }
+      } else if (event.detail < 2) {
+        clicks.single(() => selectNode(d));
+      }
+    }
+
+    function selectNode(d: D3Node) {
+      const original = resolveVowlClone(d);
+      setSelectedNodes(new Set([d.id]));
+      setSelectedNodeInfo(original);
+      setShowPropertyPanel(true);
+      if ((vowlOptions.isolateOnSelect || groups?.counts.has(d.id)) && visualizationType === 'vowl') {
+        setFocusParentDepth(1);
+        setFocusChildDepth(1);
+        enterFocusMode(original.id);
+      }
+      if (original.type === 'class') {
+        setHierarchyRootNode(original);
       }
     }
 
@@ -4668,30 +5015,43 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       }, 450);
     }
 
+    const hubLayer = visualizationType === 'vowl' ? g.append('g').node() : null;
+    const nameHubs = (at: { x: number; y: number; k: number }) => {
+      if (hubLayer) hideInnerNames(g.node()!, drawHubNames(hubLayer, pickHubNames(litOnly(simNodes as any[], g.node()!.querySelectorAll<SVGGElement>('g.node') as any), nodeRadiusFor, { x: at.x, y: at.y, k: at.k, width: svgRef.current?.clientWidth ?? 0, height: svgRef.current?.clientHeight ?? 0 }, simNodes as any[]), tc('#ffffff', '#111827'), tc('#111827', '#ffffff')));
+    };
+
+    renameHubsRef.current = () => nameHubs(currentTransformRef.current ?? d3.zoomIdentity);
+
     const zoom = d3.zoom<SVGSVGElement, unknown>()
       .scaleExtent([treeMinZoom, 10])
       .wheelDelta((event: WheelEvent) =>
         -event.deltaY * (event.deltaMode === 1 ? 0.05 : event.deltaMode ? 1 : 0.002) * (event.ctrlKey ? 10 : 1) * 0.75
       )
       .on('zoom', (event) => {
-        if (event.sourceEvent) userInteractedRef.current = true;
+        if (event.sourceEvent) {
+          userInteractedRef.current = true;
+          noteHandMove();
+        }
         g.attr('transform', event.transform);
         currentTransformRef.current = event.transform;
 
         if (visualizationType === 'vowl') {
           const k = event.transform.k;
           const HIDE_LABEL_ZOOM_THRESHOLD = 0.14;
+          g.classed('zoomed-out', k < 1);
+          sizeFoldBadges(g.node() as SVGGElement, k);
           const labelSelection = g.selectAll<SVGTextElement, unknown>('text.node-label-text');
           labelSelection.style('display', k < HIDE_LABEL_ZOOM_THRESHOLD ? 'none' : 'inline');
           labelSelection.attr('font-size', function () {
             const base = parseFloat(this.getAttribute('data-base-font-size') || '');
             if (!base) return null;
-            return k <= 1 ? base * Math.min(1 / k, 1.6) : base;
+            return k <= 1 ? base * Math.max(1, Math.min(1 / k, 1.6, Number(this.getAttribute('data-room') ?? 1.6))) : base;
           });
         }
       })
       .on('end', (event) => {
         setZoomLevel(event.transform.k);
+        nameHubs(event.transform);
         const transform = event.transform;
         viewportBoundsRef.current = {
           x: -transform.x / transform.k,
@@ -4702,6 +5062,16 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         };
         applyViewportCullingRef.current();
       });
+
+    if (visualizationType === 'vowl') {
+      simulation.on('end.apart', () => {
+        keepCirclesApart();
+        tickCount = -1;
+        ticking = false;
+        (simulation.on('tick') as () => void)();
+        nameHubs(currentTransformRef.current ?? d3.zoomIdentity);
+      });
+    }
 
     zoomRef.current = zoom;
     svg.call(zoom as any);
@@ -4728,6 +5098,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       svg.on('wheel.smooth', (event: WheelEvent) => {
         event.preventDefault();
         userInteractedRef.current = true;
+        noteHandMove();
         svg.interrupt('entranceFit');
         const factor = Math.pow(
           2,
@@ -4867,20 +5238,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         d3.select(svgRef.current).call(zoomRef.current.transform as any, restoreHold.transform);
         return;
       }
-      const treeFrame = treeFrameRef.current;
-      if (treeFrame && visualizationType === 'ontograph' && (ontographLayoutType === 'tree' || ontographLayoutType === 'horizontal')) {
-        if (Date.now() < treeFrame.until) {
-          const frameIds = new Set<string>([treeFrame.nodeId]);
-          filteredEdges.forEach(edge => {
-            if (edge.to === treeFrame.nodeId && (edge.type === 'subClassOf' || edge.type === 'subPropertyOf' || edge.type === 'instanceOf')) {
-              frameIds.add(edge.from);
-            }
-          });
-          glideToNodeIds(frameIds, 1.0);
-          return;
-        }
-        treeFrameRef.current = null;
-      }
+      if (showFrameRef.current()) return;
       const svgEl = d3.select(svgRef.current);
       const target = computeFitTransform();
       if (!target) return;
@@ -4905,12 +5263,12 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         if (framed) return;
         framed = true;
         simulation.on('end.toggleFrame', null);
-        glideToNodeIds(new Set([frameNodeId]), 0.9);
+        glideToNodeIds(branchOf(frameFor(frameNodeId, false), filteredEdges), 1.1);
       };
       simulation.on('end.toggleFrame', frameToggled);
       setTimeout(frameToggled, 5000);
     } else if (visualizationType === 'ontograph' && (ontographLayoutType === 'tree' || ontographLayoutType === 'horizontal') && pendingToggleFrameRef.current) {
-      treeFrameRef.current = { nodeId: pendingToggleFrameRef.current, until: Date.now() + 2500 };
+      drawingFrameRef.current = frameFor(pendingToggleFrameRef.current, false);
       pendingToggleFrameRef.current = null;
       userInteractedRef.current = true;
     }
@@ -4971,15 +5329,14 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       if (entranceTimeout) clearTimeout(entranceTimeout);
       if (smoothWheelRaf != null) cancelAnimationFrame(smoothWheelRaf);
     };
-  }, [filteredNodes, filteredEdges, settings.nodeSize, settings.showArrows, settings.tooltips, settings.physics, allEdges, allNodes, expandedNodeIds, classDistance, datatypeDistance, isLayoutPaused, visualizationType, ontographLayoutType, graphAnalytics, colorByCluster, sizeByInfluence, isDarkTheme, prefersReducedMotion, projectId, vowlOptions, webglActive]);
+  }, [filteredNodes, filteredEdges, settings.nodeSize, settings.showArrows, settings.tooltips, settings.physics, allEdges, allNodes, expandedNodeIds, classDistance, datatypeDistance, isLayoutPaused, visualizationType, ontographLayoutType, graphAnalytics, colorByCluster, sizeByInfluence, isDarkTheme, prefersReducedMotion, projectId, vowlOptions, webglActive, outline.shown, spacing]);
 
   useEffect(() => {
     if (visualizationType !== 'ontograph' || ontographLayoutType === 'spring') return;
 
     const doFit = () => {
       if (!svgRef.current || !gRef.current || !zoomRef.current) return false;
-      const treeFrame = treeFrameRef.current;
-      if (treeFrame && (ontographLayoutType === 'tree' || ontographLayoutType === 'horizontal') && Date.now() < treeFrame.until) return true;
+      if (hasFrameRef.current()) return true;
       if (isViewRestoreHeld(`ontograph:${ontographLayoutType}`)) return true;
       const bounds = (gRef.current as any).getBBox();
       if (!bounds.width || !bounds.height) return false;
@@ -5000,7 +5357,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     const t1 = setTimeout(() => { if (!doFit()) { setTimeout(doFit, 450); } }, 350);
     return () => clearTimeout(t1);
-  }, [visualizationType, ontographLayoutType, filteredNodes.length, prefersReducedMotion]);
+  }, [visualizationType, ontographLayoutType, filteredNodes.length, prefersReducedMotion, outline.shown]);
 
   useEffect(() => {
     if (!gRef.current) return;
@@ -5187,39 +5544,38 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         return focusNodeIds.has(n.id) ? 1 : 0.1;
       });
 
+    g.selectAll('.side-line').classed('side-lit', (d: any) => !!hoveredNode && !awayFromHover(d));
+
     g.selectAll('.disjoint-symbol')
       .style('opacity', (d: any) => {
         if (!focusActive) return fadeForHover(d, 1);
         return focusEdgeIds.has(d.id) ? fadeForHover(d, 1) : 0.1;
       });
 
-  }, [selectedNodes, selectedEdgeId, hoveredEdgeId, hoveredNode, visualizationType, settings.showLabels, allEdges, searchQuery, searchFilterMode, searchFocusIds, vowlChipDensityOk, vowlOptions.isolateOnSelect, webglActive]);
+    renameHubsRef.current();
+
+  }, [selectedNodes, selectedEdgeId, hoveredEdgeId, hoveredNode, visualizationType, settings.showLabels, allEdges, searchQuery, searchFilterMode, searchFocusIds, vowlChipDensityOk, vowlOptions.isolateOnSelect, webglActive, outline.shown]);
 
   useEffect(() => {
     if (!gRef.current) return;
     d3.select(gRef.current)
       .selectAll<SVGGElement, any>('.node')
       .classed('node-selected', (d: any) => selectedNodes.has(d.id));
-  }, [selectedNodes, filteredNodes]);
+  }, [selectedNodes, filteredNodes, outline.shown]);
 
-  const glideToNodeIds = useCallback((ids: Set<string>, maxScale = 1.4) => {
+  const glideToNodeIds = useCallback((ids: Set<string>, maxScale = 1.4, chosen?: ReadonlySet<string>, leastScale = LEAST_SCALE) => {
     if (!svgRef.current || !zoomRef.current || !gRef.current || ids.size === 0) return;
     const pts: Array<{ x: number; y: number }> = [];
+    let heart: { x: number; y: number } | null = null;
     d3.select(gRef.current).selectAll<SVGGElement, any>('.node').each((d: any) => {
-      if (d && ids.has(d.id) && d.x != null && d.y != null) pts.push({ x: d.x, y: d.y });
+      if (!d || !ids.has(d.id) || d.x == null || d.y == null) return;
+      pts.push({ x: d.x, y: d.y });
+      if (chosen?.has(d.id)) heart = { x: d.x, y: d.y };
     });
-    if (!pts.length) return;
     const w = svgRef.current.clientWidth;
     const h = svgRef.current.clientHeight;
-    if (!w || !h) return;
-    const minX = Math.min(...pts.map(p => p.x)) - 130;
-    const maxX = Math.max(...pts.map(p => p.x)) + 130;
-    const minY = Math.min(...pts.map(p => p.y)) - 110;
-    const maxY = Math.max(...pts.map(p => p.y)) + 110;
-    const scale = Math.max(0.35, Math.min(maxScale, Math.min(w / (maxX - minX), h / (maxY - minY))));
-    const t = d3.zoomIdentity
-      .translate(w / 2 - scale * (minX + maxX) / 2, h / 2 - scale * (minY + maxY) / 2)
-      .scale(scale);
+    if (!pts.length || !w || !h) return;
+    const t = transformAround(pts, heart, w, h, maxScale, leastScale);
     d3.select(svgRef.current)
       .transition()
       .duration(650)
@@ -5239,6 +5595,14 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     if (restoredFocusIdRef.current === focusedNodeId) return;
     restoredFocusIdRef.current = null;
     const ids = focusedNodeIds ?? new Set([focusedNodeId]);
+    if (visualizationType === 'vowl') {
+      const close = window.setTimeout(() => {
+        const opened = lastOpenedRef.current;
+        if (opened) glideToNodeIds(branchOf(frameFor(opened, false), allEdges), 1.1);
+        else glideToNodeIds(neighboursOf(focusedNodeId, allEdges), 1.4, new Set([focusedNodeId]));
+      }, 700);
+      return () => clearTimeout(close);
+    }
     const timer = window.setTimeout(() => {
       if (webglActive) {
         webglCamRef.current?.fitToNodes([...ids]);
@@ -5248,7 +5612,23 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       }
     }, 220);
     return () => clearTimeout(timer);
-  }, [focusedNodeId, focusedNodeIds, webglActive, glideToNodeIds, requestViewportFitAfterBulkExpand]);
+  }, [focusedNodeId, focusedNodeIds, webglActive, visualizationType, allEdges, glideToNodeIds, requestViewportFitAfterBulkExpand]);
+
+  const glideToChosen = useCallback(() => {
+    if (!gRef.current) return;
+    const chosen = selectedNodesRef.current;
+    const ids = new Set<string>(chosen);
+    d3.select(gRef.current).selectAll('.edge-path').each((d: any) => {
+      if (!d) return;
+      const s = typeof d.source === 'string' ? d.source : d.source?.id ?? d.from;
+      const t = typeof d.target === 'string' ? d.target : d.target?.id ?? d.to;
+      if (chosen.has(s) || chosen.has(t)) {
+        if (s) ids.add(s);
+        if (t) ids.add(t);
+      }
+    });
+    glideToNodeIds(ids, 1.4, chosen);
+  }, [glideToNodeIds]);
 
   const zoomFromTreeRef = useRef(false);
   const restoredSelectionRef = useRef<Set<string> | null>(null);
@@ -5265,20 +5645,10 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       return () => clearTimeout(treeTimer);
     }
     if (visualizationType !== 'vowl' || focusedNodeId) return;
-    const ids = new Set<string>(selectedNodes);
-    d3.select(gRef.current).selectAll('.edge-path').each((d: any) => {
-      if (!d) return;
-      const s = typeof d.source === 'string' ? d.source : d.source?.id ?? d.from;
-      const t = typeof d.target === 'string' ? d.target : d.target?.id ?? d.to;
-      if (selectedNodes.has(s) || selectedNodes.has(t)) {
-        if (s) ids.add(s);
-        if (t) ids.add(t);
-      }
-    });
     userInteractedRef.current = true;
-    const timer = setTimeout(() => glideToNodeIds(ids), 120);
+    const timer = setTimeout(glideToChosen, 120);
     return () => clearTimeout(timer);
-  }, [selectedNodes, visualizationType, glideToNodeIds, focusedNodeId, vowlOptions.isolateOnSelect]);
+  }, [selectedNodes, visualizationType, glideToNodeIds, glideToChosen, focusedNodeId, vowlOptions.isolateOnSelect]);
 
   useEffect(() => {
     if (!searchQuery || visualizationType !== 'vowl' || !gRef.current) return;
@@ -5347,6 +5717,12 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     let effectiveEdges = allEdges;
 
     const isExpanding = !expandedNodeIds.has(nodeId);
+    const branch = lazy.state(nodeId);
+    if (isExpanding && branch && branch.shown === 0 && branch.total > 0 && assertionView !== 'inferred') {
+      if (visualizationType === 'vowl' || visualizationType === 'ontograph') pendingToggleFrameRef.current = nodeId;
+      await lazy.more(nodeId);
+      return;
+    }
     if (isExpanding
         && hasChildren(nodeId, allEdges, allNodes)
         && getChildren(nodeId, allEdges, allNodes).length === 0) {
@@ -5386,7 +5762,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     if (visualizationType === 'vowl' || (visualizationType === 'ontograph' && (ontographLayoutType === 'tree' || ontographLayoutType === 'horizontal'))) {
       pendingToggleFrameRef.current = nodeId;
     }
-  }, [allNodes, allEdges, expandedNodeIds, visibleNodeIds, updateHierarchyState, fetchMissingChildren, visualizationType, ontographLayoutType]);
+  }, [allNodes, allEdges, expandedNodeIds, visibleNodeIds, updateHierarchyState, fetchMissingChildren, visualizationType, ontographLayoutType, assertionView, lazy.state, lazy.more]);
 
   const handleExpandParents = useCallback((nodeId: string) => {
     const node = allNodes.find(n => n.id === nodeId);
@@ -5431,7 +5807,9 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     }
   }, [allNodes, allEdges, updateHierarchyState]);
 
-  const handleSearch = useCallback((query: string, depth: number = searchFilterDepth, mode: 'dim' | 'hide' = searchFilterMode) => {
+  const searchTurnRef = useRef(0);
+  const handleSearch = useCallback(async (query: string, depth: number = searchFilterDepth, mode: 'dim' | 'hide' = searchFilterMode) => {
+    const turn = ++searchTurnRef.current;
     if (!query.trim()) {
       const restored = preFilterVisibilityRef.current;
       preFilterVisibilityRef.current = null;
@@ -5441,7 +5819,9 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
           expanded: new Set(restored.expanded)
         }));
       } else {
-        const { newExpandedIds, newVisibleIds } = smartInitialGraphVisibility(allNodes, allEdges);
+        const { newExpandedIds, newVisibleIds } = lazy.isActive()
+          ? { newExpandedIds: expandedNodeIds, newVisibleIds: visibleNodeIds }
+          : smartInitialGraphVisibility(allNodes, allEdges);
         updateHierarchyState(() => ({
           visible: newVisibleIds,
           expanded: newExpandedIds
@@ -5452,11 +5832,22 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       return;
     }
 
+    let searched: GraphData = { nodes: allNodes, edges: allEdges };
+    let found: string[] = [];
+    if (lazy.isActive()) {
+      setSearchQuery(query);
+      await new Promise(resolve => setTimeout(resolve, SEARCH_PAUSE_MS));
+      if (turn !== searchTurnRef.current) return;
+      const reply = await lazy.search(query.trim(), false);
+      if (turn !== searchTurnRef.current || !reply) return;
+      searched = reply.graph;
+      found = reply.matches;
+    }
     const { matchingNodes, nodesToShow, nodesToExpand } = searchNodesWithPaths(
       query,
-      allNodes,
-      allEdges,
-      { includeAncestors: true, childDepth: depth }
+      searched.nodes,
+      searched.edges,
+      { includeAncestors: true, childDepth: depth, alsoMatching: new Set(found) }
     );
 
     setSearchFocusIds(new Set(nodesToShow));
@@ -5487,7 +5878,39 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       `[Search] mode=${mode} matches=${matchingNodes.length} focus=${nodesToShow.size} depth=${depth}`
     );
     requestViewportFitAfterBulkExpand();
-  }, [allNodes, allEdges, updateHierarchyState, searchFilterDepth, searchFilterMode, visibleNodeIds, expandedNodeIds, requestViewportFitAfterBulkExpand]);
+  }, [allNodes, allEdges, updateHierarchyState, searchFilterDepth, searchFilterMode, visibleNodeIds, expandedNodeIds, requestViewportFitAfterBulkExpand, lazy.isActive, lazy.search]);
+
+  const fitFamilyRef = useRef<(id: string) => void>(() => undefined);
+  fitFamilyRef.current = id => glideToNodeIds(branchOf(frameFor(id, false), allEdges), 1.1);
+  const openFamily = async (id: string, opening: boolean) => {
+    if (focusedNodeId) {
+      setFocusOpened(before => {
+        const after = new Set(before);
+        if (opening) after.add(id);
+        else after.delete(id);
+        return after;
+      });
+    }
+    lastOpenedRef.current = opening ? id : null;
+    pendingToggleFrameRef.current = opening ? id : null;
+    if (opening && expandedNodeIds.has(id)) await lazy.more(id);
+    else await handleToggleExpansion(id);
+    if (opening) whileSettling(svgRef.current, () => fitFamilyRef.current(id));
+  };
+  const findClasses = async (text: string): Promise<Found[]> => {
+    const reply = lazy.isActive() ? await lazy.search(text, false) : null;
+    const wanted = text.toLowerCase();
+    const matched = new Set(reply?.matches);
+    return (reply?.graph.nodes ?? allNodes)
+      .filter(n => n.type === 'class' && (reply ? matched.has(n.id) : n.label?.toLowerCase().includes(wanted)))
+      .map(n => ({ id: n.id, label: n.label || n.id }));
+  };
+  const showNeighbours = async (id: string) => {
+    if (lazy.isActive()) await lazy.ensure(id);
+    setFocusParentDepth(1);
+    setFocusChildDepth(1);
+    enterFocusMode(id);
+  };
 
   const getDepthSeeds = useCallback((): string[] => {
     if (selectedNodes.size > 0) return Array.from(selectedNodes);
@@ -5506,11 +5929,12 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     return [];
   }, [selectedNodes, searchFocusIds, searchQuery, allNodes]);
 
-  const handleExpandOneDepth = useCallback(() => {
+  const handleExpandOneDepth = useCallback(async () => {
     const seeds = getDepthSeeds();
     if (seeds.length === 0) return;
+    const { nodes, edges } = await lazy.below(seeds, 1) ?? { nodes: allNodes, edges: allEdges };
     const { newExpandedIds, newVisibleIds } = expandSeedsOneLevel(
-      seeds, expandedNodeIds, visibleNodeIds, allEdges, allNodes
+      seeds, expandedNodeIds, visibleNodeIds, edges, nodes
     );
     updateHierarchyState(() => ({ visible: newVisibleIds, expanded: newExpandedIds }));
     setSearchFocusIds((prev) => {
@@ -5547,11 +5971,12 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     requestViewportFitAfterBulkExpand();
   }, [getDepthSeeds, expandedNodeIds, visibleNodeIds, allEdges, allNodes, updateHierarchyState, searchFilterMode, requestViewportFitAfterBulkExpand]);
 
-  const handleDeepDive = useCallback((depth: number = searchFilterDepth) => {
+  const handleDeepDive = useCallback(async (depth: number = searchFilterDepth) => {
     const seeds = getDepthSeeds();
     if (seeds.length === 0) return;
+    const { nodes, edges } = await lazy.below(seeds, depth) ?? { nodes: allNodes, edges: allEdges };
     const { newExpandedIds, newVisibleIds } = expandSeedsToDepth(
-      seeds, depth, expandedNodeIds, visibleNodeIds, allEdges, allNodes
+      seeds, depth, expandedNodeIds, visibleNodeIds, edges, nodes
     );
     updateHierarchyState(() => ({ visible: newVisibleIds, expanded: newExpandedIds }));
     setSearchFocusIds((prev) => {
@@ -5627,7 +6052,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     const payload = await response.json().catch(() => null);
     if (!response.ok) {
-      throw new Error(payload?.message || `Ontology mutation failed (${response.status})`);
+      throw new Error(payload?.message || payload?.error || `Ontology mutation failed (${response.status})`);
     }
     announceGraphMutation(projectId, ops, payload?.changeSetId, draftMode);
   }, [context, projectId]);
@@ -5673,6 +6098,12 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     return `${namespace}${fragment}`;
   }, [ontologyMetadata, sanitizeLabelFragment]);
 
+  const classById = useCallback((id: string): OntologyNode | undefined => {
+    const row = outlineStoreRef.current?.rows.find({ id });
+    const node = firstNodeById.get(id);
+    return node && row ? { ...node, label: row.label } : node ?? (row && nodeOfRow(row));
+  }, [firstNodeById]);
+
   const startCreateClassAction = useCallback((type: 'child' | 'sibling', nodeId: string) => {
     if (viewOnly) {
       announceViewOnly();
@@ -5683,7 +6114,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       return;
     }
 
-    const targetNode = allNodes.find(n => n.id === nodeId);
+    const targetNode = classById(nodeId);
     if (!targetNode) {
       console.warn('[Graph Dialog] Node not found for add-class action:', nodeId);
       return;
@@ -5691,7 +6122,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     const parentIds = getParents(nodeId, allEdges, allNodes);
     const parentId = type === 'child' ? targetNode.id : parentIds[0];
-    const parentNode = parentId ? allNodes.find(n => n.id === parentId) : null;
+    const parentNode = parentId ? classById(parentId) : null;
 
     if (!parentNode) {
       setClassActionFeedback({ type: 'error', message: 'Unable to determine parent class for the new node.' });
@@ -5705,7 +6136,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       parentNode,
       label: ''
     });
-  }, [allNodes, allEdges, announceViewOnly, canEdit, classActionLoading, projectId, readonly, viewOnly]);
+  }, [allNodes, allEdges, classById, announceViewOnly, canEdit, classActionLoading, projectId, readonly, viewOnly]);
 
   const executeCreateClass = useCallback(async (action: Extract<PendingClassAction, { kind: 'create' }>) => {
     if (!projectId) {
@@ -5743,42 +6174,14 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       setClassActionFeedback(null);
       const newIri = buildClassIri(newLabel, action.parentNode || action.targetNode);
       
-      console.log('[Graph Dialog] Sending createClass mutation to backend:', {
-        type: 'createClass',
-        iri: newIri,
-        label: newLabel,
-        parent: parentIriForMutation
-      });
-
-      const apiBaseUrl = graphApiBaseUrl();
-      const authToken = localStorage.getItem('authToken');
-      const draftMode = context?.draftMode ?? false;
-      
-      const response = await fetch(`${apiBaseUrl}/api/ontology/mutations/${projectId}?draft=${draftMode}`, {
-        method: 'POST',
-        headers: authHeaders(authToken),
-        body: JSON.stringify({
-          ops: [{
-            type: 'createClass',
-            iri: newIri,
-            label: newLabel,
-            parent: parentIriForMutation
-          }],
-          userId: context?.userId,
-          username: context?.username || 'Graph View Plugin',
-          sessionId: context?.sessionId || `graph-view-${Date.now()}`
-        })
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => null);
-        throw new Error(errorData?.message || `Failed to create class (${response.status})`);
+      const known = classById(newIri) ? { missing: [] } : lazy.isActive() ? await lazy.find([newIri], false) : { missing: [newIri] };
+      if (!known) return;
+      if (!known.missing.includes(newIri)) {
+        throw new Error(`This name is already in use: ${newIri}. Choose another name.`);
       }
+      await applyOntologyMutations([{ type: 'createClass', iri: newIri, label: newLabel, parent: parentIriForMutation }]);
 
-      const result = await response.json();
-      console.log('[Graph Dialog] Backend response:', result);
-      announceGraphMutation(projectId, [{ type: 'createClass', iri: newIri }], result?.changeSetId, draftMode);
-
+      lazy.created(newIri);
       const newNode: OntologyNode = {
         id: newIri,
         label: newLabel,
@@ -5839,7 +6242,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         }
       }, 180);
       
-      setClassActionFeedback({ type: 'success', message: `✓ Created class "${newLabel}"` });
+      setClassActionFeedback({ type: 'success', message: `Created class "${newLabel}".${outlineStoreRef.current ? ' The list is being updated and will show it in a moment.' : ''}` });
       setPendingClassAction(null);
       
       window.dispatchEvent(new CustomEvent('graph-view:class-created', {
@@ -5859,7 +6262,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     } finally {
       setClassActionLoading(false);
     }
-  }, [buildClassIri, context, projectId, requestHostClassDialog, updateHierarchyState, webglActive, glideToNodeIds]);
+  }, [applyOntologyMutations, buildClassIri, classById, projectId, requestHostClassDialog, updateHierarchyState, webglActive, glideToNodeIds]);
 
   const startDeleteClassAction = useCallback((nodeId: string) => {
     if (viewOnly) {
@@ -5871,39 +6274,47 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       return;
     }
 
-    const node = allNodes.find(n => n.id === nodeId);
+    const node = classById(nodeId);
     if (!node) {
       console.warn('[Graph Dialog] Node not found for delete action:', nodeId);
       return;
     }
 
-    const childCount = getChildren(nodeId, allEdges, allNodes).length;
+    const childCount = lazy.state(nodeId)?.total ?? getChildren(nodeId, allEdges, allNodes).length;
     setPendingClassAction({ kind: 'delete', targetNode: node, childCount });
-  }, [allNodes, allEdges, announceViewOnly, canEdit, classActionLoading, projectId, readonly, viewOnly]);
+  }, [allNodes, allEdges, classById, announceViewOnly, canEdit, classActionLoading, projectId, readonly, viewOnly]);
 
+  const lastRename = useRef(Promise.resolve());
+  const renaming = useRef(new Map<string, string>());
   const renameClassLabel = useCallback(async (nodeId: string, newLabel: string) => {
     if (viewOnly) {
       announceViewOnly();
       return;
     }
-    if (readonly || !projectId || !canEdit || classActionLoading) return;
-    const node = allNodes.find(n => n.id === nodeId);
+    if (readonly || !projectId || !canEdit) return;
+    const node = classById(nodeId);
     const label = newLabel.trim();
-    if (!node || !label || label === node.label) return;
-    setClassActionLoading(true);
-    try {
+    const oldValue = renaming.current.get(nodeId) ?? node?.label;
+    if (!node || !label || label === oldValue) return;
+    renaming.current.set(nodeId, label);
+    const save = async () => {
+      setClassActionLoading(true);
       const iri = resolveNodeIri(node) || node.id;
-      await applyOntologyMutations([{ type: 'updateClassLabel', iri, label }]);
+      await applyOntologyMutations([{ type: 'updateClassLabel', iri, label, oldValue }]);
       setAllNodes(prev => prev.map(n => n.id === nodeId ? { ...n, label } : n));
+      outlineStoreRef.current?.change(nodeId, () => ({ label }));
       setClassActionFeedback({ type: 'success', message: `Renamed to "${label}"` });
-    } catch (actionError) {
+    };
+    lastRename.current = lastRename.current.then(save).catch(actionError => {
       const message = actionError instanceof Error ? actionError.message : 'Rename failed';
       setClassActionFeedback({ type: 'error', message });
       console.error('[Graph Dialog] Rename failed:', actionError);
-    } finally {
+    }).finally(() => {
+      if (renaming.current.get(nodeId) === label) renaming.current.delete(nodeId);
       setClassActionLoading(false);
-    }
-  }, [allNodes, announceViewOnly, applyOntologyMutations, canEdit, classActionLoading, projectId, readonly, viewOnly]);
+    });
+    await lastRename.current;
+  }, [classById, announceViewOnly, applyOntologyMutations, canEdit, projectId, readonly, viewOnly]);
 
   const executeDeleteClass = useCallback(async (action: Extract<PendingClassAction, { kind: 'delete' }>) => {
     const nodeId = action.targetNode.id;
@@ -5926,6 +6337,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
       setAllNodes(prev => prev.filter(n => n.id !== nodeId));
       setAllEdges(prev => prev.filter(e => e.from !== nodeId && e.to !== nodeId));
+      outlineStoreRef.current?.change(nodeId, ({ flags }) => ({ flags: flags | GONE }));
 
       updateHierarchyState(prev => {
         const visible = new Set(prev.visible);
@@ -5973,30 +6385,24 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   const cameraTransition = (svg: d3.Selection<SVGSVGElement, unknown, null, undefined>, ms: number = CAMERA_MS) =>
     svg.transition().duration(prefersReducedMotion ? 0 : ms).ease(d3.easeCubicOut);
 
-  const handleZoomIn = () => {
-    if (webglActive) {
-      webglCamRef.current?.zoomBy(1.3);
-      return;
-    }
-    if (svgRef.current && zoomRef.current) {
-      const svg = d3.select(svgRef.current);
-      cameraTransition(svg, 300).call(
-        zoomRef.current.scaleBy as any, 1.3
-      );
-    }
+  const chosenOnScreen = (): [number, number] | undefined => {
+    const box = svgRef.current;
+    if (!box || !gRef.current || selectedNodes.size !== 1) return undefined;
+    const chosen = d3.select(gRef.current).selectAll<SVGGElement, any>('.node').data().find(d => d && selectedNodes.has(d.id) && d.x != null && d.y != null);
+    if (!chosen) return undefined;
+    const [x, y] = d3.zoomTransform(box).apply([chosen.x, chosen.y]);
+    return x >= 0 && y >= 0 && x <= box.clientWidth && y <= box.clientHeight ? [x, y] : undefined;
   };
 
-  const handleZoomOut = () => {
-    if (webglActive) {
-      webglCamRef.current?.zoomBy(0.7);
-      return;
+  const zoomBy = (factor: number) => {
+    if (webglActive) webglCamRef.current?.zoomBy(factor);
+    else if (svgRef.current && zoomRef.current) {
+      cameraTransition(d3.select(svgRef.current), 300).call(zoomRef.current.scaleBy as any, factor, chosenOnScreen());
     }
-    if (svgRef.current && zoomRef.current) {
-      const svg = d3.select(svgRef.current);
-      cameraTransition(svg, 300).call(
-        zoomRef.current.scaleBy as any, 0.7
-      );
-    }
+  };
+  const zoomByHand = (factor: number) => {
+    noteHandMove();
+    zoomBy(factor);
   };
 
   const computeSmartFitTransform = useCallback((): d3.ZoomTransform | null => {
@@ -6087,7 +6493,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       let found = 0;
       let nMinX = Infinity, nMinY = Infinity, nMaxX = -Infinity, nMaxY = -Infinity;
       const pad = Math.max(24, (settings.nodeSize || 20) * 1.2);
-      for (const n of simNodes) {
+      for (const n of withoutStrays(simNodes)) {
         if ((n as any).__isChip || n.x == null || n.y == null) continue;
         if (!Number.isFinite(n.x) || !Number.isFinite(n.y)) continue;
         found++;
@@ -6131,6 +6537,23 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   const handleFitRef = useRef<() => void>(() => { });
   handleFitRef.current = handleFit;
 
+  const hasFrame = () => isBranchTree && drawingFrameRef.current !== null && Date.now() < drawingFrameRef.current.until;
+  const showFrame = (): boolean => {
+    const frame = drawingFrameRef.current;
+    if (!frame || Date.now() >= frame.until) return false;
+    if (visualizationType === 'vowl' && selectedNodesRef.current.has(frame.nodeId)) {
+      glideToChosen();
+      return true;
+    }
+    if (!isBranchTree || (frame.withGroups && (computeSmartFitTransform()?.k ?? 0) >= READABLE_SCALE)) return false;
+    glideToNodeIds(branchOf(frame, filteredEdges), 1, new Set([frame.nodeId]), READABLE_SCALE);
+    return true;
+  };
+  const showFrameRef = useRef(showFrame);
+  showFrameRef.current = showFrame;
+  const hasFrameRef = useRef(hasFrame);
+  hasFrameRef.current = hasFrame;
+
   useEffect(() => {
     if (!viewportFitToken || webglActive) return;
     if (isViewRestoreHeld(svgViewKey)) return;
@@ -6139,17 +6562,30 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     return () => { clearTimeout(t2); };
   }, [viewportFitToken, webglActive]);
 
-  const autoFitKey = `${visualizationType}:${ontographLayoutType}:${webglActive}`;
+  const [timesLoadedAround, setTimesLoadedAround] = useState(0);
+  const autoFitKey = `${visualizationType}:${ontographLayoutType}:${webglActive}:${outline.shown}:${timesLoadedAround}`;
   useEffect(() => {
-    if (webglActive) return;
+    if (webglActive || outline.shown) return;
+    const since = Date.now();
     const autoFit = () => {
-      if (!isViewRestoreHeld(svgViewKey)) handleFitRef.current();
+      if (isViewRestoreHeld(svgViewKey) || movedByHandAtRef.current > since || showFrameRef.current()) return;
+      if (visualizationType === 'vowl' && selectedNodesRef.current.size === 1) glideToChosen();
+      else handleFitRef.current();
     };
     const t1 = setTimeout(autoFit, 450);
     const t2 = setTimeout(autoFit, 1800);
     return () => { clearTimeout(t1); clearTimeout(t2); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoFitKey]);
+
+  const toldWhatIsDrawnRef = useRef<string | null>(null);
+  const fitByHand = () => {
+    noteHandMove();
+    handleFit();
+    if (!lazy.active || graphMessage?.type === 'expand' || toldWhatIsDrawnRef.current === projectId) return;
+    toldWhatIsDrawnRef.current = projectId;
+    setGraphMessage(drawnSoFar(shownClassCount, lazy.total));
+  };
 
   const applySavedZoomTransform = useCallback((transform: { x: number; y: number; k: number }) => {
     if (!svgRef.current || !zoomRef.current) return;
@@ -6159,7 +6595,13 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       .call(zoomRef.current.transform as any, zoomTransform);
   }, [prefersReducedMotion]);
 
+  const askForDrawing = (what: string) => setGraphMessage({ type: 'success', message: `Switch to Network, VOWL or Tree first. ${what}` });
+
   const handleSaveCurrentView = useCallback(() => {
+    if (outlineStoreRef.current) {
+      askForDrawing('A saved view keeps a drawing.');
+      return;
+    }
     const defaultName = `${visualizationType}${visualizationType === 'ontograph' ? ` / ${ontographLayoutType}` : ''}`;
     setSaveViewNameDraft(defaultName);
     setShowSaveViewPrompt(true);
@@ -6167,6 +6609,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
   const collectCurrentView = useCallback((name: string): SavedGraphView => {
     const transform = currentTransformRef.current;
+    const network = webglActive ? webglCamRef.current?.getViewState() ?? null : null;
     return {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       name,
@@ -6179,13 +6622,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         expanded: Array.from(expandedNodeIds)
       },
       selectedNodeIds: Array.from(selectedNodes),
-      filters: {
-        nodeTypes: Array.from(filters.nodeTypes),
-        edgeTypes: Array.from(filters.edgeTypes),
-        searchQuery: filters.searchQuery,
-        namespaceFilter: filters.namespaceFilter,
-        contextFilter: filters.contextFilter
-      },
+      filters: filtersToSave(filters),
       vowlFilters,
       settings: {
         showLabels: settings.showLabels,
@@ -6198,7 +6635,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       nodePositions: Array.from(nodePositionsRef.current.entries()),
       assertionView,
       renderer: settings.renderer,
-      networkCamera: webglActive ? webglCamRef.current?.getViewState()?.camera ?? null : null,
+      networkCamera: network?.camera ?? null,
+      networkPositions: network ? Array.from(network.positions, ([id, at]) => [id, { x: Math.round(at.x * 10) / 10, y: Math.round(at.y * 10) / 10 }]) : undefined,
       networkFocus: webglActive ? networkFocusRef.current : null,
       vowlOptions,
       focusDepth: {
@@ -6249,12 +6687,15 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   }, [collectCurrentView, persistSavedViews, savedViews]);
 
   const pendingViewRef = useRef<SavedGraphView | null>(null);
+  const viewWithClassesRef = useRef<SavedGraphView | null>(null);
+  const viewLoadingRef = useRef<SavedGraphView | null>(null);
   const [pendingViewToken, setPendingViewToken] = useState(0);
 
   const linkDetailsIdRef = useRef<string | null>(null);
   const treeExpandedRef = useRef<string[]>([]);
   const [linkTreeExpanded, setLinkTreeExpanded] = useState<string[] | null>(null);
   const applyViewState = useCallback((view: SavedGraphView) => {
+    showOnGraph('drawing');
     linkDetailsIdRef.current = view.id === SHARED_LINK_VIEW_ID ? view.selectedNodeIds[0] ?? null : null;
     if (view.id === SHARED_LINK_VIEW_ID && view.treeExpanded?.length) {
       setLinkTreeExpanded([...view.treeExpanded]);
@@ -6262,14 +6703,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     }
     setVisualizationType(view.visualizationType);
     setOntographLayoutType(view.ontographLayoutType || 'vertical');
-    setFilters(prev => ({
-      ...prev,
-      nodeTypes: new Set(view.filters.nodeTypes),
-      edgeTypes: new Set(view.filters.edgeTypes),
-      searchQuery: view.filters.searchQuery,
-      namespaceFilter: view.filters.namespaceFilter,
-      contextFilter: view.filters.contextFilter
-    }));
+    setFilters(prev => filtersFromSaved(prev, view.filters));
     setVowlFilters(view.vowlFilters);
     if (view.vowlOptions) {
       if (view.id === SHARED_LINK_VIEW_ID) skipVowlOptionsPersistRef.current = true;
@@ -6312,7 +6746,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         setNetworkLinkViewToken(token => token + 1);
       }
     }
-    restoreFetchIdsRef.current = new Set(view.lazyParents || []);
+    restoreFetchIdsRef.current = new Set(lazy.isActive() ? [] : view.lazyParents || []);
     const appliedHierarchy: HierarchyState = {
       visible: new Set(view.hierarchy.visible),
       expanded: new Set(view.hierarchy.expanded)
@@ -6322,12 +6756,14 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
     window.setTimeout(() => {
       if (view.renderer === 'webgl' && view.networkCamera) {
-        webglCamRef.current?.setCamera(view.networkCamera);
+        if (view.networkPositions?.length) webglCamRef.current?.setCamera(view.networkCamera);
+        else if (view.selectedNodeIds.length > 0) webglCamRef.current?.fitToNodes(view.selectedNodeIds);
+        else webglCamRef.current?.fitAll();
       } else {
         applySavedZoomTransform(view.zoomTransform);
       }
     }, 150);
-  }, [applySavedZoomTransform]);
+  }, [applySavedZoomTransform, showOnGraph]);
 
   useEffect(() => {
     const id = linkDetailsIdRef.current;
@@ -6350,10 +6786,28 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     if (!view || loading || !assertedGraphRef.current) return;
     if (view.assertionView && view.assertionView !== assertionView) return;
     if (assertionView !== 'asserted' && (inferredGraphStatus === 'idle' || inferredGraphStatus === 'loading')) return;
+    if (lazy.isActive() && viewWithClassesRef.current !== view) {
+      if (viewLoadingRef.current === view) return;
+      viewLoadingRef.current = view;
+      const wanted = [...view.hierarchy.visible, ...view.hierarchy.expanded, ...view.selectedNodeIds, ...(view.focusedNodeId ? [view.focusedNodeId] : [])];
+      void lazy.find(wanted, false).then(reply => {
+        viewLoadingRef.current = null;
+        if (!reply) {
+          pendingViewRef.current = null;
+          return;
+        }
+        const known = new Set(reply.graph.nodes.map(node => node.id));
+        const gone = new Set(wanted.filter(id => !known.has(id))).size;
+        if (gone > 0) setGraphMessage({ type: 'success', message: `${gone} item${gone === 1 ? '' : 's'} in this view no longer exist${gone === 1 ? 's' : ''}. The rest is shown.` });
+        viewWithClassesRef.current = view;
+        setPendingViewToken(token => token + 1);
+      });
+      return;
+    }
     pendingViewRef.current = null;
-    applyGraphForAssertionView(assertionView, assertedGraphRef.current, inferredGraphRef.current);
+    if (!lazy.isActive()) applyGraphForAssertionView(assertionView, assertedGraphRef.current, inferredGraphRef.current);
     applyViewState(view);
-  }, [allNodes, applyGraphForAssertionView, applyViewState, assertionView, inferredGraphStatus, loading, pendingViewToken]);
+  }, [allNodes, applyGraphForAssertionView, applyViewState, assertionView, inferredGraphStatus, loading, pendingViewToken, lazy.isActive, lazy.find]);
 
   useEffect(() => {
     const pending = restoreFetchIdsRef.current;
@@ -6390,6 +6844,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     && !(window as any).electronAPI;
 
   const handleCreateShareLink = useCallback(async (): Promise<ShareViewLink> => {
+    if (outlineStoreRef.current) throw new Error('Switch to Network, VOWL or Tree first. A link opens a drawing.');
     try {
       const { id, name, createdAt, nodePositions, ...state } = collectCurrentView('');
       const shownIds = new Set(filteredNodes.map(node => node.id));
@@ -6418,12 +6873,13 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     }
   }, [collectCurrentView, filteredNodes, projectId, showPropertyPanel, visualizationType, webglActive]);
 
-  const appliedLinkViewRef = useRef<string | null>(null);
+  const appliedLinkViewRef = useRef<string | null>(outline.returning === 'outline' ? lastOpenedLink : null);
   const [shareLinkLoadFailed, setShareLinkLoadFailed] = useState(false);
   useEffect(() => {
     const shareCode = context?.initialGraphCode;
     if (!shareCode || !projectId || appliedLinkViewRef.current === shareCode) return;
     appliedLinkViewRef.current = shareCode;
+    lastOpenedLink = shareCode;
     const apiBaseUrl = (window as any).__DESKTOP_API_URL__ || (window as any).API_BASE_URL;
     loadSharedView<Omit<SavedGraphView, 'id' | 'name' | 'createdAt'>>(apiBaseUrl, projectId, localStorage.getItem('authToken'), shareCode).then(state => {
       if (!state) {
@@ -6449,15 +6905,23 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     setSelectedSavedViewId('');
   }, [persistSavedViews, savedViews]);
 
-  const handleExport = async (format: ExportFormat, dark?: boolean) => {
+  const handleExport = async (format: ExportFormat, dark?: boolean, whole?: GraphData) => {
     const exportChoiceDark = dark ?? isDarkTheme;
+    if (outline.shown && format !== 'webvowl-json') {
+      askForDrawing('Pictures and TTL files are made from a drawing.');
+      return;
+    }
     if (format === 'webvowl-json') {
+      if (lazy.isActive() && !whole) {
+        setGraphMessage({ type: 'export' });
+        return;
+      }
       const apiBaseUrl = graphApiBaseUrl();
       const authToken = localStorage.getItem('authToken');
       const draftMode = context?.draftMode === true;
       const header = await fetchWebVowlHeader(apiBaseUrl, projectId, authToken, draftMode);
-      const nodes = allNodes.filter(n => !isInferredEntity(n));
-      const edges = allEdges.filter(e => !isInferredEntity(e));
+      const nodes = (whole?.nodes ?? allNodes).filter(n => !isInferredEntity(n));
+      const edges = (whole?.edges ?? allEdges).filter(e => !isInferredEntity(e));
       const doc = buildWebVowlJson(nodes, edges, header);
       const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -6479,11 +6943,13 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       const viewMode = webglActive ? 'force' : visualizationType;
       const isVowl = viewMode === 'vowl';
       const isTree = viewMode === 'ontograph';
+      const detailed = await lazy.withDetails();
+      if (lazy.isActive() && !detailed) return;
       const text = await buildTurtle({
         shownNodes: filteredNodes,
         shownEdges: filteredEdges,
-        allNodes: allNodes.filter(matchesAssertion),
-        allEdges: allEdges.filter(matchesAssertion),
+        allNodes: (detailed?.nodes ?? allNodes).filter(matchesAssertion),
+        allEdges: (detailed?.edges ?? allEdges).filter(matchesAssertion),
         header
       });
       const blob = new Blob([text], { type: 'text/turtle' });
@@ -6498,13 +6964,13 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     }
 
     if (webglActive) {
-      if (format === 'svg') {
-        console.info('[Graph Export] WebGL has no SVG export — downloading PNG instead.');
-      }
       const blob = await webglCamRef.current?.capturePng(exportChoiceDark);
       if (!blob) {
-        console.error('[Graph Export] WebGL PNG capture failed');
+        setGraphMessage({ type: 'error', message: 'The picture could not be saved. Please try again.' });
         return;
+      }
+      if (format === 'svg') {
+        setGraphMessage({ type: 'success', message: 'The Network can only be saved as PNG, so this is a PNG file. For an SVG, switch to Tree or VOWL first.' });
       }
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -6619,6 +7085,92 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     applyViewportCullingRef.current();
   };
 
+  const exportEverything = async () => {
+    setGraphMessage(EXPORTING);
+    setLoading(true);
+    try {
+      const service = createGraphDataFetchService(graphApiBaseUrl(), projectId, localStorage.getItem('authToken'), draftScope);
+      const whole = await service.fetchGraphData();
+      await handleExport('webvowl-json', undefined, whole);
+      setGraphMessage({ type: 'success', message: `Exported. ${graphLoadNotice(whole.summary) ?? ''}`.trim() });
+    } catch (exportError) {
+      setGraphMessage({ type: 'error', message: exportError instanceof Error ? exportError.message : 'The export failed.' });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const leaveFocus = () => {
+    exitFocusMode();
+    if (networkFocusRef.current) webglCamRef.current?.leaveFocus();
+  };
+
+  const showAllOf = (nodes: OntologyNode[]) => {
+    const { newExpandedIds, newVisibleIds } = expandAllNodes(nodes);
+    updateHierarchyState(() => ({ visible: newVisibleIds, expanded: newExpandedIds }));
+    requestViewportFitAfterBulkExpand();
+    setNetworkFitToken(token => token + 1);
+  };
+
+  const drawAllNodes = (message: GraphMessageContent | null) => {
+    setGraphMessage(message);
+    setTimeout(() => {
+      showAllOf(allNodes);
+      setGraphMessage(allNodes.length > NETWORK_VISIBILITY_NODE_BUDGET ? allDrawn(allNodes.length) : null);
+    }, message ? 30 : 0);
+  };
+
+  const loadEverything = async () => {
+    setGraphMessage(null);
+    leaveFocus();
+    fullLoadRef.current = true;
+    await loadAgainNow();
+    const nodes = assertedGraphRef.current?.nodes ?? [];
+    if (!lazy.isActive() && nodes.length > 0) showAllOf(nodes);
+  };
+
+  const collapsesRef = useRef(0);
+  const [arrangement, setArrangement] = useState(0);
+  const addMoreClasses = async () => {
+    setGraphMessage({ type: 'expand', isAdding: true });
+    exitFocusMode();
+    const collapses = collapsesRef.current;
+    const adding = lazy.openNext(() => collapsesRef.current === collapses);
+    drawingFrameRef.current = frameWhile(chosenClass() ?? OWL_THING, adding);
+    const added = await adding;
+    if (collapsesRef.current !== collapses) return setGraphMessage(null);
+    leaveFocus();
+    if (added) setArrangement(times => times + 1);
+    if (added !== null) setGraphMessage(now => (now?.type === 'expand' ? { type: 'expand', added } : now));
+  };
+
+  const branchAccess = useMemo(() => lazy.access && { ...lazy.access, listHoldsAll: outline.holdsAll }, [lazy.access, outline.holdsAll]);
+
+  const messageShown = (): GraphMessageContent | null => {
+    if (savingIsSlow) return SAVING;
+    if (graphMessage?.type === 'export') return exportOffer(lazy.total, () => { void exportEverything(); });
+    if (graphMessage?.type !== 'expand') return graphMessage;
+    if (!lazy.active) {
+      return webglActive ? null : allHereOffer({
+        shown: headerVisible,
+        total: headerTotal,
+        showInNetwork: webglSupported ? () => { showNetwork(); drawAllNodes(null); } : undefined,
+        drawAll: () => (groups ? chooseEverything(true, drawingAll(allNodes.length)) : drawAllNodes(drawingAll(allNodes.length)))
+      });
+    }
+    return expandOffer({
+      ...graphMessage,
+      shown: shownClassCount,
+      total: lazy.total,
+      hasMore: lazy.hasMore(),
+      isNetwork: webglActive,
+      showList: outline.available ? openOutline : undefined,
+      listHoldsAll: outline.holdsAll,
+      drawAll: () => { void loadEverything(); },
+      addMore: () => { void addMoreClasses(); }
+    });
+  };
+
   const togglePhysics = () => {
     setSettings(prev => ({ ...prev, physics: !prev.physics }));
     if (simulationRef.current) {
@@ -6651,9 +7203,9 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     if (!projectId) return;
     return subscribeGraphRefresh(() => {
       console.log('[AdvancedGraphView] 🔄 Ontology changed elsewhere — refetching graph data');
-      fetchGraphData({ bypassCache: true });
+      void reloadRef.current();
     });
-  }, [projectId, fetchGraphData]);
+  }, [projectId, draftScope]);
 
   useEffect(() => {
     if (!projectId) return;
@@ -6690,6 +7242,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
   useEffect(() => {
     if (!classActionFeedback) return;
+    if (outlineStoreRef.current) setGraphMessage(classActionFeedback);
     const timer = setTimeout(() => setClassActionFeedback(null), 5000);
     return () => clearTimeout(timer);
   }, [classActionFeedback]);
@@ -6706,6 +7259,11 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
   }, [contextMenu]);
 
   const handleDialogExpand = useCallback((nodeId: string) => {
+    const branch = lazy.state(nodeId);
+    if (branch && branch.shown === 0 && branch.total > 0) {
+      void lazy.more(nodeId);
+      return;
+    }
     const label = allNodes.find(n => n.id === nodeId)?.label || nodeId;
     console.log(`[Dialog] User clicked to expand/collapse node:`, label);
     console.log(`[Dialog] Node currently visible in graph?`, visibleNodeIds.has(nodeId));
@@ -6784,18 +7342,18 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       relations.set(node.id, {
         children: entry.children,
         parents: entry.parents,
-        hasChildren: entry.children.length > 0,
+        hasChildren: entry.children.length > 0 || (lazy.state(node.id)?.total ?? 0) > 0,
         hasParents: entry.parents.length > 0
       });
     });
 
     return relations;
-  }, [allNodes, allEdges]);
+  }, [allNodes, allEdges, lazy.state]);
 
-  const renderHierarchyTree = useCallback((node: OntologyNode, level: number = 0): React.JSX.Element => {
+  const renderHierarchyTree = useCallback((node: OntologyNode, level: number = 0, above: string[] = []): React.JSX.Element => {
     const relations = nodeRelationsMap.get(node.id) || { children: [], parents: [], hasChildren: false, hasParents: false };
     const children = relations.children.map(id => allNodes.find(n => n.id === id)).filter(Boolean) as OntologyNode[];
-    const isExpanded = expandedNodeIds.has(node.id);
+    const isExpanded = expandedNodeIds.has(node.id) && !above.includes(node.id);
     const { hasChildren: hasChildNodes, hasParents } = relations;
     const parentIds = getParents(node.id, allEdges, allNodes);
     const canAddChild = showEditActions && !classActionLoading;
@@ -7092,7 +7650,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
               marginTop: '4px'
             }}
           >
-            {children.map(child => renderHierarchyTree(child, level + 1))}
+            {children.map(child => renderHierarchyTree(child, level + 1, [...above, node.id]))}
           </div>
         )}
       </div>
@@ -7169,13 +7727,70 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
     );
   }, [hierarchyRootNode, expandedNodeIds, selectedNodes, classActionFeedback, canEdit, showEditActions, classActionLoading, renderHierarchyTree]);
 
+  const openNavigator = (target: OntologyNode) => {
+    setHierarchyRootNode(target);
+    setIsDialogMinimized(false);
+    setHierarchyDialogPosition({ x: 20, y: 120 });
+    setShowHierarchyDialog(true);
+  };
+
+  const bringIn = useCallback(async (id: string) => {
+    if (!lazy.isActive() && firstNodeById.has(id)) {
+      const path = findPathToNode(id, allEdges, allNodes);
+      updateHierarchyState(prev => ({
+        visible: new Set([...prev.visible, ...path, id]),
+        expanded: new Set([...prev.expanded, ...path.filter(step => step !== id)])
+      }));
+      return true;
+    }
+    if (!lazy.isActive()) {
+      fullLoadRef.current = false;
+      await reloadRef.current();
+    }
+    return (await lazy.ensure(id)) !== null;
+  }, [firstNodeById, allEdges, allNodes, updateHierarchyState, lazy.isActive, lazy.ensure]);
+
+  const pickFromOutline = useCallback((row: Pick<OutlineRow, 'id' | 'label'>) => {
+    const node = classById(row.id) ?? nodeOfRow(row);
+    outlinePickRef.current = node;
+    setSelectedNodes(new Set([node.id]));
+    setSelectedEdgeId(null);
+    setSelectedNodeInfo(node);
+    setHierarchyRootNode(node);
+    openPanel(PANEL_AFTER_MS);
+    void bringIn(node.id).then(() => { if (outlinePickRef.current === node) outlinePickRef.current = null; });
+  }, [classById, bringIn, openPanel]);
+
+  const chosenIdRef = useRef<string | undefined>(undefined);
+  chosenIdRef.current = selectedNodeInfo?.id;
+  const openFromDetails = useCallback(async ({ iri, label }: { iri: string; label: string }) => {
+    const chosenAtClick = chosenIdRef.current;
+    if (!(await bringIn(iri)) || chosenIdRef.current !== chosenAtClick) return;
+    zoomFromTreeRef.current = true;
+    pickFromOutline({ id: iri, label });
+  }, [bringIn, pickFromOutline]);
+
+  const runOutlineAction = (action: string, row: OutlineRow) => {
+    const onceLoaded = (run: () => void) => { void bringIn(row.id).then(isThere => { if (isThere) run(); }); };
+    if (action === 'open') onNodeClickRef.current?.(row.id);
+    else if (action === 'rename') announceViewOnly();
+    else if (action === 'add-subclass') onceLoaded(() => startCreateClassAction('child', row.id));
+    else if (action === 'delete') onceLoaded(() => startDeleteClassAction(row.id));
+    else if (action === 'focus') onceLoaded(() => enterFocusMode(row.id));
+    else {
+      pickFromOutline(row);
+      if (action === 'navigator') openNavigator(classById(row.id) ?? nodeOfRow(row));
+      else setShowPropertyPanel(true);
+    }
+  };
+
   return (
     <div
       className="advanced-graph-view-d3"
       style={styles.container}
       data-testid="graph-view"
       data-graph-loading={loading ? 'true' : 'false'}
-      data-graph-mode={visualizationType}
+      data-graph-mode={outline.shown ? 'outline' : visualizationType}
       data-graph-entrance={entrancePhase}
     >
       {!isScopedGraphHost() && <PluginUpdateService
@@ -7205,6 +7820,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             </span>
             <span style={{ fontWeight: 600, color: '#1e1b4b' }}>
               {focusNode?.label || focusedNodeId.split(/[#/]/).pop()}
+              {Array.from(focusOpened).slice(-1).map(id => ` › ${allNodes.find(n => n.id === id)?.label ?? ''}`)}
             </span>
             <span style={{ color: '#6b7280', fontSize: 12 }}>
               showing {focusedNodeIds?.size ?? 0} nodes (↑{focusParentDepth} parents · ↓{focusChildDepth} children)
@@ -7268,11 +7884,19 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         );
       })()}
 
+      {loadNotice && (
+        <GraphLoadNotice
+          text={loadNotice}
+          onRetry={loadSummary?.failed.length ? loadAgainNow : undefined}
+        />
+      )}
+
       <div style={styles.mainRow}>
         <div style={styles.firstColumn}>
           <GraphToolbar
             styles={styles}
             loading={loading}
+            mayRefresh={!isExporting}
             hasNodes={allNodes.length > 0}
             visualizationType={visualizationType}
             ontographLayoutType={ontographLayoutType}
@@ -7294,41 +7918,40 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             physicsEnabled={settings.physics}
             showLegend={showLegend}
             showHierarchyDialog={showHierarchyDialog}
-            statsLabel={`${getExpansionStats(headerTotal, headerVisible, expandedNodeIds.size)} · ${zoomLevel.toFixed(1)}x`}
+            statsLabel={`${headerLabel} · ${zoomLevel.toFixed(zoomLevel < 0.1 ? 2 : 1)}x`}
             statsData={{ visible: headerVisible, total: headerTotal, expanded: expandedNodeIds.size }}
             statsWarning={sharedIdWarning}
             onOptionsOpenChange={handleToolbarOptionsOpenChange}
-            lazyLoadingActive={allNodes.length > 1000}
+            opensByLevel={lazy.active && !outline.shown}
+            collapsesByLines={degreeCollapseAvailable}
+            outlineAvailable={outline.available}
+            outlineShown={outline.shown}
             webglRenderer={webglActive}
             webglSupported={webglSupported}
             vowlDisplayOptions={vowlOptions}
             onChangeVowlOptions={(patch) => setVowlOptions(prev => ({ ...prev, ...patch }))}
-            onToggleWebGL={() => {
-              rememberCurrentView();
-              setSettings(prev => ({ ...prev, renderer: prev.renderer === 'webgl' ? 'svg' : 'webgl' }));
-            }}
             showOverflowHint={showToolbarHint}
             onRefresh={() => {
+              fullLoadRef.current = false;
               setSelectedNodes(new Set());
               setSelectedEdgeId(null);
               setSelectedNodeInfo(null);
               d3.selectAll('.node').classed('highlighted', false);
-              fetchGraphData({ bypassCache: true });
+              void loadAgainNow();
             }}
-            onPresetNetwork={() => {
-              if (webglActive) return;
-              rememberCurrentView();
-              setSettings(prev => prev.renderer === 'webgl' ? prev : { ...prev, renderer: 'webgl' });
-            }}
+            onPresetOutline={openOutline}
+            onPresetNetwork={showNetwork}
             onPresetTree={() => {
+              leaveOutline();
               if (!webglActive && visualizationType === 'ontograph' && ontographLayoutType === 'tree') return;
               rememberCurrentView();
+              drawByBranches();
               setSettings(prev => prev.renderer === 'webgl' ? { ...prev, renderer: 'svg' } : prev);
               setVisualizationType('ontograph');
               setOntographLayoutType('tree');
             }}
             onPresetVowl={() => {
-              if (!webglActive && visualizationType === 'vowl') return;
+              if (!webglActive && visualizationType === 'vowl') return leaveOutline();
               switchVisualizationType('vowl');
             }}
             onSetVisualizationType={switchVisualizationType}
@@ -7345,9 +7968,9 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             onDeleteView={handleDeleteSavedView}
             onCreateShareLink={handleCreateShareLink}
             showShareLink={shareLinkSupported}
-            onZoomIn={handleZoomIn}
-            onZoomOut={handleZoomOut}
-            onFit={handleFit}
+            onZoomIn={() => zoomByHand(1.3)}
+            onZoomOut={() => zoomByHand(0.7)}
+            onFit={fitByHand}
             onResetZoom={() => {
               if (webglActive) {
                 webglCamRef.current?.reset();
@@ -7358,18 +7981,14 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
               }
             }}
             onExpandAll={() => {
-              const { newExpandedIds, newVisibleIds } = expandAllNodes(allNodes);
-              updateHierarchyState(() => ({ visible: newVisibleIds, expanded: newExpandedIds }));
-              requestViewportFitAfterBulkExpand();
-              if (allNodes.length > NETWORK_VISIBILITY_NODE_BUDGET) {
-                setClassActionFeedback({
-                  type: 'success',
-                  message: `Showing all ${allNodes.length} nodes — expect a dense layout; zoom in or Collapse All + expand branches for clarity.`
-                });
-              }
+              if (groups && allNodes.length <= MOST_IN_A_DRAWING) return chooseEverything(true);
+              if (!lazy.active && (webglActive || allNodes.length <= MOST_IN_A_DRAWING)) return drawAllNodes(null);
+              setGraphMessage(!lazy.active && headerVisible >= headerTotal ? allDrawn(headerTotal) : { type: 'expand' });
             }}
             onCollapseAll={() => {
+              collapsesRef.current++;
               if (degreeCollapseAvailable) {
+                if (vowlDegreeActive && vowlDegree) return leaveVowlDegree();
                 applyVowlDegree(pickAutoDegree(classDegrees));
                 setVowlDegreeOpenToken(t => t + 1);
                 return;
@@ -7379,7 +7998,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
               requestViewportFitAfterBulkExpand();
             }}
             onToggleEdit={() => setEditMode(!editMode)}
-            onToggleSearch={() => setShowSearch(!showSearch)}
+            onToggleSearch={toggleSearch}
             onToggleFilters={() => {
               setShowFilters((prev) => {
                 const next = !prev;
@@ -7392,7 +8011,10 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
               setShowPropertyPanel(true);
             }}
             onToggleExplorer={() => setShowPropertyPanel(!showPropertyPanel)}
-            onToggleInsights={() => setShowAnalytics(v => !v)}
+            onToggleInsights={() => {
+              if (outline.shown) leaveOutline();
+              setShowAnalytics(v => !v);
+            }}
             onToggleGrid={() => setShowGrid(!showGrid)}
             onTogglePhysics={togglePhysics}
             onToggleLegend={() => setShowLegend(!showLegend)}
@@ -7401,20 +8023,16 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                 setShowHierarchyDialog(false);
               } else {
                 const target = selectedNodeInfo?.type === 'class' ? selectedNodeInfo : allNodes.find(n => n.type === 'class');
-                if (target) {
-                  setHierarchyRootNode(target);
-                  setIsDialogMinimized(false);
-                  setHierarchyDialogPosition({ x: 20, y: 120 });
-                  setShowHierarchyDialog(true);
-                }
+                if (target) openNavigator(target);
               }
             }}
             onEnterFocus={() => { if (selectedNodeInfo) enterFocusMode(selectedNodeInfo.id); }}
             onExitFocus={exitFocusMode}
             onExport={handleExport}
+            {...outline.toolbar}
           />
 
-          {!webglActive && webglSupported && filteredNodes.length > 5000 && !webglBannerDismissed && (
+          {!webglActive && !outline.shown && webglSupported && filteredNodes.length > 5000 && !webglBannerDismissed && (
             <div
               data-testid="graph-webgl-banner"
               style={{
@@ -7449,7 +8067,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
 
           <div style={styles.graphWorkspace}>
           <div style={{ ...styles.graphContentArea, flex: 1, position: 'relative' }}>
-            {degreeCollapseAvailable && (
+            {degreeCollapseAvailable && !outline.shown && (
               <VowlDegreeControl
                 degree={vowlDegreeActive ? vowlDegree : null}
                 maxDegree={maxClassDegree}
@@ -7494,31 +8112,57 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
               <button
                 data-testid="graph-explorer-rail"
                 onClick={() => setShowPropertyPanel(true)}
-                title="Open Explorer sidebar"
+                title="Open the sidebar with the details"
                 style={{
                   position: 'absolute',
                   right: 0,
-                  top: '50%',
-                  transform: 'translateY(-50%)',
+                  ...(outline.shown ? { bottom: 0 } : { top: '50%', transform: 'translateY(-50%)' }),
                   zIndex: 30,
-                  padding: '12px 3px',
+                  padding: outline.shown ? '5px 3px' : '12px 3px',
                   borderRadius: '6px 0 0 6px',
                   border: '1px solid var(--border)',
                   borderRight: 'none',
-                  backgroundColor: 'var(--surface-2)',
-                  color: 'var(--text-primary)',
+                  backgroundColor: selectedNodeInfo ? 'var(--accent)' : 'var(--surface-2)',
+                  color: selectedNodeInfo ? 'var(--on-accent)' : 'var(--text-primary)',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center'
                 }}
               >
                 <ChevronRight size={14} style={{ transform: 'rotate(180deg)' }} />
+                {selectedNodeInfo && <span style={{ fontSize: 12, writingMode: outline.shown ? undefined : 'vertical-rl' }}>Details</span>}
               </button>
             )}
-            {webglActive && (
+            <GraphMessage content={messageShown()} onClose={closeGraphMessage} />
+            {outline.store && (
+              <OutlineView
+                store={outline.store}
+                dark={isDarkTheme}
+                selectedId={selectedNodeInfo?.type === 'class' ? selectedNodeInfo.id : null}
+                fit={outline.fit}
+                onFit={outline.setFit}
+                findRef={outline.findRef}
+                actions={outlineActions(!!onNodeClick, showEditActions)}
+                mayRename={!viewOnly}
+                onAction={runOutlineAction}
+                onPick={pickFromOutline}
+                onRename={(row, label) => { void renameClassLabel(row.id, label); }}
+                onFail={() => {
+                  leaveOutline();
+                  setGraphMessage({ type: 'error', message: 'The list had a problem, so the drawing is shown instead.' });
+                }}
+              />
+            )}
+            {visualizationType === 'vowl' && !webglActive && !outline.shown && <VowlKey edges={filteredEdges} dark={isDarkTheme} ringed={!!focusedNodeId} grouped={!!groups} />}
+            {visualizationType === 'vowl' && !webglActive && !outline.shown && !focusedNodeId && grouping.available && <GroupsNotice dark={isDarkTheme} groups={grouping.available} everything={grouping.everything} total={grouping.available.classes} onChoose={chooseEverything} onMore={() => { nodePositionsRef.current.clear(); grouping.showMore(); requestViewportFitAfterBulkExpand(); }} />}
+            {visualizationType === 'vowl' && !webglActive && !outline.shown && !!focusedNodeId && ringTotalRef.current > ringLimit && <RingMore dark={isDarkTheme} shown={ringLimit} total={ringTotalRef.current} onMore={() => setRingLimit(limit => limit + RING_PAGE)} />}
+            {visualizationType === 'vowl' && !webglActive && !outline.shown && <FindClass dark={isDarkTheme} onFind={findClasses} onPick={id => { void showNeighbours(id); }} />}
+            {visualizationType === 'vowl' && !webglActive && !outline.shown && !focusedNodeId && !grouping.available && <SpacingChoice dark={isDarkTheme} spacing={spacing} onChoose={chooseSpacing} />}
+            {webglActive && !outline.shown && (
               <WebGLGraphView
                 key={`network-${networkLinkViewToken}`}
                 ref={webglCamRef}
+                arrangement={arrangement}
                 positions={networkLinkView && networkLinkUsable ? networkLinkView.positions : undefined}
                 nodes={benchData?.nodes ?? filteredNodes}
                 edges={benchData?.edges ?? filteredEdges}
@@ -7529,19 +8173,28 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                 projectId={projectId}
                 draftMode={draftScope}
                 showGrid={showGrid}
-                physicsEnabled={settings.physics}
                 onZoomChange={setZoomLevel}
                 onNodeClick={(id) => {
                   const found = allNodes.find(n => n.id === id);
                   setSelectedNodes(new Set([id]));
                   if (found) {
                     setSelectedNodeInfo(found);
-                    setShowPropertyPanel(true);
+                    openPanel(PANEL_AFTER_MS);
                     if (found.type === 'class') {
                       setHierarchyRootNode(found);
                     }
                   }
+                  const branch = assertionView === 'inferred' ? undefined : lazy.state(id);
+                  if (branch && branch.shown === 0 && branch.total > 0) void lazy.more(id);
+                  else if (branch && branch.total > 0 && !expandedNodeIds.has(id)) void handleToggleExpansion(id);
                 }}
+                onNodeDoubleClick={() => openPanel(0)}
+                notes={lazy.notes}
+                branchOf={lazy.state}
+                onLoadMore={(id) => { void lazy.more(id); }}
+                relationsOf={lazy.relations}
+                onShowRelated={(ids) => { void lazy.find(ids.slice(0, MOST_AT_ONCE), true); }}
+                onSearchEverything={lazy.active ? async (text) => (await lazy.search(text, true))?.matches ?? null : undefined}
                 onEdgeClick={(edgeId) => {
                   setSelectedEdgeId(edgeId);
                   selectEdgePropertyRef.current({ id: edgeId });
@@ -7571,10 +8224,13 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                 searchPanelOpen={showSearch}
                 initialViewState={networkRestoreState}
                 initialFocus={networkFocusRef.current}
-                onFocusChange={(next) => { networkFocusRef.current = next; }}
+                onFocusChange={(next) => {
+                  networkFocusRef.current = next && { id: next.id, depth: next.depth };
+                  if (next) void lazy.around(next.id, id => visibleNodeIds.has(id));
+                }}
               />
             )}
-            {!webglActive && (
+            {!webglActive && !outline.shown && (
             <>
             {svgHoverCard && (
               <div
@@ -7727,6 +8383,13 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                   [data-testid="graph-svg"] .edge-path {
                     transition: stroke-opacity 200ms ease, stroke-width 160ms ease;
                   }
+                  [data-testid="graph-svg"] .zoomed-out .edge-path {
+                    vector-effect: non-scaling-stroke;
+                  }
+                  [data-testid="graph-svg"] .side-line:not(.side-lit) {
+                    opacity: 0.12 !important;
+                  }
+                  ${filteredEdges.length > BUSY_LINES ? '[data-testid="graph-svg"] .zoomed-out .edge-path { opacity: 0.75; }' : ''}
                   @keyframes ontocode-node-pulse {
                     0%, 100% { stroke-opacity: 1; }
                     50% { stroke-opacity: 0.45; }
@@ -7748,6 +8411,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                 {showGrid && <rect width="100%" height="100%" fill="url(#grid)" />}
                 <g ref={gRef} />
             </svg>
+            {visualizationType !== 'spatial3d' && <DrawingMap svgRef={svgRef} gRef={gRef} zoomRef={zoomRef} simulationRef={simulationRef} dark={isDarkTheme} moveMs={prefersReducedMotion ? 0 : CAMERA_MS} onMove={() => { userInteractedRef.current = true; noteHandMove(); }} />}
             </>
             )}
 
@@ -7758,7 +8422,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
               </div>
             )}
 
-            {!loading && filteredNodes.length === 0 && (
+            {!loading && !error && !outline.shown && filteredNodes.length === 0 && (
               <div style={{
                 position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
                 display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
@@ -7784,7 +8448,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
               </div>
             )}
 
-            {showSearch && (() => {
+            {showSearch && !outline.shown && (() => {
               const depthSeeds = getDepthSeeds();
               const hasSeeds = depthSeeds.length > 0;
               const seedStatus = selectedNodes.size > 0
@@ -7820,15 +8484,18 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                 textAlign: 'left' as const
               });
               return (
-          <div style={styles.searchPanel}>
+          <div style={styles.searchPanel} onKeyDown={e => { if (e.key === 'Escape') closeSearch(); }}>
             <div style={styles.panelHeader}>
               <Search size={18} />
               <h3 style={styles.panelTitle}>Search</h3>
-              <button onClick={() => setShowSearch(false)} style={styles.closeBtn}>×</button>
+              <button onClick={closeSearch} aria-label="Close search" style={styles.closeBtn}>×</button>
             </div>
             <input
               type="text"
               placeholder="Search / filter nodes…"
+              aria-label="Search / filter nodes"
+              autoFocus
+              ref={selectText}
               value={searchQuery}
               onChange={(e) => handleSearch(e.target.value)}
               style={styles.searchInput}
@@ -7966,7 +8633,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                 >
                   <div style={{ fontWeight: 600 }}>Expand to depth {searchFilterDepth}</div>
                   <div style={{ fontSize: 10, fontWeight: 400, color: 'var(--text-secondary)', marginTop: 2 }}>
-                    Show all neighbors within {searchFilterDepth} hop{searchFilterDepth === 1 ? '' : 's'}
+                    Show everything up to {searchFilterDepth} step{searchFilterDepth === 1 ? '' : 's'} away
                   </div>
                 </button>
                 <div style={{ display: 'flex', gap: 6 }}>
@@ -7982,7 +8649,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                   >
                     <div style={{ fontWeight: 600 }}>Collapse one level</div>
                     <div style={{ fontSize: 10, fontWeight: 400, color: 'var(--text-secondary)', marginTop: 2 }}>
-                      −1 hop
+                      −1 step
                     </div>
                   </button>
                   <button
@@ -7997,7 +8664,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                   >
                     <div style={{ fontWeight: 600 }}>Expand one level</div>
                     <div style={{ fontSize: 10, fontWeight: 400, color: 'var(--text-secondary)', marginTop: 2 }}>
-                      +1 hop
+                      +1 step
                     </div>
                   </button>
                 </div>
@@ -8023,7 +8690,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                     : 'Fade others — non-matches faded'}
                 </div>
                 <div style={{ fontSize: 13, color: 'var(--text-primary)' }}>
-                  {getExpansionStats(headerTotal, headerVisible, expandedNodeIds.size)}
+                  {headerLabel}
                   {searchFocusIds.size > 0 ? ` · focus ${searchFocusIds.size}` : ''}
                 </div>
                 <button
@@ -8086,30 +8753,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
       )}
 
         {showPropertyPanel && (
-          <div style={{ position: 'relative', display: 'flex', minWidth: 0 }}>
-          <button
-            data-testid="graph-explorer-collapse"
-            onClick={() => setShowPropertyPanel(false)}
-            title="Collapse Explorer sidebar"
-            style={{
-              position: 'absolute',
-              left: -17,
-              top: '50%',
-              transform: 'translateY(-50%)',
-              zIndex: 30,
-              padding: '12px 3px',
-              borderRadius: '6px 0 0 6px',
-              border: '1px solid var(--border)',
-              borderRight: 'none',
-              backgroundColor: 'var(--surface-2)',
-              color: 'var(--text-primary)',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center'
-            }}
-          >
-            <ChevronRight size={14} />
-          </button>
+          <SidePanel onClose={() => setShowPropertyPanel(false)}>
+          <BranchContext.Provider value={branchAccess}>
           <GraphViewSidebar
             nodes={allNodes}
             edges={allEdges}
@@ -8154,7 +8799,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                 d3.selectAll('.node').classed('highlighted', false);
               }
             }}
-            hierarchyNavigatorContent={hierarchyRootNode ? hierarchyNavigatorBody : null}
+            hierarchyNavigatorContent={hierarchyRootNode && !outline.shown ? hierarchyNavigatorBody : null}
+            onOpenClass={lazy.active ? openFromDetails : undefined}
             hierarchyNavigatorLabel={hierarchyRootNode?.label}
             onCloseHierarchyNavigator={() => setHierarchyRootNode(null)}
             onPopOutHierarchyNavigator={() => {
@@ -8168,16 +8814,16 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
                 .filter((d: any) => d.id === nodeId)
                 .classed('hover-highlight', true);
             }}
-            filters={filters}
-            onFilterChange={(newFilters) => setFilters(newFilters)}
+            filters={panelFilters}
+            onFilterChange={(newFilters) => setFilters(prev => filtersFromPanel(prev, newFilters as GraphFilters, inVowl))}
             projectId={projectId}
             draftScope={draftScope}
             isExternalNode={isExternalNode}
             treeExpandedIds={linkTreeExpanded}
             onTreeExpandedChange={(ids) => { treeExpandedRef.current = ids; }}
             viewMode={visualizationType}
-            showFilterSidebar={showFilters}
-            showSettings={showSettings}
+            showFilterSidebar={showFilters && !outline.shown}
+            showSettings={showSettings && !outline.shown}
             onSearchChange={(term) => setSidebarSearchTerm(term)}
             classDistance={classDistance}
             datatypeDistance={datatypeDistance}
@@ -8222,7 +8868,7 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             }}
             showClassHierarchy={showClassHierarchy}
             vowlLegend={showLegend ? dynamicLegend : []}
-            showLegend={showLegend}
+            showLegend={showLegend && !outline.shown}
             onGraphNodeExpand={(nodeId) => {
               handleToggleExpansion(nodeId);
             }}
@@ -8236,7 +8882,8 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
             onClearFocus={exitFocusMode}
             ontologyMetadata={ontologyMetadata}
           />
-          </div>
+          </BranchContext.Provider>
+          </SidePanel>
         )}
       </div>
 
@@ -8409,105 +9056,35 @@ export const AdvancedGraphView: React.FC<AdvancedGraphViewProps> = ({
         )}
 
         {pendingClassAction && (
-          <div style={styles.modalOverlay} onClick={handlePendingActionCancel}>
-            <div
-              style={styles.modal}
-              onClick={e => e.stopPropagation()}
-            >
-              <div style={styles.modalHeader}>
-                {pendingClassAction.kind === 'create'
-                  ? `Create ${pendingClassAction.relation === 'child' ? 'Child' : 'Sibling'} Class`
-                  : 'Delete Class'}
-              </div>
-              <div style={styles.modalBody}>
-                {pendingClassAction.kind === 'create' ? (
-                  <>
-                    <div style={{ marginBottom: '12px', fontSize: '13px', color: '#4b5563' }}>
-                      Add a {pendingClassAction.relation === 'child' ? 'child of' : 'sibling next to'} <strong>{pendingClassAction.targetNode.label}</strong>.
-                    </div>
-                    <div style={{ marginBottom: '8px', fontSize: '12px', color: '#6b7280' }}>
-                      Parent: <strong>{pendingClassAction.parentNode.label}</strong>
-                    </div>
-                    <label style={{ display: 'block', fontSize: '12px', color: '#374151', marginBottom: '4px' }}>Class Name</label>
-                    <input
-                      type="text"
-                      value={pendingClassAction.label}
-                      onChange={e => handlePendingLabelChange(e.target.value)}
-                      placeholder="Enter class label"
-                      style={styles.modalInput}
-                      autoFocus
-                      disabled={classActionLoading}
-                    />
-                    <button
-                      style={styles.modalLinkButton}
-                      onClick={() => {
-                        requestHostClassDialog(pendingClassAction.relation, pendingClassAction.targetNode, pendingClassAction.parentNode);
-                        setPendingClassAction(null);
-                      }}
-                      disabled={classActionLoading}
-                    >
-                      Use main editor dialog
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <div style={{ marginBottom: '12px', fontSize: '13px', color: '#4b5563' }}>
-                      Are you sure you want to delete <strong>{pendingClassAction.targetNode.label}</strong>?
-                    </div>
-                    {pendingClassAction.childCount > 0 && (
-                      <div style={{ fontSize: '12px', color: '#b45309', background: '#fff7ed', padding: '8px', borderRadius: '6px' }}>
-                        This class has {pendingClassAction.childCount} child class{pendingClassAction.childCount === 1 ? '' : 'es'} that will be detached.
-                      </div>
-                    )}
-                    <button
-                      style={styles.modalLinkButton}
-                      onClick={() => {
-                        requestHostDeleteDialog(pendingClassAction.targetNode);
-                        setPendingClassAction(null);
-                      }}
-                      disabled={classActionLoading}
-                    >
-                      Use main editor delete flow
-                    </button>
-                  </>
-                )}
-              </div>
-              <div style={styles.modalActions}>
-                <button
-                  style={styles.modalButton}
-                  onClick={handlePendingActionCancel}
-                  disabled={classActionLoading}
-                >
-                  Cancel
-                </button>
-                <button
-                  style={{
-                    ...styles.modalButtonPrimary,
-                    backgroundColor: pendingClassAction.kind === 'delete' ? '#dc2626' : '#2563eb',
-                    borderColor: pendingClassAction.kind === 'delete' ? '#b91c1c' : '#2563eb'
-                  }}
-                  onClick={handleConfirmPendingAction}
-                  disabled={classActionLoading || (pendingClassAction.kind === 'create' && pendingClassAction.label.trim().length === 0)}
-                >
-                  {pendingClassAction.kind === 'create' ? 'Create Class' : 'Delete Class'}
-                </button>
-              </div>
-            </div>
-          </div>
+          <ClassActionDialog
+            action={pendingClassAction}
+            saving={classActionLoading}
+            undoIsUnsure={lazy.active}
+            onLabel={handlePendingLabelChange}
+            onConfirm={() => { void handleConfirmPendingAction(); }}
+            onCancel={handlePendingActionCancel}
+            onOpenInEditor={outline.shown ? undefined : () => {
+              if (pendingClassAction.kind === 'create') requestHostClassDialog(pendingClassAction.relation, pendingClassAction.targetNode, pendingClassAction.parentNode);
+              else requestHostDeleteDialog(pendingClassAction.targetNode);
+              setPendingClassAction(null);
+            }}
+          />
         )}
 
-        {loading && (
-          <div style={styles.loadingOverlay} data-testid="graph-loading">
-            <RefreshCw size={32} className="spinning" />
-            <div style={{ marginTop: '12px' }}>Loading graph...</div>
-          </div>
+        {loading && !outline.shown && (
+          <GraphLoading
+            key={loadsStarted} style={styles.loadingOverlay}
+            onRetry={isExporting ? undefined : () => { void (lazy.active ? loadEverything() : loadAgainNow()); }}
+          />
         )}
 
-        {error && (
-          <div style={styles.errorPanel}>
-            <AlertTriangle size={20} color="#ef4444" />
-            <div>{error}</div>
-          </div>
+        {error && !outline.shown && (
+          <GraphLoadErrorPanel
+            message={error}
+            style={styles.errorPanel}
+            onRetry={projectId ? loadAgainNow : undefined}
+            onClose={allNodes.length > 0 ? () => setError(null) : undefined}
+          />
         )}
 
         {contextMenu.visible && contextMenu.nodeId && (
@@ -8729,7 +9306,7 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     gap: '6px',
     alignItems: 'center',
-    flexWrap: 'nowrap',
+    flexWrap: 'wrap',
     boxShadow: 'none'
   },
   btn: {
@@ -8893,6 +9470,8 @@ const styles: Record<string, React.CSSProperties> = {
     cursor: 'pointer'
   },
   stats: {
+    flex: '1 1 auto',
+    textAlign: 'right',
     fontSize: '13px',
     color: 'var(--text-secondary)',
     padding: '0 12px',
@@ -9116,81 +9695,6 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     alignItems: 'center',
     gap: '8px'
-  },
-  modalOverlay: {
-    position: 'fixed',
-    inset: 0,
-    backgroundColor: 'var(--overlay)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 1500,
-    padding: '16px'
-  },
-  modal: {
-    width: '100%',
-    maxWidth: '420px',
-    backgroundColor: 'var(--surface-1)',
-    borderRadius: '10px',
-    boxShadow: '0 20px 45px rgba(0,0,0,0.25)',
-    overflow: 'hidden',
-    border: '1px solid var(--border)'
-  },
-  modalHeader: {
-    padding: '14px 18px',
-    borderBottom: '1px solid var(--border)',
-    fontSize: '15px',
-    fontWeight: 600,
-    color: 'var(--text-primary)'
-  },
-  modalBody: {
-    padding: '18px'
-  },
-  modalActions: {
-    display: 'flex',
-    justifyContent: 'flex-end',
-    gap: '8px',
-    padding: '12px 18px',
-    borderTop: '1px solid var(--border)',
-    backgroundColor: 'var(--surface-2)'
-  },
-  modalButton: {
-    padding: '8px 16px',
-    borderRadius: '6px',
-    border: '1px solid var(--border)',
-    backgroundColor: 'var(--surface-1)',
-    color: 'var(--text-primary)',
-    cursor: 'pointer',
-    fontSize: '14px'
-  },
-  modalButtonPrimary: {
-    padding: '8px 16px',
-    borderRadius: '6px',
-    border: '1px solid var(--accent)',
-    backgroundColor: 'var(--accent)',
-    color: 'var(--on-accent)',
-    cursor: 'pointer',
-    fontSize: '14px'
-  },
-  modalInput: {
-    width: '100%',
-    padding: '8px 10px',
-    borderRadius: '6px',
-    border: '1px solid var(--border)',
-    backgroundColor: 'var(--surface-1)',
-    color: 'var(--text-primary)',
-    fontSize: '14px'
-  },
-  modalLinkButton: {
-    marginTop: '12px',
-    background: 'none',
-    border: 'none',
-    color: 'var(--accent)',
-    fontSize: '13px',
-    padding: 0,
-    cursor: 'pointer',
-    textDecoration: 'underline',
-    alignSelf: 'flex-start'
   }
 };
 

@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 
 final class RuleMessages {
 
-    private static final Pattern CONVERT = Pattern.compile("cannot convert value (?:(\\S+) )?of type ([\\w:]+) to ([\\w:]+)");
+    private static final Pattern CONVERT = Pattern.compile("cannot convert value (?:(\\S+) )?of type (\\S+) to ([\\w:]+)");
     private static final Pattern UNKNOWN_NAME = Pattern.compile("Invalid SWRL atom predicate '([^']+)'");
     private static final Pattern ARITY = Pattern.compile("built-in ([\\w:]+) in rule \\S+:.*?invalid number of arguments - expecting (at least |at most )?(\\d+)(?: to (\\d+))? argument\\(s\\), got (\\d+)", Pattern.DOTALL);
     private static final Pattern RUNTIME = Pattern.compile("runtime exception thrown by built-in ([\\w:]+) in rule \\S+: ([\\w.$]+)(?:: ([^\\]\\n]*))?");

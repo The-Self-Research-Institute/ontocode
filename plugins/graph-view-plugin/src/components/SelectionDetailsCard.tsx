@@ -2,7 +2,13 @@ import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, RefreshCw } from 'lucide-react';
 import { OntologyNode, OntologyEdge } from '../types';
 import { useEntityDetails, entityKindOf } from '../hooks/useEntityDetails';
+import { useUnloadedClasses } from '../hooks/useUnloadedClasses';
 import { safeHref } from '../utils/safeUrl';
+import { ClassRows } from './ClassRows';
+import {
+  ANNOTATION_NAMES, isIri, isRestriction, localName, relationOf, sayReasons, takeOtherNames, takeSuccessors, unquoted,
+  type AnnotationEntry, type OtherName, type Ref, type Relation
+} from './classFacts';
 
 interface SelectionDetailsCardProps {
   node: OntologyNode;
@@ -12,48 +18,13 @@ interface SelectionDetailsCardProps {
   draft?: boolean;
   isExternalNode?: (node: OntologyNode) => boolean;
   onSelectNode: (node: OntologyNode) => void;
-}
-
-interface Ref {
-  iri: string;
-  label: string;
-}
-
-interface AnnotationEntry {
-  key: string;
-  name: string;
-  values: string[];
+  onOpenClass?: (target: Ref) => void;
 }
 
 const RDFS_LABEL = 'http://www.w3.org/2000/01/rdf-schema#label';
 const OWL_THING = 'http://www.w3.org/2002/07/owl#Thing';
 
-const ANNOTATION_NAMES: Record<string, string> = {
-  IAO_0000115: 'Definition',
-  IAO_0000116: 'Editor note',
-  IAO_0000117: 'Term editor',
-  IAO_0000118: 'Alternative term',
-  IAO_0000119: 'Definition source',
-  IAO_0000112: 'Example of usage',
-  IAO_0000114: 'Curation status',
-  IAO_0000231: 'Obsolescence reason',
-  comment: 'Comment',
-  isDefinedBy: 'Defined by',
-  seeAlso: 'See also',
-  deprecated: 'Deprecated'
-};
-
 const PLACEHOLDER_LABELS = new Set(['Thing', 'owl:Thing', 'Literal', 'rdfs:Literal']);
-
-function localName(iri: string): string {
-  if (!iri) return '';
-  const cut = Math.max(iri.lastIndexOf('#'), iri.lastIndexOf('/'));
-  return cut >= 0 ? iri.slice(cut + 1) : iri;
-}
-
-function isIri(value?: string | null): value is string {
-  return !!value && /^(https?|urn):/i.test(value);
-}
 
 const BUILT_IN_NAMESPACES = [
   'http://www.w3.org/2002/07/owl#',
@@ -110,20 +81,16 @@ function takeAnnotation(list: AnnotationEntry[], test: (short: string) => boolea
   return found.values;
 }
 
-function isRestrictionAxiom(ax: any): boolean {
-  return ax?.isRestriction === true || ax?.isRestriction === 'true';
-}
-
-function namedRefs(axioms: unknown, labelFor: (iri: string) => string): { named: Ref[]; anonymous: string[] } {
+function namedRefs(axioms: unknown, labelOf: (iri: string) => string | undefined): { named: Ref[]; anonymous: string[] } {
   const named: Ref[] = [];
   const anonymous: string[] = [];
   const seen = new Set<string>();
   (Array.isArray(axioms) ? axioms : []).forEach((ax: any) => {
     const id = ax?.id;
-    if (!isRestrictionAxiom(ax) && isIri(id)) {
+    if (!isRestriction(ax) && isIri(id)) {
       if (!seen.has(id)) {
         seen.add(id);
-        named.push({ iri: id, label: labelFor(id) || ax?.definition || localName(id) });
+        named.push({ iri: id, label: labelOf(id) || unquoted(String(ax?.definition ?? '')) || localName(id) });
       }
     } else if (ax?.definition) {
       anonymous.push(String(ax.definition));
@@ -157,7 +124,8 @@ export const SelectionDetailsCard: React.FC<SelectionDetailsCardProps> = ({
   projectId,
   draft = false,
   isExternalNode,
-  onSelectNode
+  onSelectNode,
+  onOpenClass
 }) => {
   const [collapsed, setCollapsed] = useState(false);
   const iri = (node as any).uri || (node as any).iri || node.id;
@@ -176,9 +144,21 @@ export const SelectionDetailsCard: React.FC<SelectionDetailsCardProps> = ({
     return map;
   }, [nodes]);
 
+  const loadedChildren = useMemo(
+    () => (kind === 'class' ? edges.filter(e => e.type === 'subClassOf' && e.to === node.id).map(e => e.from) : []),
+    [kind, edges, node.id]
+  );
+  const successors = useMemo(() => takeSuccessors(readAnnotations(data?.annotations), iri), [data, iri]);
+  const unnamed = useMemo(
+    () => [...successors.replacedBy, ...successors.consider].filter(target => !nodeByIri.has(target)),
+    [successors, nodeByIri]
+  );
+  const unloaded = useUnloadedClasses(projectId, draft, kind === 'class' ? iri : null, new Set(loadedChildren).size, unnamed);
+
+  const labelOf = (target: string): string | undefined => nodeByIri.get(target)?.label || unloaded.names.get(target);
   const labelFor = (target: string): string => {
-    const n = nodeByIri.get(target);
-    if (n?.label) return n.label;
+    const known = labelOf(target);
+    if (known) return known;
     if (target.startsWith('http://www.w3.org/2001/XMLSchema#')) return `xsd:${localName(target)}`;
     return localName(target);
   };
@@ -193,24 +173,34 @@ export const SelectionDetailsCard: React.FC<SelectionDetailsCardProps> = ({
     const definedBy = takeAnnotation(annotations, s => s === 'isDefinedBy');
     const moduleValues = takeAnnotation(annotations, s => s === 'module');
     const status = takeAnnotation(annotations, s => s === 'verificationStatus');
-    const deprecated = takeAnnotation(annotations, s => s === 'deprecated');
+    const isRetired = takeAnnotation(annotations, s => s === 'deprecated').includes('true');
+    const otherNames: OtherName[] = kind === 'class' ? takeOtherNames(annotations) : [];
+    if (kind === 'class') takeSuccessors(annotations, iri);
+    sayReasons(annotations);
     if (definition.length === 0 && data?.description) definition.push(String(data.description));
     if (definition.length === 0 && (node as any).description) definition.push(String((node as any).description));
 
     const characteristics: string[] = [];
     if (kind && isExternalNode?.(node)) characteristics.push('external');
-    if (deprecated.some(v => v === 'true')) characteristics.push('deprecated');
+    if (isRetired && kind !== 'class') characteristics.push('deprecated');
 
     let superclasses: Ref[] = [];
     let subclasses: Ref[] = [];
     let equivalent = { named: [] as Ref[], anonymous: [] as string[] };
     let disjoint = { named: [] as Ref[], anonymous: [] as string[] };
+    const relations = new Map<string, Relation['target'][]>();
+    const conditions: string[] = [];
 
     if (kind === 'class') {
       if (data) {
-        superclasses = namedRefs(data.subClassOfAxioms, labelFor).named;
-        equivalent = namedRefs(data.equivalentClassesAxioms, labelFor);
-        disjoint = namedRefs(data.disjointClassesAxioms, labelFor);
+        superclasses = namedRefs(data.subClassOfAxioms, labelOf).named;
+        for (const axiom of Array.isArray(data.subClassOfAxioms) ? data.subClassOfAxioms : []) {
+          const relation = relationOf(axiom, labelOf);
+          if (relation) relations.set(relation.how, [...(relations.get(relation.how) ?? []), relation.target]);
+          else if ((isRestriction(axiom) || !isIri(axiom?.id)) && axiom?.definition) conditions.push(String(axiom.definition));
+        }
+        equivalent = namedRefs(data.equivalentClassesAxioms, labelOf);
+        disjoint = namedRefs(data.disjointClassesAxioms, labelOf);
         disjoint.named = disjoint.named.filter(r => r.iri !== iri);
         subclasses = iriRefs(data.directSubclasses ?? data.subClasses, labelFor);
       }
@@ -218,7 +208,7 @@ export const SelectionDetailsCard: React.FC<SelectionDetailsCardProps> = ({
         superclasses = iriRefs(edges.filter(e => e.type === 'subClassOf' && e.from === node.id).map(e => e.to), labelFor);
       }
       if (subclasses.length === 0) {
-        subclasses = iriRefs(edges.filter(e => e.type === 'subClassOf' && e.to === node.id).map(e => e.from), labelFor);
+        subclasses = iriRefs(loadedChildren, labelFor);
       }
     }
 
@@ -233,6 +223,12 @@ export const SelectionDetailsCard: React.FC<SelectionDetailsCardProps> = ({
       definedBy,
       moduleValues,
       status,
+      isRetired,
+      otherNames,
+      relations: [...relations],
+      conditions,
+      replacedBy: iriRefs(successors.replacedBy, labelFor),
+      consider: iriRefs(successors.consider, labelFor),
       superclasses,
       subclasses,
       equivalent,
@@ -262,19 +258,22 @@ export const SelectionDetailsCard: React.FC<SelectionDetailsCardProps> = ({
         : [] as { propertyIri: string; propertyLabel: string; targetIri: string | null; targetLabel: string | null; literal: string | null; datatype: string | null; inferred: boolean }[],
       others: annotations
     };
-  }, [data, kind, node, edges, iri, nodeByIri, isExternalNode]);
+  }, [data, kind, node, edges, iri, nodeByIri, isExternalNode, loadedChildren, successors, unloaded.names]);
+
+  const kinds = unloaded.children ?? view.subclasses;
+  const moreKinds = Math.max(0, unloaded.total - kinds.length);
 
   const renderRefs = (refs: Ref[]) => (
     <div style={styles.badges}>
       {refs.map(r => {
         const target = nodeByIri.get(r.iri);
-        return target ? (
+        return target || onOpenClass ? (
           <button
             key={r.iri}
             type="button"
             style={styles.badge}
             title={r.iri}
-            onClick={() => onSelectNode(target)}
+            onClick={() => (target ? onSelectNode(target) : onOpenClass?.(r))}
           >
             {r.label}
           </button>
@@ -366,35 +365,10 @@ export const SelectionDetailsCard: React.FC<SelectionDetailsCardProps> = ({
                 </div>
               )}
 
-              {row('Type', <span style={styles.mono}>{view.typeLabel}</span>)}
+              {row('Type', <span style={styles.mono}>{view.typeLabel}</span>, kind !== 'class')}
 
               {kind === 'class' && (
-                <>
-                  {row('Charac.', pills(view.characteristics), view.characteristics.length > 0)}
-                  {row('Definition', texts(view.definition), view.definition.length > 0)}
-                  {row('Module', texts(view.moduleValues), view.moduleValues.length > 0)}
-                  {row('Status', texts(view.status), view.status.length > 0)}
-                  {row('Comment', texts(view.comment), view.comment.length > 0)}
-                  {row('Defined by', links(view.definedBy), view.definedBy.length > 0)}
-                  {row('Superclasses', renderRefs(view.superclasses), view.superclasses.length > 0)}
-                  {row('Subclasses', renderRefs(view.subclasses), view.subclasses.length > 0)}
-                  {row(
-                    'Equivalent',
-                    <>
-                      {view.equivalent.named.length > 0 && renderRefs(view.equivalent.named)}
-                      {view.equivalent.anonymous.length > 0 && anonymousList(view.equivalent.anonymous)}
-                    </>,
-                    view.equivalent.named.length + view.equivalent.anonymous.length > 0
-                  )}
-                  {row(
-                    'Disjoint',
-                    <>
-                      {view.disjoint.named.length > 0 && renderRefs(view.disjoint.named)}
-                      {view.disjoint.anonymous.length > 0 && anonymousList(view.disjoint.anonymous)}
-                    </>,
-                    view.disjoint.named.length + view.disjoint.anonymous.length > 0
-                  )}
-                </>
+                <ClassRows view={view} kinds={kinds} moreKinds={moreKinds} draw={{ row, refs: renderRefs, texts, links, pills, expressions: anonymousList }} />
               )}
 
               {kind === 'property' && (

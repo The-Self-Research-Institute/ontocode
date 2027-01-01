@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Search, ChevronDown, ChevronRight, Tag, Plus, Trash2 } from 'lucide-react';
 import type { TreeNode, AnnotationProperty } from '../../types';
+import { usePruneDeprecated, useStrikeDeprecated } from '../details/common';
 
 /**
  * AnnotationPropertySuperpropertyDialog - dialog for selecting annotation property superproperties
@@ -52,6 +53,8 @@ const AnnotationPropertySuperpropertyDialog: React.FC<AnnotationPropertySuperpro
   onAddSiblingProperty,
   onDeleteProperty
 }) => {
+  const pruneDeprecated = usePruneDeprecated();
+  const strike = useStrikeDeprecated();
   const [activeTab, setActiveTab] = useState<'select-property' | 'edit-iri'>('select-property');
   const [selectedProperty, setSelectedProperty] = useState<TreeNode | null>(null);
   const [expandedNodes, setExpandedNodes] = useState<string[]>([]);
@@ -188,7 +191,7 @@ const AnnotationPropertySuperpropertyDialog: React.FC<AnnotationPropertySuperpro
             }`} />
 
             {/* Property Label */}
-            <span className={`text-sm truncate ${isSelected ? 'font-medium' : ''}`}>
+            <span className={`text-sm truncate ${isSelected ? 'font-medium' : ''}${strike(node.id)}`}>
               {displayLabel}
               {isSelf && <span className="ml-1 text-xs">(current property)</span>}
               {isAlreadySelected && <span className="ml-1 text-xs">(already selected)</span>}
@@ -343,7 +346,7 @@ const AnnotationPropertySuperpropertyDialog: React.FC<AnnotationPropertySuperpro
               {/* Property List */}
               <div className="flex-1 overflow-y-auto p-2 bg-white">
                 {filteredProperties.length > 0 ? (
-                  renderPropertyTree(filteredProperties)
+                  renderPropertyTree(pruneDeprecated(filteredProperties))
                 ) : (
                   <div className="text-sm text-gray-500 text-center py-4">
                     {searchQuery ? 'No properties match your search' : 'No annotation properties available'}

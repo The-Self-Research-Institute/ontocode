@@ -32,7 +32,11 @@ updates:
       npm-minor-and-patch:
         update-types: [minor, patch]
   - package-ecosystem: docker
-    directory: /
+    directories:
+      - /
+      - /electron-app
+      - /fuseki-docker
+      - /ontology-plugin-service
     target-branch: develop
     schedule:
       interval: weekly

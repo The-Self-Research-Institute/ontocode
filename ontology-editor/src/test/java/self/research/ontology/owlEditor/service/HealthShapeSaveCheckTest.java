@@ -80,7 +80,7 @@ class HealthShapeSaveCheckTest {
     void unsupportedFeaturesAreRefusedAndNamed() {
         String[][] cases = {
                 {"ex:S a sh:NodeShape ; sh:sparql [ sh:select \"SELECT $this WHERE { $this ?p ?o }\" ] .", "SPARQL constraints (sh:sparql)"},
-                {"ex:S a sh:NodeShape ; sh:targetClass ex:P ; sh:property [ sh:path ex:n ; sh:pattern \"^A\" ] .", "sh:pattern"},
+                {"ex:S a sh:NodeShape ; sh:targetClass ex:P ; sh:property [ sh:path ex:n ; sh:pattern \"(?=A)\" ] .", "the text pattern (?=A) (sh:pattern)"},
                 {"ex:S a sh:NodeShape ; sh:targetClass ex:P ; sh:rule [ a sh:TripleRule ] .", "sh:rule"},
                 {"ex:S a sh:NodeShape ; sh:target [ a sh:SPARQLTarget ] .", "sh:target"},
                 {"ex:S a sh:NodeShape ; sh:targetClass ex:P ; sh:js [ sh:jsFunctionName \"f\" ] .", "JavaScript constraints (sh:js)"},
@@ -90,6 +90,14 @@ class HealthShapeSaveCheckTest {
             assertNotNull(problem, item[0]);
             assertEquals("SHAPES_UNSUPPORTED", problem.reason(), item[0]);
             assertTrue(problem.message().contains(item[1]), problem.message());
+        }
+    }
+
+    @Test
+    void importingTheShaclVocabularyItselfIsAccepted() {
+        for (String vocabulary : new String[] {"sh:", "<http://www.w3.org/ns/shacl>"}) {
+            assertNull(inspect("<urn:x> a <http://www.w3.org/2002/07/owl#Ontology> ; <http://www.w3.org/2002/07/owl#imports> " + vocabulary
+                    + " .\nex:S a sh:NodeShape ; sh:targetClass ex:P ; sh:property [ sh:path ex:n ; sh:minCount 1 ] ."), vocabulary);
         }
     }
 
@@ -104,13 +112,22 @@ class HealthShapeSaveCheckTest {
     void sizeLimitsAreRefused() {
         Problem tooLong = HealthShapeSaveCheck.inspect(GOOD + "\n# " + "x".repeat(HealthShaclTrial.SHAPE_CHARS));
         assertEquals("SHAPES_LIMIT", tooLong.reason());
-        assertTrue(tooLong.message().contains("32,768"), tooLong.message());
+        assertTrue(tooLong.message().contains("131,072"), tooLong.message());
 
         StringBuilder many = new StringBuilder(HEAD);
-        for (int i = 0; i < 700; i++) {
+        for (int i = 0; i < 2_600; i++) {
             many.append("ex:S").append(i).append(" a sh:NodeShape ; sh:targetClass ex:P .\n");
         }
         assertEquals("SHAPES_LIMIT", HealthShapeSaveCheck.inspect(many.toString()).reason());
+    }
+
+    @Test
+    void aRuleSetAsLargeAsTheEuropeanOpenDataRulesCanBeSaved() {
+        StringBuilder rules = new StringBuilder(HEAD);
+        for (int i = 0; i < 200; i++) {
+            rules.append("ex:S").append(i).append(" a sh:NodeShape ; sh:targetClass ex:P ; sh:property [ sh:path ex:n ; sh:minCount 1 ] .\n");
+        }
+        assertEquals(null, HealthShapeSaveCheck.inspect(rules.toString()));
     }
 
     @Test

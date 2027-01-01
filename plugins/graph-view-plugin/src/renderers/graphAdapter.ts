@@ -8,6 +8,7 @@ export interface AdapterOptions {
   dark: boolean;
   positions?: Map<string, { x: number; y: number }>;
   nodeSize?: number;
+  notes?: ReadonlyMap<string, string>;
 }
 
 export function buildGraphologyGraph(
@@ -25,7 +26,8 @@ export function buildGraphologyGraph(
     const angle = index * 2.399963;
     const radius = 12 * Math.sqrt(index);
     graph.addNode(node.id, {
-      label: node.label || node.id,
+      label: (node.label || node.id) + (options.notes?.get(node.id) ?? ''),
+      name: node.label || node.id,
       x: saved?.x ?? Math.cos(angle) * radius,
       y: saved?.y ?? Math.sin(angle) * radius,
       size: baseSize * (node.type === 'class' ? 1.25 : 1),

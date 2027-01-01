@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { X, Search, ChevronDown, ChevronRight, Plus, Trash2, RefreshCw, Folder, FolderOpen, Settings } from 'lucide-react';
 import type { TreeNode, Property } from '../../types';
+import { usePruneDeprecated, useStrikeDeprecated } from '../details/common';
 
 interface ObjectPropertyExpressionDialogProps {
   isOpen: boolean;
@@ -39,6 +40,8 @@ const ObjectPropertyExpressionDialog: React.FC<ObjectPropertyExpressionDialogPro
   showInverseOption = true,
   propertyType = 'object'
 }) => {
+  const pruneDeprecated = usePruneDeprecated();
+  const strike = useStrikeDeprecated();
   // Color scheme based on property type
   const isDataProperty = propertyType === 'data';
   const themeColors = {
@@ -262,7 +265,7 @@ const ObjectPropertyExpressionDialog: React.FC<ObjectPropertyExpressionDialogPro
             {/* Property Label */}
             <span className={`text-sm font-mono truncate ${
               isSelected ? 'font-semibold' : ''
-            }`}>
+            }${strike(node.id)}`}>
               {displayLabel}
               {/* Show equivalence notation if present */}
               {node.type && (node as any).equivalentProperties?.length > 0 && (
@@ -402,7 +405,7 @@ const ObjectPropertyExpressionDialog: React.FC<ObjectPropertyExpressionDialogPro
         <div className="flex-1 overflow-y-auto min-h-[200px] bg-white border-b">
           {objectPropertyHierarchy.length > 0 ? (
             <div className="py-1">
-              {renderPropertyTree(objectPropertyHierarchy)}
+              {renderPropertyTree(pruneDeprecated(objectPropertyHierarchy))}
             </div>
           ) : (
             <div className="flex items-center justify-center h-full text-sm text-gray-400 italic p-4">

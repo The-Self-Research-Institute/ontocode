@@ -18,6 +18,7 @@ import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.OWLOntologyManager;
 import self.research.ontology.owlEditor.service.BlobResource;
 import self.research.ontology.owlEditor.service.BlobFileService;
+import self.research.ontology.owlEditor.service.PreferredNames;
 
 import java.io.InputStream;
 import java.util.List;
@@ -108,7 +109,7 @@ public class GraphViewController {
         List<GraphGeneratingService.Edge> edges = new ArrayList<>();
 
         try {
-            var result = datasetService.execSelect(projectId, sparql);
+            var result = PreferredNames.select(datasetService, projectId, sparql);
 
             while (result.hasNext()) {
                 var binding = result.next();

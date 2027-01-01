@@ -118,6 +118,28 @@ class AssistantSparqlToolServiceTest {
     }
 
     @Test
+    void shortAddressesAreCheckedAndRunAgainstTheOntologyIri() {
+        when(sessionService.getActiveSession("s1", "u@x.com")).thenReturn(Optional.of(activeSession()));
+        when(sessionService.tryConsumeRetrievalAttempt("s1")).thenReturn(true);
+        when(ontologyMetadataService.currentOntologyIri(eq("proj-1"), org.mockito.ArgumentMatchers.anyBoolean(), any()))
+                .thenReturn("http://ontocode.org/project/other");
+        when(ontologyMetadataService.getPrefixes(anyString()))
+                .thenReturn(List.of(Map.of("prefix", "ex", "namespace", "http://no/"), Map.of("prefix", "q", "namespace", "http://q/")));
+        when(datasetService.execAsk(eq("proj-1"), anyString())).thenReturn(true);
+        when(datasetService.execSelectCapped(eq("proj-1"), anyString(), anyInt(), anyInt(), anyLong()))
+                .thenReturn(new CappedSparqlResult(List.of("s"), List.of(), false, null));
+
+        assertTrue(toolService.runSparql("s1", "u@x.com", "PREFIX ex: <#> SELECT ?s { ?s a <#Person> }").isOk());
+        org.mockito.Mockito.verify(datasetService).execSelectCapped(eq("proj-1"), eq("PREFIX q: <http://q/>\n"
+                + "BASE <http://ontocode.org/project/other> PREFIX ex: <#> SELECT ?s { ?s a <#Person> }"),
+                anyInt(), anyInt(), anyLong());
+        for (String query : List.of("SELECT ?s { GRAPH <> { ?s ?p ?o } }", "SELECT ?s FROM <> { ?s ?p ?o }",
+                "SELECT ?s { SERVICE <x> { ?s ?p ?o } }")) {
+            assertEquals("SCOPE_NOT_ALLOWED", toolService.runSparql("s1", "u@x.com", query).getErrorCode());
+        }
+    }
+
+    @Test
     void returnsBudgetExhaustedWhenRetrievalAttemptFails() {
         when(sessionService.getActiveSession("s1", "u@x.com")).thenReturn(Optional.of(activeSession()));
         when(sessionService.tryConsumeRetrievalAttempt("s1")).thenReturn(false);

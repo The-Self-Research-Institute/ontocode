@@ -6,6 +6,8 @@ export type PropertyUsageItem = {
   targetLabel?: string;
   value?: string;
   context?: string;
+  predicate?: string;
+  predicateLabel?: string;
 };
 
 export const PROPERTY_USAGE_SECTIONS: Array<{ key: string; label: string }> = [
@@ -20,6 +22,7 @@ export const PROPERTY_USAGE_SECTIONS: Array<{ key: string; label: string }> = [
   { key: 'disjoint', label: 'Disjoint properties' },
   { key: 'propertyChain', label: 'Property chains' },
   { key: 'restriction', label: 'Used in class restrictions' },
+  { key: 'annotation', label: 'Annotations' },
 ];
 
 const ALIASES: Record<string, string> = {

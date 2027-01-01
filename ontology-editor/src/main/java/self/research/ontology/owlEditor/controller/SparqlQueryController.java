@@ -2,25 +2,15 @@ package self.research.ontology.owlEditor.controller;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import self.research.ontology.owlEditor.service.PublicEditGate;
-import org.eclipse.rdf4j.query.BindingSet;
-import org.eclipse.rdf4j.model.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
-import org.springframework.web.bind.annotation.CrossOrigin;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import self.research.ontology.owlEditor.model.SparqlQueryEntity;
 import self.research.ontology.owlEditor.repository.SparqlQueryRepository;
 import org.eclipse.rdf4j.rio.RDFFormat;
 import self.research.ontology.owlEditor.service.HeavyWorkAdmission;
 import self.research.ontology.owlEditor.service.SparqlDatasetService;
+import self.research.ontology.owlEditor.service.SparqlQueryBase;
 import self.research.ontology.owlEditor.service.SparqlQueryContext;
 import self.research.ontology.owlEditor.service.SparqlRunPager;
 import self.research.ontology.owlEditor.service.SparqlRunStore;
@@ -29,7 +19,6 @@ import self.research.ontology.owlEditor.service.SparqlUserQueryResult;
 import self.research.ontology.owlEditor.service.OntologyMutationService;
 import self.research.ontology.owlEditor.util.TripleStoreErrors;
 
-import java.util.ArrayList;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,19 +29,18 @@ import java.util.Map;
 @CrossOrigin(exposedHeaders = SparqlQueryController.TRUNCATED_HEADER)
 public class SparqlQueryController {
 
-    @Autowired(required = false)
-    private PublicEditGate publicEditGate;
+    @Autowired(required = false) private PublicEditGate publicEditGate;
 
     private final SparqlDatasetService datasetService;
     private final SimpMessagingTemplate messagingTemplate;
     private final SparqlQueryRepository queryRepository;
     private final OntologyMutationService mutationService;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private InferredQueryHandler inferredQueryHandler;
+    @Autowired(required = false) private InferredQueryHandler inferredQueryHandler;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private SparqlRunStore runStore;
+    @Autowired(required = false) private SparqlRunStore runStore;
+
+    @Autowired(required = false) private SparqlQueryBase queryBase;
 
     @org.springframework.beans.factory.annotation.Value("${ontocode.capacity.sparql-run-page-size:100}")
     private int runPageSize = 100;
@@ -100,8 +88,7 @@ public class SparqlQueryController {
 
     @GetMapping("/{projectId}/queries")
     public ResponseEntity<List<SparqlQueryEntity>> getSavedQueries(@PathVariable String projectId) {
-        List<SparqlQueryEntity> queries = queryRepository.findByProjectId(projectId);
-        return ResponseEntity.ok(queries);
+        return ResponseEntity.ok(queryRepository.findByProjectId(projectId));
     }
 
     @PostMapping("/{projectId}/queries")
@@ -115,8 +102,7 @@ public class SparqlQueryController {
         entity.setCreatedAt(new Date());
         entity.setUpdatedAt(new Date());
 
-        SparqlQueryEntity saved = queryRepository.save(entity);
-        return ResponseEntity.ok(saved);
+        return ResponseEntity.ok(queryRepository.save(entity));
     }
 
     @PutMapping("/{projectId}/queries/{queryId}")
@@ -130,8 +116,7 @@ public class SparqlQueryController {
                     entity.setName(request.name());
                     entity.setQueryText(request.queryText());
                     entity.setUpdatedAt(new Date());
-                    SparqlQueryEntity updated = queryRepository.save(entity);
-                    return ResponseEntity.ok(updated);
+                    return ResponseEntity.ok(queryRepository.save(entity));
                 })
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -147,23 +132,6 @@ public class SparqlQueryController {
         return ResponseEntity.notFound().build();
     }
 
-    record SparqlHead(List<String> vars) {}
-    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-    record SparqlQueryResponse(String type, SparqlHead head, List<String> vars, List<Map<String, String>> results,
-                               List<Map<String, Map<String, String>>> bindings, long executionTime, Boolean truncated) {}
-    record SparqlBooleanResponse(String type, @com.fasterxml.jackson.annotation.JsonProperty("boolean") boolean value,
-                                 long executionTime) {}
-    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-    record SparqlGraphResponse(String type, String format, String content, long tripleCount, Long totalTriples,
-                               boolean truncated, long executionTime) {}
-
-    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-    record SparqlPagedResponse(String type, SparqlHead head, List<String> vars, List<Map<String, String>> results,
-                               List<Map<String, Map<String, String>>> bindings, Long executionTime, Boolean truncated,
-                               String runId, long totalRows, boolean totalRowsExact, int rowLimit, boolean bytesCapped,
-                               int pageSize, int rowCount, int offset, int nextOffset, int filteredRows,
-                               int storedRows, boolean pageBytesCapped) {}
-
     static final String EXPIRED_RUN = "This result has expired. Run the query again.";
 
     public static final String TRUNCATED_HEADER = "X-Ontocode-Truncated";
@@ -175,8 +143,9 @@ public class SparqlQueryController {
         if (request.query() == null || request.query().isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "Query must not be empty"));
         }
+        String query = queryBase == null ? request.query() : queryBase.query(projectId, request.query());
         if (Boolean.TRUE.equals(request.includeInferred()) && inferredQueryHandler != null) {
-            return inferredQueryHandler.handle(projectId, request.query(), request.format(),
+            return inferredQueryHandler.handle(projectId, query, request.format(),
                     Boolean.TRUE.equals(request.refresh()), accept);
         }
         long startTime = System.currentTimeMillis();
@@ -185,23 +154,14 @@ public class SparqlQueryController {
                     ? SparqlGraphSerializer.formatByName(request.format())
                     : SparqlGraphSerializer.formatByAccept(accept);
             boolean paged = request.pageSize() != null && runStore != null;
-            SparqlUserQueryResult result = paged
-                    ? datasetService.execUserQuery(projectId, request.query(), graphResultCap, runStore.retention())
-                    : datasetService.execUserQuery(projectId, request.query(), graphResultCap);
+            SparqlUserQueryResult result = paged ? datasetService.execUserQuery(projectId, query, graphResultCap, runStore.retention())
+                    : datasetService.execUserQuery(projectId, query, graphResultCap);
             if (result instanceof SparqlUserQueryResult.Ask ask) {
-                return ResponseEntity.ok(new SparqlBooleanResponse("boolean", ask.value(),
+                return ResponseEntity.ok(new SparqlResponses.SparqlBooleanResponse("boolean", ask.value(),
                         System.currentTimeMillis() - startTime));
             }
             if (result instanceof SparqlUserQueryResult.Graph graph) {
-                String content = SparqlGraphSerializer.serialize(graph.statements(), graph.namespaces(), format);
-                SparqlGraphResponse body = new SparqlGraphResponse("graph", SparqlGraphSerializer.formatName(format),
-                        content, graph.statements().size(), graph.truncated() ? null : (long) graph.statements().size(),
-                        graph.truncated(), System.currentTimeMillis() - startTime);
-                ResponseEntity.BodyBuilder ok = ResponseEntity.ok();
-                if (graph.truncated()) {
-                    ok.header(TRUNCATED_HEADER, "true");
-                }
-                return ok.body(body);
+                return SparqlResponses.graph(graph, format, startTime);
             }
             SparqlUserQueryResult.Select select = (SparqlUserQueryResult.Select) result;
             if (paged) {
@@ -210,31 +170,9 @@ public class SparqlQueryController {
                         select.totalRows(), select.truncated(), executionMs);
                 int size = clampPageSize(request.pageSize());
                 SparqlRunPager.Page page = SparqlRunPager.page(entry, null, null, false, 0, size, runMaxPageBytes);
-                return runResponse(entry, page, size, executionMs);
+                return SparqlResponses.page(entry, page, size, executionMs);
             }
-            List<String> vars = select.vars();
-            List<Map<String, String>> rows = new ArrayList<>();
-            List<Map<String, Map<String, String>>> bindings = new ArrayList<>();
-            for (BindingSet sol : select.rows()) {
-                Map<String, String> row = new LinkedHashMap<>();
-                Map<String, Map<String, String>> binding = new LinkedHashMap<>();
-                for (String var : vars) {
-                    Value value = sol.hasBinding(var) ? sol.getValue(var) : null;
-                    row.put(var, toValue(value));
-                    if (value != null) {
-                        binding.put(var, toBinding(value));
-                    }
-                }
-                rows.add(row);
-                bindings.add(binding);
-            }
-            long executionTime = System.currentTimeMillis() - startTime;
-            ResponseEntity.BodyBuilder ok = ResponseEntity.ok();
-            if (select.truncated()) {
-                ok.header(TRUNCATED_HEADER, "true");
-            }
-            return ok.body(new SparqlQueryResponse("select", new SparqlHead(vars), vars, rows, bindings,
-                    executionTime, select.truncated() ? Boolean.TRUE : null));
+            return SparqlResponses.select(select, System.currentTimeMillis() - startTime);
         } catch (self.research.ontology.owlEditor.service.BusyException busy) {
             throw busy;
         } catch (Exception e) {
@@ -250,36 +188,6 @@ public class SparqlQueryController {
         int max = Math.max(1, runMaxPageSize);
         int size = requested != null && requested > 0 ? requested : runPageSize;
         return Math.min(Math.max(1, size), max);
-    }
-
-    private ResponseEntity<?> runResponse(SparqlRunStore.Entry entry, SparqlRunPager.Page page, int pageSize,
-                                          Long executionMs) {
-        List<String> vars = entry.vars();
-        List<Map<String, String>> rows = new ArrayList<>(page.rows().size());
-        List<Map<String, Map<String, String>>> bindings = new ArrayList<>(page.rows().size());
-        for (String[] cells : page.rows()) {
-            Map<String, String> row = new LinkedHashMap<>();
-            Map<String, Map<String, String>> binding = new LinkedHashMap<>();
-            for (int i = 0; i < vars.size(); i++) {
-                Value value = SparqlRunStore.decode(cells[i]);
-                row.put(vars.get(i), toValue(value));
-                if (value != null) {
-                    binding.put(vars.get(i), toBinding(value));
-                }
-            }
-            rows.add(row);
-            bindings.add(binding);
-        }
-        SparqlRunStore.Meta meta = entry.meta();
-        SparqlPagedResponse body = new SparqlPagedResponse("select", new SparqlHead(vars), vars, rows, bindings,
-                executionMs, meta.truncated() ? Boolean.TRUE : null, entry.id(), meta.totalRows(),
-                meta.totalRowsExact(), meta.rowLimit(), meta.bytesCapped(), pageSize, rows.size(), page.offset(),
-                page.nextOffset(), page.filteredRows(), entry.rows().length, page.pageBytesCapped());
-        ResponseEntity.BodyBuilder ok = ResponseEntity.ok();
-        if (meta.truncated()) {
-            ok.header(TRUNCATED_HEADER, "true");
-        }
-        return ok.body(body);
     }
 
     @GetMapping("/{projectId}/runs/{runId}/rows")
@@ -304,7 +212,7 @@ public class SparqlQueryController {
         long bytes = export ? runExportBytes : runMaxPageBytes;
         SparqlRunPager.Page page = SparqlRunPager.page(entry, filter, sort, "desc".equalsIgnoreCase(dir), offset,
                 size, bytes);
-        return runResponse(entry, page, size, null);
+        return SparqlResponses.page(entry, page, size, null);
     }
 
     @PostMapping("/update/{projectId}")
@@ -321,15 +229,16 @@ public class SparqlQueryController {
         if (request.query() == null || request.query().isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "Query must not be empty"));
         }
-        var updateVerdict = self.research.ontology.owlEditor.service.UserSparqlUpdateGuard.check(request.query());
+        final String actorId = self.research.ontology.owlEditor.service.RequestActor.forScope(httpRequest, userId, draft);
+        final String update = queryBase == null ? request.query() : queryBase.update(projectId, request.query(), draft, actorId);
+        var updateVerdict = self.research.ontology.owlEditor.service.UserSparqlUpdateGuard.check(update);
         if (!updateVerdict.allowed()) {
             return ResponseEntity.badRequest().body(Map.of("error", updateVerdict.message()));
         }
         try {
-        final String actorId = self.research.ontology.owlEditor.service.RequestActor.forScope(httpRequest, userId, draft);
         final String actorName = "Anonymous".equals(username) ? actorId : username;
 
-        mutationService.applyRawUpdateWithHistory(projectId, request.query(), draft, actorId, actorName);
+        mutationService.applyRawUpdateWithHistory(projectId, update, draft, actorId, actorName);
 
         if (draft) {
             return ResponseEntity.ok(Map.of("success", true, "draft", true));
@@ -352,40 +261,6 @@ public class SparqlQueryController {
         } catch (Exception e) {
             return sparqlFailure(e);
         }
-    }
-
-    static Map<String, String> toBinding(Value node) {
-        Map<String, String> out = new LinkedHashMap<>();
-        if (node.isIRI()) {
-            out.put("type", "uri");
-            out.put("value", node.stringValue());
-        } else if (node.isBNode()) {
-            out.put("type", "bnode");
-            out.put("value", ((org.eclipse.rdf4j.model.BNode) node).getID());
-        } else {
-            org.eclipse.rdf4j.model.Literal lit = (org.eclipse.rdf4j.model.Literal) node;
-            out.put("type", "literal");
-            out.put("value", lit.getLabel());
-            if (lit.getLanguage().isPresent()) {
-                out.put("xml:lang", lit.getLanguage().get());
-            } else if (!org.eclipse.rdf4j.model.vocabulary.XSD.STRING.equals(lit.getDatatype())) {
-                out.put("datatype", lit.getDatatype().stringValue());
-            }
-        }
-        return out;
-    }
-
-    private String toValue(Value node) {
-        if (node == null) {
-            return null;
-        }
-        if (node.isLiteral()) {
-            return node.stringValue();
-        }
-        if (node.isIRI()) {
-            return node.stringValue();
-        }
-        return node.toString();
     }
 
     public record SparqlRequest(String query, String format, Boolean includeInferred, Boolean refresh,

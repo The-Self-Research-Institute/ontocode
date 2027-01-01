@@ -11,6 +11,26 @@ import ManchesterSyntaxEditor from './ManchesterSyntaxEditor';
 import type { Axiom } from '../../types';
 import { literalTag, matchingLiterals, type AnnotationLiteral } from '../../utils/annotationLiterals';
 
+export const DeprecatedIdsContext = React.createContext<Set<string> | undefined>(undefined);
+
+export function useStrikeDeprecated(): (iri?: string | null) => string {
+  const deprecatedIds = React.useContext(DeprecatedIdsContext);
+  return (iri) => (iri && deprecatedIds?.has(iri) ? ' line-through opacity-60' : '');
+}
+
+export const ShowDeprecatedContext = React.createContext<boolean>(true);
+
+export function useDeprecatedView(): { deprecatedIds?: Set<string>; showDeprecated: boolean } {
+  return { deprecatedIds: React.useContext(DeprecatedIdsContext), showDeprecated: React.useContext(ShowDeprecatedContext) };
+}
+
+export function usePruneDeprecated(): <T extends { id: string; children?: T[] }>(nodes: T[]) => T[] {
+  const { deprecatedIds, showDeprecated } = useDeprecatedView();
+  const prune = <T extends { id: string; children?: T[] }>(nodes: T[]): T[] =>
+    nodes.filter(n => !deprecatedIds?.has(n.id)).map(n => (n.children ? { ...n, children: prune(n.children) } : n));
+  return showDeprecated || !deprecatedIds?.size ? (nodes) => nodes : prune;
+}
+
 function copyEntityIdToClipboard(iri: string, kind: 'IRI' | 'Fragment'): void {
   const text = kind === 'Fragment' ? extractLocalName(iri) : iri;
   navigator.clipboard.writeText(text)
@@ -111,6 +131,8 @@ const ColorizedAxiomDefinition: React.FC<{
 }> = ({ definition, axiom, properties = [], dataProperties = [], onNavigate }) => {
   // Tokenize and colorize: only keywords get color, everything else is black
   // This matches's style exactly
+  const strike = useStrikeDeprecated();
+  const relatedIri = axiom.id?.includes('|||') ? axiom.id.split('|||')[0] : axiom.id;
   if (!definition) return <span className="text-gray-400 italic text-xs">(no definition)</span>;
 
   const isRestriction = axiom.isRestriction === true || axiom.isRestriction === 'true';
@@ -173,7 +195,7 @@ const ColorizedAxiomDefinition: React.FC<{
           <span className="font-bold text-gray-900">
             {/* Property name - can be a link */}
             <span
-              className={onNavigate ? "text-blue-600 underline cursor-pointer hover:text-blue-800" : "text-gray-900"}
+              className={(onNavigate ? "text-blue-600 underline cursor-pointer hover:text-blue-800" : "text-gray-900") + strike(axiom.propertyIri)}
               onClick={onNavigate ? () => onNavigate(axiom.propertyIri!, propertyNavType) : undefined}
               title={axiom.propertyIri}
             >
@@ -185,15 +207,15 @@ const ColorizedAxiomDefinition: React.FC<{
             {' '}
             {count && <span className="text-gray-900">{count}{fillerText ? ' ' : ''}</span>}
             {!fillerText ? null : fillerEntity && onNavigate ? (
-              <span 
-                className="text-blue-600 underline cursor-pointer hover:text-blue-800"
+              <span
+                className={"text-blue-600 underline cursor-pointer hover:text-blue-800" + strike(fillerEntity.iri)}
                 onClick={(e) => { e.stopPropagation(); onNavigate(fillerEntity.iri, fillerEntity.type); }}
                 title={fillerEntity.iri}
               >
                 '{fillerText.replace(/^'([^']*)'$/, '$1')}'
               </span>
             ) : (
-              <span className="text-gray-900">'{fillerText.replace(/^'([^']*)'$/, '$1')}'</span>
+              <span className={"text-gray-900" + strike(fillerEntity?.iri ?? axiom.fillerIri)}>'{fillerText.replace(/^'([^']*)'$/, '$1')}'</span>
             )}
           </span>
         );
@@ -210,7 +232,7 @@ const ColorizedAxiomDefinition: React.FC<{
     const label = getLabelFromIri(definition);
     return (
       <span 
-        className="text-blue-600 underline cursor-pointer hover:text-blue-800 font-bold"
+        className={"text-blue-600 underline cursor-pointer hover:text-blue-800 font-bold" + strike(definition)}
         onClick={(e) => { e.stopPropagation(); onNavigate(definition, 'class'); }}
         title={definition}
       >
@@ -226,7 +248,7 @@ const ColorizedAxiomDefinition: React.FC<{
     // Simple class/entity reference - make it clickable
     return (
       <span 
-        className="text-blue-600 underline cursor-pointer hover:text-blue-800 font-bold"
+        className={"text-blue-600 underline cursor-pointer hover:text-blue-800 font-bold" + strike(entityInfo.iri)}
         onClick={(e) => { e.stopPropagation(); onNavigate(entityInfo.iri, entityInfo.type); }}
         title={entityInfo.iri}
       >
@@ -269,7 +291,7 @@ const ColorizedAxiomDefinition: React.FC<{
         result.push(
           <span 
             key={`entity-${keyIndex++}`}
-            className="text-blue-600 underline cursor-pointer hover:text-blue-800 font-bold"
+            className={"text-blue-600 underline cursor-pointer hover:text-blue-800 font-bold" + strike(entity.iri)}
             onClick={(e) => { e.stopPropagation(); onNavigate(entity.iri, entity.type); }}
             title={entity.iri}
           >
@@ -291,7 +313,7 @@ const ColorizedAxiomDefinition: React.FC<{
     const remainingText = definition.slice(lastIndex);
     if (remainingText.trim()) {
       result.push(
-        <span key={`text-${keyIndex++}`} className="text-gray-900 font-bold">{remainingText}</span>
+        <span key={`text-${keyIndex++}`} className={"text-gray-900 font-bold" + (lastIndex === 0 ? strike(relatedIri) : '')}>{remainingText}</span>
       );
     }
   }
@@ -350,7 +372,6 @@ export function useExplainEntailment(projectId: string | undefined, explainPaylo
     } finally {
       if (requestId === explainRequestIdRef.current) setExplainLoading(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, explainPayload?.entailmentType, explainPayload?.subjectIri, explainPayload?.targetIri,
       explainPayload?.propertyIri, explainPayload?.literalValue]);
 
@@ -360,7 +381,6 @@ export function useExplainEntailment(projectId: string | undefined, explainPaylo
       setExplainWarnings(undefined);
       fetchExplainEntailment(explainMode, explainLimitAll ? 99 : explainLimitValue);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showExplain]);
 
   return {
@@ -1520,6 +1540,7 @@ export const MultiSelectItem: React.FC<{
    * instead of its bare ID/IRI (e.g. "example of usage" instead of "IAO_0000112"). */
   labelLookup?: Map<string, string>;
 }> = ({ item, onDelete, onEdit, entityType, themeColor = 'blue', isInferred = false, sectionName, onNavigate, projectId, parentEntityIri, labelLookup }) => {
+    const strike = useStrikeDeprecated();
     const [isDeleting, setIsDeleting] = useState(false);
     const [showAnnotations, setShowAnnotations] = useState(false);
     const [isHovered, setIsHovered] = useState(false);
@@ -1733,13 +1754,17 @@ export const MultiSelectItem: React.FC<{
                         <span className="text-sm font-bold">
                             <span className="text-fuchsia-600 font-bold">inverse</span>
                             <span>(</span>
-                            <span>'{displayName}'</span>
+                            <span className={strike(propertyIri).trim() || undefined}>'{displayName}'</span>
                             <span>)</span>
                         </span>
                     ) : isRestrictionExpression ? (
                         <span className="text-sm font-bold">{formatRestrictionExpression(displayItem)}</span>
                     ) : (
-                        <span className="text-sm font-bold">'{displayName}'</span>
+                        propertyIri.includes(' o ') ? (
+                        <span className="text-sm font-bold">{propertyIri.split(' o ').map((part, i) => (<React.Fragment key={i}>{i > 0 && ' o '}<span className={strike(part).trim() || undefined}>'{labelLookup?.get(part) || getDisplayName(part)}'</span></React.Fragment>))}</span>
+                    ) : (
+                        <span className={"text-sm font-bold" + strike(propertyIri)}>'{displayName}'</span>
+                    )
                     )}
                     {isInferred && (
                         <span className="ml-2 text-[10px] bg-yellow-200 text-yellow-800 px-1.5 py-0.5 rounded-sm">Inferred</span>

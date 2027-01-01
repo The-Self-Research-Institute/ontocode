@@ -9,6 +9,7 @@ import self.research.ontology.owlEditor.cache.ProjectOntologyCache;
 import self.research.ontology.owlEditor.model.HistoryChange;
 import self.research.ontology.owlEditor.repository.HistoryChangeRepository;
 import self.research.ontology.owlEditor.service.OntologyMutationService.MutationOp;
+import self.research.ontology.owlEditor.service.delta.DeletionCapture;
 import self.research.ontology.owlEditor.service.delta.DeltaCapture;
 import self.research.ontology.owlEditor.service.delta.ExactDelta;
 import self.research.ontology.owlEditor.service.delta.ExactSeeds;
@@ -17,6 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 @Slf4j
@@ -66,6 +68,12 @@ public class ExactChangeRecorder {
 
     private static final ThreadLocal<Boolean> NOTHING_CHANGED = ThreadLocal.withInitial(() -> false);
 
+    private static final ThreadLocal<String> EXECUTED = new ThreadLocal<>();
+
+    public static void noteExecuted(String update) {
+        EXECUTED.set(update);
+    }
+
     public static void noteNothingChanged() {
         NOTHING_CHANGED.set(true);
     }
@@ -97,16 +105,20 @@ public class ExactChangeRecorder {
     public String recordAround(String projectId, boolean draft, String userId, List<MutationOp> ops, Runnable apply,
                                Supplier<String> record) {
         NOTHING_CHANGED.remove();
+        EXECUTED.remove();
         List<MutationOp> eligible = ExactSeeds.eligible(ops);
         boolean inMemory = !draft && !eligible.isEmpty() && inMemoryIsAuthoritative(projectId);
         if (inMemory && EnactedChanges.tooLargeToCompare(ontologyCache, projectId)) {
             return recordWithoutCopies(projectId, apply, record);
         }
         Optional<Model> memoryBefore = inMemory ? OwlApiModelSnapshot.of(ontologyCache, projectId) : Optional.empty();
-        Optional<DeltaCapture> capture = inMemory ? Optional.empty() : begin(projectId, draft, userId, eligible);
+        Optional<Function<String, DeltaCapture.Finish>> capture =
+                inMemory ? Optional.empty() : begin(projectId, draft, userId, eligible);
         apply.run();
+        String executed = EXECUTED.get();
+        EXECUTED.remove();
         DeltaCapture.Finish finished = inMemory ? memoryFinish(projectId, memoryBefore)
-                : capture.map(this::finish).orElse(new DeltaCapture.Finish(Optional.empty(), false));
+                : capture.map(after -> finish(after, executed)).orElse(new DeltaCapture.Finish(Optional.empty(), false));
         Optional<ExactDelta> delta = finished.delta();
         if (finished.unchanged()) {
             noteNothingChanged();
@@ -157,27 +169,37 @@ public class ExactChangeRecorder {
         }
     }
 
-    private Optional<DeltaCapture> begin(String projectId, boolean draft, String userId, List<MutationOp> eligible) {
+    private Optional<Function<String, DeltaCapture.Finish>> begin(String projectId, boolean draft, String userId,
+                                                          List<MutationOp> eligible) {
         if (eligible.isEmpty()) {
             return Optional.empty();
         }
         try {
             SparqlDatasetService.ProjectGraphTarget target = datasetService.graphTarget(projectId);
             String graph = draft ? datasetService.getDraftGraphUri(projectId, userId) : target.graphUri();
-            if (ExactSeeds.needsWholeGraph(eligible)) {
-                return DeltaCapture.beginWholeGraph(target.repository(), graph);
+            if (!ExactSeeds.needsWholeGraph(eligible)) {
+                return DeltaCapture.begin(target.repository(), graph, ExactSeeds.seeds(eligible),
+                        ExactSeeds.incomingSeeds(eligible)).map(ExactChangeRecorder::compare);
             }
-            return DeltaCapture.begin(target.repository(), graph, ExactSeeds.seeds(eligible),
-                    ExactSeeds.incomingSeeds(eligible));
+            Optional<DeltaCapture> whole = DeltaCapture.beginWholeGraph(target.repository(), graph);
+            if (whole.isPresent() || !eligible.stream().allMatch(op -> "deleteClass".equals(op.type()))) {
+                return whole.map(ExactChangeRecorder::compare);
+            }
+            return DeletionCapture.begin(target.repository(), graph, ExactSeeds.groupIris(eligible))
+                    .map(around -> around::finish);
         } catch (RuntimeException e) {
             log.warn("[UNDO] Could not read the graph before the change for project {}: {}", projectId, e.getMessage());
             return Optional.empty();
         }
     }
 
-    private DeltaCapture.Finish finish(DeltaCapture capture) {
+    private static Function<String, DeltaCapture.Finish> compare(DeltaCapture capture) {
+        return executed -> capture.finishDetailed();
+    }
+
+    private DeltaCapture.Finish finish(Function<String, DeltaCapture.Finish> after, String executed) {
         try {
-            return capture.finishDetailed();
+            return after.apply(executed);
         } catch (RuntimeException e) {
             log.warn("[UNDO] Could not read the graph after the change: {}", e.getMessage());
             return new DeltaCapture.Finish(Optional.empty(), false);

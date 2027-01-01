@@ -1,0 +1,63 @@
+name: Conformance
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  w3c:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '27'
+          cache: maven
+      - name: Official W3C tests
+        run: mvn -B -ntp -pl ontology-editor,ontology-reasoner-worker -am test -Dtest='W3c*Test' -Dsurefire.failIfNoSpecifiedTests=false
+      - name: Results
+        if: always()
+        run: |
+          for f in */target/w3c/*.json; do
+            [ -f "$f" ] && { echo "### $(basename "$f" .json)"; echo '```json'; cat "$f"; echo; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done
+          exit 0
+
+  repeatable-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        parts: ['java', 'plugins,web,extension']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '27'
+          cache: maven
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.15'
+      - run: python scripts/check_reproducible.py --self-test
+      - name: Build twice and compare
+        run: python scripts/check_reproducible.py --parts ${{ matrix.parts }} --sums sha256sums.txt
+      - name: Checksums
+        run: |
+          { echo '```'; cat sha256sums.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

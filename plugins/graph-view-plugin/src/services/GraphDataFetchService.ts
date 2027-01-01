@@ -1,10 +1,18 @@
 
 
 import { OntologyNode, OntologyEdge } from '../types';
-import { localStorage } from '../utils/hostStorage';
 import { authHeaders } from '../utils/authHeaders';
+import { fetchGraphJson, GRAPH_LIST_LIMIT, GraphLoadSummary, GraphPart, isAbort } from './graphLoad';
 
-const graphDebug = () => typeof window !== 'undefined' && localStorage.getItem('ontocode.graphView.debug') === 'true';
+export interface GraphOthers {
+  individuals: any[];
+  objectProperties: any[];
+  dataProperties: any[];
+  annotationProperties: any[];
+  datatypes: any[];
+}
+
+export const NO_OTHERS: GraphOthers = { individuals: [], objectProperties: [], dataProperties: [], annotationProperties: [], datatypes: [] };
 
 export class GraphDataFetchService {
   private apiBaseUrl: string;
@@ -13,7 +21,10 @@ export class GraphDataFetchService {
 
   private draftMode: boolean;
 
-  constructor(apiBaseUrl: string, ontologyId: string, authToken: string | null, draftMode: boolean = false) {
+  private readonly summary: GraphLoadSummary = { classesShown: 0, classesTotal: 0, cutShort: [], failed: [] };
+
+  constructor(apiBaseUrl: string, ontologyId: string, authToken: string | null, draftMode: boolean = false,
+    private readonly signal?: AbortSignal) {
     this.draftMode = draftMode;
     this.apiBaseUrl = apiBaseUrl;
     this.ontologyId = ontologyId;
@@ -28,358 +39,162 @@ export class GraphDataFetchService {
     return authHeaders(this.authToken);
   }
 
-  async fetchGraphData(): Promise<{ nodes: OntologyNode[], edges: OntologyEdge[] }> {
+  async fetchGraphData(): Promise<{ nodes: OntologyNode[], edges: OntologyEdge[], summary: GraphLoadSummary }> {
     console.log('[GraphDataFetchService] 🚀🚀🚀 STARTING FETCH - ontologyId:', this.ontologyId, 'apiBaseUrl:', this.apiBaseUrl);
 
     try {
 
       console.log('[GraphDataFetchService] ⏳ Fetching all entity types in parallel...');
-      const [classesData, individualsData, objectPropsData, dataPropsData, annotationPropsData, datatypesData] = await Promise.all([
-        this.fetchAllClassesRecursively(),
-        this.fetchIndividuals(),
-        this.fetchObjectProperties(),
-        this.fetchDataProperties(),
-        this.fetchAnnotationProperties(),
-        this.fetchDatatypes()
-      ]);
+      const [classesData, others] = await Promise.all([this.fetchClasses(), this.fetchOthers()]);
 
-      if (graphDebug()) {
-        console.log('[GraphDataFetchService] 📊📊📊 RAW DATA FETCHED:', {
-          allClasses: classesData.length,
-          individuals: individualsData.length,
-          objectProps: objectPropsData.length,
-          dataProps: dataPropsData.length,
-          annotationProps: annotationPropsData.length,
-          datatypes: datatypesData.length
-        });
-        console.log('[GraphDataFetchService] 📋 ALL CLASSES:', classesData.map((c, i) => `${i + 1}. ${c.label || c.name || c.iri}`));
-      }
-
-      const nodes: OntologyNode[] = [];
-      const edges: OntologyEdge[] = [];
-      const processedClasses = new Set<string>();
-
-      const owlThingIri = 'http://www.w3.org/2002/07/owl#Thing';
-      nodes.push({
-        id: owlThingIri,
-        label: 'Thing',
-        type: 'class',
-        uri: owlThingIri
-      });
-      processedClasses.add(owlThingIri);
-
-      for (const cls of classesData) {
-        this.processClassNode(cls, nodes, edges, processedClasses);
-      }
-
-      this.ensureHierarchyEndpointNodes(nodes, edges, processedClasses);
-
-      const classNodeIds = nodes.filter(n => n.type === 'class' && n.id !== owlThingIri).map(n => n.id);
-      const childIds = new Set(
-        edges.filter(e => e.type === 'subClassOf').map(e => e.from)
-      );
-      let orphansAdopted = 0;
-      for (const classId of classNodeIds) {
-        if (!childIds.has(classId)) {
-          edges.push({
-            id: `${classId}-subClassOf-${owlThingIri}`,
-            from: classId,
-            to: owlThingIri,
-            type: 'subClassOf',
-            label: 'subClassOf',
-
-            metadata: { synthetic: true }
-          });
-          orphansAdopted++;
-        }
-      }
-      if (orphansAdopted > 0) {
-        console.log(`[GraphDataFetchService] 🌳 Adopted ${orphansAdopted} orphan classes under owl:Thing`);
-      }
-
-      this.processIndividuals(individualsData, nodes, edges);
-
-      this.processObjectProperties(objectPropsData, nodes, edges);
-      this.processDataProperties(dataPropsData, nodes, edges);
-      this.processAnnotationProperties(annotationPropsData, nodes, edges);
-
-      const connectedDatatypeIds = new Set<string>();
-      for (const edge of edges) {
-        if (edge.type === 'range' && nodes.find(n => n.id === edge.to && n.type === 'datatype')) {
-          connectedDatatypeIds.add(edge.to);
-        }
-      }
-
-      this.processDatatypes(datatypesData, nodes, edges, connectedDatatypeIds);
-
-      const rdfsLiteralIri = 'http://www.w3.org/2000/01/rdf-schema#Literal';
-      if (connectedDatatypeIds.has(rdfsLiteralIri) && !nodes.find(n => n.id === rdfsLiteralIri)) {
-        nodes.push({
-          id: rdfsLiteralIri,
-          label: 'Literal',
-          type: 'datatype',
-          uri: rdfsLiteralIri
-        });
-        console.log('[GraphDataFetchService] Added connected rdfs:Literal datatype node');
-      }
-
-      const propertyRelationEdges = edges.filter(e => e.type === 'propertyRelation');
-      const subClassOfEdges = edges.filter(e => e.type === 'subClassOf');
-
-      console.log('[GraphDataFetchService] ✅ Transformation complete:', {
-        totalNodes: nodes.length,
-        totalEdges: edges.length,
-        subClassOfEdges: subClassOfEdges.length,
-        classes: processedClasses.size,
-        individuals: individualsData.length,
-        properties: objectPropsData.length + dataPropsData.length + annotationPropsData.length,
-        datatypes: nodes.filter(n => n.type === 'datatype').length,
-        propertyRelations: propertyRelationEdges.length
-      });
-
-      console.log('[GraphDataFetchService] 🔥 All propertyRelation edges:', propertyRelationEdges.map(e => ({
-        id: e.id,
-        from: e.from.split('#').pop(),
-        to: e.to.split('#').pop(),
-        label: e.label
-      })));
-
-      const nodeTypeCount: Record<string, number> = {};
-      nodes.forEach(n => {
-        nodeTypeCount[n.type] = (nodeTypeCount[n.type] || 0) + 1;
-      });
-      console.log('[GraphDataFetchService] 📊 Node Types:', nodeTypeCount);
-      console.log('[GraphDataFetchService] 📝 Sample nodes:', nodes.slice(0, 5));
-
-      return { nodes, edges };
+      return { ...this.buildGraph(classesData, others), summary: this.summary };
     } catch (error) {
-      console.error('[GraphDataFetchService] ❌ Error fetching graph data:', error);
+      if (!isAbort(error)) console.error('[GraphDataFetchService] ❌ Error fetching graph data:', error);
       throw error;
     }
   }
 
-  private async fetchAllClassesRecursively(): Promise<any[]> {
-
-    const bulkUrl = `${this.apiBaseUrl}/api/ontology/classes/all/${this.ontologyId}?limit=10000`;
-    console.log('[GraphDataFetchService] 🚀 TRYING BULK FETCH from:', bulkUrl);
-
-    try {
-      const response = await fetch(this.scoped(bulkUrl), { headers: this.headers });
-
-      if (response.ok) {
-        const data = await response.json();
-        const allClasses = data.success && data.classes ? data.classes : [];
-        console.log('[GraphDataFetchService] ✅ BULK FETCH SUCCESS:', allClasses.length, 'classes');
-        return allClasses;
-      }
-
-      console.warn('[GraphDataFetchService] ⚠️ Bulk endpoint failed, falling back to top-level only');
-    } catch (error) {
-      console.warn('[GraphDataFetchService] ⚠️ Bulk fetch error, falling back:', error);
-    }
-
-    const topLevelUrl = `${this.apiBaseUrl}/api/ontology/classes/top-level/${this.ontologyId}?limit=10000`;
-    console.log('[GraphDataFetchService] 📦 Falling back to top-level + recursive children fetch');
-
-    try {
-      const response = await fetch(this.scoped(topLevelUrl), { headers: this.headers });
-
-      if (!response.ok) {
-        console.warn('[GraphDataFetchService] ❌ Top-level classes endpoint failed:', response.status);
-        return [];
-      }
-
-      const data = await response.json();
-      const topLevelClasses = data.success && data.classes ? data.classes : [];
-      console.log('[GraphDataFetchService] ✅ Top-level classes:', topLevelClasses.length);
-
-      const allClasses = [...topLevelClasses];
-      const visited = new Set<string>();
-      const fetchChildren = async (parentIri: string): Promise<any[]> => {
-        if (visited.has(parentIri)) return [];
-        visited.add(parentIri);
-        try {
-          const childUrl = `${this.apiBaseUrl}/api/ontology/classes/children/${this.ontologyId}?parentIri=${encodeURIComponent(parentIri)}&limit=1000`;
-          const childResp = await fetch(this.scoped(childUrl), { headers: this.headers });
-          if (!childResp.ok) return [];
-          const childData = await childResp.json();
-          const children = Array.isArray(childData) ? childData : (childData.children || childData.classes || []);
-          for (const child of children) {
-            child.parent = parentIri;
-          }
-          const grandChildren = await Promise.all(
-            children.map((c: any) => fetchChildren(c.id || c.iri))
-          );
-          return [...children, ...grandChildren.flat()];
-        } catch {
-          return [];
-        }
-      };
-
-      const childResults = await Promise.all(
-        topLevelClasses.map((cls: any) => fetchChildren(cls.id || cls.iri))
-      );
-      allClasses.push(...childResults.flat());
-
-      console.log('[GraphDataFetchService] ✅ Total classes (with children):', allClasses.length);
-      return allClasses;
-    } catch (error) {
-      console.error('[GraphDataFetchService] Error fetching classes:', error);
-      return [];
-    }
+  async fetchOthers(): Promise<GraphOthers> {
+    const [individuals, objectProperties, dataProperties, annotationProperties, datatypes] = await Promise.all([
+      this.fetchIndividuals(),
+      this.fetchObjectProperties(),
+      this.fetchDataProperties(),
+      this.fetchAnnotationProperties(),
+      this.fetchDatatypes()
+    ]);
+    return { individuals, objectProperties, dataProperties, annotationProperties, datatypes };
   }
 
-  private async fetchChildrenRecursively(parentIri: string): Promise<any[]> {
-    const url = `${this.apiBaseUrl}/api/ontology/classes/children/${this.ontologyId}?parentIri=${encodeURIComponent(parentIri)}&limit=10000`;
+  again(): GraphDataFetchService {
+    return new GraphDataFetchService(this.apiBaseUrl, this.ontologyId, this.authToken, this.draftMode, this.signal);
+  }
 
-    try {
-      const response = await fetch(this.scoped(url), { headers: this.headers });
-      if (!response.ok) {
-        return [];
-      }
+  get othersSummary(): Pick<GraphLoadSummary, 'cutShort' | 'failed'> {
+    return { cutShort: this.summary.cutShort, failed: this.summary.failed };
+  }
 
-      const data = await response.json();
-      let childrenArray = data.classes || data.data || data;
+  buildGraph(classesData: any[], others: GraphOthers, topClasses?: Set<string>): { nodes: OntologyNode[], edges: OntologyEdge[] } {
+    const { individuals: individualsData, objectProperties: objectPropsData, dataProperties: dataPropsData, annotationProperties: annotationPropsData, datatypes: datatypesData } = others;
+    const nodes: OntologyNode[] = [];
+    const edges: OntologyEdge[] = [];
+    const processedClasses = new Set<string>();
 
-      if (!Array.isArray(childrenArray)) {
-        return [];
-      }
+    const owlThingIri = 'http://www.w3.org/2002/07/owl#Thing';
+    nodes.push({
+      id: owlThingIri,
+      label: 'Thing',
+      type: 'class',
+      uri: owlThingIri
+    });
+    processedClasses.add(owlThingIri);
 
-      console.log(`[GraphDataFetchService] Found ${childrenArray.length} children for:`, parentIri);
-
-      const childrenWithParent = childrenArray.map(child => ({
-        ...child,
-        subClassOf: [parentIri]
-      }));
-
-      const allDescendants: any[] = [...childrenWithParent];
-
-      for (const child of childrenArray) {
-        const childIri = child.iri || child.id || child.classIRI || child.classIri;
-        if (childIri) {
-          const grandChildren = await this.fetchChildrenRecursively(childIri);
-          allDescendants.push(...grandChildren);
-        }
-      }
-
-      return allDescendants;
-    } catch (error) {
-      console.warn(`[GraphDataFetchService] Error fetching children for ${parentIri}:`, error);
-      return [];
+    for (const cls of classesData) {
+      this.processClassNode(cls, nodes, edges, processedClasses);
     }
+
+    if (!topClasses) this.ensureHierarchyEndpointNodes(nodes, edges, processedClasses);
+
+    const classNodeIds = nodes.filter(n => n.type === 'class' && n.id !== owlThingIri).map(n => n.id);
+    const childIds = new Set(
+      edges.filter(e => e.type === 'subClassOf' && (!topClasses || !topClasses.has(e.from) || processedClasses.has(e.to))).map(e => e.from)
+    );
+    let orphansAdopted = 0;
+    for (const classId of classNodeIds) {
+      if (!childIds.has(classId)) {
+        edges.push({
+          id: `${classId}-subClassOf-${owlThingIri}`,
+          from: classId,
+          to: owlThingIri,
+          type: 'subClassOf',
+          label: 'subClassOf',
+
+          metadata: { synthetic: true }
+        });
+        orphansAdopted++;
+      }
+    }
+    if (orphansAdopted > 0) {
+      console.log(`[GraphDataFetchService] 🌳 Adopted ${orphansAdopted} orphan classes under owl:Thing`);
+    }
+
+    this.processIndividuals(individualsData, nodes, edges);
+
+    this.processObjectProperties(objectPropsData, nodes, edges);
+    this.processDataProperties(dataPropsData, nodes, edges);
+    this.processAnnotationProperties(annotationPropsData, nodes, edges);
+
+    const connectedDatatypeIds = new Set<string>();
+    for (const edge of edges) {
+      if (edge.type === 'range' && nodes.find(n => n.id === edge.to && n.type === 'datatype')) {
+        connectedDatatypeIds.add(edge.to);
+      }
+    }
+
+    this.processDatatypes(datatypesData, nodes, edges, connectedDatatypeIds);
+
+    const rdfsLiteralIri = 'http://www.w3.org/2000/01/rdf-schema#Literal';
+    if (connectedDatatypeIds.has(rdfsLiteralIri) && !nodes.find(n => n.id === rdfsLiteralIri)) {
+      nodes.push({
+        id: rdfsLiteralIri,
+        label: 'Literal',
+        type: 'datatype',
+        uri: rdfsLiteralIri
+      });
+      console.log('[GraphDataFetchService] Added connected rdfs:Literal datatype node');
+    }
+
+    if (topClasses) {
+      const known = new Set(nodes.map(n => n.id));
+      return { nodes, edges: edges.filter(e => known.has(e.from) && known.has(e.to)) };
+    }
+    return { nodes, edges };
   }
 
   private async fetchClasses(): Promise<any[]> {
-    const url = `${this.apiBaseUrl}/api/ontology/classes/top-level/${this.ontologyId}?limit=10000`;
-    console.log('[GraphDataFetchService] Fetching classes from:', url);
+    const url = `${this.apiBaseUrl}/api/ontology/classes/all/${this.ontologyId}?limit=${GRAPH_LIST_LIMIT}`;
+    const data = await fetchGraphJson(this.scoped(url), this.headers, this.signal);
+    const classes = data.classes || [];
+    this.summary.classesShown = classes.length;
+    this.summary.classesTotal = typeof data.total === 'number' ? data.total : classes.length;
+    return classes;
+  }
 
+  private async fetchPart(part: GraphPart, path: string): Promise<any[]> {
     try {
-      const response = await fetch(this.scoped(url), { headers: this.headers });
-      if (!response.ok) {
-        console.warn('[GraphDataFetchService] Classes endpoint failed:', response.status);
-        return [];
+      const url = `${this.apiBaseUrl}/api/ontology/${path}limit=${GRAPH_LIST_LIMIT}`;
+      const data = await fetchGraphJson(this.scoped(url), this.headers, this.signal);
+      const items = data.data || [];
+      const total = typeof data.total === 'number' ? data.total : null;
+      if (items.length > 0 && (total === null ? items.length >= GRAPH_LIST_LIMIT : total > items.length)) {
+        this.summary.cutShort.push({ part, shown: items.length, total });
       }
-
-      const data = await response.json();
-      return data.success && data.classes ? data.classes : [];
+      return items;
     } catch (error) {
-      console.error('[GraphDataFetchService] Error fetching classes:', error);
+      if (isAbort(error)) throw error;
+      console.warn(`[GraphDataFetchService] Could not load ${part}:`, error);
+      this.summary.failed.push(part);
       return [];
     }
   }
 
-  private async fetchIndividuals(): Promise<any[]> {
-    const url = `${this.apiBaseUrl}/api/ontology/individuals/${this.ontologyId}?limit=10000`;
-    console.log('[GraphDataFetchService] Fetching individuals from:', url);
-
-    try {
-      const response = await fetch(this.scoped(url), { headers: this.headers });
-      if (!response.ok) return [];
-
-      const data = await response.json();
-      return data.success && data.data ? data.data : [];
-    } catch (error) {
-      console.error('[GraphDataFetchService] Error fetching individuals:', error);
-      return [];
-    }
+  private fetchIndividuals(): Promise<any[]> {
+    return this.fetchPart('individuals', `individuals/${this.ontologyId}?`);
   }
 
-  private async fetchObjectProperties(): Promise<any[]> {
-    const url = `${this.apiBaseUrl}/api/ontology/properties/${this.ontologyId}?type=object&limit=10000`;
-    console.log('🔵 Fetching object properties from:', url);
-
-    try {
-      const response = await fetch(this.scoped(url), { headers: this.headers });
-      if (!response.ok) {
-        console.warn('❌ Object properties fetch failed:', response.status);
-        return [];
-      }
-
-      const data = await response.json();
-      const props = data.success && data.data ? data.data : [];
-      console.log('🔵 Fetched', props.length, 'object properties. Sample:', props.slice(0, 2));
-      return props;
-    } catch (error) {
-      console.error('[GraphDataFetchService] Error fetching object properties:', error);
-      return [];
-    }
+  private fetchObjectProperties(): Promise<any[]> {
+    return this.fetchPart('object properties', `properties/${this.ontologyId}?type=object&`);
   }
 
-  private async fetchDataProperties(): Promise<any[]> {
-    const url = `${this.apiBaseUrl}/api/ontology/properties/${this.ontologyId}?type=data&limit=10000`;
-    console.log('🟡 Fetching data properties from:', url);
-
-    try {
-      const response = await fetch(this.scoped(url), { headers: this.headers });
-      if (!response.ok) {
-        console.warn('❌ Data properties fetch failed:', response.status);
-        return [];
-      }
-
-      const data = await response.json();
-      const props = data.success && data.data ? data.data : [];
-      console.log('🟡 Fetched', props.length, 'data properties. Sample:', props.slice(0, 2));
-      return props;
-    } catch (error) {
-      console.error('[GraphDataFetchService] Error fetching data properties:', error);
-      return [];
-    }
+  private fetchDataProperties(): Promise<any[]> {
+    return this.fetchPart('data properties', `properties/${this.ontologyId}?type=data&`);
   }
 
-  private async fetchAnnotationProperties(): Promise<any[]> {
-    const url = `${this.apiBaseUrl}/api/ontology/annotation-properties/${this.ontologyId}?limit=10000`;
-
-    try {
-      const response = await fetch(this.scoped(url), { headers: this.headers });
-      if (!response.ok) return [];
-
-      const data = await response.json();
-      return data.success && data.data ? data.data : [];
-    } catch (error) {
-      console.error('[GraphDataFetchService] Error fetching annotation properties:', error);
-      return [];
-    }
+  private fetchAnnotationProperties(): Promise<any[]> {
+    return this.fetchPart('annotation properties', `annotation-properties/${this.ontologyId}?`);
   }
 
-  private async fetchDatatypes(): Promise<any[]> {
-    const url = `${this.apiBaseUrl}/api/ontology/datatypes/${this.ontologyId}?limit=10000`;
-
-    try {
-      console.log('[GraphDataFetchService] Fetching datatypes from:', url);
-      const response = await fetch(this.scoped(url), { headers: this.headers });
-      if (!response.ok) {
-        console.warn('[GraphDataFetchService] Datatypes fetch failed with status:', response.status);
-        return [];
-      }
-
-      const data = await response.json();
-      const datatypes = data.success && data.data ? data.data : [];
-      console.log('[GraphDataFetchService] Fetched datatypes:', datatypes.length, datatypes);
-      return datatypes;
-    } catch (error) {
-      console.error('[GraphDataFetchService] Error fetching datatypes:', error);
-      return [];
-    }
+  private fetchDatatypes(): Promise<any[]> {
+    return this.fetchPart('datatypes', `datatypes/${this.ontologyId}?`);
   }
 
   private addRestrictionEdges(classIri: string, restrictions: any[] | undefined, edges: OntologyEdge[]): void {
@@ -481,7 +296,9 @@ export class GraphDataFetchService {
       label: classData.label || classIri?.split('#').pop()?.split('/').pop() || 'Class',
       type: 'class',
       uri: classIri,
-      description: classData.description || undefined
+      description: classData.description || undefined,
+      ...(classData.childCount != null || classData.deprecated
+        ? { metadata: { childCount: classData.childCount, ...(classData.deprecated ? { deprecated: true } : {}) } } : {})
     });
     processedClasses.add(classIri);
 
@@ -598,91 +415,6 @@ export class GraphDataFetchService {
 
     if (added > 0) {
       console.log(`[GraphDataFetchService] 🌳 Added ${added} missing superclass nodes for subClassOf edges`);
-    }
-  }
-
-  private async processClassRecursively(
-    classData: any,
-    nodes: OntologyNode[],
-    edges: OntologyEdge[],
-    processedClasses: Set<string>
-  ): Promise<void> {
-    const classIri = classData.iri || classData.classIRI || classData.id || classData.uri;
-    if (!classIri || processedClasses.has(classIri)) return;
-
-    nodes.push({
-      id: classIri,
-      label: classData.label || classIri?.split('#').pop()?.split('/').pop() || 'Class',
-      type: 'class',
-      uri: classIri,
-      description: classData.description || undefined
-    });
-    processedClasses.add(classIri);
-
-    const superClasses = classData.subClassOf || classData.superClasses || classData.parents || [];
-    for (const parent of superClasses) {
-      edges.push({
-        id: `${classIri}-subClassOf-${parent}`,
-        from: classIri,
-        to: parent,
-        type: 'subClassOf',
-        label: 'subClassOf'
-      });
-    }
-
-    const equivalentClasses = classData.equivalentClass || classData.equivalentClasses || [];
-    for (const equiv of equivalentClasses) {
-      const equivIri = typeof equiv === 'string' ? equiv : equiv?.iri;
-      if (!equivIri || equivIri.startsWith('_:')) continue;
-      edges.push({
-        id: `${classIri}-equivalentClass-${equivIri}`,
-        from: classIri,
-        to: equivIri,
-        type: 'equivalentClass',
-        label: 'equivalentClass'
-      });
-    }
-
-    const disjointClasses = classData.disjointWith || classData.disjointClasses || [];
-    for (const disjoint of disjointClasses) {
-      const disjointIri = typeof disjoint === 'string' ? disjoint : disjoint?.iri;
-      if (!disjointIri) continue;
-      edges.push({
-        id: `${classIri}-disjointWith-${disjointIri}`,
-        from: classIri,
-        to: disjointIri,
-        type: 'disjointWith',
-        label: 'disjointWith'
-      });
-    }
-
-    this.addRestrictionEdges(classIri, classData.restrictions, edges);
-
-    try {
-      const childrenUrl = `${this.apiBaseUrl}/api/ontology/classes/children/${this.ontologyId}?parentIri=${encodeURIComponent(classIri)}&limit=10000`;
-      const response = await fetch(this.scoped(childrenUrl), { headers: this.headers });
-
-      if (response.ok) {
-        const childrenData = await response.json();
-        const childrenArray = childrenData.classes || childrenData.data || childrenData;
-
-        if (Array.isArray(childrenArray) && childrenArray.length > 0) {
-          console.log(`[GraphDataFetchService] Found ${childrenArray.length} children for: ${classData.label || classIri}`);
-
-          for (const child of childrenArray) {
-            const childIri = child.iri || child.id || child.classIRI || child.classIri;
-            if (!processedClasses.has(childIri)) {
-              const childData = {
-                ...child,
-                subClassOf: [classIri]
-              };
-              await this.processClassRecursively(childData, nodes, edges, processedClasses);
-            }
-          }
-        }
-      }
-    } catch (error) {
-      console.warn(`[GraphDataFetchService] Error fetching children for ${classIri}:`, error);
     }
   }
 
@@ -1190,6 +922,6 @@ export class GraphDataFetchService {
   }
 }
 
-export const createGraphDataFetchService = (apiBaseUrl: string, ontologyId: string, authToken: string | null, draftMode: boolean = false) => {
-  return new GraphDataFetchService(apiBaseUrl, ontologyId, authToken, draftMode);
+export const createGraphDataFetchService = (apiBaseUrl: string, ontologyId: string, authToken: string | null, draftMode: boolean = false, signal?: AbortSignal) => {
+  return new GraphDataFetchService(apiBaseUrl, ontologyId, authToken, draftMode, signal);
 };

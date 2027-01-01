@@ -6,7 +6,7 @@
 # -----------------------------------------------------------------------------
 # Stage 1: Build change-assistant-plugin
 # -----------------------------------------------------------------------------
-FROM node:26-alpine AS build-change-assistant
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build-change-assistant
 WORKDIR /build
 COPY plugins/change-assistant-plugin/package*.json ./
 RUN --mount=type=cache,id=npm-change-assistant,target=/root/.npm \
@@ -16,14 +16,14 @@ RUN --mount=type=cache,id=npm-change-assistant,target=/root/.npm \
     npm config set fetch-timeout 600000 && \
     npm config set maxsockets 3 && \
     npm config set prefer-online true && \
-    npm install --prefer-online
+    npm ci
 COPY plugins/change-assistant-plugin/ ./
 RUN npm run build
 
 # -----------------------------------------------------------------------------
 # Stage 2: Build fuzzy-ontology-plugin
 # -----------------------------------------------------------------------------
-FROM node:26-alpine AS build-fuzzy-ontology
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build-fuzzy-ontology
 WORKDIR /build
 COPY plugins/fuzzy-ontology-plugin/package*.json ./
 RUN --mount=type=cache,id=npm-fuzzy-ontology,target=/root/.npm \
@@ -33,14 +33,14 @@ RUN --mount=type=cache,id=npm-fuzzy-ontology,target=/root/.npm \
     npm config set fetch-timeout 600000 && \
     npm config set maxsockets 3 && \
     npm config set prefer-online true && \
-    npm install --prefer-online
+    npm ci
 COPY plugins/fuzzy-ontology-plugin/ ./
 RUN npm run build
 
 # -----------------------------------------------------------------------------
 # Stage 3: Build graph-view-plugin
 # -----------------------------------------------------------------------------
-FROM node:26-alpine AS build-graph-view
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build-graph-view
 WORKDIR /build
 COPY plugins/graph-view-plugin/package*.json ./
 RUN --mount=type=cache,id=npm-graph-view,target=/root/.npm \
@@ -50,14 +50,14 @@ RUN --mount=type=cache,id=npm-graph-view,target=/root/.npm \
     npm config set fetch-timeout 600000 && \
     npm config set maxsockets 3 && \
     npm config set prefer-online true && \
-    npm install --prefer-online
+    npm ci
 COPY plugins/graph-view-plugin/ ./
 RUN npm run build
 
 # -----------------------------------------------------------------------------
 # Stage 4: Build swrl-editor-plugin
 # -----------------------------------------------------------------------------
-FROM node:26-alpine AS build-swrl-editor
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build-swrl-editor
 WORKDIR /build
 COPY plugins/swrl-editor-plugin/package*.json ./
 RUN --mount=type=cache,id=npm-swrl-editor,target=/root/.npm \
@@ -67,14 +67,14 @@ RUN --mount=type=cache,id=npm-swrl-editor,target=/root/.npm \
     npm config set fetch-timeout 600000 && \
     npm config set maxsockets 3 && \
     npm config set prefer-online true && \
-    npm install --prefer-online
+    npm ci
 COPY plugins/swrl-editor-plugin/ ./
 RUN npm run build
 
 # -----------------------------------------------------------------------------
 # Stage 5: Build sparql-query-plugin
 # -----------------------------------------------------------------------------
-FROM node:26-alpine AS build-sparql-query
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build-sparql-query
 WORKDIR /build
 COPY plugins/sparql-query-plugin/package*.json ./
 RUN --mount=type=cache,id=npm-sparql-query,target=/root/.npm \
@@ -84,14 +84,14 @@ RUN --mount=type=cache,id=npm-sparql-query,target=/root/.npm \
     npm config set fetch-timeout 600000 && \
     npm config set maxsockets 3 && \
     npm config set prefer-online true && \
-    npm install --prefer-online
+    npm ci
 COPY plugins/sparql-query-plugin/ ./
 RUN npm run build
 
 # -----------------------------------------------------------------------------
 # Stage 6: Build reasoner-plugin
 # -----------------------------------------------------------------------------
-FROM node:26-alpine AS build-reasoner
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build-reasoner
 WORKDIR /build
 COPY plugins/reasoner-plugin/package*.json ./
 RUN --mount=type=cache,id=npm-reasoner,target=/root/.npm \
@@ -101,14 +101,14 @@ RUN --mount=type=cache,id=npm-reasoner,target=/root/.npm \
     npm config set fetch-timeout 600000 && \
     npm config set maxsockets 3 && \
     npm config set prefer-online true && \
-    npm install --prefer-online
+    npm ci
 COPY plugins/reasoner-plugin/ ./
 RUN npm run build
 
 # -----------------------------------------------------------------------------
 # Stage 7: Build spreadsheet-import-plugin
 # -----------------------------------------------------------------------------
-FROM node:26-alpine AS build-spreadsheet-import
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build-spreadsheet-import
 WORKDIR /build
 COPY plugins/spreadsheet-import-plugin/package*.json ./
 RUN --mount=type=cache,id=npm-spreadsheet-import,target=/root/.npm \
@@ -118,21 +118,21 @@ RUN --mount=type=cache,id=npm-spreadsheet-import,target=/root/.npm \
     npm config set fetch-timeout 600000 && \
     npm config set maxsockets 3 && \
     npm config set prefer-online true && \
-    npm install --prefer-online
+    npm ci
 COPY plugins/spreadsheet-import-plugin/ ./
 RUN npm run build
 
 # -----------------------------------------------------------------------------
 # Stage 8: Final runtime - Install plugins into PostgreSQL
 # -----------------------------------------------------------------------------
-FROM node:26-alpine
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
 WORKDIR /app
 
 # Install bash and curl for health checks
 RUN apk add --no-cache bash curl
 
 # Install PostgreSQL driver
-COPY scripts/package.json ./package.json
+COPY scripts/package.json scripts/package-lock.json ./
 RUN --mount=type=cache,id=npm-runtime,target=/root/.npm \
     npm config set fetch-retries 30 && \
     npm config set fetch-retry-mintimeout 30000 && \
@@ -140,7 +140,7 @@ RUN --mount=type=cache,id=npm-runtime,target=/root/.npm \
     npm config set fetch-timeout 600000 && \
     npm config set maxsockets 3 && \
     npm config set prefer-online true && \
-    npm install pg --prefer-online
+    npm ci --omit=dev
 
 # Copy unified plugin manager script
 COPY scripts/manage-plugins.js ./manage-plugins.js

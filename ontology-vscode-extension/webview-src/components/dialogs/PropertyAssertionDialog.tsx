@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Check } from 'lucide-react';
 import EntityHierarchy from '../EntityHierarchy';
+import { useDeprecatedView } from '../details/common';
 import type { TreeNode } from '../../types';
 
 interface PropertyAssertionDialogProps {
@@ -70,6 +71,7 @@ const PropertyAssertionDialog: React.FC<PropertyAssertionDialogProps> = ({
   targetLabel: legacyTargetLabel,
   onChange
 }) => {
+  const deprecatedView = useDeprecatedView();
   // Initialize state with either new props or legacy props
   const [propertyLabel, setPropertyLabel] = useState(initialPropertyLabel || legacyPropertyLabel || '');
   const [targetLabel, setTargetLabel] = useState(initialTargetLabel || legacyTargetLabel || '');
@@ -171,6 +173,7 @@ const PropertyAssertionDialog: React.FC<PropertyAssertionDialogProps> = ({
               </div>
               <div className="flex-1 overflow-auto">
                 <EntityHierarchy
+                  {...deprecatedView}
                   entitiesTab={isObjectProperty ? 'ObjectProperties' : 'DataProperties'}
                   filteredData={activeTree}
                   selectedItem={selectedNode}
@@ -210,7 +213,7 @@ const PropertyAssertionDialog: React.FC<PropertyAssertionDialogProps> = ({
               />
               {propertySuggestions.length > 0 && (
                 <datalist id="prop-suggestions">
-                  {propertySuggestions.map(s => <option key={s.value} value={s.value} label={s.label} />)}
+                  {propertySuggestions.filter(s => deprecatedView.showDeprecated || !deprecatedView.deprecatedIds?.has(s.value)).map(s => <option key={s.value} value={s.value} label={deprecatedView.deprecatedIds?.has(s.value) ? s.label + " (deprecated)" : s.label} />)}
                 </datalist>
               )}
             </div>
@@ -236,7 +239,7 @@ const PropertyAssertionDialog: React.FC<PropertyAssertionDialogProps> = ({
                     placeholder="Enter individual name"
                   />
                   <datalist id="target-suggestions">
-                    {targetSuggestions.map(s => <option key={s.value} value={s.value} label={s.label} />)}
+                    {targetSuggestions.map(s => <option key={s.value} value={s.value} label={deprecatedView.deprecatedIds?.has(s.value) ? s.label + " (deprecated)" : s.label} />)}
                   </datalist>
                 </div>
               ) : (

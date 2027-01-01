@@ -1,6 +1,6 @@
 package self.research.ontology.reasoner.service;
 
-import org.semanticweb.HermiT.ReasonerFactory;
+import self.research.ontology.common.HermitReasonerFactory;
 import org.semanticweb.elk.owlapi.ElkReasonerFactory;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
@@ -27,7 +27,7 @@ final class EphemeralReasonerFactory {
                     org.semanticweb.HermiT.Configuration hermitConfig = new org.semanticweb.HermiT.Configuration();
                     hermitConfig.ignoreUnsupportedDatatypes = true;
                     hermitConfig.individualTaskTimeout = timeoutMs;
-                    yield new ReasonerFactory().createReasoner(SwrlBuiltIns.withoutBuiltInRules(ontology), hermitConfig);
+                    yield new HermitReasonerFactory().createReasoner(SwrlBuiltIns.withoutBuiltInRules(ontology), hermitConfig);
                 }
                 case FACTPLUSPLUS -> new JFactFactory().createReasoner(ontology, config);
                 case ELK -> new ElkReasonerFactory().createReasoner(ontology, config);

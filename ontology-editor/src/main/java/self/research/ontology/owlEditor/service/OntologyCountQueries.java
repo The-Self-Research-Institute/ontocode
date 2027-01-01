@@ -12,45 +12,6 @@ final class OntologyCountQueries {
 
     private static final String PREFIXES = OntologyMetadataService.PREFIXES;
 
-    static final String ANNOTATION_PROPERTY_COUNT_QUERY = """
-        PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-        PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-        PREFIX owl: <http://www.w3.org/2002/07/owl#>
-        SELECT (COUNT(DISTINCT ?annProp) AS ?count) WHERE {
-          {
-            ?annProp a owl:AnnotationProperty .
-          }
-          UNION
-          {
-            { SELECT DISTINCT ?annProp WHERE { ?s ?annProp ?o . FILTER(isLiteral(?o) || isIRI(?o)) } }
-            FILTER NOT EXISTS { ?annProp a owl:ObjectProperty }
-            FILTER NOT EXISTS { ?annProp a owl:DatatypeProperty }
-            FILTER NOT EXISTS { ?annProp a owl:Class }
-            FILTER(STRSTARTS(STR(?annProp), "http://www.w3.org/2003/11/swrl#") = false)
-            FILTER(?annProp NOT IN (
-              rdf:type, rdfs:subClassOf, rdfs:subPropertyOf, rdfs:domain, rdfs:range,
-              owl:equivalentClass, owl:disjointWith, owl:equivalentProperty, owl:inverseOf,
-              owl:onProperty, owl:someValuesFrom, owl:allValuesFrom, owl:hasValue, owl:onClass, owl:onDataRange,
-              owl:intersectionOf, owl:unionOf, owl:complementOf, owl:oneOf, owl:members, owl:distinctMembers,
-              rdf:first, rdf:rest, owl:imports, owl:versionIRI, owl:sameAs, owl:differentFrom,
-              owl:minCardinality, owl:maxCardinality, owl:cardinality,
-              owl:minQualifiedCardinality, owl:maxQualifiedCardinality, owl:qualifiedCardinality,
-              owl:propertyChainAxiom, owl:withRestrictions, owl:onDatatype,
-              owl:annotatedSource, owl:annotatedProperty, owl:annotatedTarget,
-              <http://www.w3.org/2001/XMLSchema#maxExclusive>,
-              <http://www.w3.org/2001/XMLSchema#minExclusive>,
-              <http://www.w3.org/2001/XMLSchema#maxInclusive>,
-              <http://www.w3.org/2001/XMLSchema#minInclusive>,
-              <http://www.w3.org/2001/XMLSchema#length>,
-              <http://www.w3.org/2001/XMLSchema#minLength>,
-              <http://www.w3.org/2001/XMLSchema#maxLength>,
-              <http://www.w3.org/2001/XMLSchema#pattern>
-            ))
-          }
-          FILTER(!isBlank(?annProp))
-        }
-        """;
-
     private static final String TYPED_AXIOM_COUNTS_QUERY = """
         PREFIX owl: <http://www.w3.org/2002/07/owl#>
         PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
@@ -112,45 +73,6 @@ final class OntologyCountQueries {
         }
         """;
 
-    private static final String ANNOTATION_ASSERTION_COUNT_QUERY = """
-        PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-        PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-        PREFIX owl: <http://www.w3.org/2002/07/owl#>
-        SELECT (COUNT(*) AS ?count) WHERE {
-          ?s ?annProp ?o .
-          FILTER(isLiteral(?o) || isIRI(?o))
-          FILTER(
-            EXISTS { ?annProp a owl:AnnotationProperty }
-            || ?annProp IN (
-              rdfs:label, rdfs:comment, rdfs:seeAlso, rdfs:isDefinedBy,
-              owl:deprecated, owl:versionInfo, owl:backwardCompatibleWith, owl:incompatibleWith, owl:priorVersion
-            )
-          )
-          FILTER NOT EXISTS { ?annProp a owl:ObjectProperty }
-          FILTER NOT EXISTS { ?annProp a owl:DatatypeProperty }
-          FILTER NOT EXISTS {
-            ?s a ?excludedType .
-            VALUES ?excludedType {
-              owl:Ontology owl:Axiom owl:Annotation
-              owl:AllDisjointClasses owl:AllDisjointProperties
-              owl:AllDifferent owl:NegativePropertyAssertion
-            }
-          }
-          FILTER(STRSTARTS(STR(?annProp), "http://www.w3.org/2003/11/swrl#") = false)
-          FILTER(?annProp NOT IN (
-            rdf:type, rdfs:subClassOf, rdfs:subPropertyOf, rdfs:domain, rdfs:range,
-            owl:equivalentClass, owl:disjointWith, owl:equivalentProperty, owl:inverseOf,
-            owl:onProperty, owl:someValuesFrom, owl:allValuesFrom, owl:hasValue, owl:onClass, owl:onDataRange,
-            owl:intersectionOf, owl:unionOf, owl:complementOf, owl:oneOf, owl:members, owl:distinctMembers,
-            rdf:first, rdf:rest, owl:imports, owl:versionIRI, owl:sameAs, owl:differentFrom,
-            owl:minCardinality, owl:maxCardinality, owl:cardinality,
-            owl:minQualifiedCardinality, owl:maxQualifiedCardinality, owl:qualifiedCardinality,
-            owl:propertyChainAxiom, owl:withRestrictions, owl:onDatatype,
-            owl:annotatedSource, owl:annotatedProperty, owl:annotatedTarget
-          ))
-        }
-        """;
-
     private static final String DATATYPE_USAGE_COUNT_QUERY = """
         PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
         PREFIX owl: <http://www.w3.org/2002/07/owl#>
@@ -174,15 +96,17 @@ final class OntologyCountQueries {
         """;
 
     private final SparqlDatasetService datasetService;
+    private final AnnotationCounts annotations;
 
     OntologyCountQueries(SparqlDatasetService datasetService) {
         this.datasetService = datasetService;
+        this.annotations = new AnnotationCounts(datasetService);
     }
 
     int getTripleCountWithPredicateType(String projectId, String type) {
         String query = PREFIXES + String.format("SELECT (COUNT(*) AS ?count) WHERE { ?s ?p ?o . ?p a %s . }", type);
         try {
-            TupleQueryResult rs = datasetService.execSelect(projectId, query);
+            TupleQueryResult rs = datasetService.execSelectInProjectGraph(projectId, query);
             if (rs.hasNext()) {
                 BindingSet sol = rs.next();
                 if (sol.hasBinding("count")) {
@@ -199,7 +123,7 @@ final class OntologyCountQueries {
     Map<String, Integer> getTypedAxiomCounts(String projectId) {
         Map<String, Integer> counts = new HashMap<>();
         try {
-            TupleQueryResult rs = datasetService.execSelect(projectId, TYPED_AXIOM_COUNTS_QUERY);
+            TupleQueryResult rs = datasetService.execSelectInProjectGraph(projectId, TYPED_AXIOM_COUNTS_QUERY);
             while (rs.hasNext()) {
                 BindingSet sol = rs.next();
                 if (sol.hasBinding("key") && sol.hasBinding("count")) {
@@ -217,7 +141,7 @@ final class OntologyCountQueries {
     int getCount(String projectId, String type) {
         String query = PREFIXES + String.format("SELECT (COUNT(DISTINCT ?s) AS ?count) WHERE { ?s a %s . }", type);
         try {
-            TupleQueryResult rs = datasetService.execSelect(projectId, query);
+            TupleQueryResult rs = datasetService.execSelectInProjectGraph(projectId, query);
             if (rs.hasNext()) {
                 BindingSet sol = rs.next();
                 if (sol.hasBinding("count")) {
@@ -233,13 +157,7 @@ final class OntologyCountQueries {
 
     int getAnnotationPropertyUsageCount(String projectId) {
         try {
-            TupleQueryResult rs = datasetService.execSelect(projectId, ANNOTATION_PROPERTY_COUNT_QUERY);
-            if (rs.hasNext()) {
-                BindingSet sol = rs.next();
-                if (sol.hasBinding("count")) {
-                    return Integer.parseInt(sol.getValue("count").stringValue());
-                }
-            }
+            return annotations.properties(projectId);
         } catch (Exception e) {
             log.error("Error getting annotation property usage count for project {}", projectId, e);
             CachedMetadataCounts.markFailed();
@@ -249,7 +167,7 @@ final class OntologyCountQueries {
 
     int getDatatypeUsageCount(String projectId) {
         try {
-            TupleQueryResult rs = datasetService.execSelect(projectId, DATATYPE_USAGE_COUNT_QUERY);
+            TupleQueryResult rs = datasetService.execSelectInProjectGraph(projectId, DATATYPE_USAGE_COUNT_QUERY);
             if (rs.hasNext()) {
                 BindingSet sol = rs.next();
                 if (sol.hasBinding("count")) {
@@ -281,7 +199,7 @@ final class OntologyCountQueries {
             }
             """, formattedOntologyIri);
         try {
-            TupleQueryResult rs = datasetService.execSelect(projectId, query);
+            TupleQueryResult rs = datasetService.execSelectInProjectGraph(projectId, query);
             if (rs.hasNext()) {
                 BindingSet sol = rs.next();
                 if (sol.hasBinding("count")) {
@@ -297,7 +215,7 @@ final class OntologyCountQueries {
 
     int getClassAssertionCount(String projectId) {
         try {
-            TupleQueryResult rs = datasetService.execSelect(projectId, CLASS_ASSERTION_COUNT_QUERY);
+            TupleQueryResult rs = datasetService.execSelectInProjectGraph(projectId, CLASS_ASSERTION_COUNT_QUERY);
             if (rs.hasNext()) {
                 BindingSet sol = rs.next();
                 if (sol.hasBinding("count")) {
@@ -313,13 +231,7 @@ final class OntologyCountQueries {
 
     int getAnnotationAssertionCount(String projectId) {
         try {
-            TupleQueryResult rs = datasetService.execSelect(projectId, ANNOTATION_ASSERTION_COUNT_QUERY);
-            if (rs.hasNext()) {
-                BindingSet sol = rs.next();
-                if (sol.hasBinding("count")) {
-                    return Integer.parseInt(sol.getValue("count").stringValue());
-                }
-            }
+            return annotations.assertions(projectId);
         } catch (Exception e) {
             log.error("Error getting annotation assertion count for project {}", projectId, e);
             CachedMetadataCounts.markFailed();

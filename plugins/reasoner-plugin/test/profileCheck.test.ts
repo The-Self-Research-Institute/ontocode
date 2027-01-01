@@ -187,6 +187,15 @@ test('an ontology that was not read completely says nothing fits and labels ever
   assert.match(incompleteNote(r) ?? '', /Nothing is reported as fitting/);
 });
 
+test('a certain No on a partly read ontology is shown as final', () => {
+  const r = parseReport(report({
+    complete: false, inputComplete: false, incompleteReasons: ['3 triples could not be read as axioms and were left out'],
+    profiles: [profile({ state: 'violates', violationCount: 1 })],
+  }));
+  assert.equal(resultTitle(r.profiles[0], r), 'Does not fit (1 problem)');
+  assert.match(incompleteNote(r) ?? '', /marked Does not fit are final/);
+});
+
 test('an older answer without the input flag is treated as incomplete when complete is false', () => {
   assert.equal(parseReport(report({ complete: false })).inputComplete, false);
   assert.equal(parseReport(report({ complete: true })).inputComplete, true);

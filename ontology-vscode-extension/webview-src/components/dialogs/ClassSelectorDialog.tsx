@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { X } from 'lucide-react';
 import EntityHierarchy from '../EntityHierarchy';
+import { useDeprecatedView } from '../details/common';
 import type { TreeNode } from '../../types';
 import apiClient from '../../services/apiClient';
 
@@ -31,6 +32,7 @@ const ClassSelectorDialog: React.FC<ClassSelectorDialogProps> = ({
   onDeleteClass,
   metadata
 }) => {
+  const deprecatedView = useDeprecatedView();
   const [selectedClass, setSelectedClass] = useState<TreeNode | null>(null);
   const [expandedNodes, setExpandedNodes] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -235,6 +237,7 @@ const ClassSelectorDialog: React.FC<ClassSelectorDialogProps> = ({
             
             <div className="flex-1 overflow-hidden">
               <EntityHierarchy
+                {...deprecatedView}
                 entitiesTab="Classes"
                 filteredData={treeData}
                 selectedItem={selectedClass}

@@ -9,8 +9,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.stereotype.Service;
+import self.research.ontology.common.owl.ManchesterNames;
 import self.research.ontology.owlEditor.cache.ProjectOntologyCache;
 import self.research.ontology.owlEditor.config.FastOpenCondition;
+import self.research.ontology.owlEditor.dto.ClassListPage;
 import self.research.ontology.owlEditor.dto.OntologyDto;
 import self.research.ontology.owlEditor.hierarchy.HierarchySnapshotBuilder;
 import self.research.ontology.owlEditor.hierarchy.OntologyMetricsComputer;
@@ -87,10 +89,9 @@ public class DesktopHierarchyService {
     }
 
     /** Flat all-classes list for the graph view — served from the live in-memory model. */
-    public List<OntologyDto.TreeNode> allClasses(String projectId, int limit) {
-        return ontologyCache.get(projectId)
-            .map(c -> snapshotBuilder.buildAllClasses(c.ontology(), limit, Imports.EXCLUDED))
-            .orElse(Collections.emptyList());
+    public ClassListPage allClasses(String projectId, int limit) {
+        return ontologyCache.get(projectId).map(c -> snapshotBuilder.buildAllClasses(c.ontology(), limit, Imports.EXCLUDED))
+            .orElseGet(() -> new ClassListPage(List.of(), 0));
     }
 
     public List<OntologyDto.TreeNode> children(String projectId, String parentIri, int limit, int offset) {
@@ -188,8 +189,7 @@ public class DesktopHierarchyService {
             ax.getValue().asIRI().ifPresent(iri ->
                 AnnotationValueCollector.add(annotations, prop, iri.toString()));
         });
-        String rdfsLabel = "http://www.w3.org/2000/01/rdf-schema#label";
-        String label = annotations.getOrDefault(rdfsLabel, List.of()).stream().findFirst().orElse(cls.getIRI().getShortForm());
+        String label = ManchesterNames.preferredLabel(ont, cls.getIRI(), imp).orElse(cls.getIRI().getShortForm());
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("id", classIri);
         result.put("label", label);
@@ -223,7 +223,7 @@ public class DesktopHierarchyService {
                 annotations.put(prop, values);
             }
         });
-        String label = multiAnnotations.getOrDefault("http://www.w3.org/2000/01/rdf-schema#label", List.of()).stream().findFirst().orElse(null);
+        String label = ManchesterNames.preferredLabel(ont, cls.getIRI(), imp).orElse(null);
         details.put("label", label != null ? label : cls.getIRI().getShortForm());
         details.put("annotations", annotations);
         details.put("annotationLiterals", AnnotationValueCollector.literalsOf(ont.annotationAssertionAxioms(cls.getIRI(), imp)));
@@ -780,6 +780,20 @@ public class DesktopHierarchyService {
             }
         });
 
+        List<Map<String, String>> classAnnotations = new ArrayList<>();
+        ont.annotationAssertionAxioms(cls.getIRI(), org.semanticweb.owlapi.model.parameters.Imports.EXCLUDED).forEach(ax -> {
+            String value = ax.getValue().asLiteral().map(OWLLiteral::getLiteral)
+                .orElseGet(() -> ax.getValue().asIRI().map(IRI::toString).orElse(""));
+            if (value.isBlank()) {
+                return;
+            }
+            Map<String, String> m = new LinkedHashMap<>();
+            m.put("iri", classIri);
+            m.put("label", getLabel(ont, ax.getProperty().getIRI()));
+            m.put("context", value.length() > 100 ? value.substring(0, 97) + "..." : value);
+            classAnnotations.add(m);
+        });
+
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("superClasses", superClasses);
         result.put("subClasses", subClasses);
@@ -790,6 +804,7 @@ public class DesktopHierarchyService {
         result.put("rangeOf", rangeOf);
         result.put("instances", instances);
         result.put("annotations", annotations);
+        result.put("classAnnotations", classAnnotations);
         return result;
     }
 
@@ -846,7 +861,7 @@ public class DesktopHierarchyService {
     private Map<String, String> labeledEntry(OWLOntology ont, OWLClass cls) {
         Map<String, String> m = new LinkedHashMap<>();
         m.put("iri", cls.getIRI().toString());
-        m.put("label", cls.getIRI().getShortForm());
+        m.put("label", getLabel(ont, cls.getIRI()));
         return m;
     }
 }

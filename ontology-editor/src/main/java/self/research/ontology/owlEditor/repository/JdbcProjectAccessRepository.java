@@ -111,7 +111,8 @@ public class JdbcProjectAccessRepository implements ProjectAccessRepository {
     @Override
     public boolean isWorkspaceAdmin(String workspaceId, String userId) {
         return query("select exists (select 1 from workspace w join workspace_member m on m.workspace_row_id = w.id "
-                + "where w.workspace_id = ? and m.user_id = ? and upper(m.role) = 'ADMIN')", workspaceId, userId);
+                + "where w.workspace_id = ? and m.user_id = ? and upper(m.role) = 'ADMIN' "
+                + "and coalesce(upper(m.status), 'ACTIVE') <> 'PENDING')", workspaceId, userId);
     }
 
     @Override

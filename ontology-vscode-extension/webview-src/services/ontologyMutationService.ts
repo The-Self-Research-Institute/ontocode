@@ -200,13 +200,9 @@ export const ontologyMutationService = {
   /**
    * Update class label
    */
-  async updateClassLabel(projectId: string, iri: string, label: string, 
-                        userId?: string, username?: string): Promise<void> {
-    await this.applyMutations(projectId, [{
-      type: 'updateClassLabel',
-      iri,
-      label
-    }], undefined, userId, username);
+  async updateClassLabel(projectId: string, iri: string, label: string,
+                        userId?: string, username?: string, oldValue?: string): Promise<void> {
+    await this.applyMutations(projectId, [{ type: 'updateClassLabel', iri, label, oldValue }], undefined, userId, username);
   },
 
   /**

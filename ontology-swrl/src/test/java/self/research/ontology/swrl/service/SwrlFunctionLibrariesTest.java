@@ -209,8 +209,8 @@ class SwrlFunctionLibrariesTest {
         calc(c, "sin_dbl", "swrlb:sin", "dblVal", "swrlb:sin(?o, ?v)", "r1=" + Math.sin(9.0), "r2=" + Math.sin(0.5));
         calc(c, "cos_dbl", "swrlb:cos", "dblVal", "swrlb:cos(?o, ?v)", "r1=" + Math.cos(9.0), "r2=" + Math.cos(0.5));
         calc(c, "tan_dbl", "swrlb:tan", "dblVal", "swrlb:tan(?o, ?v)", "r1=" + Math.tan(9.0), "r2=" + Math.tan(0.5));
-        calc(c, "sin_int", "swrlb:sin", "intVal", "swrlb:sin(?o, ?v)", "r1=" + Math.sin(7), "r2=" + Math.sin(12));
-        calc(c, "cos_int", "swrlb:cos", "intVal", "swrlb:cos(?o, ?v)", "r1=" + Math.cos(7), "r2=" + Math.cos(12));
+        calc(c, "sin_int", "swrlb:sin", "intVal", "swrlb:sin(?o, ?v)", "r1=0.656986598718789", "r2=-0.536572918000435");
+        calc(c, "cos_int", "swrlb:cos", "intVal", "swrlb:cos(?o, ?v)", "r1=0.753902254343305", "r2=0.843853958732492");
         failing(c, "add_text_fails", "swrlb:add", "strText", "swrlb:add(?o, ?v, 1)", "needs a decimal number");
         failing(c, "add_arity_fails", "swrlb:add", "intVal", "swrlb:add(?o)", "needs at least 2 values");
         c.add(fails("add_unbound_fails", "swrlb:add", "Item(?r) ^ swrlb:add(?o, ?x, 1) -> OUT(?r, ?o)", "only the first value may be a new variable"));
@@ -306,7 +306,7 @@ class SwrlFunctionLibrariesTest {
         c.add(works("subtractYearMonthDurationFromDate", "swrlb:subtractYearMonthDurationFromDate", "Item(?r) ^ day(?r, ?d) ^ swrlb:yearMonthDuration(?a, 0, 2) ^ swrlb:subtractYearMonthDurationFromDate(?o, ?d, ?a) -> OUT(?r, ?o)", "r1=2024-01-15", "r2=2024-11-01"));
         c.add(works("subtractYearMonthDurationFromDateTime", "swrlb:subtractYearMonthDurationFromDateTime", "Item(?r) ^ stamp(?r, ?d) ^ swrlb:yearMonthDuration(?a, 0, 2) ^ swrlb:subtractYearMonthDurationFromDateTime(?o, ?d, ?a) -> OUT(?r, ?o)", "r1=2024-01-15T10:30:00", "r2=2024-11-01T00:00:00"));
         c.add(works("subtractDayTimeDurationFromDate", "swrlb:subtractDayTimeDurationFromDate", "Item(?r) ^ day(?r, ?d) ^ swrlb:dayTimeDuration(?a, 3, 0, 0, 0) ^ swrlb:subtractDayTimeDurationFromDate(?o, ?d, ?a) -> OUT(?r, ?o)", "r1=2024-03-12", "r2=2024-12-29"));
-        c.add(works("subtractDayTimeDurationFromDateTime", "swrlb:subtractDayTimeDurationFromDateTime", "Item(?r) ^ stamp(?r, ?d) ^ swrlb:dayTimeDuration(?a, 0, 2, 0, 0) ^ swrlb:subtractDayTimeDurationFromDateTime(?o, ?d, ?a) -> OUT(?r, ?o)", "r1=2024-03-15T08:30:00", "r2=2024-12-31T10:00:00"));
+        c.add(works("subtractDayTimeDurationFromDateTime", "swrlb:subtractDayTimeDurationFromDateTime", "Item(?r) ^ stamp(?r, ?d) ^ swrlb:dayTimeDuration(?a, 0, 2, 0, 0) ^ swrlb:subtractDayTimeDurationFromDateTime(?o, ?d, ?a) -> OUT(?r, ?o)", "r1=2024-03-15T08:30:00", "r2=2024-12-31T22:00:00"));
         c.add(works("subtractDayTimeDurationFromTime", "swrlb:subtractDayTimeDurationFromTime", "Item(?r) ^ clock(?r, ?d) ^ swrlb:dayTimeDuration(?a, 0, 2, 0, 0) ^ swrlb:subtractDayTimeDurationFromTime(?o, ?d, ?a) -> OUT(?r, ?o)", "r1=08:30:00", "r2=21:15:00"));
 
         String notImplemented = "does not implement it yet";
@@ -569,7 +569,6 @@ class SwrlFunctionLibrariesTest {
 
         private OWLOntology withRules(SwrlEngineService executor, List<Case> group) throws Exception {
             OWLOntology ontology = OWLManager.createOWLOntologyManager().loadOntologyFromOntologyDocument(new StringDocumentSource(document));
-            PlainLiteralNormalizer.apply(ontology);
             ReflectionTestUtils.invokeMethod(executor, "ensureNamespacePrefixes", "p1", ontology);
             SWRLRuleEngine engine = BuiltInLibraries.createRuleEngine(ontology);
             for (Case c : group) {

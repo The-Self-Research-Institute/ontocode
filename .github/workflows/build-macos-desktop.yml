@@ -42,9 +42,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
-        id: j25
-        with: { distribution: temurin, java-version: "25", cache: maven }
-      - run: echo "JAVA_HOME_25=${{ steps.j25.outputs.path }}" >> "$GITHUB_ENV"
+        id: j27
+        with: { distribution: "${{ matrix.arch == 'x64' && 'zulu' || 'temurin' }}", java-version: "27", cache: maven }
+      - run: echo "JAVA_HOME_27=${{ steps.j27.outputs.path }}" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v7
         with:
           node-version: "26"
@@ -56,11 +56,11 @@ jobs:
             plugins/*/package-lock.json
       - name: Build backend jars
         run: |
-          JAVA_HOME="${{ steps.j25.outputs.path }}" mvn -q -N install -DskipTests
-          JAVA_HOME="${{ steps.j25.outputs.path }}" mvn -q clean install -pl shared/common-models,shared/common-utils,shared/common-db,shared/swrlapi-clean -DskipTests
-          JAVA_HOME="${{ steps.j25.outputs.path }}" mvn -q clean package -pl ontology-swrl -DskipTests
-          JAVA_HOME="${{ steps.j25.outputs.path }}" mvn -q -pl ontology-editor,ontology-auth,ontology-plugin-service -am clean install -DskipTests -Dgit.commit="$GITHUB_SHA"
-          (cd ontology-desktop && JAVA_HOME="${{ steps.j25.outputs.path }}" mvn -q clean package -DskipTests -Dgit.commit="$GITHUB_SHA")
+          JAVA_HOME="${{ steps.j27.outputs.path }}" mvn -q -N install -DskipTests
+          JAVA_HOME="${{ steps.j27.outputs.path }}" mvn -q clean install -pl shared/common-models,shared/common-utils,shared/common-db,shared/swrlapi-clean -DskipTests
+          JAVA_HOME="${{ steps.j27.outputs.path }}" mvn -q clean package -pl ontology-swrl -DskipTests
+          JAVA_HOME="${{ steps.j27.outputs.path }}" mvn -q -pl ontology-editor,ontology-auth,ontology-plugin-service -am clean install -DskipTests -Dgit.commit="$GITHUB_SHA"
+          (cd ontology-desktop && JAVA_HOME="${{ steps.j27.outputs.path }}" mvn -q clean package -DskipTests -Dgit.commit="$GITHUB_SHA")
       - name: Install web dependencies
         run: |
           for d in electron-app ontology-vscode-extension ontology-vscode-extension/webview-src plugins/*; do

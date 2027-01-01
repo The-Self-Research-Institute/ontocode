@@ -102,6 +102,18 @@ class HealthShapeLintTest {
     }
 
     @Test
+    void aShapeWithOnlyATextPatternIsNotCalledEmpty() {
+        assertTrue(lint("ex:S a sh:NodeShape ; sh:targetClass ex:P ; sh:pattern \"^urn:\" .").isEmpty());
+        assertTrue(lint("ex:Q a sh:PropertyShape ; sh:path ex:n ; sh:targetClass ex:P ; sh:pattern \"^[A-Z]+$\" ; sh:flags \"i\" .").isEmpty());
+    }
+
+    @Test
+    void patternFlagsWithoutAPatternStillCheckNothing() {
+        assertEquals(List.of("Q has no constraints, so it checks nothing."),
+                lint("ex:Q a sh:PropertyShape ; sh:path ex:n ; sh:targetClass ex:P ; sh:flags \"i\" ."));
+    }
+
+    @Test
     void aSwitchedOffShapeIsNotFlaggedForHavingNoConstraints() {
         assertTrue(lint("ex:S a sh:NodeShape ; sh:targetClass ex:P ; sh:deactivated true .").isEmpty());
     }

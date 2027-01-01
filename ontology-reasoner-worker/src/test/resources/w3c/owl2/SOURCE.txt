@@ -1,0 +1,23 @@
+W3C OWL 2 Test Cases, complete export of all test cases that are not rejected
+
+File:       all.rdf (unmodified)
+Source:     https://www.w3.org/2009/11/owl-test/all.rdf
+Retrieved:  2026-12-22
+Size:       3093215 bytes
+SHA-256:    5383f1ddf4cf2f03703a2f886f41d4e5bc375633a1cfa94a03254fd89330f8bb
+Described:  https://www.w3.org/TR/owl2-conformance/
+
+Licence: Copyright W3C (MIT, ERCIM, Keio, Beihang). W3C test suites are distributed under both
+the W3C Test Suite License and the W3C 3-clause BSD License:
+https://www.w3.org/Consortium/Legal/2008/04-testsuite-copyright.html
+
+How to refresh
+1. Download the source address over all.rdf, byte for byte, without line ending conversion.
+2. Update the date, size and SHA-256 above and the SHA-256 in W3cOwlSuite.
+3. Run: mvn -pl ontology-reasoner-worker -am test -Dtest=W3c*Test -Dsurefire.failIfNoSpecifiedTests=false
+4. Correct the expected numbers in the two tests and the known failure files.
+
+Known failure files: one line per check, the name of the check, a tab and the reason.
+A reason that starts with TIMEOUT means the reasoner may run out of time; passing is also accepted.
+A reason that starts with INCOMPLETE is for ELK only and is counted as not applicable.
+Every other listed check has to fail, otherwise the build fails until the line is removed.

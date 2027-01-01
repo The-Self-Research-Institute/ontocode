@@ -10,7 +10,7 @@ interface InviteMemberModalProps {
   subscriptionPlan?: string;
   currentMemberCount?: number;
   maxMembers?: number;
-  existingMemberEmails?: string[];
+  existingMembers?: Array<{ email: string; status?: string }>;
   isWorkspaceOwner?: boolean;
   onUpgradePlan?: () => void;
   onInvite: (email: string, role: string) => Promise<void>;
@@ -24,7 +24,7 @@ const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
   subscriptionPlan = "FREE",
   currentMemberCount = 0,
   maxMembers,
-  existingMemberEmails = [],
+  existingMembers = [],
   isWorkspaceOwner = false,
   onUpgradePlan,
   onInvite,
@@ -71,8 +71,11 @@ const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
     }
 
     // Check for duplicate member
-    if (existingMemberEmails.some((existingEmail) => existingEmail.toLowerCase() === email.trim().toLowerCase())) {
-      setErrorMessage("This user is already a member of the workspace");
+    const existing = existingMembers.find((member) => member.email?.toLowerCase() === email.trim().toLowerCase());
+    if (existing) {
+      setErrorMessage(existing.status?.toUpperCase() === "PENDING"
+        ? "This person already has a waiting invitation. Cancel it in the member list, then invite them again."
+        : "This user is already a member of the workspace");
       return;
     }
 

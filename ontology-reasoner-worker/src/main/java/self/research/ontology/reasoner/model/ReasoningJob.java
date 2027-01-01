@@ -2,6 +2,7 @@ package self.research.ontology.reasoner.model;
 
 import lombok.Builder;
 import lombok.Data;
+import self.research.ontology.common.ReasoningProgress;
 
 import java.time.Instant;
 import java.util.List;
@@ -60,6 +61,7 @@ public class ReasoningJob {
     private int slotWeight;
     @Builder.Default
     private int requesterCount = 1;
+    private volatile ReasoningProgress progress;
 
     public long getWaitTimeMs() {
         if (queuedAt == null) {

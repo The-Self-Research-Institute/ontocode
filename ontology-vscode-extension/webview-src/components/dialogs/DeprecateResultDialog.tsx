@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import apiClient from '../../services/apiClient';
+import { localStorage } from '../../utils/appStorage';
 import { withDraftScope } from '../../utils/draftScope';
 import { dispatchCollaborationNavigate } from '../../utils/collaborationNavigation';
 import {
@@ -171,6 +172,11 @@ const DeprecateResultDialog: React.FC<DeprecateResultDialogProps> = ({ result, p
         </div>
 
         <div className="p-4 space-y-3 text-xs text-gray-700 max-h-[60vh] overflow-y-auto">
+          <p className="text-gray-500">
+            {localStorage.getItem('ontocode.showDeprecatedEntities') === 'true'
+              ? 'It is now shown crossed out in the tree.'
+              : 'It is now hidden in the tree. Use View > Show deprecated entities to see it.'}
+          </p>
           {loading && <p className="text-gray-500">Checking what still uses it…</p>}
           {failed && <p className="text-red-600">Could not load where it is used. Open its Usage tab to check.</p>}
           {!loading && !failed && rows.length === 0 && (

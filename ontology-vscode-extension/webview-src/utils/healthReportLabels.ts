@@ -69,6 +69,13 @@ const REASON_TEXT: Record<string, string> = {
   REPORT_FAILED: "Failed",
 };
 
+const BROKEN_ESCAPE = /^SAVED_BROKEN_ESCAPE:(\d+)$/;
+
+const brokenEscapeText = (reason: string | null | undefined): string | null => {
+  const line = BROKEN_ESCAPE.exec(reason ?? "")?.[1];
+  return line ? `Broken character escape (a wrong code after a backslash) on line ${line} of the saved file` : null;
+};
+
 export const isNotPicked = (check: HealthCheckResult): boolean => check.status === "NOT_RUN" && !check.reason;
 
 const NEVER_WORTH_RETRYING = new Set([
@@ -78,7 +85,7 @@ const NEVER_WORTH_RETRYING = new Set([
 
 export const canRetryCheck = (check: HealthCheckResult): boolean =>
   !isSettledCheck(check) && !isNotPicked(check) && check.status !== "PENDING" && check.status !== "RUNNING"
-  && !NEVER_WORTH_RETRYING.has(check.reason ?? "");
+  && !NEVER_WORTH_RETRYING.has(check.reason ?? "") && !brokenEscapeText(check.reason);
 
 export const allTooBigToRead = (checks: HealthCheckResult[]): boolean => {
   const picked = checks.filter((check) => !isNotPicked(check));
@@ -86,6 +93,10 @@ export const allTooBigToRead = (checks: HealthCheckResult[]): boolean => {
 };
 
 export function checkStatusText(check: HealthCheckResult): string {
+  const brokenEscape = brokenEscapeText(check.reason);
+  if (brokenEscape) {
+    return brokenEscape;
+  }
   if (check.reason && REASON_TEXT[check.reason]) {
     return REASON_TEXT[check.reason];
   }
@@ -179,6 +190,7 @@ const SHACL_CHECK_WORDS: Record<string, string> = {
   NotConstraintComponent: "Not allowed here",
   HasValueConstraintComponent: "Required value missing",
   NodeKindConstraintComponent: "Wrong kind of value",
+  PatternConstraintComponent: "Text doesn't match the pattern",
   MinLengthConstraintComponent: "Too short",
   MaxLengthConstraintComponent: "Too long",
   MinInclusiveConstraintComponent: "Number too small",

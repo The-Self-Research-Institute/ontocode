@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import self.research.ontology.common.ReasoningHeapMonitor;
+import self.research.ontology.common.ReasoningProgress;
 import self.research.ontology.common.ReasoningSnapshot;
 import self.research.ontology.common.rules.OntologyRulesFingerprint;
 
@@ -63,14 +64,19 @@ public class ReasoningSnapshotService {
     }
 
     public Map<String, Object> snapshot(String projectId, String reasonerType, String ownerEmail) throws Exception {
+        return snapshot(projectId, reasonerType, ownerEmail, ReasoningProgress.NONE);
+    }
+
+    public Map<String, Object> snapshot(String projectId, String reasonerType, String ownerEmail,
+                                        ReasoningProgress progress) throws Exception {
         ReasonerType requested = ReasonerType.fromRequest(reasonerType);
         String owner = ownerEmail == null || ownerEmail.isBlank() ? null : ownerEmail;
         if (owner != null) {
-            return served(build(projectId, requested, owner).snapshot(), false);
+            return served(build(projectId, requested, owner, progress).snapshot(), false);
         }
         Key key = cacheKey(projectId, requested);
         if (key == null) {
-            return served(build(projectId, requested, null).snapshot(), false);
+            return served(build(projectId, requested, null, progress).snapshot(), false);
         }
         while (true) {
             Map<String, Object> hit = lookup(key);
@@ -80,7 +86,7 @@ public class ReasoningSnapshotService {
             CompletableFuture<Map<String, Object>> mine = new CompletableFuture<>();
             CompletableFuture<Map<String, Object>> running = inFlight.putIfAbsent(key, mine);
             if (running == null) {
-                return buildAndShare(key, mine, requested);
+                return buildAndShare(key, mine, requested, progress);
             }
             log.info("[Snapshot] Waiting for the {} snapshot of project {} revision {} that is already being built",
                     key.reasoner(), projectId, key.revision());
@@ -179,7 +185,7 @@ public class ReasoningSnapshotService {
     }
 
     private Map<String, Object> buildAndShare(Key key, CompletableFuture<Map<String, Object>> mine,
-                                              ReasonerType requested) throws Exception {
+                                              ReasonerType requested, ReasoningProgress progress) throws Exception {
         try {
             Map<String, Object> hit = lookupInMemory(key);
             if (hit != null) {
@@ -187,7 +193,7 @@ public class ReasoningSnapshotService {
                 mine.complete(hit);
                 return served(hit, true);
             }
-            Built built = build(key.projectId(), requested, null);
+            Built built = build(key.projectId(), requested, null, progress);
             if (built.complete()) {
                 remember(key, built);
             } else {
@@ -203,13 +209,17 @@ public class ReasoningSnapshotService {
         }
     }
 
-    private Built build(String projectId, ReasonerType requested, String owner) throws Exception {
+    private Built build(String projectId, ReasonerType requested, String owner, ReasoningProgress progress)
+            throws Exception {
         builds.incrementAndGet();
+        progress.enter(ReasoningProgress.Phase.LOADING);
         try (OntologySessionService.ReasoningSession session =
-                     sessionService.openSnapshotSession(projectId, requested, owner)) {
+                     (progress == ReasoningProgress.NONE
+                             ? sessionService.openSnapshotSession(projectId, requested, owner)
+                             : sessionService.openSnapshotSession(projectId, requested, owner, progress))) {
             Map<String, Object> built;
             try {
-                built = ReasoningSnapshot.build(session.ontology(), session.reasoner(), session.propertyReasoner());
+                built = ReasoningSnapshot.build(session.ontology(), session.reasoner(), session.propertyReasoner(), progress);
             } catch (RuntimeException e) {
                 String note = session.downgradedWarning();
                 if (note != null && note.contains("HermiT could not be started")) {
@@ -218,6 +228,7 @@ public class ReasoningSnapshotService {
                 }
                 throw e;
             }
+            progress.enter(ReasoningProgress.Phase.SAVING);
             Map<String, Object> response = new LinkedHashMap<>(built);
             response.put("success", true);
             response.put("reasonerType", session.actualReasonerType().getDisplayName());

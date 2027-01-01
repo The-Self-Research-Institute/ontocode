@@ -4,6 +4,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import self.research.ontology.auth.model.Invitation;
@@ -21,7 +22,10 @@ import java.util.Optional;
 import static self.research.ontology.auth.controller.AuthTestSupport.signInAs;
 import static self.research.ontology.auth.controller.AuthTestSupport.stubUser;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -65,6 +69,40 @@ class InvitationControllerSecurityTest {
         pending.setRole("MEMBER");
         when(invitations.getInvitationByToken("tok")).thenReturn(Optional.of(pending));
         when(invitations.getPendingInvitations("w1")).thenReturn(List.of(pending));
+    }
+
+    private HttpStatusCode invite(String as, String role) {
+        signInAs(as);
+        InvitationController.SendInvitationRequest request = new InvitationController.SendInvitationRequest();
+        request.workspaceId = "w1";
+        request.email = "new@x.org";
+        request.role = role;
+        return controller.sendInvitation(request).getStatusCode();
+    }
+
+    @Test
+    void nobodyCanBeInvitedAsOwnerOrWithAnUnknownRoleAndNothingIsSavedOrSent() {
+        for (String as : List.of("admin@x.org", "owner@x.org")) {
+            for (String role : java.util.Arrays.asList("OWNER", "owner", " Owner ", "", "BOSS", null)) {
+                assertEquals(HttpStatus.BAD_REQUEST, invite(as, role), as + " " + role);
+            }
+        }
+        verify(invitations, never()).createInvitation(any(), any(), any(), any(), any());
+        verify(workspaces, never()).save(any());
+        assertNull(workspace.getMemberByEmail("new@x.org"));
+    }
+
+    @Test
+    void anAdminCanInviteAMemberHoweverTheRoleIsWritten() {
+        workspace.setMaxMembers(10);
+        Invitation made = new Invitation();
+        made.setInvitationToken("new");
+        when(invitations.createInvitation(eq("w1"), eq("new@x.org"), eq("MEMBER"), any(), any())).thenReturn(made);
+
+        invite("admin@x.org", "member");
+
+        verify(invitations).createInvitation(eq("w1"), eq("new@x.org"), eq("MEMBER"), any(), any());
+        assertEquals(Workspace.WorkspaceRole.MEMBER, workspace.getMemberByEmail("new@x.org").getRole());
     }
 
     @AfterEach

@@ -194,6 +194,53 @@ class SparqlUpdateScoperTest {
         assertEquals(0, size(G));
     }
 
+    private static final String FIRST = "<http://www.w3.org/1999/02/22-rdf-syntax-ns#first>";
+    private static final String REST = "<http://www.w3.org/1999/02/22-rdf-syntax-ns#rest>";
+
+    @Test
+    void theSearchLinesKeepTheOrderTheyWereWrittenIn() {
+        String scoped = scope("PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>\n"
+                + "PREFIX owl: <http://www.w3.org/2002/07/owl#>\n" + ListAxiomCleanupSparql.deleteReferencing("http://x/A"));
+        String where = scoped.substring(scoped.indexOf("WHERE"));
+        int member = where.indexOf("?member");
+        assertTrue(member >= 0 && member < where.indexOf("?head"), scoped);
+        assertTrue(where.indexOf("?head") < where.indexOf("?ao"), scoped);
+    }
+
+    @Test
+    void anUnnamedItemUsedOnBothSidesOfAListLineStaysTheSameItem() {
+        seed(G, "<http://x/S> <http://x/p> _:h, _:other . _:h " + FIRST + " <http://x/A> ; <http://x/q> <http://x/Z> . "
+                + "_:other " + FIRST + " <http://x/B>");
+        apply("INSERT { ?s <http://x/found> ?f } WHERE { ?s <http://x/p> _:n . _:n " + FIRST + " ?f . "
+                + "_:n <http://x/q> <http://x/Z> }");
+        assertTrue(ask("<http://x/S> <http://x/found> <http://x/A>"));
+        assertFalse(ask("<http://x/S> <http://x/found> <http://x/B>"));
+    }
+
+    @Test
+    void listsWrittenInShortFormStillMatchOnlyTheirOwnMembers() {
+        seed(G, "<http://x/S> <http://x/u> ( <http://x/A> <http://x/B> ) . <http://x/T> <http://x/u> ( <http://x/A> ) . "
+                + "<http://x/R> <http://x/u> ( <http://x/B> )");
+        apply("INSERT { ?s <http://x/found> true } WHERE { ?s <http://x/u> ( <http://x/A> <http://x/B> ) }");
+        assertTrue(ask("<http://x/S> <http://x/found> true"));
+        assertFalse(ask("<http://x/T> <http://x/found> true"));
+        assertFalse(ask("<http://x/R> <http://x/found> true"));
+    }
+
+    @Test
+    void aVariableOfTheUpdateIsNotMistakenForAnUnnamedItem() {
+        seed(G, "<http://x/S> <http://x/p> _:h . _:h " + FIRST + " <http://x/A> . <http://x/S> <http://x/n> <http://x/N>");
+        apply("INSERT { ?unnamed0 <http://x/found> ?s } WHERE { ?s <http://x/n> ?unnamed0 . ?s <http://x/p> [ " + FIRST
+                + " <http://x/A> ] }");
+        assertTrue(ask("<http://x/N> <http://x/found> <http://x/S>"));
+    }
+
+    private boolean ask(String pattern) {
+        try (RepositoryConnection c = repo.getConnection()) {
+            return c.prepareBooleanQuery("ASK { GRAPH <" + G + "> { " + pattern + " } }").evaluate();
+        }
+    }
+
     @Test
     void theScopedTextDoesNotCarryAServerFilePathAsBase() {
         String scoped = scope("INSERT DATA { <http://x/A> <http://x/p> <http://x/B> }");

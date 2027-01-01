@@ -4,6 +4,7 @@ import apiClient from '../../services/apiClient';
 import { COMMITTED_CHANGE_EVENT, type CommittedChange } from '../../utils/committedChange';
 import { withDraftScope } from '../../utils/draftScope';
 import { classUsageNavType } from '../../utils/propertyUsage';
+import { useStrikeDeprecated } from './common';
 
 interface UsageItem {
   type: string;
@@ -17,7 +18,7 @@ interface UsageItem {
 const desktopGroups: Record<string, string> = {
   superClasses: 'superclass', subClasses: 'subclass', equivalentClasses: 'equivalent',
   disjointClasses: 'disjoint', restrictions: 'restriction', domainOf: 'domain',
-  rangeOf: 'range', instances: 'instance', annotations: 'annotation',
+  rangeOf: 'range', instances: 'instance', annotations: 'annotation', classAnnotations: 'annotation_on_class',
 };
 
 export function usageRows(data: unknown): UsageItem[] {
@@ -113,8 +114,27 @@ const ClassUsageTab: React.FC<{
     if (active && !loaded && !loading && !errorMessage) {
       void loadUsages();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, classIri, projectId, loaded, loading, errorMessage]);
+
+  const strike = useStrikeDeprecated();
+  const name = (iri: string | undefined, text: string | undefined) => (
+    <span className={strike(iri).trim() || undefined}>{text || iri}</span>
+  );
+  const sentence = (usage: UsageItem): React.ReactNode => {
+    const other = name(usage.subject, usage.subjectLabel);
+    const self = name(classIri, label);
+    switch (usage.type) {
+      case 'subclass': return <>{other} SubClassOf {self}</>;
+      case 'superclass': return <>{self} SubClassOf {other}</>;
+      case 'equivalent': return <>{self} EquivalentTo {other}</>;
+      case 'disjoint': return <>{self} DisjointWith {other}</>;
+      case 'instance': return <>{other} Type {self}</>;
+      case 'domain': return <>{other} Domain {self}</>;
+      case 'range': return <>{other} Range {self}</>;
+      case 'annotation_on_class': return <>{self} {usage.subjectLabel} "{usage.context}"</>;
+      default: return usage.context;
+    }
+  };
 
   const filteredUsages = usages.filter(u =>
     (u.subjectLabel || u.subject || '').toLowerCase().includes(filter.toLowerCase()) &&
@@ -247,12 +267,14 @@ const ClassUsageTab: React.FC<{
                     {onNavigate && classUsageNavType(usage.type, usage.subject) ? (
                       <button type="button" className="font-mono text-purple-700 hover:underline text-left"
                         onClick={() => onNavigate(usage.subject, classUsageNavType(usage.type, usage.subject)!)}>
-                        {usage.subjectLabel || usage.subject}
+                        {name(usage.subject, usage.subjectLabel)}
                       </button>
                     ) : (
-                      <div className="font-mono text-purple-700">{usage.subjectLabel || usage.subject}</div>
+                      <div className="font-mono text-purple-700">
+                        {usage.type === 'annotation_on_class' ? usage.subjectLabel : name(usage.subject, usage.subjectLabel)}
+                      </div>
                     )}
-                    {usage.context && <div className="text-gray-600 mt-1">{usage.context}</div>}
+                    {sentence(usage) ? <div className="text-gray-600 mt-1">{sentence(usage)}</div> : null}
                   </div>
                 </div>
               </div>

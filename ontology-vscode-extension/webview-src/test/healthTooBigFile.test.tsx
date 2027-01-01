@@ -19,6 +19,13 @@ it("explains incomplete checks and avoids retrying unchanged input", () => {
   }
 });
 
+it("names the line of a broken character escape and does not offer Retry", () => {
+  const row = check("STRUCTURAL_INTEGRITY", "UNAVAILABLE", "SAVED_BROKEN_ESCAPE:12");
+  expect(checkStatusText(row)).toBe("Broken character escape (a wrong code after a backslash) on line 12 of the saved file");
+  expect(canRetryCheck(row)).toBe(false);
+  expect(checkStatusText(check("X", "UNAVAILABLE", "SAVED_BROKEN_ESCAPE:"))).toBe("Not available");
+});
+
 describe("a file too big to read", () => {
   it("is named in plain words on every check", () => {
     expect(checkStatusText(tooBig[0])).toBe("Too big to read on this computer");

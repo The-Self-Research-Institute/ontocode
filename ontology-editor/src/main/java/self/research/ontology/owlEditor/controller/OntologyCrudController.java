@@ -19,6 +19,7 @@ import self.research.ontology.owlEditor.service.DraftTrackingService;
 import self.research.ontology.owlEditor.service.ExactChangeRecorder;
 import self.research.ontology.owlEditor.service.OntologyMutationService;
 import self.research.ontology.common.preview.PreviewStamp;
+import self.research.ontology.owlEditor.service.LabelRenames;
 import self.research.ontology.owlEditor.service.MutationPreconditionGuard;
 import self.research.ontology.owlEditor.service.AxiomNotFoundException;
 import self.research.ontology.owlEditor.service.StalePreviewException;
@@ -122,22 +123,16 @@ public class OntologyCrudController {
                 final String draftSessionId = sessionId;
                 draftChangeSetId = lockRegistry.runExclusive(projectId, () -> {
                     checkPrecondition(projectId, true, draftUserId, request.precondition());
+                    List<OntologyMutationService.MutationOp> ops = withExactRenames(projectId, true, draftUserId, request.ops());
                     Runnable draftApply = () -> {
-                        mutationService.applyDraft(projectId, draftUserId, request.ops());
-                        draftTrackingService.recordDrafts(projectId, draftUserId, draftUsername, request.ops(), draftSessionId);
+                        mutationService.applyDraft(projectId, draftUserId, ops);
+                        draftTrackingService.recordDrafts(projectId, draftUserId, draftUsername, ops, draftSessionId);
                     };
-                    return recordMutation(projectId, true, draftUserId, draftUsername, request, draftApply);
+                    return recordMutation(projectId, true, draftUserId, draftUsername, request, ops, draftApply);
                 });
             } catch (StalePreviewException e) {
                 return stalePreview(true, e);
-            } catch (IllegalArgumentException e) {
-                return ResponseEntity.status(409).body(Map.of(
-                    "success", false,
-                    "draft", true,
-                    "error", e.getMessage(),
-                    "draftCopyNotReady", true
-                ));
-            } catch (DraftNotReadyException e) {
+            } catch (IllegalArgumentException | DraftNotReadyException e) {
                 return ResponseEntity.status(409).body(Map.of(
                     "success", false,
                     "draft", true,
@@ -171,15 +166,15 @@ public class OntologyCrudController {
 
                 final String finalUserId = userId;
                 final String finalUsername = username;
-                final List<OntologyMutationService.MutationOp> ops = request.ops();
                 String changeSetId = lockRegistry.runExclusive(projectId, () -> {
                     checkPrecondition(projectId, false, finalUserId, request.precondition());
-                    return recordMutation(projectId, false, finalUserId, finalUsername, request,
+                    List<OntologyMutationService.MutationOp> ops = withExactRenames(projectId, false, finalUserId, request.ops());
+                    return recordMutation(projectId, false, finalUserId, finalUsername, request, ops,
                         () -> mutationService.apply(projectId, ops));
                 });
 
                 CompletableFuture.runAsync(() -> {
-                    for (OntologyMutationService.MutationOp op : ops) {
+                    for (OntologyMutationService.MutationOp op : request.ops()) {
                         try {
                             collaborativeEditService.broadcastMutation(projectId, op, finalUserId, finalUsername);
                         } catch (Exception e) {
@@ -300,16 +295,23 @@ public class OntologyCrudController {
     }
 
     private String recordMutation(String projectId, boolean draft, String userId, String username,
-                                  MutationRequest request, Runnable apply) {
+                                  MutationRequest request, List<OntologyMutationService.MutationOp> ops, Runnable apply) {
         if (request.origin() == null) {
-            return exactRecorder.recordGrouped(projectId, draft, userId, username, request.ops(), apply);
+            return exactRecorder.recordGrouped(projectId, draft, userId, username, ops, apply);
         }
         ChangeOrigin origin = ChangeOrigin.fromTool(request.origin().source(), request.origin().label());
-        return exactRecorder.recordGrouped(projectId, draft, userId, username, request.ops(), apply, origin);
+        return exactRecorder.recordGrouped(projectId, draft, userId, username, ops, apply, origin);
     }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private MutationPreconditionGuard preconditionGuard;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private LabelRenames labelRenames;
+
+    private List<OntologyMutationService.MutationOp> withExactRenames(String projectId, boolean draft, String userId, List<OntologyMutationService.MutationOp> ops) {
+        return labelRenames == null ? ops : labelRenames.resolve(projectId, draft, userId, ops);
+    }
 
     private void checkPrecondition(String projectId, boolean draft, String userId,
                                    PreviewStamp precondition) {

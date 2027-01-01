@@ -200,7 +200,7 @@ The desktop app lives in [electron-app](electron-app/); see the [desktop Postgre
 
 #### Prerequisites
 
-- **JDK 25**
+- **JDK 27**
 - **Maven 3.9+**
 - **PostgreSQL** and **Apache Jena Fuseki**
 
@@ -284,9 +284,33 @@ npm run bundle:extension
 
 ---
 
+## W3C Tests
+
+OntoCode runs the official W3C test suites for RDF, SPARQL syntax, SHACL and OWL 2. See the [results and known differences](conformance/README.md).
+
+---
+
+## Checking a Build
+
+The same commit should always give the same files. You need Git, Python 3.12 or newer, JDK 27, Maven and Node.js 26:
+
+```sh
+python scripts/check_reproducible.py
+```
+
+It builds the current commit twice in two temporary folders and compares the service jars, the desktop backend jar, the plugins, the web app and the VS Code extension. Use `--parts java` to check one part, or `--sums sums.txt` to save the SHA-256 checksums and compare them with a build from another machine. Use the same JDK, Maven and Node.js versions on both machines.
+
+The times stored in the jars come from `project.build.outputTimestamp` in `pom.xml`, `ontology-plugin-service/pom.xml` and `ontology-desktop/pom.xml`. Update all three together for each release.
+
+`Dockerfile.webapp` needs `ontology-vscode-extension/webview-src/.env.production`. Copy `.env.vscode-prod` in the same folder to that name and set your own server addresses.
+
+Signed desktop installers and Docker images are not covered: signatures are unique to each build, and system packages inside the images can change.
+
+---
+
 ## Dependencies
 
-- **Java 25**
+- **Java 27**
 - **Maven 3.9+**
 - **Node.js 26 LTS** for frontend development
 - **PostgreSQL**

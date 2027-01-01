@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Search, ChevronDown, ChevronRight } from 'lucide-react';
 import type { TreeNode, Property } from '../../types';
+import { usePruneDeprecated, useStrikeDeprecated } from '../details/common';
 
 interface PropertyExpressionDialogProps {
   isOpen: boolean;
@@ -21,6 +22,8 @@ const PropertyExpressionDialog: React.FC<PropertyExpressionDialogProps> = ({
   title = "Property Expression Editor",
   propertyType
 }) => {
+  const pruneDeprecated = usePruneDeprecated();
+  const strike = useStrikeDeprecated();
   const [activeTab, setActiveTab] = useState<TabType>('hierarchy');
   const [selectedProperty, setSelectedProperty] = useState<TreeNode | null>(null);
   const [expandedNodes, setExpandedNodes] = useState<string[]>([]);
@@ -84,7 +87,7 @@ const PropertyExpressionDialog: React.FC<PropertyExpressionDialogProps> = ({
                   ? propertyType === 'object' ? 'bg-blue-700' : 'bg-green-700'
                   : propertyType === 'object' ? 'bg-blue-400' : 'bg-green-400'
               }`} />
-              <span className={`text-sm font-mono ${selected?.id === node.id ? 'font-semibold text-gray-900' : 'text-gray-700'}`}>
+              <span className={`text-sm font-mono ${selected?.id === node.id ? 'font-semibold text-gray-900' : 'text-gray-700'}${strike(node.id)}`}>
                 {node.label}
               </span>
             </div>
@@ -188,7 +191,7 @@ const PropertyExpressionDialog: React.FC<PropertyExpressionDialogProps> = ({
               </div>
               <div className="flex-1 overflow-y-auto bg-white">
                 {propertyHierarchy.length > 0 ? (
-                  renderPropertyTree(propertyHierarchy, 0, setSelectedProperty, selectedProperty, searchQuery)
+                  renderPropertyTree(pruneDeprecated(propertyHierarchy), 0, setSelectedProperty, selectedProperty, searchQuery)
                 ) : (
                   <div className="flex items-center justify-center h-full text-sm text-gray-400 italic">
                     No properties available

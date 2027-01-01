@@ -26,7 +26,7 @@ public class HealthReportService {
     private static final int MAX_REPORTS = 24;
     private static final int MAX_ACTIVE = 4;
     private static final long SAVED_GRAPH_RESERVATION_BYTES = 8L * 1024 * 1024;
-    private static final long DESKTOP_GRAPH_RESERVATION_BYTES = 64L * 1024 * 1024;
+    static final long DESKTOP_GRAPH_RESERVATION_BYTES = 64L * 1024 * 1024;
     private static final int DEFAULT_PAGE_SIZE = 50;
     private static final int MAX_PAGE_SIZE = 100;
     private static final int RETRY_SECONDS = 3;
@@ -191,6 +191,21 @@ public class HealthReportService {
                 result.status() == Status.COMPLETE);
     }
 
+    Key shaclKey(String projectId, String caller, Scope scope, String prId, String reportId) {
+        Run run = requireScoped(projectId, caller, scope, prId, reportId);
+        boolean complete = run.result.checks().stream()
+                .anyMatch(check -> HealthShaclTrial.CODE.equals(check.code()) && "COMPLETE".equals(check.status()));
+        if (!complete) {
+            throw new ReportError(422, "SHACL_REPORT_UNAVAILABLE", "UNAVAILABLE",
+                    "The shape rules did not finish in this report.", null);
+        }
+        return run.key;
+    }
+
+    boolean current(Key key) {
+        return stillCurrent(key);
+    }
+
     public List<String> retainedSavedProjects(java.util.Set<String> requested) {
         synchronized (runs) {
             expire();
@@ -221,7 +236,7 @@ public class HealthReportService {
         return requireCurrent(projectId, reportId);
     }
 
-    private Key scopedKey(String projectId, String caller, Scope scope, String prId) {
+    Key scopedKey(String projectId, String caller, Scope scope, String prId) {
         return scope == Scope.SAVED ? savedKey(projectId) : HealthEditsScope.handles(scope)
                 ? HealthEditsScope.scoped(edits, scope, projectId, this::savedKey, false) : graphs.key(projectId, caller, scope, prId);
     }

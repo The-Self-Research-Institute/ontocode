@@ -28,7 +28,6 @@ class TextRuleValidationTest {
     private ValidationResult validate(String rule) throws Exception {
         OWLOntology ontology = OWLManager.createOWLOntologyManager()
                 .loadOntologyFromOntologyDocument(new StringDocumentSource(RDF));
-        PlainLiteralNormalizer.apply(ontology);
         OntologyClientService client = Mockito.mock(OntologyClientService.class);
         Mockito.when(client.fetchOntology(Mockito.anyString())).thenReturn(ontology);
         SwrlEngineService service = new SwrlEngineService();

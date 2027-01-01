@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Search, X } from "lucide-react";
+import { useStrikeDeprecated } from "./details/common";
 import {
   ALL_SEARCH_TYPES,
   SEARCH_GROUP_LABELS,
@@ -96,6 +97,7 @@ const GlobalSearchDialog: React.FC<GlobalSearchDialogProps> = ({
   onClose,
   onNavigate,
 }) => {
+  const strike = useStrikeDeprecated();
   const [query, setQuery] = useState("");
   const [annotations, setAnnotations] = useState(true);
   const [regex, setRegex] = useState(false);
@@ -488,7 +490,7 @@ const GlobalSearchDialog: React.FC<GlobalSearchDialogProps> = ({
                             }}
                           >
                             <span style={{ color: "var(--text-secondary)" }}>{SEARCH_TYPE_LABELS[type]}</span>
-                            <span style={{ overflowWrap: "anywhere" }}>{hit.label}</span>
+                            <span className={strike(hit.id).trim() || undefined} style={{ overflowWrap: "anywhere" }}>{hit.label}</span>
                             <span
                               title={hit.id}
                               style={{

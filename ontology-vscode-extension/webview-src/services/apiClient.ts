@@ -10,6 +10,7 @@ import { postToSelf } from '../utils/selfMessage';
 import { announceOntologyHeaderWrite } from '../utils/ontologyHeaderWrite';
 import { flagPublicEditDisabled, isPublicEditDisabled } from '../utils/publicEditDisabled';
 import { routeServerFailure } from '../utils/maintenanceNotice';
+import { serverReason } from '../utils/serverReason';
 
 // Get initial base URL from centralized config
 let BASE_URL = getGatewayUrl();
@@ -206,10 +207,8 @@ class ApiClient {
         }
         const failure = { status: error.status, code: error.code, data: error.maintenance ? { ...error.data, maintenance: true } : error.data };
         if (this.onMaintenance) { routeServerFailure(failure, this.onMaintenance, this.probeMaintenance); }
-        const proxied = new ApiError(error.message || 'API request failed via proxy', error.status, error.data, error.code);
-        if (isPublicEditDisabled(error.status, error.data)) {
-          flagPublicEditDisabled(proxied);
-        }
+        const proxied = new ApiError(serverReason({ data: error.data }, error.message || 'API request failed via proxy'), error.status, error.data, error.code);
+        if (isPublicEditDisabled(error.status, error.data)) { flagPublicEditDisabled(proxied); }
         p.reject(proxied);
       } else {
         p.resolve(response);

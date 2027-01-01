@@ -8,11 +8,11 @@ public final class PluginPermissions {
     }
 
     public static String authorEmail(Authentication authentication) {
-        return authentication != null ? authentication.getName() : "admin@ontocode.dev";
+        return authentication != null ? authentication.getName() : "not-signed-in";
     }
 
     public static boolean isAdmin(Authentication authentication) {
-        return authentication == null || authentication.getAuthorities().stream()
+        return authentication != null && authentication.getAuthorities().stream()
                 .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
     }
 }

@@ -52,7 +52,7 @@ public class DLQueryService {
         this.importService = importService;
         OWLReasonerFactory factory = null;
         try {
-            factory = new org.semanticweb.HermiT.ReasonerFactory();
+            factory = new self.research.ontology.common.HermitReasonerFactory();
             log.info("DLQueryService initialized with HermiT reasoner");
         } catch (Exception e) {
             log.warn("HermiT not available for DL Query: {}", e.getMessage());
@@ -176,7 +176,7 @@ public class DLQueryService {
         hermitConfig.ignoreUnsupportedDatatypes = true;
         self.research.ontology.common.PreparedOntology prepared = self.research.ontology.common.SwrlBuiltIns
                 .prepareChained(loaded.ontology(), self.research.ontology.common.RestRuleStage.shared(),
-                        input -> new org.semanticweb.HermiT.ReasonerFactory().createReasoner(input), "HermiT 1.4.5.519", projectId + ":" + loaded.ontology().getAxiomCount());
+                        input -> new self.research.ontology.common.HermitReasonerFactory().createReasoner(input), "HermiT 1.4.5.519", projectId + ":" + loaded.ontology().getAxiomCount());
         OWLReasoner reasoner = reasonerFactory.createReasoner(prepared.forHermit(), hermitConfig);
 
         return new QuerySession(loaded.manager(), loaded.ontology(), reasoner, prepared.note(), prepared.complete(),

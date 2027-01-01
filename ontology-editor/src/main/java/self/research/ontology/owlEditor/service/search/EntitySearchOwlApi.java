@@ -118,7 +118,7 @@ public final class EntitySearchOwlApi {
     private static AnnotationValue toValue(OWLAnnotationAssertionAxiom axiom) {
         String property = axiom.getProperty().getIRI().toString();
         return axiom.getValue().asLiteral()
-                .map(literal -> new AnnotationValue(property, literal.getLiteral(), true))
+                .map(literal -> new AnnotationValue(property, literal.getLiteral(), true, literal.getLang()))
                 .or(() -> axiom.getValue().asIRI()
                         .map(iri -> new AnnotationValue(property, iri.toString(), false)))
                 .orElse(null);

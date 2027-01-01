@@ -257,8 +257,9 @@ public class OwlApiIndividualQueryService {
             String value = ax.getValue().asLiteral().map(OWLLiteral::getLiteral)
                 .orElseGet(() -> ax.getValue().asIRI().map(IRI::toString).orElse(""));
             Map<String, String> usage = usageEntry("annotation", individualIri, label,
-                "'" + label + "' " + ax.getProperty().getIRI().getShortForm() + " \"" + value + "\"");
+                "'" + label + "' " + getLabel(ont, ax.getProperty().getIRI()) + " \"" + value + "\"");
             usage.put("predicate", ax.getProperty().getIRI().toString());
+            usage.put("predicateLabel", getLabel(ont, ax.getProperty().getIRI()));
             usage.put("value", value);
             usages.add(usage);
         });

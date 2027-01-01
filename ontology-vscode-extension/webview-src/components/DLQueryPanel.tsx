@@ -13,16 +13,19 @@
 
 import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { 
-  Play, Plus, Loader2, AlertCircle, CheckCircle, 
+  Play, Plus, Loader2, AlertCircle, 
   ChevronDown, ChevronRight, HelpCircle, BookOpen,
-  Copy, Check, Info, Layers, Users, ArrowUp, ArrowDown,
-  Equal, Sparkles, Search
+  Copy, Check, Info, Layers, 
+  Sparkles, Search
 } from 'lucide-react';
 import type { TreeNode } from '../types';
 import { withDraftScope } from '../utils/draftScope';
 import { currentManchesterWord, insertManchesterName, quoteManchesterName } from '../utils/manchesterName';
-import { ResizableAside } from './dashboard-parts/ResizableAside';
+import { ResizableAside, useStacked } from './dashboard-parts/ResizableAside';
+import { DLQueryTypePicker, QUERY_TYPES } from './DLQueryTypePicker';
 import type { DLQueryResult, DLQueryResponse, DLQueryJobUpdate } from './dlQueryTypes';
+
+const STACK_BELOW = 1024;
 
 const formatDlQueryProgress = (detail: DLQueryJobUpdate): string => {
   const waitSec = detail.estimatedWaitTimeMs
@@ -155,6 +158,8 @@ interface DLQueryPanelProps {
   };
   onAddToOntology?: (expression: string, className: string) => void;
   showNotification?: (message: string, type: 'success' | 'error' | 'info') => void;
+  deprecatedIds?: Set<string>;
+  showDeprecated?: boolean;
 }
 
 // Manchester OWL Syntax Keywords
@@ -242,16 +247,6 @@ const generateExampleQueries = (
 };
 
 // Query type options
-const QUERY_TYPES = [
-  { id: 'directSuperclasses', label: 'Direct superclasses', icon: ArrowUp, description: 'Immediate parent classes' },
-  { id: 'superclasses', label: 'Superclasses', icon: ArrowUp, description: 'All ancestor classes' },
-  { id: 'equivalentClasses', label: 'Equivalent classes', icon: Equal, description: 'Logically equivalent classes' },
-  { id: 'directSubclasses', label: 'Direct subclasses', icon: ArrowDown, description: 'Immediate child classes' },
-  { id: 'subclasses', label: 'Subclasses', icon: ArrowDown, description: 'All descendant classes' },
-  { id: 'instances', label: 'Instances', icon: Users, description: 'All individuals of this class' },
-  { id: 'directInstances', label: 'Direct instances', icon: Users, description: 'Direct individuals (not inherited)' },
-];
-
 export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
   projectId,
   classHierarchy = [],
@@ -264,7 +259,9 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
   metrics,
   apiClient,
   onAddToOntology,
-  showNotification
+  showNotification,
+  deprecatedIds,
+  showDeprecated = false
 }) => {
   // Generate dynamic example queries based on actual ontology entities
   const exampleQueries = useMemo(
@@ -286,6 +283,7 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [selectedTypes, setSelectedTypes] = useState<string[]>(['subclasses', 'instances']);
   const [showExamples, setShowExamples] = useState(true);
+  const stacked = useStacked(STACK_BELOW);
   const [showSyntaxHelp, setShowSyntaxHelp] = useState(false);
   const [nameFilter, setNameFilter] = useState('');
   const [copied, setCopied] = useState(false);
@@ -472,6 +470,8 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
   }, [classHierarchy, classTreeSearch]);
 
   const renderClassNode = (node: TreeNode, level = 0): React.ReactNode => {
+    const isDeprecated = !!deprecatedIds?.has(node.id);
+    if (isDeprecated && !showDeprecated) return null;
     const hasChildren = Boolean(node.hasChildren || node.children?.length);
     const activeExpandedNodes = expandedClassNodeIds || expandedClassNodes;
     const isExpanded = activeExpandedNodes.includes(node.id) || Boolean(classTreeSearch.trim());
@@ -504,7 +504,7 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
           }`}>
             {isDefined ? <span className="text-white text-[8px] leading-none font-bold">≡</span> : null}
           </span>
-          <span className={`truncate ${isBuiltinThing ? 'text-gray-500' : 'text-gray-800 group-hover:text-purple-700'}`}>
+          <span className={`truncate ${isBuiltinThing ? 'text-gray-500' : 'text-gray-800 group-hover:text-purple-700'} ${isDeprecated ? 'line-through opacity-60' : ''}`}>
             {node.label || node.id}
           </span>
           {typeof node.totalInstanceCount === 'number' && node.totalInstanceCount > 0 && (
@@ -574,9 +574,9 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
   }, [results]);
 
   return (
-    <div className="flex h-full bg-gray-50">
+    <div className="flex h-full bg-gray-50 max-lg:flex-col max-lg:overflow-y-auto">
       {/* Left Sidebar - Class Hierarchy */}
-      <ResizableAside storageKey="dl-query-left" defaultWidth={288} className="bg-white border-r border-gray-200 flex flex-col overflow-hidden">
+      <ResizableAside storageKey="dl-query-left" defaultWidth={288} stackBelow={STACK_BELOW} className="bg-white border-r max-lg:border-r-0 max-lg:border-b max-lg:max-h-[35vh] border-gray-200 flex flex-col overflow-hidden">
         <div className="p-3 border-b border-gray-100">
           <h3 className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">Class Hierarchy</h3>
           <div className="relative">
@@ -600,10 +600,10 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
       </ResizableAside>
 
       {/* Main Query Area */}
-      <main className="flex-1 flex flex-col p-3 overflow-hidden">
+      <main className="flex-1 max-lg:flex-none flex flex-col p-3 overflow-hidden">
         {/* Query Input Section */}
         <div className="bg-white rounded-lg border border-gray-200 shadow-xs mb-3">
-          <div className="p-3 border-b border-gray-100 flex items-center justify-between">
+          <div className="px-3 py-3 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Layers size={18} className="text-accent" />
               <h3 className="font-semibold text-gray-800">DL Query</h3>
@@ -715,7 +715,7 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
             )}
             
             {/* Action Buttons */}
-            <div className="flex items-center gap-2 mt-2">
+            <div className="flex flex-wrap items-center gap-2 mt-2">
               <button
                 onClick={handleExecuteQuery}
                 disabled={isLoading || !query.trim()}
@@ -751,6 +751,8 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
           </div>
         </div>
         
+        {stacked && <DLQueryTypePicker selected={selectedTypes} onToggle={toggleQueryType} />}
+
         {/* Error Message */}
         {error && (
           <div className="mb-3 p-3 bg-red-50 border border-red-200 rounded-lg flex items-start gap-2">
@@ -770,8 +772,8 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
         )}
 
         {/* Results Section */}
-        <div className="flex-1 bg-white rounded-lg border border-gray-200 shadow-xs overflow-hidden flex flex-col">
-          <div className="p-3 border-b border-gray-100 flex items-center justify-between bg-gray-50">
+        <div className="flex-1 max-lg:min-h-64 bg-white rounded-lg border border-gray-200 shadow-xs overflow-hidden flex flex-col">
+          <div className="px-3 py-3 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2 bg-gray-50">
             <div className="flex items-center gap-2">
               <h3 className="font-semibold text-gray-800">Query Results</h3>
               {results && (
@@ -830,7 +832,7 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
                             ) : (
                               <div className="w-3 h-3 rounded-xs bg-purple-400 border border-purple-500" />
                             )}
-                            <span className="text-gray-800">{item.label}</span>
+                            <span className={`text-gray-800 ${deprecatedIds?.has(item.iri) ? 'line-through opacity-60' : ''}`}>{item.label}</span>
                           </div>
                         ))}
                       </div>
@@ -858,30 +860,9 @@ export const DLQueryPanel: React.FC<DLQueryPanelProps> = ({
       </main>
       
       {/* Right Sidebar - Query Options & Examples */}
-      <ResizableAside storageKey="dl-query-right" side="right" defaultWidth={288} className="bg-white border-l border-gray-200 flex flex-col overflow-hidden">
-        {/* Query Type Selection */}
-        <div className="p-3 border-b border-gray-100">
-          <h3 className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">Query For</h3>
-          <div className="space-y-1">
-            {QUERY_TYPES.map(type => (
-              <label
-                key={type.id}
-                className="flex items-center gap-2 p-1.5 rounded-sm hover:bg-gray-50 cursor-pointer group"
-                title={type.description}
-              >
-                <input
-                  type="checkbox"
-                  checked={selectedTypes.includes(type.id)}
-                  onChange={() => toggleQueryType(type.id)}
-                  className="rounded-sm text-purple-600 focus:ring-purple-500"
-                />
-                <type.icon size={14} className="text-gray-400 group-hover:text-purple-500" />
-                <span className="text-xs text-gray-700">{type.label}</span>
-              </label>
-            ))}
-          </div>
-        </div>
-        
+      <ResizableAside storageKey="dl-query-right" side="right" defaultWidth={288} stackBelow={STACK_BELOW} className="bg-white border-l max-lg:border-l-0 max-lg:border-t border-gray-200 flex flex-col overflow-hidden">
+        {!stacked && <DLQueryTypePicker selected={selectedTypes} onToggle={toggleQueryType} />}
+
         {/* Example Queries */}
         <div className="flex-1 overflow-y-auto">
           <div 

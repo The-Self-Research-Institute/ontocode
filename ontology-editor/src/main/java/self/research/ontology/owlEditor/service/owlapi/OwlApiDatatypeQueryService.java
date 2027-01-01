@@ -67,6 +67,21 @@ public class OwlApiDatatypeQueryService {
                 "Used in data restriction"));
         }
 
+        String ownLabel = getLabel(ont, iri);
+        ont.annotationAssertionAxioms(iri, IMPORTS_EXCLUDED).forEach(ax -> {
+            String value = ax.getValue().asLiteral().map(OWLLiteral::getLiteral)
+                .orElseGet(() -> ax.getValue().asIRI().map(IRI::toString).orElse(""));
+            if (value.isBlank()) {
+                return;
+            }
+            Map<String, String> usage = usageEntry("annotation", datatypeIri, ownLabel,
+                "'" + ownLabel + "' " + getLabel(ont, ax.getProperty().getIRI()) + " \"" + value + "\"");
+            usage.put("predicate", ax.getProperty().getIRI().toString());
+            usage.put("predicateLabel", getLabel(ont, ax.getProperty().getIRI()));
+            usage.put("value", value);
+            usages.add(usage);
+        });
+
         return usages;
     }
 

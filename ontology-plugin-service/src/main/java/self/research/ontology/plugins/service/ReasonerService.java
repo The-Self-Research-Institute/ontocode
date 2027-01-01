@@ -4,7 +4,7 @@ import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.model.*;
 import org.semanticweb.owlapi.reasoner.*;
 import org.semanticweb.owlapi.reasoner.structural.StructuralReasonerFactory;
-import org.semanticweb.HermiT.ReasonerFactory;
+import self.research.ontology.common.HermitReasonerFactory;
 import org.semanticweb.elk.owlapi.ElkReasonerFactory;
 import uk.ac.manchester.cs.jfact.JFactFactory;
 import org.semanticweb.owl.explanation.api.Explanation;
@@ -322,7 +322,7 @@ public class ReasonerService {
             return null;
         }
         return SwrlBuiltIns.prepareChained(ontology, RestRuleStage.shared(),
-                input -> new ReasonerFactory().createReasoner(input), "HermiT 1.4.5.519",
+                input -> new HermitReasonerFactory().createReasoner(input), "HermiT 1.4.5.519",
                 String.valueOf(identityKeyFor(ontology)));
     }
 
@@ -353,7 +353,7 @@ public class ReasonerService {
         switch (type) {
             case HERMIT:
                 // HermiT - Hypertableau-based reasoner, best for complex ontologies
-                return new ReasonerFactory();
+                return new HermitReasonerFactory();
 
             case FACTPLUSPLUS:
                 // FaCT++ (via JFact - Java port)

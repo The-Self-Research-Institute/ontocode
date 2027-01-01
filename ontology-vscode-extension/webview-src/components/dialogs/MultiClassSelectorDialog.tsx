@@ -3,6 +3,7 @@ import { X, Check, Package, ChevronRight, ChevronDown } from 'lucide-react';
 import type { TreeNode } from '../../types';
 import apiClient from '../../services/apiClient';
 import EntityHierarchy from '../EntityHierarchy';
+import { useDeprecatedView } from '../details/common';
 import { notificationService } from '../../services/notificationService';
 
 interface MultiClassSelectorDialogProps {
@@ -36,6 +37,7 @@ const MultiClassSelectorDialog: React.FC<MultiClassSelectorDialogProps> = ({
   onAddClass,
   onDeleteClass
 }) => {
+  const deprecatedView = useDeprecatedView();
   const [selectedClasses, setSelectedClasses] = useState<TreeNode[]>([]);
   const [expandedNodes, setExpandedNodes] = useState<string[]>([]);
   const [treeData, setTreeData] = useState<TreeNode[]>(classHierarchy);
@@ -357,6 +359,7 @@ const MultiClassSelectorDialog: React.FC<MultiClassSelectorDialogProps> = ({
           {/* Class tree with EntityHierarchy component */}
           <div className="flex-1 min-h-0 overflow-hidden">
             <EntityHierarchy
+              {...deprecatedView}
               entitiesTab="Classes"
               filteredData={treeData}
               selectedItem={selectedNode}

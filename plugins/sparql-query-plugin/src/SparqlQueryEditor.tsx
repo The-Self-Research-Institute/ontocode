@@ -111,7 +111,8 @@ export const SparqlQueryEditor: React.FC<SparqlQueryEditorProps> = ({
   prefixes = [],
   context,
   draftMode = false,
-  storage
+  storage,
+  deprecatedIds
 }) => {
   const { apiClient } = context;
   const mainAreaRef = useRef<HTMLDivElement>(null);
@@ -588,10 +589,10 @@ export const SparqlQueryEditor: React.FC<SparqlQueryEditorProps> = ({
   return (
     <div className="h-full flex flex-col" style={{ backgroundColor: 'var(--bg)', color: 'var(--text-primary)' }}>
       <header
-        className="px-4 py-3 border-b flex items-center justify-between"
+        className="px-4 py-3 border-b flex flex-wrap items-center justify-between gap-2"
         style={{ backgroundColor: 'var(--surface-1)', borderColor: 'var(--border)' }}
       >
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-x-3">
           <Database className="w-6 h-6 text-accent" />
           <div>
             <h1 className="text-lg font-bold text-primary">SPARQL Query Editor</h1>
@@ -620,7 +621,7 @@ export const SparqlQueryEditor: React.FC<SparqlQueryEditorProps> = ({
       </header>
 
       <div ref={mainAreaRef} className="flex flex-1 overflow-hidden">
-        <HostAside storageKey="sparql-queries" defaultWidth={288} className="bg-theme-surface border-r border-default flex flex-col">
+        <HostAside storageKey="sparql-queries" defaultWidth={288} stackBelow={769} className="max-[769px]:max-h-[35vh] bg-theme-surface border-r border-default flex flex-col">
           <div className="p-2 border-b border-default">
             <button
               onClick={handleNewQuery}
@@ -816,7 +817,7 @@ export const SparqlQueryEditor: React.FC<SparqlQueryEditorProps> = ({
               </div>
             )}
 
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <button
                   onClick={handleDeleteQuery}
@@ -835,8 +836,8 @@ export const SparqlQueryEditor: React.FC<SparqlQueryEditorProps> = ({
                 </button>
               </div>
               
-              <div className="flex items-center gap-2">
-                <div className="relative flex items-center gap-1">
+              <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
+                <div className="relative flex flex-wrap items-center justify-end gap-1 whitespace-nowrap">
                   <div
                     role="group"
                     aria-label="Data searched"
@@ -873,7 +874,7 @@ export const SparqlQueryEditor: React.FC<SparqlQueryEditorProps> = ({
                   {showIncluded && (
                     <div
                       data-testid="included-popover"
-                      className="absolute right-0 bottom-full mb-2 w-72 p-3 rounded-lg border border-default text-xs space-y-2 z-10"
+                      className="absolute right-0 bottom-full mb-2 w-72 whitespace-normal p-3 rounded-lg border border-default text-xs space-y-2 z-10"
                       style={{ backgroundColor: 'var(--surface-1)' }}
                     >
                       <div className="font-semibold">Included</div>
@@ -977,8 +978,8 @@ export const SparqlQueryEditor: React.FC<SparqlQueryEditorProps> = ({
               )}
 
               {results && (
-                <div className="flex items-center gap-2">
-                  <label className="flex items-center gap-1 text-xs text-secondary" title="Add datatype and language columns to CSV, TSV, JSON and copy">
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="flex items-center gap-1 text-xs text-secondary whitespace-nowrap" title="Add datatype and language columns to CSV, TSV, JSON and copy">
                     <input
                       type="checkbox"
                       checked={includeTypes}
@@ -1152,7 +1153,10 @@ export const SparqlQueryEditor: React.FC<SparqlQueryEditorProps> = ({
                                 const shown = formatTerm(binding[col], shortPrefixes);
                                 return (
                                   <td key={col} className="p-2 text-primary font-mono text-xs">
-                                    <span title={shown.title ?? binding[col]?.value}>{shown.text}</span>
+                                    <span
+                                      title={shown.title ?? binding[col]?.value}
+                                      className={shown.kind === 'uri' && deprecatedIds?.has(binding[col]?.value ?? '') ? 'line-through opacity-60' : undefined}
+                                    >{shown.text}</span>
                                   </td>
                                 );
                               })}

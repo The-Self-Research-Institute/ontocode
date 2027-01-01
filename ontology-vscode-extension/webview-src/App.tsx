@@ -494,7 +494,7 @@ const AppContent = () => {
           }
         } catch { /* ignore */ }
       });
-  }, [clearLastOpenedSelection, user?.workspaceId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [clearLastOpenedSelection, user?.workspaceId]);
 
   // When the user navigated directly to /projects/:name/files/:file, resolve names→IDs
   // and open the editor after login. Uses initialUrlRef so routing state changes can't
@@ -544,7 +544,7 @@ const AppContent = () => {
       });
 
     return () => { cancelled = true; };
-  }, [user?.workspaceId, selectedProjectId, selectedFileId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [user?.workspaceId, selectedProjectId, selectedFileId]);
 
   const graphLinkResolvedRef = useRef(false);
   const [graphLinkRequest, setGraphLinkRequest] = useState(0);
@@ -944,7 +944,6 @@ const AppContent = () => {
 
   useEffect(() => {
     console.log("[App] Fresh session landed on:", currentRoute.view, "deploymentType:", deploymentType);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const paymentRecoveryAttempted = useRef(false);
@@ -953,7 +952,7 @@ const AppContent = () => {
     if (_resetTokenFromUrl) {
       window.history.replaceState({}, "", appPath("/"));
     }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     // Check for invitation parameters in URL (query params, pathname routes, and hash-based routes)
@@ -1655,7 +1654,6 @@ const AppContent = () => {
     } catch {
       try { localStorage.removeItem("pendingPaymentRecovery"); } catch {}
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.token]);
 
   const handleDeploymentSelected = async (type: "self-hosted" | "cloud") => {

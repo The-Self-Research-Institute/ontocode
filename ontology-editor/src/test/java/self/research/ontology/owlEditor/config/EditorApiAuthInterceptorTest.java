@@ -61,6 +61,21 @@ class EditorApiAuthInterceptorTest {
     }
 
     @Test
+    void aPersonWithoutAccessCannotReadAProjectsGraph() throws Exception {
+        for (String asked : java.util.List.of("GET start", "GET branch", "POST nodes", "GET outline", "GET outline/shape", "GET outline/names", "GET outline/find",
+                "POST outline/places")) {
+            String[] parts = asked.split(" ");
+            MockHttpServletRequest request = request(parts[0], "/api/ontology/graph/proj-1/" + parts[1], "intruder@x.com");
+            request.setAttribute(org.springframework.web.servlet.HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE,
+                    java.util.Map.of("projectId", "proj-1"));
+            MockHttpServletResponse response = new MockHttpServletResponse();
+
+            assertFalse(interceptor.preHandle(request, response, new Object()));
+            assertEquals(403, response.getStatus());
+        }
+    }
+
+    @Test
     void assistantToolCallOnAnotherUsersProjectIsForbidden() throws Exception {
         sessionOnProject("s1", "proj-victim");
         when(projectAccessService.hasProjectAccess("proj-victim", "intruder@x.com")).thenReturn(false);

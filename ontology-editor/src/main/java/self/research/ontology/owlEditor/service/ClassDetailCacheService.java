@@ -105,7 +105,7 @@ public class ClassDetailCacheService {
             Map<String, String> classLabels = new LinkedHashMap<>();
             Map<String, List<Map<String, String>>> literalsByClass = new LinkedHashMap<>();
 
-            try (TupleQueryResult rs = datasetService.execSelect(projectId, q)) {
+            try (TupleQueryResult rs = PreferredNames.select(datasetService, projectId, q)) {
                 while (rs.hasNext()) {
                     BindingSet sol = rs.next();
                     org.eclipse.rdf4j.model.Value clsVal = sol.getValue("cls");
@@ -124,10 +124,6 @@ public class ClassDetailCacheService {
                            .add(value);
                     AnnotationValueCollector.addLiteral(literalsByClass.computeIfAbsent(cls, k -> new ArrayList<>()), prop, valueVal);
 
-                    if (prop.equals("http://www.w3.org/2000/01/rdf-schema#label")
-                            && !classLabels.containsKey(cls)) {
-                        classLabels.put(cls, value);
-                    }
                     if (sol.hasBinding("clsLabel") && !classLabels.containsKey(cls)) {
                         classLabels.put(cls, sol.getValue("clsLabel").stringValue());
                     }

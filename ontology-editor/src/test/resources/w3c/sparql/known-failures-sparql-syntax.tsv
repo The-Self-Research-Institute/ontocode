@@ -1,0 +1,2 @@
+sparql11/syntax-query/GROUP BY with trailing VALUES variable in SELECT expression	RDF4J strictness: a variable bound only by a trailing VALUES block is refused next to GROUP BY
+sparql11/syntax-query/GROUP BY with trailing VALUES variable in projection	RDF4J strictness: a variable bound only by a trailing VALUES block is refused next to GROUP BY

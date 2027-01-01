@@ -484,6 +484,7 @@ export const AnalyticsPanel: React.FC<AnalyticsPanelProps> = ({
   return (
     <div
       data-testid="graph-analytics-panel"
+      className="max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:w-full! max-md:h-3/5!"
       style={{
         display: 'flex',
         flexDirection: 'column',

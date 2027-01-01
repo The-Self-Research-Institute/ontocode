@@ -1,11 +1,13 @@
 package self.research.ontology.owlEditor.service.delta;
 
 import org.eclipse.rdf4j.model.IRI;
+import org.eclipse.rdf4j.model.Literal;
 import org.eclipse.rdf4j.model.Model;
 import org.eclipse.rdf4j.model.impl.LinkedHashModel;
 import org.eclipse.rdf4j.model.impl.SimpleValueFactory;
 import org.eclipse.rdf4j.model.util.Models;
 import org.eclipse.rdf4j.model.vocabulary.RDFS;
+import org.eclipse.rdf4j.model.vocabulary.XSD;
 import org.eclipse.rdf4j.query.BooleanQuery;
 import org.eclipse.rdf4j.query.impl.SimpleDataset;
 import org.eclipse.rdf4j.repository.Repository;
@@ -18,12 +20,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.test.util.ReflectionTestUtils;
+import self.research.ontology.owlEditor.service.LabelRenames;
 import self.research.ontology.owlEditor.service.OntologyMutationService;
 import self.research.ontology.owlEditor.service.OntologyMutationService.MutationOp;
 import self.research.ontology.owlEditor.service.SparqlDatasetService;
 
 import java.io.StringReader;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -181,11 +185,55 @@ class DeltaRoundTripTest {
 
     @Test
     void labelReplacementKeepsOtherLanguages() throws Exception {
-        MutationOp op = new MutationOp("updateClassLabel", ex("A"), "Alpha", null, null, null, null, null, null, null, null,
-                null, null, null, null);
-        ExactDelta delta = check(BASE, op);
+        ExactDelta delta = rename(BASE, "A", null, "Alpha");
+        assertRenamed(delta, vf.createLiteral("A", "en"), vf.createLiteral("Alpha", "en"));
+    }
+
+    @Test
+    void renamingAnyNameChangesOnlyThatNameAndUndoBringsItBack() throws Exception {
+        assertRenamed(rename(BASE, "A", "Ah", "Bah \"oh\"\n\\ אב"), vf.createLiteral("Ah", "fr"),
+                vf.createLiteral("Bah \"oh\"\n\\ אב", "fr"));
+        fresh();
+        assertRenamed(rename(BASE, "B", "B", "Bee"), vf.createLiteral("B"), vf.createLiteral("Bee"));
+        fresh();
+        String regional = BASE + ":E rdfs:label \"Tumor\"@en , \"Tumour\"@en-GB , \"Tumor\"@de .\n";
+        assertRenamed(rename(regional, "E", "Tumour", "Growth"), vf.createLiteral("Tumour", "en-GB"),
+                vf.createLiteral("Growth", "en-GB"));
+        fresh();
+        assertRenamed(rename(regional, "E", "Tumor", "Growth"), vf.createLiteral("Tumor", "en"),
+                vf.createLiteral("Growth", "en"));
+        fresh();
+        String typed = BASE + ":E rdfs:label \"5\"^^xsd:integer , \"five\" .\n";
+        assertRenamed(rename(typed, "E", "5", "6"), vf.createLiteral("5", XSD.INTEGER), vf.createLiteral("6", XSD.INTEGER));
+    }
+
+    @Test
+    void aFirstNameIsAddedAndUndoTakesItAway() throws Exception {
+        ExactDelta delta = rename(BASE, "D", "D", "Dee");
+        assertTrue(delta.deleted().isEmpty());
+        assertTrue(delta.inserted().contains(vf.createIRI(ex("D")), RDFS.LABEL, vf.createLiteral("Dee")));
+    }
+
+    private void fresh() {
+        tearDown();
+        setUp();
+    }
+
+    private ExactDelta rename(String ttl, String entity, String old, String name) throws Exception {
+        load(ttl);
+        SparqlDatasetService store = Mockito.mock(SparqlDatasetService.class);
+        Mockito.when(store.graphTarget("p")).thenReturn(new SparqlDatasetService.ProjectGraphTarget(repo, G));
+        MutationOp typed = new MutationOp("updateClassLabel", ex(entity), name, null, null, null, null, null, null, null, null,
+                old, null, null, null);
+        List<MutationOp> exact = new LabelRenames(store, Optional.empty(), Optional.empty()).resolve("p", false, "u", List.of(typed));
+        return check(ttl, exact.toArray(MutationOp[]::new));
+    }
+
+    private void assertRenamed(ExactDelta delta, Literal old, Literal name) {
         assertEquals(1, delta.deleted().size());
-        assertTrue(delta.deleted().contains(vf.createIRI(ex("A")), RDFS.LABEL, vf.createLiteral("A", "en")));
+        assertEquals(1, delta.inserted().size());
+        assertTrue(delta.deleted().contains(null, RDFS.LABEL, old), () -> "removed " + delta.deleted());
+        assertTrue(delta.inserted().contains(null, RDFS.LABEL, name), () -> "added " + delta.inserted());
     }
 
     @Test

@@ -146,11 +146,11 @@ public class Workspace {
     }
 
     public boolean isMember(String userId) {
-        return members.stream().anyMatch(m -> m.getUserId() != null && m.getUserId().equals(userId));
+        return getMember(userId) != null;
     }
     
     public boolean isMemberByEmail(String email) {
-        return members.stream().anyMatch(m -> m.getEmail() != null && m.getEmail().equalsIgnoreCase(email));
+        return getJoinedMemberByEmail(email) != null;
     }
     
     public boolean hasPendingInvitation(String email) {
@@ -163,7 +163,14 @@ public class Workspace {
 
     public WorkspaceMember getMember(String userId) {
         return members.stream()
-                .filter(m -> m.getUserId() != null && m.getUserId().equals(userId))
+                .filter(m -> m.getStatus() != MemberStatus.PENDING && m.getUserId() != null && m.getUserId().equals(userId))
+                .findFirst()
+                .orElse(null);
+    }
+
+    public WorkspaceMember getJoinedMemberByEmail(String email) {
+        return members.stream()
+                .filter(m -> m.getStatus() != MemberStatus.PENDING && m.getEmail() != null && m.getEmail().equalsIgnoreCase(email))
                 .findFirst()
                 .orElse(null);
     }

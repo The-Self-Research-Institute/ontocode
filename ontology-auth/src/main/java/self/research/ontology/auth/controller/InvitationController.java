@@ -15,6 +15,7 @@ import self.research.ontology.auth.repository.InvitationRepository;
 import self.research.ontology.auth.repository.UserRepository;
 import self.research.ontology.auth.repository.WorkspaceRepository;
 import self.research.ontology.auth.service.InvitationService;
+import self.research.ontology.auth.service.VsCodeInvitationLink;
 import self.research.ontology.auth.service.ProjectService;
 import self.research.ontology.auth.service.SystemSettingsService;
 
@@ -90,6 +91,10 @@ public class InvitationController {
             if (wsMember.getRole() != Workspace.WorkspaceRole.OWNER && wsMember.getRole() != Workspace.WorkspaceRole.ADMIN) {
                 return ResponseEntity.status(403).body(Map.of("error", "Only workspace owners and admins can invite members"));
             }
+            Optional<Workspace.WorkspaceRole> role = InvitableRole.of(request.role);
+            if (role.isEmpty()) {
+                return ResponseEntity.badRequest().body(Map.of("error", InvitableRole.INVALID, "success", false));
+            }
 
             // ── Plan enforcement: collaboration gate ─────────────────────────
             // FREE plan allows up to 3 members — seat limit enforced below.
@@ -136,7 +141,7 @@ public class InvitationController {
                 }
                 if (existingMember.getStatus() == Workspace.MemberStatus.PENDING) {
                     return ResponseEntity.badRequest().body(Map.of(
-                        "error", "An invitation has already been sent to this email address. Use 'Resend Invitation' if they haven't received it.",
+                        "error", "This person already has a waiting invitation. Cancel it in the member list, then invite them again.",
                         "success", false,
                         "alreadyPending", true
                     ));
@@ -146,7 +151,7 @@ public class InvitationController {
             Invitation invitation = invitationService.createInvitation(
                 request.workspaceId,
                 request.email,
-                request.role,
+                role.get().name(),
                 user.getUsername(),
                 user.getEmail()
             );
@@ -154,7 +159,7 @@ public class InvitationController {
             // Add pending member to workspace
             workspace.addPendingMember(
                 request.email,
-                Workspace.WorkspaceRole.valueOf(request.role),
+                role.get(),
                 invitation.getInvitationToken()
             );
             workspaceRepository.save(workspace);
@@ -260,8 +265,15 @@ public class InvitationController {
                 existingMember = workspace.getMemberByEmail(user.getEmail());
             }
             
+            Optional<Workspace.WorkspaceRole> role = InvitableRole.of(invitation.getRole());
+            boolean alreadyActive = existingMember != null && existingMember.getStatus() == Workspace.MemberStatus.ACTIVE;
+            if (!alreadyActive && (role.isEmpty()
+                    || (existingMember != null && existingMember.getRole() == Workspace.WorkspaceRole.OWNER))) {
+                return ResponseEntity.badRequest().body(Map.of("error", InvitableRole.UNUSABLE));
+            }
+
             // Check if user is already an active member - treat as success case
-            if (existingMember != null && existingMember.getStatus() == Workspace.MemberStatus.ACTIVE) {
+            if (alreadyActive) {
                 log.info("User {} is already an active member of workspace {}", user.getUsername(), workspace.getWorkspaceId());
                 
                 // Mark invitation as accepted if it's still pending
@@ -301,7 +313,7 @@ public class InvitationController {
                     user.getUsername(), invitation.getInviteeEmail(), workspace.getWorkspaceId());
             } else {
                 // Add as new member (this case shouldn't normally happen, but handle it)
-                workspace.addMember(user.getId(), user.getUsername(), user.getEmail(), Workspace.WorkspaceRole.valueOf(invitation.getRole()));
+                workspace.addMember(user.getId(), user.getUsername(), user.getEmail(), role.get());
                 log.info("Added user {} to workspace {}", user.getEmail(), workspace.getWorkspaceId());
             }
             workspaceRepository.save(workspace);
@@ -397,7 +409,7 @@ public class InvitationController {
             }
             
             Workspace workspace = workspaceOpt.get();
-            if (!workspace.isMember(user.getId())) {
+            if (!workspace.canManageInvitations(user.getId())) {
                 return ResponseEntity.status(403).body(Map.of("error", "Access denied"));
             }
             
@@ -450,7 +462,10 @@ public class InvitationController {
                 Invitation invitation = invitationOpt.get();
                 
                 Optional<Workspace> workspaceOpt = workspaceRepository.findByWorkspaceId(invitation.getWorkspaceId());
-                if (workspaceOpt.isEmpty() || !workspaceOpt.get().canManageInvitations(userOpt.get().getId())) {
+                boolean declining = "PENDING".equals(invitation.getStatus())
+                        && email.equalsIgnoreCase(invitation.getInviteeEmail());
+                if (workspaceOpt.isEmpty()
+                        || (!declining && !workspaceOpt.get().canManageInvitations(userOpt.get().getId()))) {
                     return ResponseEntity.status(403).body(Map.of("error", "Access denied"));
                 }
                 Workspace workspace = workspaceOpt.get();
@@ -542,7 +557,7 @@ public class InvitationController {
         
         // Add invitation links
         String webLink = baseUrl + "/invite?token=" + invitation.getInvitationToken();
-        String vscodeLink = "vscode://self.ontocode-extension/invite?token=" + invitation.getInvitationToken();
+        String vscodeLink = VsCodeInvitationLink.of(invitation.getInvitationToken());
         dto.put("invitationLink", webLink);
         dto.put("webLink", webLink);
         dto.put("vscodeLink", vscodeLink);

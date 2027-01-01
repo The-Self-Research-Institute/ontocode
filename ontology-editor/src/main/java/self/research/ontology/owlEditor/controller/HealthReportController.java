@@ -13,6 +13,7 @@ import self.research.ontology.owlEditor.service.AccessDenial;
 import self.research.ontology.owlEditor.service.BusyException;
 import self.research.ontology.owlEditor.service.HealthReportService;
 import self.research.ontology.owlEditor.service.HealthLabelGuard;
+import self.research.ontology.owlEditor.service.HealthShaclReportService;
 import self.research.ontology.owlEditor.service.ProjectAuthorization;
 
 @RestController
@@ -23,11 +24,14 @@ public class HealthReportController {
     private final HealthReportService reports;
     private final ProjectAuthorization authorization;
     private final HealthLabelGuard labels;
+    private final HealthShaclReportService shaclReports;
 
-    public HealthReportController(HealthReportService reports, ProjectAuthorization authorization, HealthLabelGuard labels) {
+    public HealthReportController(HealthReportService reports, ProjectAuthorization authorization, HealthLabelGuard labels,
+                                  HealthShaclReportService shaclReports) {
         this.reports = reports;
         this.authorization = authorization;
         this.labels = labels;
+        this.shaclReports = shaclReports;
     }
 
     @PostMapping
@@ -89,6 +93,26 @@ public class HealthReportController {
                 .body(reports.ids(projectId, caller.userId(), scope, prId, reportId));
     }
 
+    @GetMapping("/{reportId}/shacl")
+    public ResponseEntity<?> shacl(@PathVariable String projectId, @PathVariable String reportId,
+                                   @RequestParam(defaultValue = "SAVED") HealthReportService.Scope scope,
+                                   @RequestParam(required = false) String prId,
+                                   @RequestParam(defaultValue = "ttl") String format, HttpServletRequest request) {
+        var caller = authorize(request, projectId);
+        if ("csv".equals(format)) {
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                    .body(new CsvReport("health-report-" + reportId + ".csv",
+                            shaclReports.csv(projectId, caller.userId(), scope, prId, reportId)));
+        }
+        if (!"ttl".equals(format)) {
+            return ResponseEntity.badRequest().cacheControl(CacheControl.noStore())
+                    .body(new ErrorBody("BAD_FORMAT", "INVALID", "The format must be csv or ttl.", null));
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(new ShaclReport("shacl-report-" + reportId + ".ttl",
+                        shaclReports.turtle(projectId, caller.userId(), scope, prId, reportId)));
+    }
+
     @GetMapping("/working-copy")
     public ResponseEntity<?> workingCopy(@PathVariable String projectId, HttpServletRequest request) {
         authorize(request, projectId);
@@ -143,6 +167,12 @@ public class HealthReportController {
             response.header(HttpHeaders.RETRY_AFTER, retryAfterSeconds.toString());
         }
         return response.cacheControl(CacheControl.noStore()).body(new ErrorBody(code, status, message, retryAfterSeconds));
+    }
+
+    public record ShaclReport(String filename, String turtle) {
+    }
+
+    public record CsvReport(String filename, String csv) {
     }
 
     public record StartRequest(boolean retryFailed, java.util.List<String> checks) {

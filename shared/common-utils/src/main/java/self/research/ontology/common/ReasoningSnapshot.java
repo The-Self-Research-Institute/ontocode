@@ -33,12 +33,15 @@ public final class ReasoningSnapshot {
     private final OWLReasoner classReasoner;
     private final OWLReasoner propertyReasoner;
     private final Map<OWLEntity, String> labels = new HashMap<>();
+    private final ReasoningProgress progress;
 
-    private ReasoningSnapshot(OWLOntology ontology, OWLReasoner classReasoner, OWLReasoner propertyReasoner) {
+    private ReasoningSnapshot(OWLOntology ontology, OWLReasoner classReasoner, OWLReasoner propertyReasoner,
+                              ReasoningProgress progress) {
         this.ontology = ontology;
         this.df = ontology.getOWLOntologyManager().getOWLDataFactory();
         this.classReasoner = classReasoner;
         this.propertyReasoner = propertyReasoner != null ? propertyReasoner : classReasoner;
+        this.progress = progress != null ? progress : ReasoningProgress.NONE;
     }
 
     public static Map<String, Object> build(OWLOntology ontology, OWLReasoner classReasoner, OWLReasoner propertyReasoner) {
@@ -48,8 +51,14 @@ public final class ReasoningSnapshot {
 
     public static Map<String, Object> build(OWLOntology ontology, OWLReasoner classReasoner, OWLReasoner propertyReasoner,
                                             int treeDepth, int maxMappedClasses, int inferredAxiomLimit) {
-        return new ReasoningSnapshot(ontology, classReasoner, propertyReasoner)
+        return new ReasoningSnapshot(ontology, classReasoner, propertyReasoner, ReasoningProgress.NONE)
                 .compute(treeDepth, maxMappedClasses, inferredAxiomLimit);
+    }
+
+    public static Map<String, Object> build(OWLOntology ontology, OWLReasoner classReasoner, OWLReasoner propertyReasoner,
+                                            ReasoningProgress progress) {
+        return new ReasoningSnapshot(ontology, classReasoner, propertyReasoner, progress)
+                .compute(DEFAULT_TREE_DEPTH, DEFAULT_MAX_MAPPED_CLASSES, DEFAULT_INFERRED_AXIOM_LIMIT);
     }
 
     public static String label(OWLEntity entity, OWLOntology ontology) {
@@ -85,6 +94,7 @@ public final class ReasoningSnapshot {
         snapshot.put("totalClasses", totalClasses);
 
         throwIfStopped();
+        progress.enter(ReasoningProgress.Phase.CONSISTENCY);
         boolean consistent = classReasoner.isConsistent();
         snapshot.put("consistent", consistent);
         if (!consistent) {
@@ -151,8 +161,10 @@ public final class ReasoningSnapshot {
 
     private void precompute() {
         throwIfStopped();
+        progress.enter(ReasoningProgress.Phase.CLASS_HIERARCHY);
         classReasoner.precomputeInferences(InferenceType.CLASS_HIERARCHY);
         try {
+            progress.enter(ReasoningProgress.Phase.PROPERTY_HIERARCHY);
             propertyReasoner.precomputeInferences(InferenceType.OBJECT_PROPERTY_HIERARCHY,
                     InferenceType.DATA_PROPERTY_HIERARCHY);
         } catch (Exception e) {
@@ -568,6 +580,7 @@ public final class ReasoningSnapshot {
         long start = System.currentTimeMillis();
         Map<String, Object> result = new LinkedHashMap<>();
         try {
+            progress.enter(ReasoningProgress.Phase.INDIVIDUALS);
             classReasoner.precomputeInferences(InferenceType.CLASS_ASSERTIONS);
             Set<OWLAxiom> inferred = new LinkedHashSet<>();
             boolean stoppedEarly = false;
@@ -589,6 +602,7 @@ public final class ReasoningSnapshot {
                     inferred.add(df.getOWLClassAssertionAxiom(owlClass, individual));
                 }
             }
+            progress.enter(ReasoningProgress.Phase.PROPERTY_FACTS);
             InferredPropertyFacts.Result properties = InferredPropertyFacts.collect(ontology, propertyReasoner, df, limit);
             stoppedEarly |= properties.stoppedEarly();
             List<OWLAxiom> shown = InferredPropertyFacts.share(inferred, properties.facts(), limit);

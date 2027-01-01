@@ -3,6 +3,7 @@ import { normalizeDoi as normalizeDoiUtil, isValidDoiFormat } from '../utils/doi
 import type { EditorSelectionContext } from "./codeSelection";
 import { useCodeSelectionReporting, useUnsavedChangesReporting } from "./useCodeSelectionReporting";
 import { escapeHtml } from '../utils/escapeHtml';
+import { copyDoiLink, doiLink, restoreMarked } from "./codeHighlighterDoiLink";
 import { escapeRegex, markChangedRange, parseErrorLines, type ChangedLineRange } from "./codeHighlighterMarks";
 import { searchLines, searchResultWindow } from "./codeSearch";
 import {
@@ -1296,8 +1297,8 @@ export const CodeHighlighter = React.forwardRef<CodeHighlighterHandle, CodeHighl
   return (
     <div className="h-full flex flex-col" style={{ minWidth: 0, maxWidth: "100%", overflow: "hidden" }}>
       {/* Search Bar */}
-      <div className="bg-gray-800 border-b border-gray-700 p-2 flex items-center gap-2">
-        <div className="flex-1 relative">
+      <div className="bg-gray-800 border-b border-gray-700 p-2 flex flex-wrap items-center gap-2">
+        <div className="flex-1 min-w-40 relative">
           <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
           <input
             type="text"
@@ -1397,7 +1398,7 @@ export const CodeHighlighter = React.forwardRef<CodeHighlighterHandle, CodeHighl
         </button>
 
         <div className="flex items-center gap-1 border-l border-gray-600 pl-2">
-          <span className="text-xs text-gray-400">Go to:</span>
+          <span className="text-xs text-gray-400 whitespace-nowrap">Go to:</span>
           <input
             type="number"
             value={jumpToLine}
@@ -1420,7 +1421,7 @@ export const CodeHighlighter = React.forwardRef<CodeHighlighterHandle, CodeHighl
         <div className="flex items-center gap-1 border-l border-gray-600 pl-2">
           <button
             onClick={handleCopyAll}
-            className={`px-2 py-1 text-xs rounded ${
+            className={`whitespace-nowrap px-2 py-1 text-xs rounded ${
               canExport
                 ? "bg-gray-700 hover:bg-gray-600 text-white"
                 : "bg-gray-800 text-gray-400 cursor-not-allowed opacity-70"
@@ -1643,6 +1644,7 @@ export const CodeHighlighter = React.forwardRef<CodeHighlighterHandle, CodeHighl
           // View mode: Standard line view
           <div
             ref={editorRef}
+            onContextMenu={copyDoiLink}
             className="bg-[#1e1e1e] p-4 rounded-lg text-sm font-mono h-full border border-gray-700 code-editor overflow-auto"
             style={{
               lineHeight: "1.6",
@@ -1790,17 +1792,11 @@ export function highlightTurtleLine(line: string): string {
     // Special highlighting for DOI values - make them clickable hyperlinks
     .replace(/(bibo:doi\s+)&quot;(.+?)&quot;/gi, (_match, property, doiValue) => {
       console.log("🔗 DOI PATTERN MATCHED in Turtle:", { doiValue, fullMatch: _match });
-      // Handle both raw DOI and full URL
-      const doiUrl = doiValue.startsWith("http") ? doiValue : `https://doi.org/${doiValue.replace(/^doi:/, "")}`;
-      const displayValue = doiUrl; // Show full URL
-      return `${store(`<span style="color:#9cdcfe">bibo</span>`)}:${store(`<span style="color:#dcdcaa">doi</span>`)} ${store(`<a href="${doiUrl}" target="_blank" rel="noopener noreferrer" style="color:#00d4ff !important;background-color:rgba(0,212,255,0.15);padding:2px 6px;border-radius:3px;text-decoration:underline !important;cursor:pointer !important;font-weight:700;border:1px solid rgba(0,212,255,0.3);pointer-events:auto;user-select:text" onmouseover="this.style.backgroundColor='rgba(0,212,255,0.25)';this.style.borderColor='rgba(0,212,255,0.5)'" onmouseout="this.style.backgroundColor='rgba(0,212,255,0.15)';this.style.borderColor='rgba(0,212,255,0.3)'" oncontextmenu="event.preventDefault();navigator.clipboard.writeText('${doiUrl}');this.setAttribute('title','Link copied!');setTimeout(()=>this.setAttribute('title','Click to open DOI'),2000);" title="Click to open DOI: ${doiUrl}">&quot;${displayValue}&quot;</a>`)}`;
+      return `${store(`<span style="color:#9cdcfe">bibo</span>`)}:${store(`<span style="color:#dcdcaa">doi</span>`)} ${store(doiLink(doiValue, "&quot;"))}`;
     })
     .replace(/(dc:identifier\s+)&quot;doi:(.+?)&quot;/gi, (_match, property, doiValue) => {
       console.log("🔗 DOI PATTERN MATCHED in dc:identifier:", { doiValue, fullMatch: _match });
-      // Handle both raw DOI and full URL
-      const doiUrl = doiValue.startsWith("http") ? doiValue : `https://doi.org/${doiValue}`;
-      const displayValue = doiUrl; // Show full URL
-      return `${store(`<span style="color:#9cdcfe">dc</span>`)}:${store(`<span style="color:#dcdcaa">identifier</span>`)} ${store(`<a href="${doiUrl}" target="_blank" rel="noopener noreferrer" style="color:#00d4ff !important;background-color:rgba(0,212,255,0.15);padding:2px 6px;border-radius:3px;text-decoration:underline !important;cursor:pointer !important;font-weight:700;border:1px solid rgba(0,212,255,0.3);pointer-events:auto;user-select:text" onmouseover="this.style.backgroundColor='rgba(0,212,255,0.25)';this.style.borderColor='rgba(0,212,255,0.5)'" onmouseout="this.style.backgroundColor='rgba(0,212,255,0.15)';this.style.borderColor='rgba(0,212,255,0.3)'" oncontextmenu="event.preventDefault();navigator.clipboard.writeText('${doiUrl}');this.setAttribute('title','Link copied!');setTimeout(()=>this.setAttribute('title','Click to open DOI'),2000);" title="Click to open DOI: ${doiUrl}">&quot;${displayValue}&quot;</a>`)}`;
+      return `${store(`<span style="color:#9cdcfe">dc</span>`)}:${store(`<span style="color:#dcdcaa">identifier</span>`)} ${store(doiLink(doiValue, "&quot;"))}`;
     })
     .replace(/(&quot;(?:\\\\|\\&quot;|(?!&quot;).)*&quot;)/g, (match) => store(`<span style="color:#ce9178">${match}</span>`))
     .replace(/(\^\^)/g, (match) => store(`<span style="color:#d4d4d4">${match}</span>`))
@@ -1812,11 +1808,7 @@ export function highlightTurtleLine(line: string): string {
     .replace(/\b(a|true|false)\b/g, (match) => store(`<span style="color:#569cd6">${match}</span>`))
     .replace(/([;.,\[\]()])/g, (match) => store(`<span style="color:#d4d4d4">${match}</span>`));
 
-  for (let i = 0; i < counter; i++) {
-    result = result.replace(`${MARKER}${i}${MARKER}`, replacements[i]);
-  }
-
-  return result;
+  return restoreMarked(result, replacements);
 }
 
 function highlightRDFXMLLine(line: string): string {
@@ -1839,34 +1831,25 @@ function highlightRDFXMLLine(line: string): string {
     // Special highlighting for DOI elements - handle tags with or without xmlns attributes
     .replace(/(&lt;bibo:doi(?:\s+(?:(?!&gt;).)*)?&gt;)((?:(?!&lt;).)+)(&lt;\/bibo:doi&gt;)/gi, (_match, open, doiValue, close) => {
       console.log("🔗 DOI PATTERN MATCHED in RDF/XML bibo:doi:", { doiValue, fullMatch: _match });
-      // Handle both raw DOI and full URL
-      const doiUrl = doiValue.startsWith("http") ? doiValue : `https://doi.org/${doiValue.replace(/^doi:/, "")}`;
-      const displayValue = doiUrl; // Show full URL
       // Extract tag parts for proper highlighting
       const openTagMatch = open.match(/(&lt;)(bibo)(:)(doi)(\s+(?:(?!&gt;).)*)?(&gt;)/i);
       if (openTagMatch) {
         const openTag = `${store(`<span style="color:#808080">&lt;</span>`)}${store(`<span style="color:#569cd6">bibo</span>`)}:${store(`<span style="color:#4ec9b0">doi</span>`)}${openTagMatch[5] || ""}${store(`<span style="color:#808080">&gt;</span>`)}`;
         const closeTag = `${store(`<span style="color:#808080">&lt;/</span>`)}${store(`<span style="color:#569cd6">bibo</span>`)}:${store(`<span style="color:#4ec9b0">doi</span>`)}${store(`<span style="color:#808080">&gt;</span>`)}`;
-        return `${openTag}${store(`<a href="${doiUrl}" target="_blank" rel="noopener noreferrer" style="color:#00d4ff !important;background-color:rgba(0,212,255,0.15);padding:2px 6px;border-radius:3px;text-decoration:underline !important;cursor:pointer !important;font-weight:700;border:1px solid rgba(0,212,255,0.3);pointer-events:auto;user-select:text" onmouseover="this.style.backgroundColor='rgba(0,212,255,0.25)';this.style.borderColor='rgba(0,212,255,0.5)'" onmouseout="this.style.backgroundColor='rgba(0,212,255,0.15)';this.style.borderColor='rgba(0,212,255,0.3)'" oncontextmenu="event.preventDefault();navigator.clipboard.writeText('${doiUrl}');this.setAttribute('title','Link copied!');setTimeout(()=>this.setAttribute('title','Click to open DOI: ${displayValue}'),2000);" title="Click to open DOI: ${displayValue}">${displayValue}</a>`)}${closeTag}`;
+        return `${openTag}${store(doiLink(doiValue))}${closeTag}`;
       }
       return _match; // Fallback if parsing fails
     })
     // Special handling for dc:identifier with doi: prefix
     .replace(/(&lt;dc:identifier&gt;)doi:((?:(?!&lt;).)+)(&lt;\/dc:identifier&gt;)/gi, (_match, open, doiValue, close) => {
       console.log("🔗 DOI PATTERN MATCHED in RDF/XML dc:identifier:", { doiValue, fullMatch: _match });
-      // Handle both raw DOI and full URL
-      const doiUrl = doiValue.startsWith("http") ? doiValue : `https://doi.org/${doiValue}`;
-      const displayValue = doiUrl; // Show full URL
       const openTag = `${store(`<span style="color:#808080">&lt;</span>`)}${store(`<span style="color:#569cd6">dc</span>`)}:${store(`<span style="color:#4ec9b0">identifier</span>`)}${store(`<span style="color:#808080">&gt;</span>`)}`;
       const closeTag = `${store(`<span style="color:#808080">&lt;/</span>`)}${store(`<span style="color:#569cd6">dc</span>`)}:${store(`<span style="color:#4ec9b0">identifier</span>`)}${store(`<span style="color:#808080">&gt;</span>`)}`;
-      return `${openTag}${store(`<span style="color:#ce9178">doi:</span>`)}${store(`<a href="${doiUrl}" target="_blank" rel="noopener noreferrer" style="color:#00d4ff !important;background-color:rgba(0,212,255,0.15);padding:2px 6px;border-radius:3px;text-decoration:underline !important;cursor:pointer !important;font-weight:700;border:1px solid rgba(0,212,255,0.3);pointer-events:auto;user-select:text" onmouseover="this.style.backgroundColor='rgba(0,212,255,0.25)';this.style.borderColor='rgba(0,212,255,0.5)'" onmouseout="this.style.backgroundColor='rgba(0,212,255,0.15)';this.style.borderColor='rgba(0,212,255,0.3)'" oncontextmenu="event.preventDefault();navigator.clipboard.writeText('${doiUrl}');this.setAttribute('title','Link copied!');setTimeout(()=>this.setAttribute('title','Click to open DOI: ${displayValue}'),2000);" title="Click to open DOI: ${displayValue}">${displayValue}</a>`)}${closeTag}`;
+      return `${openTag}${store(`<span style="color:#ce9178">doi:</span>`)}${store(doiLink(doiValue))}${closeTag}`;
     })
     .replace(/(bibo:doi)=(&quot;)((?:(?!&quot;).)+)(&quot;)/gi, (_match, attr, openQuote, doiValue, closeQuote) => {
       console.log("🔗 DOI PATTERN MATCHED in RDF/XML bibo:doi attribute:", { doiValue, fullMatch: _match });
-      // Handle both raw DOI and full URL
-      const doiUrl = doiValue.startsWith("http") ? doiValue : `https://doi.org/${doiValue.replace(/^doi:/, "")}`;
-      const displayValue = doiUrl; // Show full URL
-      return `${store(`<span style="color:#9cdcfe">${attr}</span>`)}=${openQuote}${store(`<a href="${doiUrl}" target="_blank" rel="noopener noreferrer" style="color:#00d4ff !important;background-color:rgba(0,212,255,0.15);padding:2px 6px;border-radius:3px;text-decoration:underline !important;cursor:pointer !important;font-weight:700;border:1px solid rgba(0,212,255,0.3);pointer-events:auto;user-select:text" onmouseover="this.style.backgroundColor='rgba(0,212,255,0.25)';this.style.borderColor='rgba(0,212,255,0.5)'" onmouseout="this.style.backgroundColor='rgba(0,212,255,0.15)';this.style.borderColor='rgba(0,212,255,0.3)'" oncontextmenu="event.preventDefault();navigator.clipboard.writeText('${doiUrl}');this.setAttribute('title','Link copied!');setTimeout(()=>this.setAttribute('title','Click to open DOI: ${displayValue}'),2000);" title="Click to open DOI: ${displayValue}">${displayValue}</a>`)}${closeQuote}`;
+      return `${store(`<span style="color:#9cdcfe">${attr}</span>`)}=${openQuote}${store(doiLink(doiValue))}${closeQuote}`;
     })
     .replace(
       /=(&quot;(?:(?!&quot;).)*&quot;)/g,
@@ -1888,11 +1871,7 @@ function highlightRDFXMLLine(line: string): string {
     .replace(/(\/?&gt;)/g, (match) => store(`<span style="color:#808080">${match}</span>`));
 
   // Restore all stored replacements
-  for (let i = 0; i < counter; i++) {
-    result = result.replace(`${MARKER}${i}${MARKER}`, replacements[i]);
-  }
-
-  return result;
+  return restoreMarked(result, replacements);
 }
 
 function highlightOWLXMLLine(line: string): string {
@@ -1925,13 +1904,10 @@ function highlightOWLXMLLine(line: string): string {
       /(&lt;Literal(?:\s+(?:(?!&gt;).)*)?)&gt;(doi:)?(\d+\.\d+\/(?:(?!&lt;).)+)(&lt;\/Literal&gt;)/gi,
       (_match, openTag, doiPrefix, doiValue, closeTag) => {
         console.log("🔗 DOI PATTERN MATCHED in OWL/XML Literal:", { doiPrefix, doiValue, fullMatch: _match });
-        const fullDoiValue = (doiPrefix || "") + doiValue;
-        const doiUrl = fullDoiValue.startsWith("http") ? fullDoiValue : `https://doi.org/${doiValue}`;
-        const displayValue = doiUrl; // Show full URL
         const open = `${openTag}${store(`<span style="color:#808080">&gt;</span>`)}`;
         const close = store(`<span style="color:#808080">${closeTag}</span>`);
         const prefix = doiPrefix ? store(`<span style="color:#ce9178">${doiPrefix}</span>`) : "";
-        return `${open}${prefix}${store(`<a href="${doiUrl}" target="_blank" rel="noopener noreferrer" style="color:#00d4ff !important;background-color:rgba(0,212,255,0.15);padding:2px 6px;border-radius:3px;text-decoration:underline !important;cursor:pointer !important;font-weight:700;border:1px solid rgba(0,212,255,0.3);pointer-events:auto;user-select:text" onmouseover="this.style.backgroundColor='rgba(0,212,255,0.25)';this.style.borderColor='rgba(0,212,255,0.5)'" onmouseout="this.style.backgroundColor='rgba(0,212,255,0.15)';this.style.borderColor='rgba(0,212,255,0.3)'" oncontextmenu="event.preventDefault();navigator.clipboard.writeText('${doiUrl}');this.setAttribute('title','Link copied!');setTimeout(()=>this.setAttribute('title','Click to open DOI: ${displayValue}'),2000);" title="Click to open DOI: ${displayValue}">${displayValue}</a>`)}${close}`;
+        return `${open}${prefix}${store(doiLink(doiValue))}${close}`;
       },
     )
     // Pattern 2: Highlight AnnotationProperty IRI with bibo/doi
@@ -1961,11 +1937,7 @@ function highlightOWLXMLLine(line: string): string {
     .replace(/(\/?&gt;)/g, (match) => store(`<span style="color:#808080">${match}</span>`));
 
   // Restore all stored replacements
-  for (let i = 0; i < counter; i++) {
-    result = result.replace(`${MARKER}${i}${MARKER}`, replacements[i]);
-  }
-
-  return result;
+  return restoreMarked(result, replacements);
 }
 
 function highlightNTriplesLine(line: string): string {
@@ -1996,16 +1968,10 @@ function highlightNTriplesLine(line: string): string {
     // Handle Turtle-style prefixed names (which sometimes appear in N-Triples files)
     .replace(/(bibo:doi)\s+&quot;(.+?)&quot;/gi, (_match, predicate, doiValue) => {
       console.log("🔗 DOI PATTERN MATCHED in N-Triples (Turtle style) bibo:doi:", { doiValue, fullMatch: _match });
-      // Handle both raw DOI and full URL
-      const doiUrl = doiValue.startsWith("http") ? doiValue : `https://doi.org/${doiValue.replace(/^doi:/, "")}`;
-      const displayValue = doiUrl; // Show full URL
-      return `${store(`<span style="color:#4ec9b0">${predicate}</span>`)} ${store(`<a href="${doiUrl}" target="_blank" rel="noopener noreferrer" style="color:#00d4ff !important;background-color:rgba(0,212,255,0.15);padding:2px 6px;border-radius:3px;text-decoration:underline !important;cursor:pointer !important;font-weight:700;border:1px solid rgba(0,212,255,0.3);pointer-events:auto;user-select:text" onmouseover="this.style.backgroundColor='rgba(0,212,255,0.25)';this.style.borderColor='rgba(0,212,255,0.5)'" onmouseout="this.style.backgroundColor='rgba(0,212,255,0.15)';this.style.borderColor='rgba(0,212,255,0.3)'" oncontextmenu="event.preventDefault();navigator.clipboard.writeText('${doiUrl}');this.setAttribute('title','Link copied!');setTimeout(()=>this.setAttribute('title','Click to open DOI: ${displayValue}'),2000);" title="Click to open DOI: ${displayValue}">&quot;${displayValue}&quot;</a>`)}`;
+      return `${store(`<span style="color:#4ec9b0">${predicate}</span>`)} ${store(doiLink(doiValue, "&quot;"))}`;
     })
     .replace(/(dc:identifier)\s+&quot;doi:(.+?)&quot;/gi, (_match, predicate, doiValue) => {
-      // Handle both raw DOI and full URL
-      const doiUrl = doiValue.startsWith("http") ? doiValue : `https://doi.org/${doiValue}`;
-      const displayValue = doiUrl; // Show full URL
-      return `${store(`<span style="color:#4ec9b0">${predicate}</span>`)} ${store(`<a href="${doiUrl}" target="_blank" rel="noopener noreferrer" style="color:#00d4ff !important;background-color:rgba(0,212,255,0.15);padding:2px 6px;border-radius:3px;text-decoration:underline !important;cursor:pointer !important;font-weight:700;border:1px solid rgba(0,212,255,0.3);pointer-events:auto;user-select:text" onmouseover="this.style.backgroundColor='rgba(0,212,255,0.25)';this.style.borderColor='rgba(0,212,255,0.5)'" onmouseout="this.style.backgroundColor='rgba(0,212,255,0.15)';this.style.borderColor='rgba(0,212,255,0.3)'" oncontextmenu="event.preventDefault();navigator.clipboard.writeText('${doiUrl}');this.setAttribute('title','Link copied!');setTimeout(()=>this.setAttribute('title','Click to open DOI: ${displayValue}'),2000);" title="Click to open DOI: ${displayValue}">&quot;doi:${displayValue}&quot;</a>`)}`;
+      return `${store(`<span style="color:#4ec9b0">${predicate}</span>`)} ${store(doiLink(doiValue, "&quot;doi:", "&quot;"))}`;
     })
     // Handle true N-Triples format with full URIs (complete triple: subject predicate object)
     .replace(/(&lt;.+?&gt;)\s+(&lt;.+?bibo\/doi&gt;)\s+&quot;(.+?)&quot;/g, (_match, subject, predicate, doiValue) => {
@@ -2015,10 +1981,7 @@ function highlightNTriplesLine(line: string): string {
         doiValue,
         fullMatch: _match,
       });
-      // Handle both raw DOI and full URL
-      const doiUrl = doiValue.startsWith("http") ? doiValue : `https://doi.org/${doiValue.replace(/^doi:/, "")}`;
-      const displayValue = doiUrl; // Show full URL
-      return `${store(`<span style="color:#4ec9b0">${subject}</span>`)} ${store(`<span style="color:#4ec9b0">${predicate}</span>`)} ${store(`<a href="${doiUrl}" target="_blank" rel="noopener noreferrer" style="color:#00d4ff !important;background-color:rgba(0,212,255,0.15);padding:2px 6px;border-radius:3px;text-decoration:underline !important;cursor:pointer !important;font-weight:700;border:1px solid rgba(0,212,255,0.3);pointer-events:auto;user-select:text" onmouseover="this.style.backgroundColor='rgba(0,212,255,0.25)';this.style.borderColor='rgba(0,212,255,0.5)'" onmouseout="this.style.backgroundColor='rgba(0,212,255,0.15)';this.style.borderColor='rgba(0,212,255,0.3)'" oncontextmenu="event.preventDefault();navigator.clipboard.writeText('${doiUrl}');this.setAttribute('title','Link copied!');setTimeout(()=>this.setAttribute('title','Click to open DOI: ${displayValue}'),2000);" title="Click to open DOI: ${displayValue}">&quot;${displayValue}&quot;</a>`)}`;
+      return `${store(`<span style="color:#4ec9b0">${subject}</span>`)} ${store(`<span style="color:#4ec9b0">${predicate}</span>`)} ${store(doiLink(doiValue, "&quot;"))}`;
     })
     .replace(
       /(&lt;.+?&gt;)\s+(&lt;.+?\/identifier&gt;)\s+&quot;doi:(.+?)&quot;/g,
@@ -2029,10 +1992,7 @@ function highlightNTriplesLine(line: string): string {
           doiValue,
           fullMatch: _match,
         });
-        // Handle both raw DOI and full URL
-        const doiUrl = doiValue.startsWith("http") ? doiValue : `https://doi.org/${doiValue}`;
-        const displayValue = doiUrl; // Show full URL
-        return `${store(`<span style="color:#4ec9b0">${subject}</span>`)} ${store(`<span style="color:#4ec9b0">${predicate}</span>`)} ${store(`<a href="${doiUrl}" target="_blank" rel="noopener noreferrer" style="color:#00d4ff !important;background-color:rgba(0,212,255,0.15);padding:2px 6px;border-radius:3px;text-decoration:underline !important;cursor:pointer !important;font-weight:700;border:1px solid rgba(0,212,255,0.3);pointer-events:auto;user-select:text" onmouseover="this.style.backgroundColor='rgba(0,212,255,0.25)';this.style.borderColor='rgba(0,212,255,0.5)'" onmouseout="this.style.backgroundColor='rgba(0,212,255,0.15)';this.style.borderColor='rgba(0,212,255,0.3)'" oncontextmenu="event.preventDefault();navigator.clipboard.writeText('${doiUrl}');this.setAttribute('title','Link copied!');setTimeout(()=>this.setAttribute('title','Click to open DOI: ${displayValue}'),2000);" title="Click to open DOI: ${displayValue}">&quot;doi:${displayValue}&quot;</a>`)}`;
+        return `${store(`<span style="color:#4ec9b0">${subject}</span>`)} ${store(`<span style="color:#4ec9b0">${predicate}</span>`)} ${store(doiLink(doiValue, "&quot;doi:", "&quot;"))}`;
       },
     )
     .replace(/(&lt;(?:(?!&gt;).)+&gt;)/g, (match) => store(`<span style="color:#4ec9b0">${match}</span>`))
@@ -2046,11 +2006,7 @@ function highlightNTriplesLine(line: string): string {
     .replace(/(\s\.\s*$)/g, (match) => store(`<span style="color:#d4d4d4">${match}</span>`));
 
   // Restore all stored replacements
-  for (let i = 0; i < counter; i++) {
-    result = result.replace(`${MARKER}${i}${MARKER}`, replacements[i]);
-  }
-
-  return result;
+  return restoreMarked(result, replacements);
 }
 
 function highlightOWLLine(line: string): string {
@@ -2091,9 +2047,7 @@ function highlightOWLLine(line: string): string {
           doiValue,
           fullMatch: _match,
         });
-        const doiUrl = doiValue.startsWith("http") ? doiValue : `https://doi.org/${doiValue.replace(/^doi:/, "")}`;
-        const displayValue = doiUrl; // Show full URL
-        return `${store(`<span style="color:#dcdcaa">${funcOpen}</span>`)}${store(`<span style="color:#4ec9b0">${predicate}</span>`)} ${store(`<span style="color:#4ec9b0">${subject}</span>`)} ${store(`<a href="${doiUrl}" target="_blank" rel="noopener noreferrer" style="color:#00d4ff !important;background-color:rgba(0,212,255,0.15);padding:2px 6px;border-radius:3px;text-decoration:underline !important;cursor:pointer !important;font-weight:700;border:1px solid rgba(0,212,255,0.3);pointer-events:auto;user-select:text" onmouseover="this.style.backgroundColor='rgba(0,212,255,0.25)';this.style.borderColor='rgba(0,212,255,0.5)'" onmouseout="this.style.backgroundColor='rgba(0,212,255,0.15)';this.style.borderColor='rgba(0,212,255,0.3)'" oncontextmenu="event.preventDefault();navigator.clipboard.writeText('${doiUrl}');this.setAttribute('title','Link copied!');setTimeout(()=>this.setAttribute('title','Click to open DOI: ${displayValue}'),2000);" title="Click to open DOI: ${displayValue}">&quot;${displayValue}&quot;</a>`)}${store(`<span style="color:#dcdcaa">)</span>`)}`;
+        return `${store(`<span style="color:#dcdcaa">${funcOpen}</span>`)}${store(`<span style="color:#4ec9b0">${predicate}</span>`)} ${store(`<span style="color:#4ec9b0">${subject}</span>`)} ${store(doiLink(doiValue, "&quot;"))}${store(`<span style="color:#dcdcaa">)</span>`)}`;
       },
     )
     // Functional syntax: AnnotationAssertion(<http://.../identifier> <subject> "doi:value")
@@ -2106,25 +2060,17 @@ function highlightOWLLine(line: string): string {
           doiValue,
           fullMatch: _match,
         });
-        const doiUrl = doiValue.startsWith("http") ? doiValue : `https://doi.org/${doiValue}`;
-        const displayValue = doiUrl; // Show full URL
-        return `${store(`<span style="color:#dcdcaa">${funcOpen}</span>`)}${store(`<span style="color:#4ec9b0">${predicate}</span>`)} ${store(`<span style="color:#4ec9b0">${subject}</span>`)} ${store(`<span style="color:#ce9178">&quot;doi:</span>`)}${store(`<a href="${doiUrl}" target="_blank" rel="noopener noreferrer" style="color:#00d4ff !important;background-color:rgba(0,212,255,0.15);padding:2px 6px;border-radius:3px;text-decoration:underline !important;cursor:pointer !important;font-weight:700;border:1px solid rgba(0,212,255,0.3);pointer-events:auto;user-select:text" onmouseover="this.style.backgroundColor='rgba(0,212,255,0.25)';this.style.borderColor='rgba(0,212,255,0.5)'" onmouseout="this.style.backgroundColor='rgba(0,212,255,0.15)';this.style.borderColor='rgba(0,212,255,0.3)'" oncontextmenu="event.preventDefault();navigator.clipboard.writeText('${doiUrl}');this.setAttribute('title','Link copied!');setTimeout(()=>this.setAttribute('title','Click to open DOI: ${displayValue}'),2000);" title="Click to open DOI: ${displayValue}">${displayValue}</a>`)}${store(`<span style="color:#ce9178">&quot;</span>`)}${store(`<span style="color:#dcdcaa">)</span>`)}`;
+        return `${store(`<span style="color:#dcdcaa">${funcOpen}</span>`)}${store(`<span style="color:#4ec9b0">${predicate}</span>`)} ${store(`<span style="color:#4ec9b0">${subject}</span>`)} ${store(`<span style="color:#ce9178">&quot;doi:</span>`)}${store(doiLink(doiValue))}${store(`<span style="color:#ce9178">&quot;</span>`)}${store(`<span style="color:#dcdcaa">)</span>`)}`;
       },
     )
     // Manchester/Functional syntax DOI handling (prefixed names)
     .replace(/(bibo:doi\s+)&quot;(.+?)&quot;/gi, (_match, property, doiValue) => {
       console.log("🔗 DOI PATTERN MATCHED in Manchester/Functional bibo:doi:", { doiValue, fullMatch: _match });
-      // Handle both raw DOI and full URL
-      const doiUrl = doiValue.startsWith("http") ? doiValue : `https://doi.org/${doiValue.replace(/^doi:/, "")}`;
-      const displayValue = doiUrl; // Show full URL
-      return `${store(`<span style="color:#9cdcfe">bibo</span>`)}:${store(`<span style="color:#dcdcaa">doi</span>`)} ${store(`<a href="${doiUrl}" target="_blank" rel="noopener noreferrer" style="color:#00d4ff !important;background-color:rgba(0,212,255,0.15);padding:2px 6px;border-radius:3px;text-decoration:underline !important;cursor:pointer !important;font-weight:700;border:1px solid rgba(0,212,255,0.3);pointer-events:auto;user-select:text" onmouseover="this.style.backgroundColor='rgba(0,212,255,0.25)';this.style.borderColor='rgba(0,212,255,0.5)'" onmouseout="this.style.backgroundColor='rgba(0,212,255,0.15)';this.style.borderColor='rgba(0,212,255,0.3)'" oncontextmenu="event.preventDefault();navigator.clipboard.writeText('${doiUrl}');this.setAttribute('title','Link copied!');setTimeout(()=>this.setAttribute('title','Click to open DOI: ${displayValue}'),2000);" title="Click to open DOI: ${displayValue}">&quot;${displayValue}&quot;</a>`)}`;
+      return `${store(`<span style="color:#9cdcfe">bibo</span>`)}:${store(`<span style="color:#dcdcaa">doi</span>`)} ${store(doiLink(doiValue, "&quot;"))}`;
     })
     .replace(/(dc:identifier\s+)&quot;doi:(.+?)&quot;/gi, (_match, property, doiValue) => {
       console.log("🔗 DOI PATTERN MATCHED in Manchester/Functional dc:identifier:", { doiValue, fullMatch: _match });
-      // Handle both raw DOI and full URL
-      const doiUrl = doiValue.startsWith("http") ? doiValue : `https://doi.org/${doiValue}`;
-      const displayValue = doiUrl; // Show full URL
-      return `${store(`<span style="color:#9cdcfe">dc</span>`)}:${store(`<span style="color:#dcdcaa">identifier</span>`)} ${store(`<a href="${doiUrl}" target="_blank" rel="noopener noreferrer" style="color:#00d4ff !important;background-color:rgba(0,212,255,0.15);padding:2px 6px;border-radius:3px;text-decoration:underline !important;cursor:pointer !important;font-weight:700;border:1px solid rgba(0,212,255,0.3);pointer-events:auto;user-select:text" onmouseover="this.style.backgroundColor='rgba(0,212,255,0.25)';this.style.borderColor='rgba(0,212,255,0.5)'" onmouseout="this.style.backgroundColor='rgba(0,212,255,0.15)';this.style.borderColor='rgba(0,212,255,0.3)'" oncontextmenu="event.preventDefault();navigator.clipboard.writeText('${doiUrl}');this.setAttribute('title','Link copied!');setTimeout(()=>this.setAttribute('title','Click to open DOI: ${displayValue}'),2000);" title="Click to open DOI: ${displayValue}">&quot;doi:${displayValue}&quot;</a>`)}`;
+      return `${store(`<span style="color:#9cdcfe">dc</span>`)}:${store(`<span style="color:#dcdcaa">identifier</span>`)} ${store(doiLink(doiValue, "&quot;doi:", "&quot;"))}`;
     })
     .replace(
       /=(&quot;(?:(?!&quot;).)*&quot;)/g,
@@ -2151,11 +2097,7 @@ function highlightOWLLine(line: string): string {
     .replace(/(\/?&gt;)/g, (match) => store(`<span style="color:#808080">${match}</span>`));
 
   // Restore all stored replacements
-  for (let i = 0; i < counter; i++) {
-    result = result.replace(`${MARKER}${i}${MARKER}`, replacements[i]);
-  }
-
-  return result;
+  return restoreMarked(result, replacements);
 }
 
 function highlightTurtle(lines: string[]): string {

@@ -7,7 +7,6 @@ import org.eclipse.rdf4j.rio.RDFFormat;
 import org.eclipse.rdf4j.rio.RDFHandlerException;
 import org.eclipse.rdf4j.rio.RDFParseException;
 import org.eclipse.rdf4j.rio.RDFParser;
-import org.eclipse.rdf4j.rio.Rio;
 import org.eclipse.rdf4j.rio.helpers.AbstractRDFHandler;
 
 import java.io.IOException;
@@ -116,7 +115,7 @@ final class ImportProbe {
                 : head.startsWith("<?xml") || head.startsWith("<rdf") || head.startsWith("<!") ? RDFFormat.RDFXML
                 : RDFFormat.TURTLE;
         Counter counter = new Counter();
-        RDFParser parser = SafeRdfParsing.secure(Rio.createParser(format));
+        RDFParser parser = SafeRdfParsing.checked(format);
         parser.setRDFHandler(counter);
         try (InputStream in = Files.newInputStream(file)) {
             parser.parse(in, "http://import.invalid/");
@@ -124,6 +123,9 @@ final class ImportProbe {
             if (counter.statements < MAX_COUNTED) {
                 return ImportCheck.of(ImportCheck.Status.NOT_ONTOLOGY, "The file isn't valid RDF");
             }
+        } catch (InvalidEscapeException e) {
+            return ImportCheck.of(ImportCheck.Status.NOT_ONTOLOGY,
+                    "The file has a broken character escape (a wrong code after a backslash) on line " + e.getLineNumber());
         } catch (RDFParseException e) {
             String line = e.getLineNumber() > 0 ? " (line " + e.getLineNumber() + ")" : "";
             return ImportCheck.of(ImportCheck.Status.NOT_ONTOLOGY, "The file isn't valid RDF" + line);

@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import ClassUsageTab from './ClassUsageTab';
 import { Plus, Trash2, ExternalLink, AlertCircle, Edit3, User } from 'lucide-react';
-import { AnnotationsDisplay, AxiomSubsection, CollaboratorPresenceBar } from './common';
+import { AnnotationsDisplay, AxiomSubsection, CollaboratorPresenceBar, useStrikeDeprecated } from './common';
 import { annotationLiteralsOf } from '../../utils/annotationLiterals';
 import { ClassExpressionDialog, MultiClassSelectorDialog, MultiPropertySelectorDialog, IRIEditorDialog, IndividualSelectorDialog, RestrictionData } from '../dialogs';
+import { saveIriAndLabel } from '../../utils/saveIriAndLabel';
 import GCIEditorDialog from '../dialogs/GCIEditorDialog';
 import expressionService from '../../services/expressionService';
 import apiClient from '../../services/apiClient';
@@ -67,6 +68,7 @@ const ClassEditor: React.FC<{
   selectedReasoner?: string;
   syncMode?: 'private' | 'public';
 }> = ({ item, projectId, onUpdate, onAddAnnotation, onEditAnnotation, onDeleteAnnotation, activeTheme, classHierarchy = [], onToggleNode, expandedNodes = [], onAddClass, onAddClassInline, onDeleteClass, onRefreshClasses, onAddObjectProperty, onAddDataProperty, onDeleteProperty, metadata, objectPropertyHierarchy: propObjectPropertyHierarchy, dataPropertyHierarchy: propDataPropertyHierarchy, objectProperties: propObjectProperties, dataProperties: propDataProperties, viewMode = 'asserted', individuals: propIndividuals = [], onAddIndividual, onDeleteIndividual, onRefreshIndividuals, isViewOnly = false, onViewOnlyAction, existingIris = [], selectedReasoner = 'HERMIT', syncMode = 'public' }) => {
+  const strike = useStrikeDeprecated();
   const { user } = useAuth();
   const collaboration = useCollaboration();
 
@@ -157,7 +159,6 @@ const ClassEditor: React.FC<{
 
     const debounceTimer = setTimeout(() => { void loadConflictIris(); }, 300);
     return () => { cancelled = true; clearTimeout(debounceTimer); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item.id, item.isUnsatisfiable, projectId, lastEditAt, selectedReasoner]);
 
   const [isEditorOpen, setIsEditorOpen] = useState(false);
@@ -252,7 +253,6 @@ const ClassEditor: React.FC<{
       clearInterval(refreshInterval);
       collaboration.releaseLock(item.id);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isIRIEditorOpen, item.id]);
 
   const openIRIEditor = () => {
@@ -267,27 +267,7 @@ const ClassEditor: React.FC<{
 
 const handleSaveIRI = async (newIRI: string, newLabel: string) => {
   try {
-    const iriChanged = newIRI !== item.id;
-    const labelChanged = newLabel !== item.label;
-    const previousId = item.id;
-
-    const targetIri = iriChanged ? newIRI : item.id;
-
-    if (iriChanged) {
-      await ontologyMutationService.renameEntity(
-        projectId, item.id, newIRI,
-        user?.email || "anonymous", user?.username || "Anonymous",
-      );
-    }
-
-    if (iriChanged || labelChanged) {
-      await ontologyMutationService.updateClassLabel(projectId, targetIri, newLabel);
-    }
-
-    if (iriChanged || labelChanged) {
-      const updatedItem = { ...item, id: newIRI, iri: newIRI, label: newLabel };
-      onUpdate(updatedItem as TreeNode, true, iriChanged ? previousId : undefined);
-    }
+    await saveIriAndLabel({ projectId, item, newIRI, newLabel, userId: user?.email, username: user?.username, onUpdate });
   } catch (error) {
     console.error("Failed to update entity:", error);
     notificationService.error("Rename Failed", error instanceof Error ? error.message : "Failed to rename entity.");
@@ -361,14 +341,12 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
       detailsLoadGenRef.current++;
       automaticDescriptionKey.current = '';
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [descriptionKey]);
 
   useEffect(() => {
     if (isEditorOpen || isGCAEditorOpen || (classDetails?.generalClassAxioms?.length ?? 0) > 0) {
       loadAllClassesLookup();
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEditorOpen, isGCAEditorOpen, classDetails?.generalClassAxioms?.length]);
 
   useEffect(() => {
@@ -389,7 +367,6 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
     };
     window.addEventListener("remoteEditReceived", handleRemoteEdit);
     return () => window.removeEventListener("remoteEditReceived", handleRemoteEdit);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item.id]);
 
   const loadProperties = async () => {
@@ -689,7 +666,6 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
       automaticDescriptionKey.current = descriptionKey;
       void loadDescription();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, axiomsLoaded, loadingDetails, parentResult, descriptionKey]);
 
   const loadDescription = async () => {
@@ -1947,7 +1923,7 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
                     {directParents.map(parent => (
                       <li key={parent.iri}>
                         <button type="button" onClick={() => handleNavigate(parent.iri, 'class')}
-                          className="text-left text-xs text-purple-700 hover:underline" title={parent.iri}>
+                          className={"text-left text-xs text-purple-700 hover:underline" + strike(parent.iri)} title={parent.iri}>
                           {parent.label}
                         </button>
                       </li>
@@ -2151,7 +2127,7 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
                             style={{ color: 'var(--accent)' }}
                             onClick={() => info.fromIri && handleNavigate(info.fromIri, 'class')}
                           >
-                            {info.fromLabel}
+                            <span className={strike(info.fromIri).trim() || undefined}>{info.fromLabel}</span>
                           </button>
                           {info.note ? <span className="block">{info.note}</span> : null}
                         </span>

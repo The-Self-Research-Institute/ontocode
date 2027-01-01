@@ -948,6 +948,19 @@ export function placeVowlNeighborhoods(
   return positions;
 }
 
+const MOST_NAMED_LOOPS = 12;
+
+function summariseLoops(edges: OntologyEdge[], thingId: string): OntologyEdge[] {
+  const isLoop = (e: OntologyEdge) => e.type === 'propertyRelation' && e.from === thingId && e.to === thingId;
+  const count = edges.filter(isLoop).length;
+  if (count <= MOST_NAMED_LOOPS) return edges;
+  const summary = {
+    id: `${thingId}${VOWL_CLONE_SEPARATOR}summary`, from: thingId, to: thingId,
+    type: 'propertyRelation', label: `${count} relations that fit any class`
+  } as OntologyEdge;
+  return [...edges.filter(e => !isLoop(e)), summary];
+}
+
 export function applyVowlTransform(
   inputNodes: OntologyNode[],
   inputEdges: OntologyEdge[],
@@ -1058,13 +1071,13 @@ export function applyVowlTransform(
       const classOwner = other?.type === 'class' && !isThingIri(otherId)
         ? otherId
         : undefined;
-      const groupKey = classOwner ? `class:${classOwner}` : `edge:${e.id}`;
+      const groupKey = classOwner ? `class:${classOwner}` : otherId === thing.id ? 'loops' : `edge:${e.id}`;
 
       let clone = clonesByGroup.get(groupKey);
       if (!clone) {
         clone = {
           ...thing,
-          id: `${thing.id}${VOWL_CLONE_SEPARATOR}${classOwner ? `hub-${classOwner}` : e.id}`,
+          id: `${thing.id}${VOWL_CLONE_SEPARATOR}${classOwner ? `hub-${classOwner}` : groupKey === 'loops' ? groupKey : e.id}`,
           size: Math.max(8, Math.round((thing.size ?? 20) * 0.62)),
           metadata: {
             ...(thing.metadata || {}),
@@ -1078,6 +1091,9 @@ export function applyVowlTransform(
       if (e.from === thing.id) e.from = clone.id;
       if (e.to === thing.id) e.to = clone.id;
     }
+
+    const shared = clonesByGroup.get('loops');
+    if (shared) edges = summariseLoops(edges, shared.id);
 
     nodes = nodes.filter(n => n.id !== thing.id);
     nodes.push(...clonesByGroup.values());

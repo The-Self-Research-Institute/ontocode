@@ -33,12 +33,22 @@
         <module>ontology-reasoner-worker</module>
     </modules>
 
+    <profiles>
+        <profile>
+            <id>local-check</id>
+            <modules>
+                <module>local-check</module>
+            </modules>
+        </profile>
+    </profiles>
+
     <properties>
         <!-- ✅ LATEST VERSIONS -->
-        <java.version>25</java.version>
-        <maven.compiler.source>25</maven.compiler.source>
-        <maven.compiler.target>25</maven.compiler.target>
+        <java.version>27</java.version>
+        <maven.compiler.source>27</maven.compiler.source>
+        <maven.compiler.target>27</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.build.outputTimestamp>2026-12-22T00:00:00Z</project.build.outputTimestamp>
 
         <!-- Latest Spring Boot (December 2024) -->
         <spring-boot.version>4.2.1</spring-boot.version>
@@ -48,8 +58,8 @@
 
         <!-- OWLAPI 5.5.0 for main services (Java 21 compatible) -->
         <owlapi.version>5.5.1</owlapi.version>
-        <!-- SWRLAPI versions - only used by ontology-swrl module which has its own OWLAPI -->
-        <swrlapi.version>2.1.4</swrlapi.version>
+        <!-- SWRLAPI versions - only used by the ontology-swrl module -->
+        <swrlapi.version>3.0.0</swrlapi.version>
         <lombok.version>1.18.48</lombok.version>
     </properties>
 
@@ -59,6 +69,27 @@
                 <groupId>org.apache.commons</groupId>
                 <artifactId>commons-lang3</artifactId>
                 <version>3.22.0</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.guava</groupId>
+                <artifactId>guava</artifactId>
+                <version>33.8.0-jre</version>
+            </dependency>
+            <dependency>
+                <groupId>commons-io</groupId>
+                <artifactId>commons-io</artifactId>
+                <version>2.22.0</version>
+            </dependency>
+            <dependency>
+                <groupId>net.sourceforge.owlapi</groupId>
+                <artifactId>org.semanticweb.hermit</artifactId>
+                <version>1.4.5.519</version>
+                <exclusions>
+                    <exclusion>
+                        <groupId>org.apache.james</groupId>
+                        <artifactId>apache-mime4j-core</artifactId>
+                    </exclusion>
+                </exclusions>
             </dependency>
             <!-- Spring Boot BOM -->
             <dependency>
@@ -190,7 +221,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-enforcer-plugin</artifactId>
-                <version>3.7.0</version>
+                <version>3.8.0</version>
                 <executions>
                     <execution>
                         <id>ban-openllet-pellet</id>

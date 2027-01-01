@@ -15,6 +15,7 @@ import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 import self.research.ontology.common.security.SegmentIds;
 import self.research.ontology.common.owl.OntologyImports;
+import self.research.ontology.common.profile.OntologyHeaderWatch;
 import self.research.ontology.common.profile.TripleBudgetInputStream;
 
 @Component
@@ -65,10 +66,13 @@ public class LocalProfileLoader {
     private OWLOntology parse(String projectId, java.io.InputStream in) {
         OWLOntologyManager manager = OntologyImports.manager();
         try {
+            OntologyHeaderWatch watched = new OntologyHeaderWatch(
+                    maxTriples > 0 ? new TripleBudgetInputStream(in, maxTriples) : in);
             StreamDocumentSource source = new StreamDocumentSource(
-                    maxTriples > 0 ? new TripleBudgetInputStream(in, maxTriples) : in,
-                    IRI.create("urn:ontocode:load:" + projectId), new NTriplesDocumentFormat(), "application/n-triples");
-            return manager.loadOntologyFromOntologyDocument(source);
+                    watched, IRI.create("urn:ontocode:load:" + projectId), new NTriplesDocumentFormat(), "application/n-triples");
+            OWLOntology ontology = manager.loadOntologyFromOntologyDocument(source);
+            watched.recordOn(ontology);
+            return ontology;
         } catch (OWLOntologyCreationException e) {
             TripleBudgetInputStream.Exceeded exceeded = TripleBudgetInputStream.Exceeded.in(e);
             if (exceeded != null) {

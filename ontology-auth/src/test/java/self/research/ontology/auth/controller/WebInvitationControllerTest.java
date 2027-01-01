@@ -22,7 +22,7 @@ class WebInvitationControllerTest {
         ResponseEntity<String> response = controller.handleInviteRedirect(token);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertTrue(response.getBody().contains("href=\"vscode://self.ontocode-extension/invite?token=" + token + "\""));
+        assertTrue(response.getBody().contains("href=\"vscode://SelfResearchInstitute.ontocode-studio/invite?token=" + token + "\""));
         assertFalse(response.getBody().contains("<script"));
         assertEquals("default-src 'none'; style-src 'unsafe-inline'",
                 response.getHeaders().getFirst("Content-Security-Policy"));

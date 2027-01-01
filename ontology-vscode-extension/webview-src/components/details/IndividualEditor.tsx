@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Panel, AnnotationsDisplay, MultiSelectSection, CollaboratorPresenceBar } from './common';
+import { Panel, AnnotationsDisplay, MultiSelectSection, CollaboratorPresenceBar, useStrikeDeprecated } from './common';
 import { annotationLiteralsOf } from '../../utils/annotationLiterals';
 import AssertionRow from './AssertionRow';
 import IndividualAssertionList from './IndividualAssertionList';
@@ -8,6 +8,7 @@ import { shortDatatype } from '../../utils/assertionLiteral';
 import type { Individual, Property, PropertyAssertion, TreeNode } from '../../types';
 import { Plus, Trash2, Loader2, Search, Edit3 } from 'lucide-react';
 import { ManchesterSyntaxEditor, IndividualSelectorDialog, PropertyAssertionDialog, ClassExpressionDialog, IRIEditorDialog } from '../dialogs';
+import { saveIriAndLabel } from '../../utils/saveIriAndLabel';
 import ontologyMutationService from '../../services/ontologyMutationService';
 import { notificationService } from '../../services/notificationService';
 import expressionService, { isManchesterClassExpression } from '../../services/expressionService';
@@ -23,6 +24,8 @@ interface UsageItem {
   predicate?: string;
   object?: string;
   context?: string;
+  predicateLabel?: string;
+  value?: string;
 }
 
 const IndividualUsageTab: React.FC<{ 
@@ -33,6 +36,7 @@ const IndividualUsageTab: React.FC<{
   const [loading, setLoading] = useState(true);
   const [usages, setUsages] = useState<UsageItem[]>([]);
   const [filter, setFilter] = useState('');
+  const strike = useStrikeDeprecated();
   const [showTypes, setShowTypes] = useState({
     assertion: true,
     same: true,
@@ -120,8 +124,10 @@ const IndividualUsageTab: React.FC<{
                 <div className="flex items-start gap-2">
                   <span className="text-[10px] font-semibold text-purple-600 uppercase min-w-[80px] mt-0.5">{u.type}</span>
                   <div className="flex-1 text-xs">
-                    <div className="font-mono text-gray-700 break-all">{u.subjectLabel || u.subject}</div>
-                    {u.context && <div className="text-gray-500 mt-1 italic">{u.context}</div>}
+                    <div className={'font-mono text-gray-700 break-all' + strike(u.subject)}>{u.subjectLabel || u.subject}</div>
+                    {u.type === 'annotation' ? (
+                      <div className="text-gray-500 mt-1 italic"><span className={strike(individualIri).trim() || undefined}>{label}</span> {u.predicateLabel || u.predicate} "{u.value}"</div>
+                    ) : u.context && <div className="text-gray-500 mt-1 italic">{u.context}</div>}
                   </div>
                 </div>
               </div>
@@ -286,7 +292,6 @@ const IndividualEditor: React.FC<{
     })();
 
     return () => { alive = false; clearTimeout(watchdog); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item.id, projectId, syncMode]);
 
   // Auto-reload when a collaborator modifies this individual
@@ -304,7 +309,6 @@ const IndividualEditor: React.FC<{
     };
     window.addEventListener("remoteEditReceived", handleRemoteEdit);
     return () => window.removeEventListener("remoteEditReceived", handleRemoteEdit);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item.id]);
 
   // Separate positive/negative property assertions
@@ -316,6 +320,7 @@ const IndividualEditor: React.FC<{
   const negativeDataPropertyAssertions = item.propertyAssertions?.filter(a => !a.isObjectProperty && a.isNegative) || [];
   
   const [activeTab, setActiveTab] = useState<'types' | 'usage'>('types');
+  const strike = useStrikeDeprecated();
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [editorTitle, setEditorTitle] = useState("");
   const [editorAction, setEditorAction] = useState<((val: string) => void) | null>(null);
@@ -336,7 +341,6 @@ const IndividualEditor: React.FC<{
       clearInterval(refreshInterval);
       collaboration.releaseLock(item.id);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isIRIEditorOpen, item.id]);
 
   const openIRIEditor = () => {
@@ -602,23 +606,7 @@ const IndividualEditor: React.FC<{
   };
   const handleSaveIRI = async (newIRI: string, newLabel: string) => {
   try {
-    const iriChanged = newIRI !== item.id;
-    const labelChanged = newLabel !== item.label;
-    const targetIri = iriChanged ? newIRI : item.id;
-    const previousId = item.id;
-    if (iriChanged) {
-      await ontologyMutationService.renameEntity(
-        projectId, item.id, newIRI,
-        userId || "anonymous", username || "Anonymous",
-      );
-    }
-    if (iriChanged || labelChanged) {
-      await ontologyMutationService.updateClassLabel(projectId, targetIri, newLabel, userId, username);
-    }
-    if (iriChanged || labelChanged) {
-      const updatedItem = { ...item, id: newIRI, iri: newIRI, label: newLabel };
-      onUpdate(updatedItem as Individual, true, iriChanged ? previousId : undefined);
-    }
+    await saveIriAndLabel({ projectId, item, newIRI, newLabel, userId, username, onUpdate });
   } catch (error) {
     console.error("Failed to update individual:", error);
     notificationService.error("Rename Failed", error instanceof Error ? error.message : "Failed to rename entity.");
@@ -716,7 +704,7 @@ const IndividualEditor: React.FC<{
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <div className="w-2 h-2 rounded-full bg-yellow-500 shrink-0"></div>
-                      <span className="truncate">{type.split('#').pop()?.split('/').pop()}</span>
+                      <span className={"truncate" + strike(type)}>{type.split('#').pop()?.split('/').pop()}</span>
                     </div>
                   </AssertionRow>
                 ))}
@@ -733,7 +721,7 @@ const IndividualEditor: React.FC<{
                   >
                     <div className="flex items-center gap-2 min-w-0 cursor-pointer" onClick={() => onNavigate?.(type.iri, 'class')}>
                       <div className="w-2 h-2 rounded-full bg-blue-500 shrink-0"></div>
-                      <span className="truncate text-blue-900">{type.label || type.iri.split('#').pop()?.split('/').pop()}</span>
+                      <span className={"truncate text-blue-900" + strike(type.iri)}>{type.label || type.iri.split('#').pop()?.split('/').pop()}</span>
                       <span className="text-[9px] uppercase text-blue-600 font-semibold shrink-0">inferred</span>
                     </div>
                   </AssertionRow>

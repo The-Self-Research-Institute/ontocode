@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import EntityHierarchy from '../EntityHierarchy';
+import { useDeprecatedView } from '../details/common';
 import ontologyMutationService from '../../services/ontologyMutationService';
 import { labelForNewEntity } from '../../utils/entityIri';
 import expressionService from '../../services/expressionService';
@@ -102,6 +103,7 @@ const ClassExpressionDialog: React.FC<ClassExpressionDialogProps> = ({
   onRefreshProperties,
   metadata
 }) => {
+  const deprecatedView = useDeprecatedView();
   // If allowedTabs is specified, use it; otherwise show all tabs
   const visibleTabs = allowedTabs || ['hierarchy', 'objectRestriction', 'classExpression', 'dataRestriction'];
   
@@ -1097,6 +1099,7 @@ const localName = (iri: string): string => {
               
               <div className="flex-1 overflow-hidden">
                 <EntityHierarchy
+                  {...deprecatedView}
                   entitiesTab="Classes"
                   filteredData={classHierarchy}
                   selectedItem={selectedClass}
@@ -1166,6 +1169,7 @@ const localName = (iri: string): string => {
                 
                 <div className="flex-1 overflow-hidden">
                   <EntityHierarchy
+                    {...deprecatedView}
                     entitiesTab="ObjectProperties"
                     filteredData={objectPropertiesTree}
                     selectedItem={selectedProperty as any}
@@ -1188,6 +1192,7 @@ const localName = (iri: string): string => {
                 </div>
                 <div className="flex-1 overflow-hidden">
                   <EntityHierarchy
+                    {...deprecatedView}
                     entitiesTab="Classes"
                     filteredData={classHierarchy}
                     selectedItem={restrictionFiller}
@@ -1304,6 +1309,7 @@ const localName = (iri: string): string => {
                 
                 <div className="flex-1 overflow-hidden">
                   <EntityHierarchy
+                    {...deprecatedView}
                     entitiesTab="DataProperties"
                     filteredData={dataPropertiesTree}
                     selectedItem={selectedDataProperty as any}

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 import type { SelectableItem } from '../../types';
 import { searchEntities, type SearchEntityType } from '../../services/searchApi';
+import { useStrikeDeprecated } from '../details/common';
 export type DeprecateAxiomKind = 'class' | 'objectProperty' | 'dataProperty';
 
 export interface DeprecateChoices {
@@ -40,6 +41,7 @@ const DeprecateEntityDialog: React.FC<DeprecateEntityDialogProps> = ({
   axiomKind,
   onConfirm,
 }) => {
+  const strike = useStrikeDeprecated();
   const [search, setSearch] = useState('');
   const [replacedBy, setReplacedBy] = useState<SelectableItem | null>(null);
   const [note, setNote] = useState(initialNote);
@@ -141,7 +143,7 @@ const DeprecateEntityDialog: React.FC<DeprecateEntityDialogProps> = ({
                         onClick={() => { setReplacedBy(c); setSearch(''); }}
                         className="w-full px-3 py-1.5 text-left hover:bg-gray-100"
                       >
-                        {c.label || c.id}
+                        <span className={strike(c.id).trim() || undefined}>{c.label || c.id}</span>
                       </button>
                     ))}
                   </div>

@@ -27,7 +27,7 @@ public final class SqwrlRewrites {
         if (greatest.find()) {
             rewritten = descending(greatest.replaceAll("sqwrl:nth($1)"));
         }
-        return NOT_NTH_LAST_ONE.matcher(rewritten).replaceAll("sqwrl:notNthLastSlice(1, 1)");
+        return NOT_NTH_LAST_ONE.matcher(rewritten).replaceAll("sqwrl:notLastN(1)");
     }
 
     private static String flipOrder(String query) {

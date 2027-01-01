@@ -182,6 +182,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
             if (isDesktop()) return;
             const token = localStorage.getItem('authToken');
+            if (!token && !sessionTokenRef.current) return;
             if (!token || isTokenExpired(token) || !subject(token)) {
 
                 logout(true);

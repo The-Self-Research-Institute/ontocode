@@ -74,6 +74,7 @@ class WebClassDetailsAncestorsTest {
             c.add(new StringReader(TTL), "", RDFFormat.TURTLE);
         }
         when(datasetService.execSelect(eq("p"), anyString())).thenAnswer(inv -> select(inv.getArgument(1)));
+        when(datasetService.execSelectInProjectGraph(eq("p"), anyString())).thenAnswer(inv -> select(inv.getArgument(1)));
         service = new OntologyQueryService(datasetService, topLevelCache);
     }
 

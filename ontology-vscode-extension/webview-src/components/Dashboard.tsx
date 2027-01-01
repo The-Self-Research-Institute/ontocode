@@ -4,7 +4,7 @@ import { appPath, isScopedDemo } from "../config/demoPrefix";
 import { formatSkippedImports, formatUpdatedImports, type SkippedImport, type UpdatedImport } from "../utils/importWarnings";
 import React, { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
 import { scrollToEntityDetails } from "../utils/scrollToEntityDetails";
-import { clearGraphShareLink, GRAPH_SHARE_LINK_EVENT, peekGraphShareLink } from "../utils/graphShareLink";
+import { clearGraphShareLink, GRAPH_SHARE_LINK_EVENT, peekGraphShareLink, type GraphShareLink } from "../utils/graphShareLink";
 import {
   ChevronRight,
   ChevronDown,
@@ -153,6 +153,7 @@ import { IMPORT_SETTLE_POLLS, isPostCompletionProgress, isProjectStatusCompleted
 import { formatQueueWait, importStageLabel, sanitizeImportMessage } from "../utils/importStatusText";
 import { safeHref } from "../utils/safeUrl";
 import { extractDeclarationCountsPatch } from "./dashboard-parts/dashboardUtils";
+import { ReasonerResultNote, announceConsistency, unfinishedCheck } from "./dashboard-parts/ConsistencyNotice";
 import { toFriendlyErrorMessage } from "./codeAssistantPanelHelpers";
 import { normalizeRole, parseWorkspaceRole, isWorkspaceViewerRole } from "../utils/roles";
 import {
@@ -166,7 +167,7 @@ import { useTheme } from "../contexts/ThemeContext";
 import { useSubscription } from "../hooks/useSubscription";
 import { useProjectDraftSettings } from "../hooks/useProjectDraftSettings";
 import EntityHierarchy from "./EntityHierarchy";
-import { Panel, AxiomRow } from "./details/common";
+import { Panel, AxiomRow, DeprecatedIdsContext, ShowDeprecatedContext } from "./details/common";
 import { ProjectSelector } from "./ProjectSelector";
 import CollaborationPanel, { CollaborationPanelRef } from "./CollaborationPanel";
 import HistoryPanel from "./HistoryPanel";
@@ -297,6 +298,8 @@ import {
 import PRsModal from "./PRsModal";
 import DraftPRPanel from "./DraftPRPanel";
 import HealthReport from "./healthReport/HealthReport";
+import { extractLocalName } from "../utils/draftChangeHelpers";
+import { findGraphEntity, plainAddress } from "../utils/graphEntity";
 import { sendNativeNotification } from "../utils/nativeNotification";
 import { DEFAULT_REPLACED_BY, deprecationNote, deprecationSettingsUrl } from "../utils/deprecationRelease";
 import DeprecateResultDialog, { type DeprecatedKind } from "./dialogs/DeprecateResultDialog";
@@ -363,6 +366,8 @@ const TopMenuBar = ({
   onHierarchyDisplayModeChange,
   hierarchyImportsScope,
   onHierarchyImportsScopeChange,
+  showDeprecated,
+  onShowDeprecatedChange,
   hierarchyAnnotationProperties,
   hierarchyAnnotationPropIri,
   onHierarchyAnnotationPropChange,
@@ -427,6 +432,8 @@ const TopMenuBar = ({
   onHierarchyDisplayModeChange?: (mode: "label" | "id" | "annotation" | "custom") => void;
   hierarchyImportsScope?: "active" | "closure";
   onHierarchyImportsScopeChange?: (scope: "active" | "closure") => void;
+  showDeprecated?: boolean;
+  onShowDeprecatedChange?: (show: boolean) => void;
   hierarchyAnnotationProperties?: Array<{ id: string; label: string }>;
   hierarchyAnnotationPropIri?: string;
   onHierarchyAnnotationPropChange?: (iri: string) => void;
@@ -523,26 +530,26 @@ const TopMenuBar = ({
   return (
     <header
       ref={menuRef}
-      className="ontocode-top-menu text-xs flex items-center px-1 sm:px-2 relative border-b h-8 shrink-0 min-w-0"
+      className="ontocode-top-menu text-xs flex items-center px-1 sm:px-2 relative border-b min-h-8 md:h-8 max-md:flex-wrap shrink-0 min-w-0"
       style={{
         backgroundColor: "var(--color-background)",
         color: "var(--color-text)",
         borderBottomColor: "var(--color-border)",
       }}
     >
-      <div className="flex items-center gap-1 p-1 sm:p-2 mr-1 sm:mr-2 shrink-0">
+      <div className="hidden sm:flex items-center gap-1 p-1 sm:p-2 mr-1 sm:mr-2 shrink-0">
         <OntoCodeLogo size={20} />
       </div>
-      <div className="flex items-center">
+      <div className="flex items-center max-md:flex-wrap">
         {menuItems.map((item) => (
-          <div key={item} className="relative shrink-0">
+          <div key={item} className="relative max-md:static shrink-0">
             <button
               onClick={() => {
                 const next = openMenu === item ? null : item;
                 setOpenMenu(next);
                 if (!next || next !== "View") { setAnnotationSubmenuOpen(false); setCustomTemplateEditing(false); }
               }}
-              className={`ontocode-top-menu-button cursor-pointer disabled:cursor-not-allowed px-2 sm:px-3 py-1 rounded-xs transition-colors relative whitespace-nowrap ${openMenu === item ? "is-open" : ""}`}
+              className={`ontocode-top-menu-button cursor-pointer disabled:cursor-not-allowed px-1 sm:px-3 py-1 rounded-xs transition-colors relative whitespace-nowrap ${openMenu === item ? "is-open" : ""}`}
             >
               {item}
               {item === "Tools" && hasPluginUpdates && (
@@ -554,7 +561,7 @@ const TopMenuBar = ({
             </button>
             {openMenu === item && (
               <div
-                className={`ontocode-top-menu-dropdown absolute left-0 mt-1 ${item === "File" || item === "Edit" ? "w-[min(360px,calc(100vw-1rem))]" : "w-48 max-w-[calc(100vw-1rem)]"} bg-theme-surface border rounded-lg shadow-xl z-20 overflow-hidden`}
+                className={`ontocode-top-menu-dropdown absolute left-0 max-md:left-2 max-md:top-full mt-1 ${item === "File" || item === "Edit" ? "w-[min(360px,calc(100vw-1rem))]" : "w-48 max-w-[calc(100vw-1rem)]"} bg-theme-surface border rounded-lg shadow-xl z-20 overflow-hidden`}
                 style={{ borderColor: "var(--color-border)" }}
               >
                 {item === "Tools" ? (
@@ -683,6 +690,14 @@ const TopMenuBar = ({
                     >
                       <span className={`w-3 h-3 rounded-full border shrink-0 ${hierarchyImportsScope === "active" ? "bg-purple-600 border-purple-600" : "border-gray-400"}`} />
                       Show only active ontology
+                    </button>
+                    <div className="border-t my-1" style={{ borderColor: "var(--color-border)" }} />
+                    <button
+                      onClick={() => { onShowDeprecatedChange?.(!showDeprecated); setOpenMenu(null); }}
+                      className="ontocode-top-menu-item cursor-pointer w-full text-left px-4 py-2 text-xs flex items-center gap-2"
+                    >
+                      <span className={`w-3 h-3 rounded-sm border shrink-0 flex items-center justify-center text-[9px] leading-none ${showDeprecated ? "bg-purple-600 border-purple-600 text-white" : "border-gray-400"}`}>{showDeprecated ? "✓" : ""}</span>
+                      Show deprecated entities
                     </button>
                   </div>
                 ) : item === "Window" ? (
@@ -1407,13 +1422,13 @@ const Dashboard: React.FC<DashboardProps> = ({
     datatype?: string;
   } | null>(null);
   const [mainTab, setMainTab] = useState("Entities");
-  const [pendingGraphCode, setPendingGraphCode] = useState<string | null>(null);
+  const [openedGraphLink, setOpenedGraphLink] = useState<GraphShareLink | null>(null);
   useEffect(() => {
     const takeLink = () => {
       const link = peekGraphShareLink();
       if (!link || !projectId || link.ontologyProjectId !== projectId) return;
       clearGraphShareLink();
-      setPendingGraphCode(link.shareCode);
+      setOpenedGraphLink(link);
       setMainTab("Graph");
     };
     takeLink();
@@ -1759,7 +1774,6 @@ const Dashboard: React.FC<DashboardProps> = ({
     fetchData(projectId, false);
     announceMutationApplied(projectId, [{ type: "draftPull" }], undefined, true);
     pullPending.refresh();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchData is declared further
   }, [projectId, pullPending.refresh]);
 
   useEffect(() => {
@@ -1973,6 +1987,13 @@ const Dashboard: React.FC<DashboardProps> = ({
   const [hierarchyDisplayMode, setHierarchyDisplayMode] = useState<"label" | "id" | "annotation" | "custom">(
     () => userPreferencesService.getDisplayMode()
   );
+  const [showDeprecated, setShowDeprecated] = useState<boolean>(
+    () => localStorage.getItem("ontocode.showDeprecatedEntities") === "true"
+  );
+  const changeShowDeprecated = useCallback((show: boolean) => {
+    setShowDeprecated(show);
+    localStorage.setItem("ontocode.showDeprecatedEntities", String(show));
+  }, []);
   const [hierarchyAnnotationPropIri, setHierarchyAnnotationPropIri] = useState<string>(
     () => userPreferencesService.getAnnotationPropIri()
   );
@@ -2164,6 +2185,12 @@ const Dashboard: React.FC<DashboardProps> = ({
   const [inferredAxioms, setInferredAxioms] = useState<any[]>([]);
   const [inferredAxiomsTotal, setInferredAxiomsTotal] = useState(0);
   const [isReasonerLoading, setIsReasonerLoading] = useState(false);
+  const [reasonerProgress, setReasonerProgress] = useState<any>(null);
+  useEffect(() => {
+    if (!isReasonerLoading) {
+      setReasonerProgress(null);
+    }
+  }, [isReasonerLoading]);
   const [isConsistencyLoading, setIsConsistencyLoading] = useState(false);
   const [consistencyResult, setConsistencyResult] = useState<any | null>(null);
   const [explanationState, setExplanationState] = useState<{
@@ -2683,13 +2710,16 @@ const Dashboard: React.FC<DashboardProps> = ({
   };
 
   const loadReasonerSnapshot = async (
-    options: { signal?: AbortSignal; reasonerLabel?: string } = {},
+    options: { signal?: AbortSignal; reasonerLabel?: string; onProgress?: (job: any) => void } = {},
   ): Promise<ReasonerSnapshot | null> => {
     if (!projectId) {
       return null;
     }
     const scope = pageReasonerSnapshotScope(projectId, options.reasonerLabel ?? selectedReasoner);
-    return withReasonerSnapshot<ReasonerSnapshot | null>(scope, (snapshot) => snapshot, () => null, { signal: options.signal });
+    return withReasonerSnapshot<ReasonerSnapshot | null>(scope, (snapshot) => snapshot, () => null, {
+      signal: options.signal,
+      onProgress: options.onProgress,
+    });
   };
 
   const loadReasonerSnapshotForTab = async (): Promise<ReasonerSnapshot | null> => {
@@ -2782,6 +2812,7 @@ const Dashboard: React.FC<DashboardProps> = ({
           return;
         }
         applyPayload({ hierarchy: snapshotClassTree(snapshot) }, false, snapshot);
+        announceReasonerNote(snapshot);
         return;
       }
 
@@ -2855,6 +2886,7 @@ const Dashboard: React.FC<DashboardProps> = ({
           return;
         }
         setInferredObjectPropertyHierarchy(snapshotObjectPropertyTree(snapshot));
+        announceReasonerNote(snapshot);
         return;
       }
 
@@ -2922,6 +2954,7 @@ const Dashboard: React.FC<DashboardProps> = ({
           return;
         }
         setInferredDataPropertyHierarchy(snapshotDataPropertyTree(snapshot));
+        announceReasonerNote(snapshot);
         return;
       }
 
@@ -3083,7 +3116,6 @@ const Dashboard: React.FC<DashboardProps> = ({
     if (mainTab === "IndividualsByClass" && selectedClassForIndividuals) {
       loadClassInstances();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mainTab]);
   function buildInferredTreeFromFlatList(
     flat: any[],
@@ -3221,7 +3253,13 @@ const Dashboard: React.FC<DashboardProps> = ({
 
     try {
       const reasonerType = normalizeReasonerType(selectedReasoner);
-      const snapshot = await loadReasonerSnapshot();
+      const snapshot = await loadReasonerSnapshot({
+        onProgress: (job) => {
+          if (!isStaleRun()) {
+            setReasonerProgress(job);
+          }
+        },
+      });
       if (isStaleRun()) {
         return;
       }
@@ -3566,14 +3604,14 @@ const Dashboard: React.FC<DashboardProps> = ({
         }
       }
       if (currentProjectIdRef.current !== checkedProjectId || data?.stale) return;
-      setConsistencyResult(data);
-
-      const inconsistent = data?.consistent === false || data?.isConsistent === false;
-      if (inconsistent) {
-        notificationService.error("Ontology Inconsistent", "Open the explanation to inspect the causes.");
-      } else {
-        notificationService.success("Consistency Checked", `${selectedReasoner} reports the ontology is consistent`);
+      const unfinished = unfinishedCheck(data);
+      if (unfinished) {
+        setConsistencyResult({ error: unfinished });
+        notificationService.warning("Consistency not checked", unfinished);
+        return;
       }
+      setConsistencyResult(data);
+      announceConsistency(data, selectedReasoner);
     } catch (error: any) {
       if (isReasoningJobCancelled(error)) {
         return;
@@ -4999,19 +5037,24 @@ const Dashboard: React.FC<DashboardProps> = ({
   });
 
   const [deprecatedIds, setDeprecatedIds] = useState<Set<string>>(() => new Set());
+  const deprecatedRequestRef = useRef(0);
   const loadDeprecatedIds = useCallback(async () => {
+    const requestId = ++deprecatedRequestRef.current;
     if (!projectId) {
       setDeprecatedIds(new Set());
       return;
     }
     try {
       const res: any = await apiClient.get(withDraftScope(`/api/ontology/deprecated/${encodeProjectId(projectId)}`));
+      if (requestId !== deprecatedRequestRef.current) return;
       const list = res?.data?.data || res?.data || [];
       setDeprecatedIds(new Set(Array.isArray(list) ? list : []));
     } catch (error) {
       console.warn("[Dashboard] Could not load deprecated terms:", error);
     }
   }, [projectId, syncMode]);
+  const loadDeprecatedIdsRef = useRef(loadDeprecatedIds);
+  loadDeprecatedIdsRef.current = loadDeprecatedIds;
   useEffect(() => {
     setDeprecatedIds(new Set());
     void loadDeprecatedIds();
@@ -6307,7 +6350,6 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
         });
     }
 
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.email, user?.workspaceId, resolveUserEmail]);
 
   useEffect(() => {
@@ -6354,7 +6396,6 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
         }
       }
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialProjectId]);
 
   const projectIdRef = useRef(projectId);
@@ -6410,7 +6451,6 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
     if (collaboration?.setCurrentProject) {
       collaboration.setCurrentProject(projectId);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
 
   const isMountedRef = useRef(false);
@@ -6920,12 +6960,14 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
                 clearTimeout(metadataBackupTimerRef.current);
                 metadataBackupTimerRef.current = null;
               }
+              window.dispatchEvent(new CustomEvent("ontology:mutated", { detail: { projectId, ops: ["imported"] } }));
               void silentRefreshMetadataRef.current();
             }
           }
 
           if (message.status.type === "IMPORT_COMPLETED") {
             console.log("[Dashboard] ✅ IMPORT_COMPLETED for project:", message.status.projectId);
+            void loadDeprecatedIdsRef.current();
             console.log("[Dashboard] User choice:", userLoadingChoice.current);
             console.log("[Dashboard] Current projectId:", projectId);
             console.log("[Dashboard] pendingImportProjectIdRef.current:", pendingImportProjectIdRef.current);
@@ -6934,6 +6976,9 @@ if (shouldRestoreLastOpenedFile && storedProjectId && !hasUserSelectedFileRef.cu
             const isCurrentProject = message.status.projectId === projectId;
             const isPendingImport = message.status.projectId === pendingImportProjectIdRef.current;
             const userChoice = userLoadingChoice.current;
+            if (isCurrentProject) {
+              window.dispatchEvent(new CustomEvent("ontology:mutated", { detail: { projectId, ops: ["imported"] } }));
+            }
 
             if (isCurrentProject || isPendingImport) {
               console.log("[Dashboard] Should auto-load:", isPendingImport ? "pending import" : "current project");
@@ -7778,7 +7823,6 @@ const updateItemInState = useCallback(
     if (!projectId || mainTab !== "Entities" || entitiesTab !== "Classes") return;
     lastClassHierarchyRefreshAt.current = 0;
     refreshClassHierarchy();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hierarchyImportsScope]);
 
   useEffect(() => {
@@ -7799,7 +7843,6 @@ const updateItemInState = useCallback(
       console.log("[Dashboard] Refreshing asserted hierarchy...");
       refreshClassHierarchy();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, mainTab, entitiesTab, currentHierarchyViewMode]);
 
   const [desktopFusekiPrep, setDesktopFusekiPrep] = useState<{
@@ -7836,7 +7879,6 @@ const updateItemInState = useCallback(
         });
       }
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -7999,7 +8041,6 @@ const updateItemInState = useCallback(
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
 
   useEffect(() => {
@@ -8013,7 +8054,6 @@ const updateItemInState = useCallback(
         loadInferredObjectPropertyHierarchy();
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, mainTab, entitiesTab, hierarchyViewModes.ObjectProperties]);
 
   useEffect(() => {
@@ -8027,7 +8067,6 @@ const updateItemInState = useCallback(
         loadInferredDataPropertyHierarchy();
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, mainTab, entitiesTab, hierarchyViewModes.DataProperties]);
 
   useEffect(() => {
@@ -8059,7 +8098,6 @@ const updateItemInState = useCallback(
         }
       })
       .catch((e: any) => console.warn("[Dashboard] Property detail fetch failed (non-critical):", e?.message));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, selectedItem?.id]);
 
   useEffect(() => {
@@ -11372,42 +11410,20 @@ const updateItemInState = useCallback(
   );
 
   const handleRenameItem = useCallback(
-    async (itemId: string, newLabel: string) => {
+    async (itemId: string, newLabel: string, oldLabel: string) => {
       if (isViewOnlyMember) { handleViewOnlyAction(); return; }
       console.log("[DEBUG] handleRenameItem called for itemId:", itemId, "newLabel:", newLabel);
       if (!projectId || !newLabel.trim()) return;
 
       try {
-
-        try {
-          await ontologyMutationService.updateClassLabel(
-            projectId,
-            itemId,
-            newLabel,
-            user?.email || "anonymous",
-            user?.username || "Anonymous",
-          );
-        } catch (classError) {
-          const currentLabel = selectedItem?.id === itemId
-            ? selectedItem.label
-            : itemId.split(/[#/]/).pop() ?? itemId;
-          await ontologyMutationService.deleteAnnotation(
-            projectId,
-            itemId,
-            "http://www.w3.org/2000/01/rdf-schema#label",
-            currentLabel,
-            user?.email || "anonymous",
-            user?.username || "Anonymous",
-          );
-          await ontologyMutationService.addAnnotation(
-            projectId,
-            itemId,
-            "http://www.w3.org/2000/01/rdf-schema#label",
-            newLabel,
-            user?.email || "anonymous",
-            user?.username || "Anonymous",
-          );
-        }
+        await ontologyMutationService.updateClassLabel(
+          projectId,
+          itemId,
+          newLabel,
+          user?.email || "anonymous",
+          user?.username || "Anonymous",
+          oldLabel,
+        );
 
         const updatedItem = {
           ...(selectedItem || { id: itemId, label: newLabel }),
@@ -11425,7 +11441,7 @@ const updateItemInState = useCallback(
         showNotification(`Renamed to "${newLabel}"`, "info");
       } catch (error) {
         console.error("Failed to rename item:", error);
-        showNotification("Failed to rename item. See console for details.", "error");
+        showNotification(error instanceof Error ? error.message : "Failed to rename item.", "error");
       }
     },
     [projectId, selectedItem, updateItemInState, hierarchyAnnotationPropIri],
@@ -11480,24 +11496,6 @@ const updateItemInState = useCallback(
       const flatten = (nodes: TreeNode[]): TreeNode[] =>
         nodes.flatMap((n) => [n, ...(n.children ? flatten(n.children) : [])]);
 
-      const normalizeIri = (value: string) => {
-        try {
-          return decodeURIComponent(String(value || "").trim());
-        } catch {
-          return String(value || "").trim();
-        }
-      };
-      const localName = (value: string) => {
-        const n = normalizeIri(value);
-        const hash = n.lastIndexOf("#");
-        const slash = n.lastIndexOf("/");
-        const cut = Math.max(hash, slash);
-        return cut >= 0 ? n.slice(cut + 1) : n;
-      };
-
-      const target = normalizeIri(nodeId);
-      const targetLocal = localName(target);
-
       const pools: Array<{ tab: string; items: SelectableItem[] }> = [
         { tab: "Classes", items: flatten(classHierarchy) },
         { tab: "Individuals", items: individuals },
@@ -11507,24 +11505,17 @@ const updateItemInState = useCallback(
         { tab: "Datatypes", items: datatypes },
       ];
 
-      const matchItem = (items: SelectableItem[]) =>
-        items.find((i) => normalizeIri(i.id) === target) ||
-        items.find((i) => localName(i.id) === targetLocal && targetLocal.length > 0) ||
-        null;
-
-      for (const pool of pools) {
-        const item = matchItem(pool.items);
-        if (item) {
-          setEntitiesTab(pool.tab);
-          setSelectedItem(item);
-          setMainTab("Entities");
-          return;
-        }
+      const found = findGraphEntity(pools, nodeId);
+      if (found) {
+        setEntitiesTab(found.tab);
+        setSelectedItem(found.item);
+        setMainTab("Entities");
+        return;
       }
 
-      const label = targetLocal || target;
+      const label = extractLocalName(plainAddress(nodeId));
       const synthetic = {
-        id: target,
+        id: nodeId,
         label,
         children: [],
         hasChildren: false,
@@ -12135,6 +12126,7 @@ const updateItemInState = useCallback(
             codeViewDirtyRef.current = false;
             fetchData(projectId, false);
             void fetchCodeViewContent(codeViewFormat, false, true);
+            window.dispatchEvent(new CustomEvent("ontology:mutated", { detail: { projectId, ops: ["draftDiscarded"] } }));
             notificationService.success("Draft discarded", "Your draft now matches the current Public version.");
           },
           onFailed: (message) => notificationService.error("Discard failed", message),
@@ -13841,6 +13833,7 @@ const updateItemInState = useCallback(
                   storage={isScopedDemo() ? localStorage : undefined}
                   draftMode={pluginDraftMode}
                   prefixes={(metadata as any)?.prefixes || []}
+                  deprecatedIds={deprecatedIds}
                   context={{
                     apiClient,
                     showNotification: (msg: string, type: "info" | "success" | "warning" | "error") => {
@@ -13891,7 +13884,7 @@ const updateItemInState = useCallback(
                 projectId,
                 apiBaseUrl: getBaseUrl(),
                 draftMode: pluginDraftMode,
-                initialGraphCode: pendingGraphCode,
+                initialGraphCode: openedGraphLink?.ontologyProjectId === projectId ? openedGraphLink?.shareCode : null,
                 userId: graphActor.userId,
                 username: graphActor.username,
                 assistantKey: assistantKeyBridge,
@@ -14093,6 +14086,7 @@ const updateItemInState = useCallback(
           return (
             <div className="h-full flex flex-col">
               {renderDesktopFusekiBanner()}
+              <ReasonerResultNote results={reasonerResults} consistency={consistencyResult} />
               <div className="flex-1 min-h-0">
                 <PluginComponent
                   projectId={projectId || ""}
@@ -14102,8 +14096,9 @@ const updateItemInState = useCallback(
                   reasonerAdvice={reasonerAdvice}
                   isReasonerRunning={isReasonerRunning}
                   isReasonerLoading={isReasonerLoading}
+                  reasonerProgress={reasonerProgress}
                   reasonerResults={reasonerResults}
-                  consistencyResult={consistencyResult}
+                  consistencyResult={consistencyResult?.error ? null : consistencyResult}
                   inferredClassHierarchy={inferredClassHierarchy}
                   inferredObjectPropertyHierarchy={inferredObjectPropertyHierarchy}
                   inferredDataPropertyHierarchy={inferredDataPropertyHierarchy}
@@ -14970,6 +14965,7 @@ const updateItemInState = useCallback(
                   onChangeEntityIri={handleChangeEntityIri}
                   onDeprecateItem={(item) => openDeprecate(item, "Classes")}
                   deprecatedIds={deprecatedIds}
+                  showDeprecated={showDeprecated}
                   onMoveClass={handleMoveClass}
                   viewMode={hierarchyViewModes.Classes || "asserted"}
                   onViewModeChange={(mode) =>
@@ -14998,8 +14994,8 @@ const updateItemInState = useCallback(
             </ResizableAside>
             <main className="flex-1 p-2 bg-gray-50">
               <div className="border bg-white h-full flex flex-col">
-                <div className="flex items-center justify-between text-xs border-b shrink-0">
-                  <div className="flex">
+                <div className="flex flex-wrap items-center justify-between gap-y-1 text-xs border-b shrink-0">
+                  <div className="flex whitespace-nowrap">
                     <button
                       onClick={() => setClassInstancesView("direct")}
                       className={`px-3 py-1.5 border-r font-semibold ${classInstancesView === "direct" ? "bg-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}
@@ -15019,17 +15015,17 @@ const updateItemInState = useCallback(
                       All ({filteredInstances.length})
                     </button>
                   </div>
-                  <div className="px-2 flex items-center gap-2">
+                  <div className="px-2 py-1 flex items-center gap-2 max-md:w-full">
                     <input
                       value={classInstancesQuery}
                       onChange={(e) => setClassInstancesQuery(e.target.value)}
                       placeholder="Filter individuals..."
-                      className="px-2 py-1 text-xs border rounded-sm"
+                      className="min-w-0 flex-1 px-2 py-1 text-xs border rounded-sm"
                     />
                     {selectedClassForIndividuals && (
                       <button
                         onClick={() => setCreateIndividualForClassOpen(true)}
-                        className="px-2 py-1 text-xs bg-purple-600 text-white rounded-sm hover:bg-purple-700"
+                        className="shrink-0 whitespace-nowrap px-2 py-1 text-xs bg-purple-600 text-white rounded-sm hover:bg-purple-700"
                       >
                         + Add Individual
                       </button>
@@ -15052,7 +15048,7 @@ const updateItemInState = useCallback(
                           >
                             <div className="flex items-center">
                               <User size={12} className="mr-2 text-purple-600" />
-                              {ind.label}
+                              <span className={deprecatedIds.has(ind.id) ? "line-through opacity-60" : undefined}>{ind.label}</span>
                               {ind.isInferred && (
                                 <span className="ml-2 px-1.5 py-0.5 text-[10px] rounded-sm bg-purple-100 text-purple-700">
                                   Inferred
@@ -15490,6 +15486,8 @@ const updateItemInState = useCallback(
               <DLQueryPanel
                 projectId={projectId || ""}
                 classHierarchy={classHierarchy}
+                deprecatedIds={deprecatedIds}
+                showDeprecated={showDeprecated}
                 expandedClassNodeIds={expandedNodes}
                 onToggleClassNode={toggleNode}
                 classes={flattenClassHierarchy(classHierarchy)}
@@ -15958,7 +15956,8 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
 
 
   return (
-    <>
+    <DeprecatedIdsContext.Provider value={deprecatedIds}>
+    <ShowDeprecatedContext.Provider value={showDeprecated}>
       <LoadingDialog
         isOpen={isInitialLoading || showLoadingChoice || isExpectingFileReady || !!loadFailure}
         projectName={loadingProjectName || undefined}
@@ -16883,6 +16882,8 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
           onHierarchyDisplayModeChange={setHierarchyDisplayMode}
           hierarchyImportsScope={hierarchyImportsScope}
           onHierarchyImportsScopeChange={setHierarchyImportsScope}
+          showDeprecated={showDeprecated}
+          onShowDeprecatedChange={changeShowDeprecated}
           hierarchyAnnotationProperties={hierarchyAnnotationProperties}
           hierarchyAnnotationPropIri={hierarchyAnnotationPropIri}
           onHierarchyAnnotationPropChange={setHierarchyAnnotationPropIri}
@@ -17227,6 +17228,7 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
                   entitiesTab={entitiesTab}
                   filteredData={filteredData}
                   deprecatedIds={deprecatedIds}
+                  showDeprecated={showDeprecated}
                   selectedItem={selectedItem}
                   expandedNodes={expandedNodes}
                   searchQuery={searchQuery}
@@ -18148,7 +18150,8 @@ const handleManchesterConfirm = async (expression: string, restrictionData?: any
           </button>
         </div>
       )}
-    </>
+    </ShowDeprecatedContext.Provider>
+    </DeprecatedIdsContext.Provider>
   );
 };
 

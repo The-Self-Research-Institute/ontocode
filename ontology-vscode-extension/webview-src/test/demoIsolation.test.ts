@@ -145,7 +145,7 @@ describe('same-host demo', () => {
       expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer guest' }) }),
     );
     const graphFetch = vi.fn(async () => ({
-      ok: true, status: 200, json: async () => ({ data: [] }), text: async () => '[]',
+      ok: true, status: 200, json: async () => ({ success: true, classes: [], data: [] }), text: async () => '[]',
     }));
     vi.stubGlobal('fetch', graphFetch);
     const { createGraphDataFetchService } = await import('../../../plugins/graph-view-plugin/src/services/GraphDataFetchService');

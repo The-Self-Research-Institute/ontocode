@@ -191,7 +191,8 @@ public class EntitySearchSparql {
                     continue;
                 }
                 byEntity.computeIfAbsent(e.stringValue(), k -> new ArrayList<>())
-                        .add(new AnnotationValue(p.stringValue(), v.stringValue(), v.isLiteral()));
+                        .add(new AnnotationValue(p.stringValue(), v.stringValue(), v.isLiteral(),
+                                v instanceof org.eclipse.rdf4j.model.Literal name ? name.getLanguage().orElse("") : ""));
             }
         }
         return byEntity;

@@ -49,6 +49,7 @@ export interface SparqlQueryEditorProps {
   context: PluginContext;
   draftMode?: boolean;
   storage?: Pick<Storage, 'getItem' | 'setItem'>;
+  deprecatedIds?: Set<string>;
 }
 
 export type GraphFormat = 'turtle' | 'jsonld' | 'rdfxml' | 'ntriples';

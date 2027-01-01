@@ -122,6 +122,9 @@ public class ReasoningJobController {
         if (job.getResult() != null) {
             response.putAll(job.getResult());
         }
+        if (job.getProgress() != null) {
+            response.putAll(job.getProgress().toMap());
+        }
         if (job.getJobType() == ReasoningJob.JobType.PROFILE_CHECK) {
             boolean draft = job.getOwnerEmail() != null && !job.getOwnerEmail().isBlank();
             response.put("scope", draft ? "draft" : "saved");

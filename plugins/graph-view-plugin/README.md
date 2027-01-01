@@ -5,6 +5,7 @@ The Graph View plugin lets you explore an ontology as an interactive graph in On
 ## What you can do
 
 - View classes, individuals, properties, and their relationships.
+- Scroll through every class of a large ontology in the List view, each class a dot joined to its parent.
 - Switch between network, VOWL, and hierarchy views, with several layouts.
 - Search for nodes and explore the class hierarchy.
 - Export the view as PNG, SVG, WebVOWL JSON, or Turtle.

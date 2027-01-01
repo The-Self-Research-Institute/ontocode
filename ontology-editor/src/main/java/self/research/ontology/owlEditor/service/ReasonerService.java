@@ -4,7 +4,7 @@ import org.semanticweb.owlapi.model.*;
 import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.reasoner.*;
 import org.semanticweb.owlapi.reasoner.structural.StructuralReasonerFactory;
-import org.semanticweb.HermiT.ReasonerFactory;
+import self.research.ontology.common.HermitReasonerFactory;
 import org.semanticweb.elk.owlapi.ElkReasonerFactory;
 import uk.ac.manchester.cs.jfact.JFactFactory;
 import com.github.benmanes.caffeine.cache.Cache;
@@ -473,7 +473,7 @@ public class ReasonerService {
     private OWLReasonerFactory getReasonerFactory(ReasonerType type) {
         switch (type) {
             case HERMIT:
-                return new ReasonerFactory();
+                return new HermitReasonerFactory();
 
             case FACTPLUSPLUS:
                 return new JFactFactory();

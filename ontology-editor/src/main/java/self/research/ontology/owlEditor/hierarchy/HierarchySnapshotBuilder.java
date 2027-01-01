@@ -5,6 +5,7 @@ import org.semanticweb.owlapi.model.parameters.Imports;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 import org.springframework.stereotype.Component;
 import self.research.ontology.common.owl.ManchesterNames;
+import self.research.ontology.owlEditor.dto.ClassListPage;
 import self.research.ontology.owlEditor.dto.OntologyDto;
 import self.research.ontology.owlEditor.service.CitationVisibility;
 
@@ -98,53 +99,63 @@ public class HierarchySnapshotBuilder {
      * SPARQL allClasses query used by the graph view. Reads the live in-memory model, so on
      * desktop it reflects mutations immediately instead of waiting for the deferred Fuseki sync.
      */
-    public List<OntologyDto.TreeNode> buildAllClasses(OWLOntology ont, int limit, Imports importsScope) {
-        List<OntologyDto.TreeNode> result = new ArrayList<>();
+    public ClassListPage buildAllClasses(OWLOntology ont, int limit, Imports importsScope) {
+        Map<OWLClass, String> labels = listedClasses(ont, importsScope);
+        List<OWLClass> first = labels.keySet().stream()
+                .sorted(Comparator.comparing((OWLClass cls) -> labels.get(cls).toLowerCase(Locale.ROOT)).thenComparing(cls -> cls.getIRI().toString()))
+                .limit(Math.max(1, limit)).toList();
+        return new ClassListPage(first.stream().map(cls -> listedClass(ont, cls, labels.get(cls), importsScope)).toList(), labels.size());
+    }
+
+    public Map<OWLClass, String> listedClasses(OWLOntology ont, Imports importsScope) {
+        Map<OWLClass, String> labels = new HashMap<>();
         for (OWLClass cls : ont.getClassesInSignature(importsScope)) {
             if (cls.isBuiltIn() || cls.isOWLNothing() || cls.isOWLThing() || isBuiltInOrPlaceholder(cls) || CitationVisibility.isHiddenClass(ont, cls)) {
                 continue;
             }
-            OntologyDto.TreeNode node = new OntologyDto.TreeNode();
-            node.setId(cls.getIRI().toString());
-            node.setLabel(getLabel(ont, cls, importsScope));
-            String description = getAnnotation(ont, cls, "http://www.w3.org/2000/01/rdf-schema#comment", importsScope);
-            node.setDescription(description == null ? "" : description);
-            node.setHasChildren(true);
-            List<String> parents = structuralNamedParents(ont, cls, importsScope).stream()
-                    .map(p -> p.getIRI().toString())
-                    .collect(Collectors.toList());
-            if (!parents.isEmpty()) {
-                node.setSubClassOf(parents);
-                node.setParent(parents.get(0));
-            }
-            List<OntologyDto.ClassExpressionDto> expressions = extractSetOperatorExpressions(ont, cls, importsScope);
-            if (!expressions.isEmpty()) {
-                node.setClassExpressions(expressions);
-            }
-            // extractSetOperatorExpressions only covers anonymous equivalentClass expressions
-            // (intersection/union/...) — a plain `A owl:equivalentClass B` between two named
-            // classes was never surfaced here, unlike toTreeNode() below, so two such classes
-            // rendered as fully disconnected nodes in any view backed by buildAllClasses (e.g.
-            // the graph view's bulk fetch), unlike the hierarchy views which do show it.
-            List<Map<String, String>> equivalentClasses = getEquivalentClasses(ont, cls);
-            if (!equivalentClasses.isEmpty()) {
-                node.setEquivalentClasses(equivalentClasses);
-            }
-            List<Map<String, String>> disjointClasses = getDisjointClasses(ont, cls);
-            if (!disjointClasses.isEmpty()) {
-                node.setDisjointWith(disjointClasses);
-            }
-            List<Map<String, String>> restrictions = getRestrictions(ont, cls);
-            if (!restrictions.isEmpty()) {
-                node.setRestrictions(restrictions);
-            }
-            result.add(node);
-            if (result.size() >= Math.max(1, limit)) {
-                break;
-            }
+            labels.put(cls, getLabel(ont, cls, importsScope));
         }
-        result.sort(Comparator.comparing(n -> (n.getLabel() == null ? n.getId() : n.getLabel()).toLowerCase(Locale.ROOT)));
-        return result;
+        return labels;
+    }
+
+    public List<String> namedParents(OWLOntology ont, OWLClass cls, Imports importsScope) {
+        return structuralNamedParents(ont, cls, importsScope).stream().map(p -> p.getIRI().toString()).toList();
+    }
+
+    public OntologyDto.TreeNode listedClass(OWLOntology ont, OWLClass cls, String label, Imports importsScope) {
+        OntologyDto.TreeNode node = new OntologyDto.TreeNode();
+        node.setId(cls.getIRI().toString());
+        node.setLabel(label);
+        String description = getAnnotation(ont, cls, "http://www.w3.org/2000/01/rdf-schema#comment", importsScope);
+        node.setDescription(description == null ? "" : description);
+        node.setHasChildren(true);
+        List<String> parents = namedParents(ont, cls, importsScope);
+        if (!parents.isEmpty()) {
+            node.setSubClassOf(parents);
+            node.setParent(parents.get(0));
+        }
+        List<OntologyDto.ClassExpressionDto> expressions = extractSetOperatorExpressions(ont, cls, importsScope);
+        if (!expressions.isEmpty()) {
+            node.setClassExpressions(expressions);
+        }
+        // extractSetOperatorExpressions only covers anonymous equivalentClass expressions
+        // (intersection/union/...) — a plain `A owl:equivalentClass B` between two named
+        // classes was never surfaced here, unlike toTreeNode() below, so two such classes
+        // rendered as fully disconnected nodes in any view backed by buildAllClasses (e.g.
+        // the graph view's bulk fetch), unlike the hierarchy views which do show it.
+        List<Map<String, String>> equivalentClasses = getEquivalentClasses(ont, cls);
+        if (!equivalentClasses.isEmpty()) {
+            node.setEquivalentClasses(equivalentClasses);
+        }
+        List<Map<String, String>> disjointClasses = getDisjointClasses(ont, cls);
+        if (!disjointClasses.isEmpty()) {
+            node.setDisjointWith(disjointClasses);
+        }
+        List<Map<String, String>> restrictions = getRestrictions(ont, cls);
+        if (!restrictions.isEmpty()) {
+            node.setRestrictions(restrictions);
+        }
+        return node;
     }
 
     /**

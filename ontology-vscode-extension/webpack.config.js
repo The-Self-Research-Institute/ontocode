@@ -84,11 +84,12 @@ module.exports = {
       {
         test: /\.ts$/,
         exclude: /node_modules/,
-        use: [{ loader: "ts-loader" }],
+        use: [{ loader: "ts-loader", options: { compiler: "typescript7" } }],
       },
     ],
   },
   plugins: [
+    new webpack.NormalModuleReplacementPlugin(/^\.\/local$/, "./local/index.web"),
     new webpack.ProvidePlugin({
       process: "process/browser",
       Buffer: ["buffer", "Buffer"],

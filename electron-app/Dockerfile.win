@@ -11,7 +11,7 @@
 # syntax=docker/dockerfile:1
 
 # ── Fuseki 6.1.0 (same as fuseki-docker/ + docker-compose.dev.yml ontocode-fuseki:6.1.0) ──
-FROM eclipse-temurin:25-jre-alpine AS fuseki
+FROM eclipse-temurin:27-jre-alpine@sha256:51f686a5322c0b762dff27e8e94b4b6582d7e71321d3a23b1f3c53b4078aabc5 AS fuseki
 
 ENV FUSEKI_VERSION=6.1.0
 ENV FUSEKI_SHA512=75457f45d14397876a41ed51abe7ae5d2f1e708dfe1315765f858158bc5c6813bc036ec1539ddc4dffd26201f5cc31fadec299ca5c3dc2548b723513ed31d326
@@ -40,17 +40,18 @@ RUN echo "$FUSEKI_SHA512  fuseki.tar.gz" > fuseki.tar.gz.sha512 && \
     cd $FUSEKI_HOME && rm -rf fuseki.war && chmod 755 fuseki-server
 
 # ── Desktop builder ──
-FROM electronuserland/builder:22-wine AS builder
+FROM electronuserland/builder:22-wine@sha256:fffdaeced57f9734b405a7332d9df8d2b9e44ca0ccd102b94e58696031c2795f AS builder
 
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    maven \
-    openjdk-25-jdk-headless \
     unzip \
     && rm -rf /var/lib/apt/lists/*
 
-ENV JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 \
-    PATH="/usr/lib/jvm/java-25-openjdk-amd64/bin:${PATH}" \
+COPY --from=maven:3.10.3-eclipse-temurin-27@sha256:d83a21e811015316979636601b39ad091a98b3dd544268e4ebb3521401daa6b4 /opt/java/openjdk /opt/java/openjdk
+COPY --from=maven:3.10.3-eclipse-temurin-27@sha256:d83a21e811015316979636601b39ad091a98b3dd544268e4ebb3521401daa6b4 /usr/share/maven /usr/share/maven
+
+ENV JAVA_HOME=/opt/java/openjdk \
+    PATH="/opt/java/openjdk/bin:/usr/share/maven/bin:${PATH}" \
     TARGET_PLATFORM=win32 \
     CI=true
 
@@ -66,5 +67,5 @@ RUN cd /project/ontology-vscode-extension/webview-src && npm ci \
 RUN cd /project/electron-app \
     && node scripts/build-desktop.js --full --resources --plugins --win
 
-FROM alpine:3.24 AS artifact
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS artifact
 COPY --from=builder /project/electron-app/dist-electron/ /dist-electron/

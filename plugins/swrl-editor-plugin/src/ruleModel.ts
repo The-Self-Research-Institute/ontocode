@@ -906,7 +906,7 @@ export function owl2rlTruncationNote(r: { truncated?: boolean; returnedCount?: n
   return `Showing the first ${formatCount(r.returnedCount ?? 0)} of ${formatCount(r.derivedCount ?? 0)}.`;
 }
 
-export const OWL2RL_UNSUPPORTED_NOTE = 'This engine does not apply some standard rules, such as property chains. The closure may be missing some conclusions.';
+export const OWL2RL_UNSUPPORTED_NOTE = 'This engine does not apply some standard rules. The closure may be missing some conclusions.';
 
 export const OWL2RL_CATEGORY_LABELS = { conclusion: 'Facts about individuals', structure: 'Class relationships' } as const;
 

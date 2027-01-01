@@ -2,6 +2,7 @@ import React from "react";
 import type { PropertyAssertion } from "../../types";
 import AssertionLiteral from "./AssertionLiteral";
 import AssertionRow from "./AssertionRow";
+import { useStrikeDeprecated } from "./common";
 import { axiomFor, explainFor } from "./individualAssertionOps";
 
 type Tone = "object" | "data" | "inferred" | "negative";
@@ -29,6 +30,7 @@ interface Props {
 export default function IndividualAssertionList(props: Props) {
   const { assertions, tone, individualIri, projectId, deletingId, isViewOnly, onViewOnlyAction, onDelete, onEdit, onNavigate } = props;
   const colors = TONES[tone];
+  const strike = useStrikeDeprecated();
   const inferred = tone === "inferred";
   return (
     <>
@@ -50,9 +52,9 @@ export default function IndividualAssertionList(props: Props) {
           title={inferred ? "Inferred by reasoner (read-only)" : undefined}
         >
           {tone === "negative" && <span className="mr-1.5 font-semibold text-red-700">NOT</span>}
-          <span className={`font-semibold ${colors.name}`}>{assertion.propertyLabel}</span>
+          <span className={`font-semibold ${colors.name}${strike(assertion.propertyIri)}`}>{assertion.propertyLabel}</span>
           <span className="mx-1.5 text-gray-400">{assertion.isObjectProperty ? "→" : "="}</span>
-          <span className={colors.value}>
+          <span className={colors.value + (assertion.isObjectProperty ? strike(assertion.targetIri) : "")}>
             {assertion.isObjectProperty ? assertion.targetLabel || assertion.targetIri?.split("#").pop() : <AssertionLiteral assertion={assertion} />}
           </span>
           {inferred && <span className="ml-1.5 text-[9px] font-semibold uppercase text-amber-700">inferred</span>}

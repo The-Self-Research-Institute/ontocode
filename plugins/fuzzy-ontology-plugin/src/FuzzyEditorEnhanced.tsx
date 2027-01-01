@@ -1299,6 +1299,8 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   header: {
     display: 'flex',
+    flexWrap: 'wrap',
+    gap: '12px',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: '24px',

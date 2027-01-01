@@ -45,12 +45,13 @@ interface EntityHierarchyProps {
   onMakeSiblingsDisjoint?: () => void;
   onMoveClass?: (classId: string, newParentId: string) => void;
   onOpenPreferences?: () => void;
-  onRenameItem?: (itemId: string, newLabel: string) => void;
+  onRenameItem?: (itemId: string, newLabel: string, oldLabel: string) => void;
   onChangeEntityIri?: (item: SelectableItem) => void;
   onQuickSetParent?: (item: SelectableItem) => void;
   onQuickAddNote?: (item: SelectableItem) => void;
   onDeprecateItem?: (item: SelectableItem) => void;
   deprecatedIds?: Set<string>;
+  showDeprecated?: boolean;
   viewMode?: 'asserted' | 'inferred';
   onViewModeChange?: (mode: 'asserted' | 'inferred') => void;
   displayMode?: 'label' | 'id' | 'annotation' | 'custom';
@@ -116,6 +117,7 @@ const EntityHierarchy = ({
   onQuickAddNote,
   onDeprecateItem,
   deprecatedIds,
+  showDeprecated = false,
   viewMode = 'asserted',
   onViewModeChange,
   displayMode = 'label' as EntityHierarchyProps['displayMode'],
@@ -143,6 +145,8 @@ const EntityHierarchy = ({
   const entityPreferences = useEntityPreferenceValues();
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; item: SelectableItem } | null>(null);
   const [draggedItem, setDraggedItem] = useState<SelectableItem | null>(null);
+  const isHiddenDeprecated = (item: SelectableItem) =>
+    !showDeprecated && !!deprecatedIds?.has(item.id);
   const [renamingItemId, setRenamingItemId] = useState<string | null>(null);
   const contextMenuRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -174,7 +178,6 @@ const EntityHierarchy = ({
     return () => {
       releaseLock(renamingItemId);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [renamingItemId]);
 
   // Search input is decoupled from searchQuery so keystrokes stay instant even
@@ -189,7 +192,6 @@ const EntityHierarchy = ({
     if (searchInputValue === searchQuery) return;
     const timeoutId = setTimeout(() => onSearchQueryChange(searchInputValue), 200);
     return () => clearTimeout(timeoutId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchInputValue]);
   const RESIZE_MIN = 280;
   const RESIZE_MAX = 720;
@@ -327,9 +329,9 @@ const EntityHierarchy = ({
     setDraggedItem(null);
   };
 
-  const handleRenameConfirm = (newLabel: string) => {
+  const handleRenameConfirm = (newLabel: string, oldLabel: string) => {
     if (renamingItemId && onRenameItem) {
-      onRenameItem(renamingItemId, newLabel);
+      onRenameItem(renamingItemId, newLabel, oldLabel);
     }
     setRenamingItemId(null);
   };
@@ -516,7 +518,7 @@ const EntityHierarchy = ({
         {renamingItemId === item.id ? (
           <InlineRenameInput
             initialValue={item.label}
-            onConfirm={handleRenameConfirm}
+            onConfirm={(newLabel) => handleRenameConfirm(newLabel, item.label)}
             onCancel={handleRenameCancel}
           />
         ) : (
@@ -611,6 +613,7 @@ const EntityHierarchy = ({
   // Recursive wrapper used by the non-virtualized path: a row plus its expanded
   // descendants. The virtualized path renders flattened rows directly instead.
   const renderItem = (item: SelectableItem, level = 0): React.JSX.Element => {
+    if (isHiddenDeprecated(item)) return <React.Fragment key={item.id} />;
     const isTreeNodeTab = entitiesTab === 'Classes' || entitiesTab === 'ObjectProperties' || entitiesTab === 'DataProperties' || entitiesTab === 'AnnotationProperties';
     const nodeHasChildren = 'hasChildren' in item && (item as TreeNode).hasChildren;
     const nodeExpanded = isTreeNodeTab && !!nodeHasChildren && expandedNodes.includes(item.id);
@@ -629,6 +632,7 @@ const EntityHierarchy = ({
     const out: { item: SelectableItem; level: number }[] = [];
     const walk = (items: SelectableItem[], level: number) => {
       for (const item of items) {
+        if (!showDeprecated && deprecatedIds?.has(item.id)) continue;
         out.push({ item, level });
         const hasKids = 'hasChildren' in item && (item as TreeNode).hasChildren;
         const expanded = isTreeNodeTab && !!hasKids && expandedNodes.includes(item.id);
@@ -639,7 +643,7 @@ const EntityHierarchy = ({
     };
     walk(filteredData || [], 0);
     return out;
-  }, [filteredData, expandedNodes, entitiesTab]);
+  }, [filteredData, expandedNodes, entitiesTab, showDeprecated, deprecatedIds]);
 
   // Classes that appear more than once in the visible tree are multi-parent.
   // Shown with a double-border icon so the user understands

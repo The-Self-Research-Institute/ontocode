@@ -1,0 +1,51 @@
+sparql10/syntax-sparql1/syntax-expr-05.rq	The function <http://example.org/ns#myFunc> is not supported.
+sparql10/syntax-sparql1/syntax-order-05.rq	The function <http://example.org/ns#func> is not supported.
+sparql10/syntax-sparql1/syntax-order-06.rq	The function <http://example.org/ns#func2> is not supported.
+sparql10/syntax-sparql2/syntax-dataset-01.rq	FROM and FROM NAMED are not supported; queries run against the project you selected.
+sparql10/syntax-sparql2/syntax-dataset-02.rq	FROM and FROM NAMED are not supported; queries run against the project you selected.
+sparql10/syntax-sparql2/syntax-dataset-03.rq	FROM and FROM NAMED are not supported; queries run against the project you selected.
+sparql10/syntax-sparql2/syntax-dataset-04.rq	FROM and FROM NAMED are not supported; queries run against the project you selected.
+sparql10/syntax-sparql2/syntax-function-01.rq	The function <http://example.org/name> is not supported.
+sparql10/syntax-sparql2/syntax-function-02.rq	The function <http://example.org/name> is not supported.
+sparql10/syntax-sparql2/syntax-function-03.rq	The function <http://example.org/name> is not supported.
+sparql10/syntax-sparql2/syntax-function-04.rq	The function <http://example.org/name> is not supported.
+sparql10/syntax-sparql2/syntax-graph-02.rq	GRAPH <http://example.org/a> is not available; queries only see the project you selected and your own draft when it is open.
+sparql11/syntax-fed/syntax-service-01.rq	SERVICE is not supported; queries cannot reach other endpoints.
+sparql11/syntax-fed/syntax-service-02.rq	SERVICE is not supported; queries cannot reach other endpoints.
+sparql11/syntax-fed/syntax-service-03.rq	SERVICE is not supported; queries cannot reach other endpoints.
+sparql11/syntax-query/syntax-construct-where-02.rq	FROM and FROM NAMED are not supported; queries run against the project you selected.
+sparql11/syntax-query/syntax-select-expr-04.rq	The function <http://example/function> is not supported.
+sparql11/syntax-update-1/syntax-update-01.ru	LOAD is not supported; updates cannot fetch data from other locations.
+sparql11/syntax-update-1/syntax-update-02.ru	LOAD is not supported; updates cannot fetch data from other locations.
+sparql11/syntax-update-1/syntax-update-03.ru	LOAD is not supported; updates cannot fetch data from other locations.
+sparql11/syntax-update-1/syntax-update-04.ru	LOAD is not supported; updates cannot fetch data from other locations.
+sparql11/syntax-update-1/syntax-update-05.ru	CLEAR, DROP, ADD, MOVE and COPY only work on a named graph of the project you selected, not on DEFAULT, NAMED or ALL.
+sparql11/syntax-update-1/syntax-update-06.ru	CLEAR, DROP, ADD, MOVE and COPY only work on a named graph of the project you selected, not on DEFAULT, NAMED or ALL.
+sparql11/syntax-update-1/syntax-update-07.ru	CLEAR, DROP, ADD, MOVE and COPY only work on a named graph of the project you selected, not on DEFAULT, NAMED or ALL.
+sparql11/syntax-update-1/syntax-update-08.ru	GRAPH <http://example.org/w3c/graph> is not available; updates only change the project you selected and your own draft when it is open.
+sparql11/syntax-update-1/syntax-update-09.ru	CLEAR, DROP, ADD, MOVE and COPY only work on a named graph of the project you selected, not on DEFAULT, NAMED or ALL.
+sparql11/syntax-update-1/syntax-update-10.ru	CLEAR, DROP, ADD, MOVE and COPY only work on a named graph of the project you selected, not on DEFAULT, NAMED or ALL.
+sparql11/syntax-update-1/syntax-update-11.ru	CLEAR, DROP, ADD, MOVE and COPY only work on a named graph of the project you selected, not on DEFAULT, NAMED or ALL.
+sparql11/syntax-update-1/syntax-update-12.ru	GRAPH <http://example.org/w3c/graph> is not available; updates only change the project you selected and your own draft when it is open.
+sparql11/syntax-update-1/syntax-update-13.ru	GRAPH <http://example.org/w3c/graph> is not available; updates only change the project you selected and your own draft when it is open.
+sparql11/syntax-update-1/syntax-update-14.ru	GRAPH <http://example.org/w3c/graph> is not available; updates only change the project you selected and your own draft when it is open.
+sparql11/syntax-update-1/syntax-update-15.ru	CLEAR, DROP, ADD, MOVE and COPY only work on a named graph of the project you selected, not on DEFAULT, NAMED or ALL.
+sparql11/syntax-update-1/syntax-update-16.ru	CLEAR, DROP, ADD, MOVE and COPY only work on a named graph of the project you selected, not on DEFAULT, NAMED or ALL.
+sparql11/syntax-update-1/syntax-update-17.ru	CLEAR, DROP, ADD, MOVE and COPY only work on a named graph of the project you selected, not on DEFAULT, NAMED or ALL.
+sparql11/syntax-update-1/syntax-update-18.ru	GRAPH <http://example.org/w3c/graph> is not available; updates only change the project you selected and your own draft when it is open.
+sparql11/syntax-update-1/syntax-update-19.ru	CLEAR, DROP, ADD, MOVE and COPY only work on a named graph of the project you selected, not on DEFAULT, NAMED or ALL.
+sparql11/syntax-update-1/syntax-update-20.ru	CLEAR, DROP, ADD, MOVE and COPY only work on a named graph of the project you selected, not on DEFAULT, NAMED or ALL.
+sparql11/syntax-update-1/syntax-update-21.ru	CLEAR, DROP, ADD, MOVE and COPY only work on a named graph of the project you selected, not on DEFAULT, NAMED or ALL.
+sparql11/syntax-update-1/syntax-update-22.ru	GRAPH <http://example.org/w3c/graph> is not available; updates only change the project you selected and your own draft when it is open.
+sparql11/syntax-update-1/syntax-update-24.ru	GRAPH <http://example.org/w3c/G> is not available; updates only change the project you selected and your own draft when it is open.
+sparql11/syntax-update-1/syntax-update-25.ru	GRAPH <http://example.org/w3c/G> is not available; updates only change the project you selected and your own draft when it is open.
+sparql11/syntax-update-1/syntax-update-26.ru	GRAPH <http://example.org/w3c/G> is not available; updates only change the project you selected and your own draft when it is open.
+sparql11/syntax-update-1/syntax-update-30.ru	GRAPH <http://example.org/w3c/G> is not available; updates only change the project you selected and your own draft when it is open.
+sparql11/syntax-update-1/syntax-update-31.ru	GRAPH <http://example.org/w3c/G> is not available; updates only change the project you selected and your own draft when it is open.
+sparql11/syntax-update-1/syntax-update-32.ru	WITH, USING and USING NAMED are not supported; updates run against the project you selected.
+sparql11/syntax-update-1/syntax-update-33.ru	WITH, USING and USING NAMED are not supported; updates run against the project you selected.
+sparql11/syntax-update-1/syntax-update-34.ru	WITH, USING and USING NAMED are not supported; updates run against the project you selected.
+sparql11/syntax-update-1/syntax-update-36.ru	GRAPH <http://example.org/w3c/G> is not available; updates only change the project you selected and your own draft when it is open.
+sparql11/syntax-update-1/syntax-update-37.ru	GRAPH <http://example.org/w3c/g> is not available; updates only change the project you selected and your own draft when it is open.
+sparql11/syntax-update-1/syntax-update-53.ru	GRAPH <http://example.org/w3c/g1> is not available; updates only change the project you selected and your own draft when it is open.
+sparql11/syntax-update-2/syntax-update-other-01	GRAPH <http://example.com/data> is not available; updates only change the project you selected and your own draft when it is open.

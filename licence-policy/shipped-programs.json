@@ -1,0 +1,58 @@
+[
+  {
+    "name": "PostgreSQL",
+    "version": "19",
+    "licence": "PostgreSQL License",
+    "url": "https://www.postgresql.org/",
+    "usedIn": "Desktop app, Docker setup",
+    "note": "Database server. The Docker setup uses the unmodified postgres:19 image."
+  },
+  {
+    "name": "PostgreSQL binaries repackaged by zonky",
+    "version": "19.0.0",
+    "licence": "Apache-2.0 (packaging), PostgreSQL License (contents)",
+    "url": "https://github.com/zonkyio/embedded-postgres-binaries",
+    "usedIn": "Desktop app",
+    "note": "Used without changes."
+  },
+  {
+    "name": "Apache Jena Fuseki",
+    "version": "6.1.0",
+    "licence": "Apache-2.0",
+    "url": "https://jena.apache.org/documentation/fuseki2/",
+    "usedIn": "Desktop app, Docker setup",
+    "note": "Ontology database. The server file carries its own LICENSE and NOTICE."
+  },
+  {
+    "name": "Electron",
+    "version": "45.8.2",
+    "licence": "MIT",
+    "url": "https://www.electronjs.org/",
+    "usedIn": "Desktop app",
+    "note": "Includes Chromium and Node.js. Their notices are in LICENSES.chromium.html next to the app."
+  },
+  {
+    "name": "Java runtime (OpenJDK)",
+    "version": "27",
+    "licence": "GPL-2.0 with Classpath Exception",
+    "url": "https://openjdk.org/",
+    "usedIn": "Desktop app, VS Code extension, Docker images",
+    "note": "Used without changes. Its licence files are in the legal folder of the runtime."
+  },
+  {
+    "name": "nginx",
+    "version": "alpine image",
+    "licence": "BSD-2-Clause",
+    "url": "https://nginx.org/",
+    "usedIn": "Docker setup",
+    "note": "Serves the web app. Used without changes."
+  },
+  {
+    "name": "Node.js",
+    "version": "26",
+    "licence": "MIT",
+    "url": "https://nodejs.org/",
+    "usedIn": "Docker setup",
+    "note": "Runs the plugin installer. Used without changes."
+  }
+]
