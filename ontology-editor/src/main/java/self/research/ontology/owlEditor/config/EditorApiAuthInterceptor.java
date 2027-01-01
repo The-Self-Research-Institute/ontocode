@@ -29,7 +29,8 @@ public class EditorApiAuthInterceptor implements HandlerInterceptor {
             "/actuator/**",
             "/api/auth/**",
             "/ws/**",
-            "/api/v1/issues/report"
+            "/api/v1/issues/report",
+            "/api/v1/sci2code/submissions"
     );
 
     private static final String ASSISTANT_SESSION_PATTERN = "/api/v1/code-assistant/sessions/{sessionId}/**";

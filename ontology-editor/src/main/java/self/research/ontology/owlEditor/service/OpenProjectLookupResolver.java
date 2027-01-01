@@ -1,13 +1,15 @@
 package self.research.ontology.owlEditor.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import lombok.extern.slf4j.Slf4j;
-
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.regex.Matcher;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
+import java.util.regex.Matcher;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 class OpenProjectLookupResolver {
@@ -15,30 +17,48 @@ class OpenProjectLookupResolver {
     private static final Pattern TRAILING_NUMBER = Pattern.compile("-(\\d+)$");
 
     private final OpenProjectService owner;
-    private final Map<String, String> typeCache = new HashMap<>();
+    private final Map<String, Map<String, String>> typeCacheByProject = new ConcurrentHashMap<>();
     private final Map<String, String> priorityCache = new HashMap<>();
     private final Map<String, String> statusCache = new HashMap<>();
-    private final AtomicReference<String> parentIdCache = new AtomicReference<>();
-    private volatile boolean parentIdResolved = false;
+    private final Map<String, Optional<String>> parentIdCache = new ConcurrentHashMap<>();
+    
 
     OpenProjectLookupResolver(OpenProjectService owner) {
         this.owner = owner;
     }
 
+    
     String resolveTypeHref(String issueType) {
-        if (typeCache.isEmpty()) {
-            typeCache.putAll(toHrefMap(owner.fetch(owner.hostUrl() + "/api/v3/projects/" + owner.encode(owner.projectId) + "/types")));
-        }
-        String preferred = typeCache.get(issueType == null ? "" : issueType.trim().toLowerCase());
+        return resolveTypeHref(owner.projectId, issueType);
+    }
+
+ 
+    String resolveTypeHref(String projectRef, String issueType) {
+        Map<String, String> types = typesFor(projectRef);
+        String preferred = types.get(issueType == null ? "" : issueType.trim().toLowerCase());
         if (preferred != null) {
             return preferred;
         }
-        String fallback = typeCache.get(owner.defaultType.trim().toLowerCase());
+        String fallback = types.get(owner.defaultType.trim().toLowerCase());
         if (fallback == null) {
-            throw new IllegalStateException("OpenProject type not found for \"" + issueType + "\". Available: " + typeCache.keySet());
+            throw new IllegalStateException("OpenProject type not found for \"" + issueType + "\" in project " + projectRef
+                    + ". Available: " + types.keySet());
         }
-        log.warn("OpenProject type \"{}\" not enabled on project {}; falling back to \"{}\"", issueType, owner.projectId, owner.defaultType);
+        log.warn("OpenProject type \"{}\" not enabled on project {}; falling back to \"{}\"", issueType, projectRef, owner.defaultType);
         return fallback;
+    }
+
+    
+    private Map<String, String> typesFor(String projectRef) {
+        Map<String, String> cached = typeCacheByProject.get(projectRef);
+        if (cached != null) {
+            return cached;
+        }
+        Map<String, String> fetched = toHrefMap(owner.fetch(owner.hostUrl() + "/api/v3/projects/" + owner.encode(projectRef) + "/types"));
+        if (!fetched.isEmpty()) {
+            typeCacheByProject.put(projectRef, fetched);
+        }
+        return fetched;
     }
 
     String resolvePriorityHref(String priority) {
@@ -66,45 +86,41 @@ class OpenProjectLookupResolver {
         return href;
     }
 
+        
     String resolveParentId() {
-        if (parentIdResolved) {
-            return parentIdCache.get();
-        }
-        synchronized (this) {
-            if (parentIdResolved) {
-                return parentIdCache.get();
-            }
-            String configured = owner.configuredParentId == null ? "" : owner.configuredParentId.trim();
-            if (configured.isEmpty()) {
-                return finish(null);
-            }
-            if (configured.matches("[0-9]+")) {
-                return finish(configured);
-            }
-            try {
-                JsonNode data = owner.fetch(owner.hostUrl() + "/api/v3/work_packages/" + owner.encode(configured));
-                String id = String.valueOf(data.path("id").asInt());
-                log.info("OpenProject parent \"{}\" resolved to work package {}", configured, id);
-                return finish(id);
-            } catch (Exception e) {
-                Matcher matcher = TRAILING_NUMBER.matcher(configured);
-                if (matcher.find()) {
-                    String trailingId = matcher.group(1);
-                    log.warn("openproject.parent.id=\"{}\" could not be looked up ({}); assuming work package {} from the identifier suffix. Set openproject.parent.id to the numeric id to remove this guess.",
-                            configured, owner.describeError(e), trailingId);
-                    return finish(trailingId);
-                }
-                log.error("openproject.parent.id=\"{}\" could not be resolved to a numeric work package id ({}). Tickets will be created without a parent.",
-                        configured, owner.describeError(e));
-                return finish(null);
-            }
-        }
+        return resolveParentId(owner.configuredParentId);
     }
 
-    private String finish(String value) {
-        parentIdCache.set(value);
-        parentIdResolved = true;
-        return value;
+   
+    String resolveParentId(String parentRef) {
+        String configured = parentRef == null ? "" : parentRef.trim();
+        if (configured.isEmpty()) {
+            return null;
+        }
+        return parentIdCache.computeIfAbsent(configured, this::lookupParentId).orElse(null);
+    }
+
+    private Optional<String> lookupParentId(String configured) {
+        if (configured.matches("[0-9]+")) {
+            return Optional.of(configured);
+        }
+        try {
+            JsonNode data = owner.fetch(owner.hostUrl() + "/api/v3/work_packages/" + owner.encode(configured));
+            String id = String.valueOf(data.path("id").asInt());
+            log.info("OpenProject parent \"{}\" resolved to work package {}", configured, id);
+            return Optional.of(id);
+        } catch (Exception e) {
+            Matcher matcher = TRAILING_NUMBER.matcher(configured);
+            if (matcher.find()) {
+                String trailingId = matcher.group(1);
+                log.warn("OpenProject parent \"{}\" could not be looked up ({}); assuming work package {} from the identifier suffix. Configure the numeric id to remove this guess.",
+                        configured, owner.describeError(e), trailingId);
+                return Optional.of(trailingId);
+            }
+            log.error("OpenProject parent \"{}\" could not be resolved to a numeric work package id ({}). Work packages will be created without a parent.",
+                    configured, owner.describeError(e));
+            return Optional.empty();
+        }
     }
 
     private static Map<String, String> toHrefMap(JsonNode collection) {
