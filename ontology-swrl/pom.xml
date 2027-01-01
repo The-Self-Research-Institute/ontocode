@@ -18,8 +18,6 @@
     <description>SWRL Service Module</description>
 
     <properties>
-        <!-- SWRL module needs OWLAPI 4.x for SWRLAPI compatibility -->
-        <owlapi.version>4.5.26</owlapi.version>
         <mvel.version>2.6.0.Final</mvel.version>
     </properties>
 

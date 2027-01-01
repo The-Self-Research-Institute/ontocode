@@ -24,7 +24,7 @@ export const SearchHint: React.FC<{ query: string; inRules: number; inAll: numbe
   const text = searchHintText(query, inRules, inAll);
   if (!text) return null;
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-3 text-xs" style={rt.label} data-testid="search-hint">
+    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs" style={rt.label} data-testid="search-hint">
       <span>{text}</span>
       <button type="button" onClick={onShow} className="font-semibold underline" style={rt.link}>Show them</button>
     </div>

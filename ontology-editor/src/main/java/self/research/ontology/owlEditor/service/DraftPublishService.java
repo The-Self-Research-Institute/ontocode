@@ -63,6 +63,7 @@ public class DraftPublishService {
         if (userId != null && !userId.isBlank()) {
             mergeService.deleteBaselineSnapshot(projectId, userId);
             sessionRepository.deleteByProjectIdAndUserId(projectId, userId);
+            datasetService.evictDraftReadyCache(projectId, userId);
         }
     }
 

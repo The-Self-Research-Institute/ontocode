@@ -273,6 +273,7 @@ public class OntologyMutationService {
 
             long sparqlStart = System.currentTimeMillis();
             MutationContext.setOps(ops);
+            ExactChangeRecorder.noteExecuted(sparql);
             try {
                 if (draft) {
                     requireDraftCopyReady(projectId, userId);
@@ -518,9 +519,7 @@ public class OntologyMutationService {
                 + (isRealParentClass(op.parent()) ? "<" + op.iri() + "> rdfs:subClassOf <" + op.parent() + "> .\n" : "")
                 + "}";
         } else if (type.equals("updateClassLabel")) {
-            return "DELETE { <" + op.iri() + "> rdfs:label ?o }\n"
-                + "INSERT { <" + op.iri() + "> rdfs:label " + literal(op.label()) + " }\n"
-                + "WHERE  { OPTIONAL { <" + op.iri() + "> rdfs:label ?o FILTER(lang(?o) = \"\" || langMatches(lang(?o), \"en\")) } }";
+            return LabelRenameSparql.build(op, literal(op.oldValue()), literal(op.label()));
         } else if (type.equals("deleteClass")) {
 
             return AnonymousAxiomDelete.ownExpressionsDelete(op.iri()) + ";\n"

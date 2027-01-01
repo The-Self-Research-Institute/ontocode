@@ -57,7 +57,12 @@ final class HealthVocabulary {
             + "dateTime dateTimeStamp");
     private static final Set<String> RANGE_LINKS = Set.of(RDFS.RANGE.stringValue(), OWL.NAMESPACE + "onDataRange",
             OWL.NAMESPACE + "onDatatype", OWL.SOMEVALUESFROM.stringValue(), OWL.ALLVALUESFROM.stringValue());
-    private static final Map<String, String> SUGGESTIONS = Map.of(OWL.NAMESPACE + "exactCardinality", "owl:cardinality");
+    private static final Map<String, String> SUGGESTIONS = Map.of(
+            OWL.NAMESPACE + "exactCardinality", "owl:cardinality",
+            RDFS.NAMESPACE + "resource", "rdf:resource (a link to something) or rdfs:Resource (the class)",
+            RDFS.NAMESPACE + "about", "rdf:about",
+            RDFS.NAMESPACE + "ID", "rdf:ID",
+            RDFS.NAMESPACE + "datatype", "rdf:datatype (the type of a value) or rdfs:Datatype (the class)");
 
     static final String TERMS = """
             SELECT ?term (COUNT(*) AS ?total) WHERE {

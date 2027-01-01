@@ -136,7 +136,7 @@ public final class OntologyRules {
     private static String annotation(SWRLRule rule, IRI property) {
         for (OWLAnnotation annotation : rule.getAnnotations()) {
             if (property.equals(annotation.getProperty().getIRI())) {
-                com.google.common.base.Optional<OWLLiteral> literal = annotation.getValue().asLiteral();
+                java.util.Optional<OWLLiteral> literal = annotation.getValue().asLiteral();
                 if (literal.isPresent()) {
                     return literal.get().getLiteral();
                 }
@@ -148,7 +148,7 @@ public final class OntologyRules {
     private static String label(SWRLRule rule) {
         for (OWLAnnotation annotation : rule.getAnnotations()) {
             if (annotation.getProperty().isLabel()) {
-                com.google.common.base.Optional<OWLLiteral> literal = annotation.getValue().asLiteral();
+                java.util.Optional<OWLLiteral> literal = annotation.getValue().asLiteral();
                 if (literal.isPresent() && !literal.get().getLiteral().isBlank()) {
                     return literal.get().getLiteral();
                 }
@@ -160,7 +160,7 @@ public final class OntologyRules {
     private static String comment(SWRLRule rule) {
         for (OWLAnnotation annotation : rule.getAnnotations()) {
             if (annotation.getProperty().isComment()) {
-                com.google.common.base.Optional<OWLLiteral> literal = annotation.getValue().asLiteral();
+                java.util.Optional<OWLLiteral> literal = annotation.getValue().asLiteral();
                 if (literal.isPresent()) {
                     return literal.get().getLiteral();
                 }
@@ -189,7 +189,7 @@ public final class OntologyRules {
         for (OWLOntology member : order) {
             String source = null;
             if (member != root) {
-                com.google.common.base.Optional<IRI> iri = member.getOntologyID().getOntologyIRI();
+                java.util.Optional<IRI> iri = member.getOntologyID().getOntologyIRI();
                 source = iri.isPresent() ? iri.get().toString() : member.getOntologyID().toString();
             }
             List<SWRLRule> rules = new ArrayList<>(member.getAxioms(AxiomType.SWRL_RULE));

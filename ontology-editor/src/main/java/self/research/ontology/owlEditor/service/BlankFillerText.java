@@ -1,6 +1,5 @@
 package self.research.ontology.owlEditor.service;
 
-import org.eclipse.rdf4j.model.BNode;
 import org.eclipse.rdf4j.model.IRI;
 import org.eclipse.rdf4j.model.Literal;
 import org.eclipse.rdf4j.model.Model;
@@ -20,8 +19,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 final class BlankFillerText {
 
@@ -29,24 +26,23 @@ final class BlankFillerText {
     private static final String PATH = "(owl:withRestrictions|owl:unionOf|owl:intersectionOf|owl:complementOf"
             + "|owl:datatypeComplementOf|owl:oneOf|owl:someValuesFrom|owl:allValuesFrom|owl:onClass|owl:onDataRange"
             + "|owl:onProperty|owl:inverseOf|owl:hasValue|rdf:first|rdf:rest)*";
-    private static final Pattern TOKEN = Pattern.compile("\u0001([^\u0001]+)\u0001");
     private static final int MAX_DEPTH = 16;
     private static final IRI DATATYPE_COMPLEMENT = OWL.DATATYPECOMPLEMENTOF;
 
     private final Model triples = new LinkedHashModel();
     private final Map<Value, String> labels = new HashMap<>();
-    private final Map<String, BNode> nodes = new HashMap<>();
 
     static String pattern(String fillerVar) {
+        return "OPTIONAL { FILTER(isBlank(" + fillerVar + ")) " + inside(fillerVar) + "}\n";
+    }
+
+    static String inside(String node) {
         return """
-                OPTIONAL {
-                  FILTER(isBlank(%1$s))
-                  %1$s %2$s ?fs .
-                  FILTER(isBlank(?fs))
-                  ?fs ?fp ?fo .
-                  OPTIONAL { ?fo rdfs:label ?foLabel }
-                }
-                """.formatted(fillerVar, PATH);
+                %s %s ?fs .
+                FILTER(isBlank(?fs))
+                ?fs ?fp ?fo .
+                OPTIONAL { ?fo rdfs:label ?foLabel }
+                """.formatted(node, PATH);
     }
 
     static BlankFillerText of(Iterable<BindingSet> rows) {
@@ -55,7 +51,7 @@ final class BlankFillerText {
         return text;
     }
 
-    void add(BindingSet row) {
+    private void add(BindingSet row) {
         if (row.getValue("fs") instanceof Resource s && row.getValue("fp") instanceof IRI p && row.getValue("fo") != null) {
             triples.add(s, p, row.getValue("fo"));
             if (row.getValue("foLabel") != null) {
@@ -64,27 +60,10 @@ final class BlankFillerText {
         }
     }
 
-    String token(Value filler, Function<String, String> formatIri) {
-        if (filler instanceof BNode node) {
-            nodes.put(node.getID(), node);
-            return "\u0001" + node.getID() + "\u0001";
-        }
-        return filler == null ? "" : formatIri.apply(filler.stringValue());
-    }
-
-    String resolve(String text, Function<String, String> formatIri) {
-        if (text == null || text.indexOf('\u0001') < 0) {
-            return text;
-        }
-        Matcher matcher = TOKEN.matcher(text);
-        StringBuilder out = new StringBuilder();
-        while (matcher.find()) {
-            BNode node = nodes.get(matcher.group(1));
-            String rendered = node == null ? matcher.group(1) : render(node, formatIri);
-            matcher.appendReplacement(out, Matcher.quoteReplacement(rendered));
-        }
-        matcher.appendTail(out);
-        return out.toString();
+    String member(Value member, Function<String, String> formatIri) {
+        String text = render(member, formatIri);
+        boolean restriction = member instanceof Resource node && object(node, OWL.ONPROPERTY) != null;
+        return restriction && text.startsWith("(") ? text.substring(1, text.length() - 1) : text;
     }
 
     String render(Value filler, Function<String, String> formatIri) {

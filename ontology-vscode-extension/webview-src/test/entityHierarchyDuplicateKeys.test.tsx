@@ -108,3 +108,36 @@ describe("opening entity details", () => {
     },
   );
 });
+
+describe("renaming in the class tree", () => {
+  it("hands over the name that was on the row together with the new one", () => {
+    const renamed: string[][] = [];
+    act(() => {
+      root.render(
+        <EntityHierarchy
+          entitiesTab="Classes"
+          filteredData={[{ id: SHARED, label: "Coeur" }] as any[]}
+          selectedItem={null}
+          expandedNodes={[]}
+          searchQuery=""
+          onSearchQueryChange={() => undefined}
+          onSelectItem={() => undefined}
+          onToggleNode={() => undefined}
+          onAddItem={() => undefined}
+          onDeleteItem={() => undefined}
+          onRenameItem={(...sent) => { renamed.push(sent); }}
+          viewMode="asserted"
+        />,
+      );
+    });
+    const name = [...host.querySelectorAll("span")].find((span) => span.textContent === "Coeur")!;
+    act(() => { name.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); });
+    const input = [...host.querySelectorAll("input")].find((field) => field.value === "Coeur")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Coeur entier");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    act(() => { input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+    expect(renamed).toEqual([[SHARED, "Coeur entier", "Coeur"]]);
+  });
+});

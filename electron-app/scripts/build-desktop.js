@@ -19,6 +19,7 @@ const pgMarker = require('./postgresBuildMarker');
 const path = require('path');
 const { execSync, execFileSync } = require('child_process');
 const swrlJar = require('./swrlJar');
+const { BUNDLED_JAVA_MAJOR } = require('./bundledJava');
 
 const ELECTRON_APP = path.resolve(__dirname, '..');
 const REPO_ROOT = path.resolve(ELECTRON_APP, '..');
@@ -251,7 +252,7 @@ function buildJava(quick) {
     if (!fs.existsSync(SWRL_JAR_SRC)) {
         throw new Error(`Missing ${SWRL_JAR_SRC} after Maven build`);
     }
-    const swrlProblem = swrlJar.describeProblem(SWRL_JAR_SRC, 25);
+    const swrlProblem = swrlJar.describeProblem(SWRL_JAR_SRC, BUNDLED_JAVA_MAJOR);
     if (swrlProblem) throw new Error(swrlProblem);
     fs.copyFileSync(SWRL_JAR_SRC, SWRL_JAR_DEST);
     console.log(`  ✓  swrl.jar → ${SWRL_JAR_DEST}`);

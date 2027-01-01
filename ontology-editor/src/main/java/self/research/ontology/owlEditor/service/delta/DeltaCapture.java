@@ -121,6 +121,10 @@ public final class DeltaCapture {
 
     static Model read(Repository repository, String graphUri, List<String> seeds, List<String> incoming, boolean whole) {
         String text = whole ? wholeGraphQuery(graphUri) : neighbourhoodQuery(graphUri, seeds, incoming);
+        return construct(repository, text);
+    }
+
+    static Model construct(Repository repository, String text) {
         try (RepositoryConnection connection = TolerantRdfParsing.apply(repository.getConnection())) {
             GraphQuery query = connection.prepareGraphQuery(text);
             query.setIncludeInferred(false);
@@ -181,7 +185,7 @@ public final class DeltaCapture {
         }
     }
 
-    private static boolean isUsableIri(String iri) {
+    static boolean isUsableIri(String iri) {
         if (iri.isEmpty()) {
             return false;
         }

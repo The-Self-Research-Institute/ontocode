@@ -57,7 +57,7 @@ export const VowlDegreeControl: React.FC<VowlDegreeControlProps> = ({
       <button
         data-testid="vowl-degree-toggle"
         onClick={() => setOpen(v => !v)}
-        title="Degree of collapsing"
+        title="Show only the classes with the most lines"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -119,11 +119,12 @@ export const VowlDegreeControl: React.FC<VowlDegreeControlProps> = ({
             style={{ width: '100%' }}
           />
           <div style={{ color: 'var(--text-secondary, #6b7280)' }}>
-            {active ? `${shownClasses} of ${totalClasses} classes shown` : 'Move the slider or use Collapse All'}
+            {active && `${shownClasses} of ${totalClasses} classes shown. `}
+            {!degree && 'Move the slider to hide the classes with few lines.'}
           </div>
-          {showNotice && active && (
+          {showNotice && !!degree && (
             <div style={{ color: 'var(--text-secondary, #6b7280)', lineHeight: 1.4 }}>
-              Collapsing filter activated: only classes with at least {degree} connections are shown. Lower the degree to see more.
+              Only classes with {degree} or more lines are shown now. Press the minus button again to get the others back.
             </div>
           )}
         </div>

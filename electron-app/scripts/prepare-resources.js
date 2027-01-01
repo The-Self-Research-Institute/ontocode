@@ -14,6 +14,7 @@ const peArch        = require('./peArch');
 const pgArm64       = require('./pgArm64Source');
 const pgMarker      = require('./postgresBuildMarker');
 const jreModules    = require('./jreModules');
+const bundledJava   = require('./bundledJava');
 
 const REPO_ROOT  = path.resolve(__dirname, '..', '..');
 const RESOURCES  = path.resolve(__dirname, '..', 'resources', 'backend');
@@ -74,17 +75,7 @@ const JLINK_MODULES = [
     'jdk.zipfs',
 ].join(',');
 
-const TEMURIN_URLS = {
-    win32:  'https://api.adoptium.net/v3/binary/latest/25/ga/windows/x64/jre/hotspot/normal/eclipse',
-    darwin: 'https://api.adoptium.net/v3/binary/latest/25/ga/mac/x64/jre/hotspot/normal/eclipse',
-    linux:  'https://api.adoptium.net/v3/binary/latest/25/ga/linux/x64/jre/hotspot/normal/eclipse',
-};
-
-const TEMURIN_LINUX_ARM64_URL = 'https://api.adoptium.net/v3/binary/latest/25/ga/linux/aarch64/jre/hotspot/normal/eclipse';
-const TEMURIN_MAC_ARM64_URL = 'https://api.adoptium.net/v3/binary/latest/25/ga/mac/aarch64/jre/hotspot/normal/eclipse';
-const MS_JDK_WIN_ARM64_URL = 'https://aka.ms/download-jdk/microsoft-jdk-25-windows-aarch64.zip';
-
-const REQUIRED_JRE_MAJOR = 25;
+const REQUIRED_JRE_MAJOR = bundledJava.BUNDLED_JAVA_MAJOR;
 
 function javaMajorVersion(javaBin) {
     try {
@@ -471,7 +462,6 @@ const JRE_ARCH_MARKER = path.join(JRE_DIR, '.prepared-for');
 
 async function bundleJre() {
     console.log('\n[4/5] JRE (bundled — no system Java required at runtime)');
-    if (TARGET_PLATFORM === 'win32' && TARGET_ARCH === 'arm64') return buildJreWinArm64();
 
     const javaBin = path.join(JRE_DIR, 'bin', TARGET_PLATFORM === 'win32' ? 'java.exe' : 'java');
     const expectedMarker = `${TARGET_PLATFORM}-${TARGET_ARCH}`;
@@ -514,7 +504,7 @@ async function bundleJre() {
         return;
     }
 
-    await downloadTemurin();
+    await downloadJre();
     if (fs.existsSync(javaBin)) {
         fs.writeFileSync(JRE_ARCH_MARKER, expectedMarker);
         saveJreToCache(expectedMarker, JRE_DIR);
@@ -577,86 +567,37 @@ async function tryJlink() {
     }
 }
 
-async function buildJreWinArm64() {
-    const javaExe = path.join(JRE_DIR, 'bin', 'java.exe');
-    const expectedMarker = 'win32-arm64';
-    const actualMarker = fs.existsSync(JRE_ARCH_MARKER) ? fs.readFileSync(JRE_ARCH_MARKER, 'utf8').trim() : null;
-    if (fs.existsSync(javaExe) && actualMarker === expectedMarker && peArch.peMachine(javaExe) === 'arm64'
-        && jreModules.javaMajor(JRE_DIR) === REQUIRED_JRE_MAJOR) {
-        console.log(`  ✓  Bundled JRE (Java ${REQUIRED_JRE_MAJOR}, ARM64) already present`);
-        return;
-    }
-    if (restoreJreFromCache(expectedMarker, JRE_DIR, path.relative(JRE_DIR, javaExe))) {
-        fs.writeFileSync(JRE_ARCH_MARKER, expectedMarker);
-        return;
-    }
-    removeDir(JRE_DIR);
-    const hostJdk = findJdkHome(REQUIRED_JRE_MAJOR);
-    const jlinkBin = hostJdk ? path.join(hostJdk, 'bin', process.platform === 'win32' ? 'jlink.exe' : 'jlink') : null;
-    if (!jlinkBin || !fs.existsSync(jlinkBin)) {
-        console.error(`  ✗  A JDK ${REQUIRED_JRE_MAJOR} with jlink is needed on this PC to cut the ARM64 Java (set JAVA${REQUIRED_JRE_MAJOR}_HOME)`);
-        return;
-    }
-    const jdkZip = path.join(RESOURCES, 'msjdk-arm64.zip');
-    const jdkDir = path.join(RESOURCES, '_msjdk-arm64');
-    try {
-        console.log(`  → Downloading Microsoft Build of OpenJDK ${REQUIRED_JRE_MAJOR} for Windows ARM64…`);
-        ensureDir(RESOURCES);
-        await downloadFile(MS_JDK_WIN_ARM64_URL, jdkZip);
-        removeDir(jdkDir);
-        extractJreArchive(jdkZip, jdkDir, 'win32');
-        const jmods = path.join(jdkDir, 'jmods');
-        if (!fs.existsSync(jmods)) throw new Error('the ARM64 JDK has no jmods folder');
-        console.log(`  → Cutting a small Java ${REQUIRED_JRE_MAJOR} for ARM64 with jlink…`);
-        execSync(
-            `"${jlinkBin}" --module-path "${jmods}" --add-modules ${JLINK_MODULES} --output "${JRE_DIR}" --strip-debug --no-man-pages --no-header-files --compress=zip-6`,
-            { stdio: 'inherit', timeout: 300_000 },
-        );
-        if (peArch.peMachine(javaExe) !== 'arm64') throw new Error('the Java that jlink produced is not ARM64');
-        fs.writeFileSync(JRE_ARCH_MARKER, expectedMarker);
-        saveJreToCache(expectedMarker, JRE_DIR);
-        console.log(`  ✓  JRE (Java ${REQUIRED_JRE_MAJOR}, ARM64) ready`);
-    } catch (err) {
-        console.error(`  ✗  ARM64 Java ${REQUIRED_JRE_MAJOR} failed: ${err.message}`);
-        removeDir(JRE_DIR);
-    } finally {
-        fs.rmSync(jdkZip, { force: true });
-        removeDir(jdkDir);
-    }
-}
-
-async function downloadTemurin() {
-    const platform = TARGET_PLATFORM;
-    const url = (platform === 'linux' && TARGET_ARCH === 'arm64')
-        ? TEMURIN_LINUX_ARM64_URL
-        : (platform === 'darwin' && TARGET_ARCH === 'arm64')
-            ? TEMURIN_MAC_ARM64_URL
-            : TEMURIN_URLS[platform];
-    if (!url) {
-        console.error(`  ✗  No Temurin URL configured for platform "${platform}" arch "${TARGET_ARCH}"`);
-        console.error('     Add the URL to TEMURIN_URLS in prepare-resources.js');
+async function downloadJre() {
+    const target = `${TARGET_PLATFORM}/${TARGET_ARCH}`;
+    const download = bundledJava.downloadFor(TARGET_PLATFORM, TARGET_ARCH);
+    if (!download) {
+        console.error(`  ✗  No Java download configured for ${target}`);
+        console.error('     Add it to scripts/bundled-java.json');
         return;
     }
 
-    console.log(`  → Downloading Temurin ${REQUIRED_JRE_MAJOR} JRE for ${platform}/${TARGET_ARCH}…`);
-    console.log(`     ${url}`);
+    console.log(`  → Downloading ${download.publisher} ${REQUIRED_JRE_MAJOR} for ${target}…`);
+    console.log(`     ${download.url}`);
 
-    ensureDir(JRE_DIR);
-
-    const archiveExt = platform === 'win32' ? '.zip' : '.tar.gz';
-    const archivePath = path.join(RESOURCES, `temurin-jre${archiveExt}`);
+    ensureDir(RESOURCES);
+    const archivePath = path.join(RESOURCES, `jre-download${TARGET_PLATFORM === 'win32' ? '.zip' : '.tar.gz'}`);
 
     try {
-        await downloadFile(url, archivePath);
-        console.log('  → Extracting JRE…');
-        extractJreArchive(archivePath, JRE_DIR, platform);
-        fs.rmSync(archivePath, { force: true });
-        console.log(`  ✓  Temurin ${REQUIRED_JRE_MAJOR} JRE extracted to resources/backend/jre/`);
+        await downloadFile(download.url, archivePath);
+        bundledJava.verifyDownload(archivePath, download);
+        console.log('  → Checksum verified, extracting JRE…');
+        extractJreArchive(archivePath, JRE_DIR, TARGET_PLATFORM);
+        if (TARGET_PLATFORM === 'win32' && peArch.peMachine(path.join(JRE_DIR, 'bin', 'java.exe')) !== TARGET_ARCH) {
+            throw new Error(`the downloaded Java is not built for ${TARGET_ARCH}`);
+        }
+        const missing = jreModules.missingModules(JRE_DIR, JLINK_MODULES.split(','));
+        if (missing.length > 0) throw new Error(`the downloaded Java lacks ${missing.join(', ')}`);
+        console.log(`  ✓  Java ${REQUIRED_JRE_MAJOR} JRE extracted to resources/backend/jre/`);
     } catch (err) {
         console.error(`  ✗  Download/extract failed: ${err.message}`);
-        console.error(`     Manual option: download from https://adoptium.net/temurin/releases/?version=${REQUIRED_JRE_MAJOR}`);
-        console.error(`     Extract to: electron-app/resources/backend/jre/`);
-        console.error('     The jre/ folder must contain bin/java (or bin/java.exe on Windows)');
+        removeDir(JRE_DIR);
+    } finally {
+        fs.rmSync(archivePath, { force: true });
     }
 }
 
@@ -723,21 +664,19 @@ async function downloadFile(url, dest) {
 function extractJreArchive(archivePath, targetDir, platform) {
     ensureDir(targetDir);
     if (platform === 'win32') {
-
-        execSync(
-            `powershell -NoProfile -Command "Expand-Archive -Path '${archivePath}' -DestinationPath '${targetDir}' -Force"`,
-            { stdio: 'inherit', timeout: 120_000 },
-        );
-
+        unzipInto(archivePath, targetDir);
         flattenSingleSubdir(targetDir);
     } else {
 
         const tarArchivePath = archivePath.replace(/\\/g, '/');
         const tarTargetDir = targetDir.replace(/\\/g, '/');
         execSync(
-            `tar ${TAR_LOCAL}-xzf "${tarArchivePath}" -C "${tarTargetDir}" --strip-components=1`,
+            `tar ${TAR_LOCAL}-xzf "${tarArchivePath}" -C "${tarTargetDir}" --strip-components=${platform === 'darwin' ? 3 : 1}`,
             { stdio: 'inherit', timeout: 120_000 },
         );
+        if (platform === 'darwin') {
+            ['CodeResources', 'libjli.dylib'].forEach((name) => fs.rmSync(path.join(targetDir, name), { force: true }));
+        }
     }
 }
 

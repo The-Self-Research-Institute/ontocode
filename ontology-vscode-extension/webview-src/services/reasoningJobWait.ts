@@ -84,6 +84,7 @@ export interface WaitForReasoningJobOptions {
   push?: boolean;
   cancelUrl?: string;
   onUpdate?: (job: any) => void;
+  isWatched?: () => boolean;
 }
 
 export async function waitForReasoningJob(
@@ -99,6 +100,7 @@ export async function waitForReasoningJob(
     fallbackIntervalMs = FALLBACK_POLL_INTERVAL_MS,
     acceptPushResult = false,
     push = true,
+    isWatched = () => !!options.onUpdate,
   } = options;
   const fetchJob = options.fetchJob ?? (() => apiClient.get<any>(options.jobUrl ?? reasonerJobUrl(projectId, jobId)));
   const cancelled = () => signal?.aborted === true || isStale?.() === true;
@@ -166,11 +168,11 @@ export async function waitForReasoningJob(
       if (now >= deadline) {
         throw new ReasoningJobTimeoutError();
       }
-      const interval = push && !options.onUpdate && isReasoningPushAvailable(jobId) ? pushIntervalMs : fallbackIntervalMs;
+      const interval = push && !isWatched() && isReasoningPushAvailable(jobId) ? pushIntervalMs : fallbackIntervalMs;
       const dueAt = checkNow ? now : lastCheckAt + interval;
       if (now < dueAt) {
         const until = Math.min(dueAt, deadline) - now;
-        await sleep(isStale ? Math.min(until, STALE_CHECK_MS) : until);
+        await sleep(isStale || options.isWatched ? Math.min(until, STALE_CHECK_MS) : until);
         continue;
       }
       checkNow = false;

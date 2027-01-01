@@ -102,22 +102,22 @@ _jdk_version_line() {
 }
 
 check_jdk_prereqs() {
-  JDK25_HOME="$(find_jdk_home 25 || true)"
-  export JDK25_HOME
+  JDK27_HOME="$(find_jdk_home 27 || true)"
+  export JDK27_HOME
 
-  echo "JDK prerequisites (all services need 25):"
-  if [[ -n "${JDK25_HOME}" ]]; then
-    echo "  OK JDK 25 → $JDK25_HOME"
-    echo "     $(_jdk_version_line "$JDK25_HOME")"
+  echo "JDK prerequisites (all services need 27):"
+  if [[ -n "${JDK27_HOME}" ]]; then
+    echo "  OK JDK 27 → $JDK27_HOME"
+    echo "     $(_jdk_version_line "$JDK27_HOME")"
   else
-    echo "  MISSING JDK 25"
+    echo "  MISSING JDK 27"
     echo ""
     echo "  Install it, then re-run. Examples:"
     echo "    # WSL/Ubuntu"
-    echo "    sudo apt-get install -y openjdk-25-jdk"
+    echo "    Install temurin-27-jdk from https://adoptium.net/installation/linux/"
     echo "    # or set an explicit home:"
-    echo "    export JAVA_HOME_25=/usr/lib/jvm/java-25-openjdk-amd64"
-    echo "    # Windows: install Temurin/Microsoft JDK 25, or set JAVA_HOME_25"
+    echo "    export JAVA_HOME_27=/usr/lib/jvm/temurin-27-jdk-amd64"
+    echo "    # Windows: install Temurin JDK 27, or set JAVA_HOME_27"
     return 1
   fi
   return 0
@@ -125,14 +125,14 @@ check_jdk_prereqs() {
 
 require_jdk_prereqs() {
   if ! check_jdk_prereqs; then
-    echo "ERROR: JDK 25 is a required prerequisite." >&2
+    echo "ERROR: JDK 27 is a required prerequisite." >&2
     exit 1
   fi
 }
 
 require_jdk_prereqs_soft() {
   if ! check_jdk_prereqs; then
-    echo "WARNING: Host JDK 25 missing. Docker image builds still embed their own JDKs;"
+    echo "WARNING: Host JDK 27 missing. Docker image builds still embed their own JDKs;"
     echo "         desktop / local Maven builds will fail until it is installed."
     return 1
   fi

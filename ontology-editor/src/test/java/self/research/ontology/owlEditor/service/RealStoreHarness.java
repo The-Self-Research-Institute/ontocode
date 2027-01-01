@@ -44,6 +44,7 @@ final class RealStoreHarness implements AutoCloseable {
         }
         SparqlDatasetService reads = Mockito.mock(SparqlDatasetService.class);
         when(reads.execSelect(eq(PROJECT), anyString())).thenAnswer(inv -> select(inv.getArgument(1)));
+        when(reads.execSelectInProjectGraph(eq(PROJECT), anyString())).thenAnswer(inv -> select(inv.getArgument(1)));
         when(reads.execSelect(eq(PROJECT), anyString(), Mockito.anyBoolean())).thenAnswer(inv -> select(inv.getArgument(1)));
         query = new OntologyQueryService(reads, Mockito.mock(TopLevelClassCacheService.class));
         ReflectionTestUtils.setField(mutator, "datasetService", reads);

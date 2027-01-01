@@ -88,7 +88,11 @@ interface GraphViewSidebarProps {
   isExternalNode?: (node: OntologyNode) => boolean;
   treeExpandedIds?: string[] | null;
   onTreeExpandedChange?: (ids: string[]) => void;
+  onOpenClass?: (target: { iri: string; label: string }) => void;
 }
+
+const FILLED = { overflowX: 'visible', overflowY: 'visible', minHeight: 0, display: 'flex', flexDirection: 'column' } as const;
+const atMost = (maxHeight: string) => ({ flexShrink: 0, maxHeight, overflow: 'auto', display: 'flex', flexDirection: 'column' } as const);
 
 export const GraphViewSidebar: React.FC<GraphViewSidebarProps> = ({
   nodes,
@@ -132,7 +136,8 @@ export const GraphViewSidebar: React.FC<GraphViewSidebarProps> = ({
   draftScope = false,
   isExternalNode,
   treeExpandedIds = null,
-  onTreeExpandedChange
+  onTreeExpandedChange,
+  onOpenClass
 }) => {
   const [sidebarMode, setSidebarMode] = useState<'entities' | 'hierarchy'>('hierarchy');
   useEffect(() => {
@@ -408,10 +413,10 @@ export const GraphViewSidebar: React.FC<GraphViewSidebarProps> = ({
       />
       
       {/* Scrollable Content */}
-      <div style={styles.scrollableContent}>
+      <div style={sidebarMode === 'hierarchy' ? { ...styles.scrollableContent, ...FILLED } : styles.scrollableContent}>
 
       {/* Mode Toggle: Hierarchy vs Entities */}
-      <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', backgroundColor: 'var(--surface-2)' }}>
+      <div style={{ display: 'flex', flexShrink: 0, borderBottom: '1px solid var(--border)', backgroundColor: 'var(--surface-2)' }}>
         <button
           onClick={() => setSidebarMode('hierarchy')}
           style={{
@@ -467,7 +472,7 @@ export const GraphViewSidebar: React.FC<GraphViewSidebarProps> = ({
         *   - badges for child count, instance count and multi-parent classes
         */}
       {sidebarMode === 'hierarchy' && (
-        <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
           {focusedNodeId && (() => {
             const focusNode = nodes.find(n => n.id === focusedNodeId);
             return (
@@ -540,15 +545,7 @@ export const GraphViewSidebar: React.FC<GraphViewSidebarProps> = ({
             />
           </div>
           {selectedNode && (
-            <div
-              style={{
-                flexShrink: 0,
-                maxHeight: hierarchyNavigatorContent ? '40%' : '55%',
-                overflow: 'auto',
-                display: 'flex',
-                flexDirection: 'column'
-              }}
-            >
+            <div style={atMost(hierarchyNavigatorContent ? '45%' : '58%')}>
               <SelectionDetailsCard
                 node={selectedNode}
                 nodes={nodes}
@@ -557,20 +554,12 @@ export const GraphViewSidebar: React.FC<GraphViewSidebarProps> = ({
                 draft={draftScope}
                 isExternalNode={isExternalNode}
                 onSelectNode={(node) => onNodeSelect(node)}
+                onOpenClass={onOpenClass}
               />
             </div>
           )}
           {hierarchyNavigatorContent && (
-            <div
-              style={{
-                flexShrink: 0,
-                maxHeight: '45%',
-                overflow: 'auto',
-                display: 'flex',
-                flexDirection: 'column',
-                borderTop: '1px solid var(--border, #e5e7eb)'
-              }}
-            >
+            <div style={{ ...atMost('25%'), borderTop: '1px solid var(--border, #e5e7eb)' }}>
               <div
                 style={{
                   display: 'flex',

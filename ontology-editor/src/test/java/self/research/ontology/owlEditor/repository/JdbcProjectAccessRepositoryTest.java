@@ -152,6 +152,11 @@ class JdbcProjectAccessRepositoryTest {
         assertTrue(repository.isWorkspaceAdmin("ws-1", "u1"));
         assertFalse(repository.isWorkspaceAdmin("ws-1", "u2"));
         assertFalse(repository.isWorkspaceAdmin("ws-2", "u1"));
+
+        jdbc.update("update workspace_member set status = 'PENDING' where user_id = 'u1'");
+        assertFalse(repository.isWorkspaceAdmin("ws-1", "u1"));
+        jdbc.update("update workspace_member set status = 'ACTIVE' where user_id = 'u1'");
+        assertTrue(repository.isWorkspaceAdmin("ws-1", "u1"));
     }
 
     @Test

@@ -87,6 +87,7 @@ async function requestSnapshot(entry: InflightEntry, maxWaitMs?: number): Promis
       signal: controller.signal,
       maxWaitMs,
       acceptPushResult: true,
+      isWatched: () => entry.progressListeners.size > 0,
       onUpdate: (job) => {
         entry.lastProgress = job;
         entry.progressListeners.forEach((listener) => listener(job));

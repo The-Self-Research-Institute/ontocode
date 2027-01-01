@@ -1,9 +1,11 @@
 # 🧩 OntoCode Studio
 
-**Edit, query, reason over, and visualize OWL/RDF ontologies — collaboratively, right inside VS Code.**
+**See the exact line where your ontology goes wrong, and fix it. Right inside VS Code, without an account.**
 
-A **VS Code extension** for ontology development, providing a full **visual ontology editor** through a React-based webview: SPARQL/DL querying, an AI-assisted change review workflow, an OWL reasoner, D3-powered graph visualization, real-time team collaboration, and a plugin marketplace.
-Part of the [OntoCode Studio platform](https://github.com/The-Self-Research-Institute/ontocode). Free plan, no credit card needed.
+Open an OWL, RDF, Turtle or SHACL file and OntoCode Studio checks it on your own computer. It shows each problem in plain words and takes you to the line that causes it. This works for broken SHACL rules too. Many problems come with a fix you can undo. Your file is not uploaded.
+
+Sign in when you want more: projects, SPARQL, AI assistance, change review and teamwork. The Free plan needs no credit card.
+Part of the [OntoCode Studio platform](https://github.com/The-Self-Research-Institute/ontocode).
 
 [![Report a bug](https://img.shields.io/badge/Report%20a%20bug-d73a4a)](https://ontocode.selfresearch.org/report-bug) [![Request a feature](https://img.shields.io/badge/Request%20a%20feature-0e8a16)](https://ontocode.selfresearch.org/request-feature) [![Changelog](https://img.shields.io/badge/Changelog-what's%20new-blue)](./CHANGELOG.md) [![Sponsor](https://img.shields.io/badge/Sponsor-%E2%9D%A4-red)](https://github.com/sponsors/The-Self-Research-Institute) [![Donate](https://img.shields.io/badge/Donate-selfresearch.org-blueviolet)](https://selfresearch.org/donate)
 
@@ -13,11 +15,42 @@ Part of the [OntoCode Studio platform](https://github.com/The-Self-Research-Inst
 
 ## ⚡ Get started in 60 seconds
 
-1. Install the extension, then click the **OntoCode Studio** icon in the Activity Bar (the vertical strip of icons on the left edge of VS Code).
-2. Click **Open OntoCode Editor** and create an account. The Free plan needs no credit card.
-3. Create a project or open an ontology file (`.owl`, `.ttl`, `.rdf`) and start editing.
+1. Install the extension and open an ontology file.
+2. Click the **OntoCode Studio** icon in the Activity Bar (the strip of icons on the left edge of VS Code). The check starts by itself. You can also click **Check this file**.
+3. Click a problem to go to its line. Click **Fix…** to see what a repair would change, then decide. `Ctrl+Z` takes it back.
 
-Want to try it without an account or without VS Code? Use the [desktop app](https://ontocode.selfresearch.org/download), which works offline with no sign-up, or open [ontocode.selfresearch.org](https://ontocode.selfresearch.org/login) in your browser.
+![Checking an ontology file in the VS Code sidebar, seeing why Morphine cannot have members, and fixing it](https://raw.githubusercontent.com/The-Self-Research-Institute/links/main/ontocode/gifs/check-and-fix.gif)
+
+Nothing else to install: the checking part and its Java come with the extension.
+
+### What it finds
+
+- **Contradictions**, such as a medicine that is both prescription-only and over-the-counter, with the statements that clash
+- **Broken SHACL rules**, grouped by cause, when a rule file lies in the same folder
+- **Mistakes in SHACL rules**, such as a misspelled word that makes a rule check nothing
+- **Missing or double labels**, unknown words and names that are described nowhere
+- **What changed**: compare with an earlier Git version or with another file, and see what one of them lost
+
+It does not run SWRL rules, and says so when a file has them.
+
+### Ontologies in several files
+
+When your file imports another one (`owl:imports`), keep a copy of that file in the same folder, or list it in a `catalog-v001.xml` as Protégé does. The check then reads both, and reports only the problems of the file you opened. If an imported file is not there, the check says so and leaves open what it cannot know. Nothing is fetched from the internet.
+
+### Files it reads
+
+| Kind | Endings | Check | Fix from the sidebar |
+|------|---------|:-----:|:--------------------:|
+| Turtle | `.ttl` `.turtle` `.shacl` | yes | yes |
+| RDF/XML | `.owl` `.rdf` `.rdfs` | yes | yes |
+| Other OWL files | `.owx` `.ofn` `.omn` `.obo` | yes | no, change the text yourself |
+| Other RDF files | `.nt` `.nq` `.n3` `.trig` `.trix` `.jsonld` `.rj` | yes | no, change the text yourself |
+
+SHACL rule files must be written in Turtle. A JSON-LD file that needs a context from the internet cannot be checked, because nothing is fetched.
+
+### Create projects and work with others
+
+Click **Full editor and sign-in (optional)** at the bottom of the sidebar, then **Open OntoCode Editor**. Prefer not to use VS Code? The [desktop app](https://ontocode.selfresearch.org/download) works offline with no sign-up, or open [ontocode.selfresearch.org](https://ontocode.selfresearch.org/login) in your browser.
 
 ---
 
@@ -30,7 +63,7 @@ Want to try it without an account or without VS Code? Use the [desktop app](http
 - **SPARQL / DL Query Workbench** — run SPARQL queries against your active ontology and browse results as a table or JSON.
 - **Change Assistant** — every edit is tracked as a reviewable change (drafts, saved, conflicts, timeline, rollback) with per-author attribution.
 - **Built-in reasoner** — run HermiT (or other supported reasoners) for consistency checking, satisfiability, and inferred class hierarchies.
-- **Graph visualization** — explore your ontology as an interactive D3 graph (tree, network, and VOWL notation) with AI-generated topic/cluster insights.
+- **Graph visualization** — explore your ontology as a list, tree, network or VOWL drawing, also when it has thousands of classes, with AI-generated topic insights.
 - **Real-time collaboration** — create workspaces, invite members with role-based access, and see collaborator presence live.
 - **Citation insertion** — search your reference library and insert items as inline citations directly in `.owl`/`.ttl`/`.rdf`/`.n3` files from Code View — works the same in VS Code, the web app, and the desktop app.
 - **Sci2Code editor integration** — the `Ctrl+Shift+C` / **Insert Citation** editor command is powered by [Sci2Code](https://github.com/The-Self-Research-Institute/Sci2Code-extension-for-vscode), inserting a citation at your cursor in any open file (VS Code only).
@@ -44,9 +77,9 @@ Want to try it without an account or without VS Code? Use the [desktop app](http
 - **Install:** open the Extensions view (`Ctrl+Shift+X`, or `Cmd+Shift+X` on a Mac), search for **OntoCode Studio** and click **Install**.
 - **Find the icon:** it sits in the Activity Bar on the left. If the bar is hidden, choose **View → Appearance → Activity Bar**.
 - **Command Palette:** press `Ctrl+Shift+P` (`Cmd+Shift+P` on a Mac) and type `OntoCode` to see every command.
-- **Open an ontology file:** choose **File → Open File**, pick your `.owl`, `.ttl` or `.rdf` file, right-click inside it and choose **OntoCode: Edit Ontology File**. The editor opens as a new tab next to your file.
+- **Open an ontology file:** choose **File → Open File**, pick your `.owl`, `.ttl` or `.rdf` file, right-click inside it and choose **OntoCode Studio: Edit Ontology File**. The editor opens as a new tab next to your file.
 - **Undo and redo:** `Ctrl+Z` to undo and `Ctrl+Y` or `Ctrl+Shift+Z` to redo (`Cmd+Z` and `Cmd+Shift+Z` on a Mac) work inside the OntoCode tab. If the change to undo was made in an earlier session, you are asked to confirm first.
-- **Sign out:** run **OntoCode: Logout** from the Command Palette.
+- **Sign out:** run **OntoCode Studio: Logout** from the Command Palette.
 
 ---
 
@@ -130,7 +163,7 @@ Explore the ontology as an interactive graph (tree, network, or VOWL notation), 
 **Starting from an existing `.owl` file:**
 
 1. In the new window, open an `.owl` ontology file.
-2. Right-click the file (or open the **Command Palette** with `Ctrl+Shift+P` / `Cmd+Shift+P`) and run **Edit with OntoCode** (`ontocode.edit`) — or **OntoCode: Edit Ontology File** (`ontocode.editLargeFile`) for large files.
+2. Right-click the file (or open the **Command Palette** with `Ctrl+Shift+P` / `Cmd+Shift+P`) and run **Edit with OntoCode** (`ontocode.edit`) — or **OntoCode Studio: Edit Ontology File** (`ontocode.editLargeFile`) for large files.
 3. The **Ontology Web Editor UI** (React webview) will open in a new tab.
 4. You can now edit and visualize ontology content.
 
@@ -138,17 +171,31 @@ Explore the ontology as an interactive graph (tree, network, or VOWL notation), 
 
 ## 💡 Commands
 
+Press `Ctrl+Shift+P` (`Cmd+Shift+P` on a Mac) and type `OntoCode`.
+
+**Without an account**
+
 | Command | ID | Description |
 |----------|-----|-------------|
-| Edit with OntoCode | `ontocode.edit` | Opens the ontology web editor view for an `.owl` file. |
-| OntoCode: Edit Ontology File | `ontocode.editLargeFile` | Opens the editor for large ontology files (streamed/buffered load). |
-| OntoCode: Logout | `ontocode.logout` | Signs out of the current OntoCode session. |
-| Insert Citation | `ontocode.insertCitation` | Inserts a citation into an `.owl`/`.ttl`/`.rdf`/`.n3` file (`Ctrl+Shift+C` / `Cmd+Shift+C`). |
-| OntoCode: Show Collaboration Status | `ontocode.showCollaborationStatus` | Shows real-time collaboration/presence status. |
-| OntoCode: Configure Citation Library | `ontocode.configureZotero` | Sets up the citation library API key/user ID for citation lookup. |
-| OntoCode: Test Citation Library Connection | `ontocode.testZoteroConnection` | Verifies the configured citation library credentials. |
-| OntoCode: Test Invitation Flow | `ontocode.testInvitationFlow` | Debug command for testing collaboration invite links. |
-| Open OntoCode Editor | `ontocode.openWebview` | Opens the OntoCode webview panel directly. |
+| Check this file | `ontocode.check` | Checks the open ontology file. |
+| Check every file in this folder | `ontocode.check.folder` | Checks all ontology files in the open folder. |
+| Compare with another file… | `ontocode.check.compareFile` | Lists what only one of the two files says. |
+| Show what is new since… | `ontocode.check.compareWith` | Shows the problems that an earlier Git version did not have. |
+| Find by name | `ontocode.find` | Finds a class, property or individual. |
+| Save this list for Excel (CSV)… | `ontocode.issues.save` | Saves the list of problems. |
+| Insert Citation (Sci2Code) | `ontocode.insertCitation` | Inserts a citation at the cursor (`Ctrl+Shift+C` / `Cmd+Shift+C`). |
+
+**With the full editor**
+
+| Command | ID | Description |
+|----------|-----|-------------|
+| Open OntoCode Editor | `ontocode.openWebview` | Opens the full editor, with its sign-in page. |
+| Edit with OntoCode Studio | `ontocode.edit` | Opens an `.owl` file in the full editor. |
+| Edit Ontology File | `ontocode.editLargeFile` | Opens a large ontology file in the full editor. |
+| Show Collaboration Status | `ontocode.showCollaborationStatus` | Shows who is working with you. |
+| Configure Zotero API Key | `ontocode.configureZotero` | Connects your citation library. |
+| Test Zotero Connection | `ontocode.testZoteroConnection` | Tests that connection. |
+| Logout | `ontocode.logout` | Signs you out. |
 
 See `contributes.commands` in [package.json](./package.json) for the authoritative list.
 
@@ -160,6 +207,9 @@ Open **Settings** and search `ontocode`:
 
 | Setting | Default | Description |
 |---------|---------|-------------|
+| `ontocode.check.onOpen` | `true` | Check an ontology file when you open it. |
+| `ontocode.check.onSave` | `true` | Check it again when you save it. |
+| `ontocode.check.thoroughSeconds` | `30` | How long the thorough check may take. |
 | `ontocode.zotero.apiKey` | *(empty)* | Your citation library API key. |
 | `ontocode.zotero.userId` | *(empty)* | Your citation library user ID. |
 | `ontocode.zotero.libraryType` | `user` | Type of citation library to read from: `user` or `group`. |

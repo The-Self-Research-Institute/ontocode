@@ -3,7 +3,7 @@
  *
  * Start-up sequence:
  *   1. Show splash window immediately (fast — no services needed).
- *   2. Check Java 25+ is available; abort with dialog if not.
+ *   2. Check Java 27+ is available; abort with dialog if not.
  *   3. Start PostgreSQL → Fuseki → OWL Editor (sequential, each health-checked).
  *   4. Close splash, open main window pointing at the local OWL Editor.
  *
@@ -25,6 +25,7 @@ const proxy    = require('./services/ProxyServer');
 const autoUpdater = require('./services/AutoUpdater');
 const { undoRedoKind } = require('./services/UndoShortcut');
 const { installWindowGuards } = require('./services/WindowGuards');
+const { createCloseGuard, EXIT } = require('./services/CloseGuard');
 const { createZoteroKey, registerZoteroKeyIpc } = require('./services/ZoteroKey');
 const detectJava = require('./scripts/detect-java');
 const logHygiene = require('./services/LogHygiene');
@@ -364,43 +365,33 @@ function createMainWindow() {
     mainWindow.webContents.once('did-finish-load', () => setTimeout(showMain, 500));
     setTimeout(showMain, 8000);
 
-    // Exit-time unsaved-draft check: if the open project still has a draft on
-    // disk, offer Save & Exit / Exit (draft kept for recovery) / Cancel.
-    let closeConfirmed = false;
+    const win = mainWindow;
+    closeGuard = createCloseGuard({
+        baseUrl: () => editorUrl,
+        key: svcMgr.DESKTOP_LAUNCH_KEY,
+        openProject: () => win.webContents.executeJavaScript('window.__ONTOCODE_PROJECT_ID__ || null'),
+        ask: async (question) => {
+            if (win.isDestroyed()) return EXIT.DISCARD;
+            if (win.isMinimized()) win.restore();
+            win.show();
+            const { response } = await dialog.showMessageBox(win, {
+                ...question, defaultId: EXIT.SAVE, cancelId: EXIT.CANCEL, noLink: true,
+            });
+            return response;
+        },
+        log: (message) => console.warn(`[Close] ${message}`),
+    });
+    const guard = closeGuard;
     mainWindow.on('close', (e) => {
-        if (closeConfirmed) return;
+        if (guard.isConfirmed()) return;
         e.preventDefault();
-        (async () => {
-            try {
-                const pid = await mainWindow.webContents.executeJavaScript('window.__ONTOCODE_PROJECT_ID__ || null');
-                if (pid) {
-                    const st = await fetch(`${editorUrl}/api/desktop/draft-status/${encodeURIComponent(pid)}`)
-                        .then(r => (r.ok ? r.json() : null)).catch(() => null);
-                    if (st && st.hasDraft) {
-                        const choice = dialog.showMessageBoxSync(mainWindow, {
-                            type: 'question',
-                            buttons: ['Save & Exit', 'Exit Without Saving', 'Cancel'],
-                            defaultId: 0,
-                            cancelId: 2,
-                            message: 'You have unsaved changes',
-                            detail: 'Exit Without Saving keeps your changes as a draft — they will be recovered next time you open this project.',
-                        });
-                        if (choice === 2) return; // Cancel — stay open
-                        if (choice === 0) {
-                            await fetch(`${editorUrl}/api/desktop/save/${encodeURIComponent(pid)}`, { method: 'POST' })
-                                .catch(() => { /* draft stays on disk — recoverable */ });
-                        }
-                    }
-                }
-            } catch (_) { /* backend unreachable — draft stays on disk, safe to exit */ }
-            closeConfirmed = true;
-            mainWindow.close();
-        })();
+        guard.mayClose().then((yes) => { if (yes && !win.isDestroyed()) win.close(); });
     });
 
     mainWindow.on('closed', () => {
         autoUpdater.stop();
         mainWindow = null;
+        closeGuard = null;
     });
 }
 
@@ -458,7 +449,7 @@ app.whenReady().then(async () => {
             await dialog.showMessageBox({
                 type: 'error',
                 title: 'Java not found',
-                message: 'OntoCode Studio requires Java 25 or newer.\n\nPlease install the Java Development Kit (JDK 25+) and restart OntoCode Studio.',
+                message: 'OntoCode Studio requires Java 27 or newer.\n\nPlease install the Java Development Kit (JDK 27+) and restart OntoCode Studio.',
                 buttons: ['Open Download Page', 'Quit'],
             }).then(({ response }) => {
                 if (response === 0) shell.openExternal('https://adoptium.net/');
@@ -513,9 +504,12 @@ app.whenReady().then(async () => {
 // Prevent quit while services are shutting down
 let isQuitting = false;
 let isInstallingUpdate = false;
+let closeGuard = null;
 
 /** Stop bundled JVM/PostgreSQL before NSIS runs — otherwise quitAndInstall can restart without applying. */
 async function installAppUpdate() {
+    if (isInstallingUpdate) return { ok: false, error: 'Update already in progress' };
+    if (closeGuard && !(await closeGuard.mayClose())) return { ok: true, cancelled: true };
     if (isInstallingUpdate) return { ok: false, error: 'Update already in progress' };
     isInstallingUpdate = true;
     isQuitting = true;
@@ -529,12 +523,18 @@ async function installAppUpdate() {
     if (!result?.ok) {
         isInstallingUpdate = false;
         isQuitting = false;
+        closeGuard?.reset();
     }
     return result;
 }
 
 app.on('before-quit', (event) => {
     if (isInstallingUpdate) return;
+    if (closeGuard && !closeGuard.isConfirmed()) {
+        event.preventDefault();
+        closeGuard.mayClose().then((yes) => { if (yes) app.quit(); });
+        return;
+    }
     if ((servicesRunning && !IS_DEV) && !isQuitting) {
         event.preventDefault();
         isQuitting = true;

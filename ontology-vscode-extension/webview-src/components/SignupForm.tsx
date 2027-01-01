@@ -96,23 +96,23 @@ const SignupForm = ({ onToggleForm, prefillEmail, onBackToInvitation, deployment
     };
 
     return (
-      <div className="min-h-screen bg-linear-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center p-4 overflow-y-auto">
+      <div className="min-h-screen min-h-dvh bg-linear-to-br from-slate-900 via-purple-900 to-slate-900 flex p-4 pb-20 sm:pb-4 overflow-y-auto">
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           <div className="absolute -top-40 -right-40 w-80 h-80 bg-purple-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse"></div>
           <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-indigo-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse delay-1000"></div>
         </div>
 
-        <div className="relative bg-white/10 backdrop-blur-xl border border-white/20 rounded-2xl shadow-2xl p-8 w-full max-w-md">
-          <div className="text-center mb-8">
-            <div className="flex justify-center mb-4">
-              <OntoCodeLogo size={56} rounded className="shadow-lg shadow-purple-500/20" />
-            </div>
+        <div className="relative bg-white/10 backdrop-blur-xl border border-white/20 rounded-2xl shadow-2xl p-5 sm:p-6 w-full max-w-md m-auto">
+          <div className="text-center mb-5">
             <div className="flex justify-center mb-3">
+              <OntoCodeLogo size={44} rounded className="shadow-lg shadow-purple-500/20" />
+            </div>
+            <div className="flex justify-center mb-2">
               <AppVersionBadge variant="dark" />
             </div>
             <DeploymentModePill deploymentType={deploymentType} onSwitch={onSwitchDeploymentType} />
-            <h2 className="text-3xl font-bold text-white mb-2">Create Your Account</h2>
-            <p className="text-gray-300">Get started with OntoCode Studio</p>
+            <h2 className="text-xl sm:text-2xl font-bold text-white mb-1">Create Your Account</h2>
+            <p className="text-gray-300 text-sm">Get started with OntoCode Studio</p>
           </div>
 
           {error && (
@@ -134,7 +134,7 @@ const SignupForm = ({ onToggleForm, prefillEmail, onBackToInvitation, deployment
               onChange={(e) => setUsername(e.target.value)}
               required
               disabled={isLoading}
-              className="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-lg shadow-xs placeholder-gray-400 focus:outline-hidden focus:ring-2 focus:ring-purple-500 text-white"
+              className="w-full px-4 py-2 bg-white/5 border border-white/20 rounded-lg shadow-xs placeholder-gray-400 focus:outline-hidden focus:ring-2 focus:ring-purple-500 text-white"
               placeholder="Username"
             />
 
@@ -144,7 +144,7 @@ const SignupForm = ({ onToggleForm, prefillEmail, onBackToInvitation, deployment
               onChange={(e) => setEmail(e.target.value)}
               required
               disabled={isLoading}
-              className="w-full px-4 py-3 bg-white/5 border border-white/20 rounded-lg shadow-xs placeholder-gray-400 focus:outline-hidden focus:ring-2 focus:ring-purple-500 text-white"
+              className="w-full px-4 py-2 bg-white/5 border border-white/20 rounded-lg shadow-xs placeholder-gray-400 focus:outline-hidden focus:ring-2 focus:ring-purple-500 text-white"
               placeholder="Email Address"
             />
             <div>
@@ -155,7 +155,7 @@ const SignupForm = ({ onToggleForm, prefillEmail, onBackToInvitation, deployment
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   disabled={isLoading}
-                  className="w-full px-4 py-3 pr-12 bg-white/5 border border-white/20 rounded-lg shadow-xs placeholder-gray-400 focus:outline-hidden focus:ring-2 focus:ring-purple-500 text-white"
+                  className="w-full px-4 py-2 pr-12 bg-white/5 border border-white/20 rounded-lg shadow-xs placeholder-gray-400 focus:outline-hidden focus:ring-2 focus:ring-purple-500 text-white"
                   placeholder="Password"
                 />
                 <button
@@ -178,7 +178,7 @@ const SignupForm = ({ onToggleForm, prefillEmail, onBackToInvitation, deployment
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
                 disabled={isLoading}
-                className="w-full px-4 py-3 pr-12 bg-white/5 border border-white/20 rounded-lg shadow-xs placeholder-gray-400 focus:outline-hidden focus:ring-2 focus:ring-purple-500 text-white"
+                className="w-full px-4 py-2 pr-12 bg-white/5 border border-white/20 rounded-lg shadow-xs placeholder-gray-400 focus:outline-hidden focus:ring-2 focus:ring-purple-500 text-white"
                 placeholder="Confirm Password"
               />
               <button
@@ -222,7 +222,7 @@ const SignupForm = ({ onToggleForm, prefillEmail, onBackToInvitation, deployment
             <button
               type="submit"
               disabled={isLoading || !agreedToTerms}
-              className={`w-full flex items-center justify-center py-3 px-4 rounded-lg text-sm font-medium text-white transition-all duration-300 ${
+              className={`w-full flex items-center justify-center py-2.5 px-4 rounded-lg text-sm font-medium text-white transition-all duration-300 ${
                 isLoading || !agreedToTerms
                   ? "bg-purple-400 cursor-not-allowed opacity-60"
                   : "bg-linear-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 focus:outline-hidden focus:ring-2 focus:ring-purple-500"
@@ -232,7 +232,7 @@ const SignupForm = ({ onToggleForm, prefillEmail, onBackToInvitation, deployment
             </button>
           </form>
 
-          <div className="mt-8 text-center space-y-3">
+          <div className="mt-5 text-center space-y-2">
             <p className="text-gray-400 text-sm">
               Already have an account?{" "}
               <button onClick={onToggleForm} className="text-purple-400 hover:text-purple-300 font-medium">

@@ -90,7 +90,7 @@ class CitationHiddenOnScreenTest {
 
     @Test
     void theAllClassesListLeavesOutTheCitationClass() {
-        assertEquals(List.of(NS + "Real"), ids(builder.buildAllClasses(ontology, 100, Imports.EXCLUDED)));
+        assertEquals(List.of(NS + "Real"), ids(builder.buildAllClasses(ontology, 100, Imports.EXCLUDED).classes()));
     }
 
     @Test
@@ -99,7 +99,7 @@ class CitationHiddenOnScreenTest {
 
         List<String> expected = List.of(NS + "Real", CitationVisibility.BIBO_DOCUMENT);
         assertEquals(expected, ids(builder.buildTopLevel(ontology, reasoner(), 100, 0, Imports.EXCLUDED)).stream().sorted().toList());
-        assertEquals(expected, ids(builder.buildAllClasses(ontology, 100, Imports.EXCLUDED)).stream().sorted().toList());
+        assertEquals(expected, ids(builder.buildAllClasses(ontology, 100, Imports.EXCLUDED).classes()).stream().sorted().toList());
     }
 
     @Test

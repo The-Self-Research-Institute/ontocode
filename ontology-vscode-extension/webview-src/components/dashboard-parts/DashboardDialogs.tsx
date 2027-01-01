@@ -239,7 +239,6 @@ export const DeleteClassDialog = ({
       .catch(() => setDescendants({ iris: [], truncated: false }))
       .finally(() => setLoading(false));
     // fetchDescendants is re-created per render in the caller; only re-fetch when the dialog opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
   if (!isOpen) return null;

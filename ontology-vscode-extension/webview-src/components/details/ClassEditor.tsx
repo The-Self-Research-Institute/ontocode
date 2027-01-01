@@ -4,6 +4,7 @@ import { Plus, Trash2, ExternalLink, AlertCircle, Edit3, User } from 'lucide-rea
 import { AnnotationsDisplay, AxiomSubsection, CollaboratorPresenceBar, useStrikeDeprecated } from './common';
 import { annotationLiteralsOf } from '../../utils/annotationLiterals';
 import { ClassExpressionDialog, MultiClassSelectorDialog, MultiPropertySelectorDialog, IRIEditorDialog, IndividualSelectorDialog, RestrictionData } from '../dialogs';
+import { saveIriAndLabel } from '../../utils/saveIriAndLabel';
 import GCIEditorDialog from '../dialogs/GCIEditorDialog';
 import expressionService from '../../services/expressionService';
 import apiClient from '../../services/apiClient';
@@ -158,7 +159,6 @@ const ClassEditor: React.FC<{
 
     const debounceTimer = setTimeout(() => { void loadConflictIris(); }, 300);
     return () => { cancelled = true; clearTimeout(debounceTimer); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item.id, item.isUnsatisfiable, projectId, lastEditAt, selectedReasoner]);
 
   const [isEditorOpen, setIsEditorOpen] = useState(false);
@@ -253,7 +253,6 @@ const ClassEditor: React.FC<{
       clearInterval(refreshInterval);
       collaboration.releaseLock(item.id);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isIRIEditorOpen, item.id]);
 
   const openIRIEditor = () => {
@@ -268,27 +267,7 @@ const ClassEditor: React.FC<{
 
 const handleSaveIRI = async (newIRI: string, newLabel: string) => {
   try {
-    const iriChanged = newIRI !== item.id;
-    const labelChanged = newLabel !== item.label;
-    const previousId = item.id;
-
-    const targetIri = iriChanged ? newIRI : item.id;
-
-    if (iriChanged) {
-      await ontologyMutationService.renameEntity(
-        projectId, item.id, newIRI,
-        user?.email || "anonymous", user?.username || "Anonymous",
-      );
-    }
-
-    if (iriChanged || labelChanged) {
-      await ontologyMutationService.updateClassLabel(projectId, targetIri, newLabel);
-    }
-
-    if (iriChanged || labelChanged) {
-      const updatedItem = { ...item, id: newIRI, iri: newIRI, label: newLabel };
-      onUpdate(updatedItem as TreeNode, true, iriChanged ? previousId : undefined);
-    }
+    await saveIriAndLabel({ projectId, item, newIRI, newLabel, userId: user?.email, username: user?.username, onUpdate });
   } catch (error) {
     console.error("Failed to update entity:", error);
     notificationService.error("Rename Failed", error instanceof Error ? error.message : "Failed to rename entity.");
@@ -362,14 +341,12 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
       detailsLoadGenRef.current++;
       automaticDescriptionKey.current = '';
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [descriptionKey]);
 
   useEffect(() => {
     if (isEditorOpen || isGCAEditorOpen || (classDetails?.generalClassAxioms?.length ?? 0) > 0) {
       loadAllClassesLookup();
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEditorOpen, isGCAEditorOpen, classDetails?.generalClassAxioms?.length]);
 
   useEffect(() => {
@@ -390,7 +367,6 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
     };
     window.addEventListener("remoteEditReceived", handleRemoteEdit);
     return () => window.removeEventListener("remoteEditReceived", handleRemoteEdit);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item.id]);
 
   const loadProperties = async () => {
@@ -690,7 +666,6 @@ const handleSaveIRI = async (newIRI: string, newLabel: string) => {
       automaticDescriptionKey.current = descriptionKey;
       void loadDescription();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, axiomsLoaded, loadingDetails, parentResult, descriptionKey]);
 
   const loadDescription = async () => {

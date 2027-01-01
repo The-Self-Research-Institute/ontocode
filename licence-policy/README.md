@@ -20,3 +20,14 @@ A library with several licences passes if any one of them is allowed.
 
 Each command exits non-zero on a blocked or unknown licence. CI: `.github/workflows/licence-check.yml`.
 Maven modules are covered by path, including `ontology-desktop`, which does not inherit the root pom.
+
+## Rebuild THIRD_PARTY_NOTICES.md
+
+Run `npm ci` in `electron-app`, `ontology-vscode-extension`, its `webview-src`, each plugin and `scripts`, then:
+
+    python scripts/licences/check_maven.py
+    mvn -f local-check/pom.xml dependency:list -DincludeScope=runtime -DoutputFile=target/licence-deplist.txt
+    python scripts/licences/build_notices.py
+
+- `choices` in `policy.json`: the licence we use when a package offers several and the first allowed one is not our choice.
+- `shipped-programs.json`: separate programs such as PostgreSQL and Electron. Update versions by hand.

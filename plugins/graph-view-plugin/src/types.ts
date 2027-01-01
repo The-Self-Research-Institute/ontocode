@@ -200,6 +200,7 @@ export interface GraphFilters {
   searchQuery?: string;
   namespaceFilter?: string[];
   contextFilter?: string[];
+  restrictionsInVowl?: boolean;
 }
 
 export interface GraphQuery {

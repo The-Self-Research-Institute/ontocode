@@ -45,7 +45,7 @@ interface EntityHierarchyProps {
   onMakeSiblingsDisjoint?: () => void;
   onMoveClass?: (classId: string, newParentId: string) => void;
   onOpenPreferences?: () => void;
-  onRenameItem?: (itemId: string, newLabel: string) => void;
+  onRenameItem?: (itemId: string, newLabel: string, oldLabel: string) => void;
   onChangeEntityIri?: (item: SelectableItem) => void;
   onQuickSetParent?: (item: SelectableItem) => void;
   onQuickAddNote?: (item: SelectableItem) => void;
@@ -178,7 +178,6 @@ const EntityHierarchy = ({
     return () => {
       releaseLock(renamingItemId);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [renamingItemId]);
 
   // Search input is decoupled from searchQuery so keystrokes stay instant even
@@ -193,7 +192,6 @@ const EntityHierarchy = ({
     if (searchInputValue === searchQuery) return;
     const timeoutId = setTimeout(() => onSearchQueryChange(searchInputValue), 200);
     return () => clearTimeout(timeoutId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchInputValue]);
   const RESIZE_MIN = 280;
   const RESIZE_MAX = 720;
@@ -331,9 +329,9 @@ const EntityHierarchy = ({
     setDraggedItem(null);
   };
 
-  const handleRenameConfirm = (newLabel: string) => {
+  const handleRenameConfirm = (newLabel: string, oldLabel: string) => {
     if (renamingItemId && onRenameItem) {
-      onRenameItem(renamingItemId, newLabel);
+      onRenameItem(renamingItemId, newLabel, oldLabel);
     }
     setRenamingItemId(null);
   };
@@ -520,7 +518,7 @@ const EntityHierarchy = ({
         {renamingItemId === item.id ? (
           <InlineRenameInput
             initialValue={item.label}
-            onConfirm={handleRenameConfirm}
+            onConfirm={(newLabel) => handleRenameConfirm(newLabel, item.label)}
             onCancel={handleRenameCancel}
           />
         ) : (

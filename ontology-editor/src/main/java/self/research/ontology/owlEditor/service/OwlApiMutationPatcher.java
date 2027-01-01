@@ -285,13 +285,13 @@ public class OwlApiMutationPatcher {
             case "updateClassLabel" -> {
                 if (op.iri() == null || op.label() == null) yield false;
                 IRI subject = IRI.create(op.iri());
-                ontology.annotationAssertionAxioms(subject).forEach(ax -> {
-                    if (ax.getProperty().equals(df.getRDFSLabel())) {
-                        toRemove.add(ax);
-                    }
-                });
-                toAdd.add(df.getOWLAnnotationAssertionAxiom(
-                        df.getRDFSLabel(), subject, df.getOWLLiteral(op.label())));
+                if (op.oldValue() != null) {
+                    OWLAxiom renamedJustNow = df.getOWLAnnotationAssertionAxiom(df.getRDFSLabel(), subject,
+                            literalValue(df, op.oldValue(), op.language(), op.datatype()));
+                    if (!toAdd.remove(renamedJustNow) & !toRemove.addAll(LabelRenames.oldNames(ontology, op))) yield false;
+                }
+                toAdd.add(df.getOWLAnnotationAssertionAxiom(df.getRDFSLabel(), subject,
+                        literalValue(df, op.label(), op.language(), op.datatype())));
                 yield true;
             }
             case "deleteAnnotation" -> {

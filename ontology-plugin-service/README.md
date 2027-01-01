@@ -4,7 +4,7 @@ The plugin service provides OntoCode's plugin marketplace API and reasoner endpo
 
 ## Requirements
 
-- Java 25 and Maven 3.9+
+- Java 27 and Maven 3.9+
 - PostgreSQL
 - The editor service for operations that need ontology data
 
@@ -25,7 +25,7 @@ GET  /api/plugins/{pluginId}/download
 POST /api/plugins
 ```
 
-Publishing requires authentication and a multipart request containing `metadata` and `vsixFile`. The service also exposes reasoner operations under `/api/reasoner` and a health endpoint at `/actuator/health`.
+Publishing needs an administrator account and a multipart request containing `metadata` and `vsixFile`. Other accounts get a 403. The service also exposes reasoner operations under `/api/reasoner` and a health endpoint at `/actuator/health`.
 
 ## Build and test
 

@@ -5,12 +5,12 @@
 # A 4 GiB swap file is recommended on this host; see local-docs/ops-memory-settings.html.
 #
 # This is docker-compose.production.yml with four memory fixes applied:
-#   - fuseki: 6g → 3g (JVM_ARGS -Xmx5g → -Xmx2560m)
+#   - fuseki: 6g → 3584m (JVM_ARGS -Xmx5g → -Xmx2048m)
 #   - reasoner-worker: 9g → 3g (JAVA_OPTS -Xmx8g → -Xmx2g)
 #   - auth: 640m → 1024m (its own -Xmx768m heap ceiling exceeded the old 640m cgroup
 #     limit — a separate, pre-existing bug that could OOM-kill the container on any
 #     memory-heavy request, e.g. a large multipart upload, regardless of host RAM)
-#   - owl-editor: 2560m → 3g, -Xmx2g → -Xmx2560m (observed at 98.69% mem / 282% CPU
+#   - owl-editor: 2560m → 3584m, -Xmx2g → -Xmx2560m (observed at 98.69% mem / 282% CPU
 #     during a live HermiT hierarchy request — its local fallback path re-attempts
 #     the same classification the worker just gave up on, under the same pressure)
 #
@@ -100,7 +100,7 @@ services:
       - "127.0.0.1:3030:3030"
     environment:
       ADMIN_PASSWORD: ${FUSEKI_ADMIN_PASSWORD:?FUSEKI_ADMIN_PASSWORD is required in production}
-      JVM_ARGS: "-Xmx2560m -XX:+UseG1GC -XX:MaxGCPauseMillis=200"
+      JVM_ARGS: "-Xmx2048m -XX:+UseG1GC -XX:MaxGCPauseMillis=200"
     # Do NOT add --conf /config.ttl here: docker-compose.yml already mounts
     # fuseki-config.ttl → /fuseki/configuration/ontocode.ttl. Mounting the same
     # file again as /config.ttl and passing --conf registers /ontocode twice and
@@ -115,7 +115,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 3g
+          memory: 3584m
     healthcheck:
       test: ["CMD-SHELL", "curl -sf -u admin:${FUSEKI_ADMIN_PASSWORD:-admin} http://localhost:3030/$/ping || exit 1"]
       interval: 15s
@@ -312,7 +312,7 @@ services:
           # HermiT hierarchy fallback (worker-side job likely OOM'd first, then
           # editor's local fallback hit the same pressure). Bumped both together
           # so the ~500m non-heap headroom ratio used elsewhere in this file holds.
-          memory: 3g
+          memory: 3584m
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8083/actuator/health/liveness"]
       interval: 20s

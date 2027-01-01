@@ -418,12 +418,12 @@ public class OntologyQueryController {
         // overlay is active — draft reads must merge Fuseki state.
         if (preferOwlApiPath(projectId)
                 && desktopHierarchyService != null && desktopHierarchyService.hasOntology(projectId)) {
-            return ResponseEntity.ok(Map.of("success", true, "classes",
-                    desktopHierarchyService.allClasses(projectId, limit)));
+            return ResponseEntity.ok(desktopHierarchyService.allClasses(projectId, limit).toResponse());
         }
         try {
-            return ResponseEntity.ok(Map.of("success", true, "classes",
-                    queryService.allClasses(projectId, limit)));
+            return ResponseEntity.ok(queryService.allClasses(projectId, limit).toResponse());
+        } catch (self.research.ontology.owlEditor.service.BusyException busy) {
+            throw busy;
         } catch (Exception e) {
             return ResponseEntity.status(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE)
                     .body(Map.of("success", false, "error", "Query timed out or failed: " + e.getMessage()));

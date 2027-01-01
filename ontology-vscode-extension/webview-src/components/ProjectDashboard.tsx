@@ -248,7 +248,7 @@ const ProjectDashboard: React.FC<ProjectDashboardProps> = ({
           subscriptionPlan={user?.subscriptionPlan || "FREE"}
           currentMemberCount={teamMembers.length}
           maxMembers={subscription.limits.maxTeamMembers}
-          existingMemberEmails={teamMembers.map((m) => m.email)}
+          existingMembers={teamMembers}
           isWorkspaceOwner={isWorkspaceOwner}
           onUpgradePlan={() => {
             setShowInviteMember(false);

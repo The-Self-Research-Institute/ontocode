@@ -3,6 +3,8 @@ package self.research.ontology.owlEditor.service;
 import org.junit.jupiter.api.Test;
 import self.research.ontology.owlEditor.service.HealthShapeSummaryService.Summary;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -30,6 +32,22 @@ class HealthShapeSummaryWarningsTest {
     }
 
     @Test
+    void shapeInsteadOfNodeIsWarnedAbout() {
+        Summary summary = summarize("ex:S a sh:NodeShape ; sh:targetClass ex:P ; sh:property [ sh:path ex:n ; sh:maxCount 1 ; sh:shape ex:D ] .\n"
+                + "ex:D a sh:NodeShape ; sh:nodeKind sh:Literal .");
+        assertEquals("COMPLETE", summary.status());
+        assertEquals(List.of("sh:shape is not a SHACL term, so it has no effect. Check the spelling."), summary.warnings());
+    }
+
+    @Test
+    void aRuleWithOnlyATextPatternHasNoWarnings() {
+        Summary summary = summarize("ex:S a sh:NodeShape ; sh:targetClass ex:P ; sh:property ex:Q .\n"
+                + "ex:Q a sh:PropertyShape ; sh:path ex:n ; sh:pattern \"^[A-Z]+$\" .");
+        assertEquals("COMPLETE", summary.status());
+        assertTrue(summary.warnings().isEmpty(), summary.warnings().toString());
+    }
+
+    @Test
     void aMisspelledTargetKeywordIsWarnedAbout() {
         Summary summary = summarize("ex:S a sh:NodeShape ; sh:targetClas ex:P ; sh:property [ sh:path ex:n ; sh:minCount 1 ] .");
         assertTrue(summary.warnings().stream().anyMatch((w) -> w.startsWith("sh:targetClas is not a SHACL term")), summary.warnings().toString());
@@ -48,6 +66,15 @@ class HealthShapeSummaryWarningsTest {
         assertEquals("COMPLETE", summary.status());
         assertTrue(summary.warnings().stream().anyMatch((w) -> w.contains("http://www.w3.org/ns/shackl#") && w.contains("not the SHACL namespace")),
                 summary.warnings().toString());
+    }
+
+    @Test
+    void theW3cTestVocabularyIsNoTypingMistake() {
+        Summary summary = summarize("@prefix sht: <http://www.w3.org/ns/shacl-test#> .\n"
+                + "ex:S a sh:NodeShape ; sh:targetClass ex:P ; sh:property [ sh:path ex:n ; sh:minCount 1 ] .\n"
+                + "ex:T a sht:Validate ; sht:shapesGraph ex:G ; sht:dataGraph ex:G .");
+        assertEquals("COMPLETE", summary.status());
+        assertTrue(summary.warnings().isEmpty(), summary.warnings().toString());
     }
 
     @Test

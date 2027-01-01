@@ -3,6 +3,7 @@ import { Plus, Tag, Edit3, Search } from 'lucide-react';
 import { AnnotationsDisplay, MultiSelectSection, CollaboratorPresenceBar, useStrikeDeprecated } from './common';
 import { annotationLiteralsOf } from '../../utils/annotationLiterals';
 import { IRIEditorDialog } from '../dialogs';
+import { saveIriAndLabel } from '../../utils/saveIriAndLabel';
 import ontologyMutationService from '../../services/ontologyMutationService';
 import { notificationService } from '../../services/notificationService';
 import apiClient from '../../services/apiClient';
@@ -220,7 +221,6 @@ const AnnotationPropertyEditor: React.FC<AnnotationPropertyEditorProps> = ({
       clearInterval(refreshInterval);
       collaboration.releaseLock(item.id);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isIRIEditorOpen, item.id]);
 
   const openIRIEditor = () => {
@@ -256,32 +256,10 @@ const AnnotationPropertyEditor: React.FC<AnnotationPropertyEditorProps> = ({
 
   const handleSaveIRI = async (newIRI: string, newLabel: string) => {
     try {
-      const iriChanged = newIRI !== item.id;
-      const labelChanged = newLabel !== item.label;
-      const previousId = item.id;
-      const targetIri = iriChanged ? newIRI : item.id;
-
-      if (iriChanged) {
-        await ontologyMutationService.renameEntity(
-          projectId,
-          item.id,
-          newIRI,
-          user?.email || "anonymous",
-          user?.username || "Anonymous",
-        );
-      }
-
-      if (iriChanged || labelChanged) {
-        await ontologyMutationService.updateClassLabel(projectId, targetIri, newLabel, user?.email, user?.username);
-      }
-
-      if (iriChanged || labelChanged) {
-        const updatedItem = { ...item, id: newIRI, iri: newIRI, label: newLabel };
-         onUpdate(updatedItem as AnnotationProperty, true, iriChanged ? previousId : undefined);
-      }
+      await saveIriAndLabel({ projectId, item, newIRI, newLabel, userId: user?.email, username: user?.username, onUpdate });
     } catch (error) {
       console.error("Failed to update annotation property:", error);
-      notificationService.error("Update Failed", "Failed to update annotation property. See console for details.");
+      notificationService.error("Rename Failed", error instanceof Error ? error.message : "Failed to rename entity.");
     }
   };
 

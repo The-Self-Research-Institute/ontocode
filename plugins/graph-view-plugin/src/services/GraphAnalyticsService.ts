@@ -30,6 +30,8 @@ export interface StructuralGap {
   suggestion: string;
 }
 
+const MAX_GAPS = 6;
+
 const CLUSTER_PALETTE = [
   '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899',
   '#06b6d4', '#ef4444', '#84cc16', '#f97316', '#6366f1',
@@ -224,13 +226,12 @@ function findStructuralGaps(
   edges: OntologyEdge[],
   degree: Map<string, number>
 ): StructuralGap[] {
-  const crossEdges = new Map<string, number>();
+  const crossEdges = new Set<string>();
   for (const e of edges) {
     const ca = communities.get(e.from);
     const cb = communities.get(e.to);
     if (ca === undefined || cb === undefined || ca === cb) continue;
-    const key = ca < cb ? `${ca}|${cb}` : `${cb}|${ca}`;
-    crossEdges.set(key, (crossEdges.get(key) ?? 0) + 1);
+    crossEdges.add(ca < cb ? `${ca}|${cb}` : `${cb}|${ca}`);
   }
 
   const nodeById = new Map(nodes.map(n => [n.id, n]));
@@ -249,33 +250,27 @@ function findStructuralGaps(
     return nodeById.get(best.id)?.label || best.id.split(/[#/]/).pop() || best.id;
   };
 
-  const gaps: StructuralGap[] = [];
-  const clusterIds = [...communitySizes.keys()].sort((a, b) => (communitySizes.get(b) ?? 0) - (communitySizes.get(a) ?? 0));
+  const clusters = [...communitySizes.entries()].filter(([, size]) => size >= 2).sort((x, y) => y[1] - x[1]);
+  const widest: Array<{ clusterA: number; clusterB: number; bridgeScore: number }> = [];
 
-  for (let i = 0; i < clusterIds.length; i++) {
-    for (let j = i + 1; j < clusterIds.length; j++) {
-      const a = clusterIds[i];
-      const b = clusterIds[j];
-      const key = a < b ? `${a}|${b}` : `${b}|${a}`;
-      const cross = crossEdges.get(key) ?? 0;
-      if (cross > 0) continue;
-      const sizeA = communitySizes.get(a) ?? 0;
-      const sizeB = communitySizes.get(b) ?? 0;
-      if (sizeA < 2 || sizeB < 2) continue;
-      const labelA = topInCluster(a);
-      const labelB = topInCluster(b);
-      gaps.push({
-        clusterA: a,
-        clusterB: b,
-        labelA,
-        labelB,
-        bridgeScore: sizeA * sizeB,
-        suggestion: `Connect "${labelA}" and "${labelB}" — disconnected topic clusters`
-      });
+  for (let i = 0; i < clusters.length; i++) {
+    for (let j = i + 1; j < clusters.length; j++) {
+      const [clusterA, sizeA] = clusters[i];
+      const [clusterB, sizeB] = clusters[j];
+      const bridgeScore = sizeA * sizeB;
+      if (widest.length === MAX_GAPS && bridgeScore <= widest[MAX_GAPS - 1].bridgeScore) break;
+      if (crossEdges.has(clusterA < clusterB ? `${clusterA}|${clusterB}` : `${clusterB}|${clusterA}`)) continue;
+      const smaller = widest.findIndex(gap => gap.bridgeScore < bridgeScore);
+      widest.splice(smaller < 0 ? widest.length : smaller, 0, { clusterA, clusterB, bridgeScore });
+      widest.length = Math.min(widest.length, MAX_GAPS);
     }
   }
 
-  return gaps.sort((x, y) => y.bridgeScore - x.bridgeScore).slice(0, 6);
+  return widest.map(gap => {
+    const labelA = topInCluster(gap.clusterA);
+    const labelB = topInCluster(gap.clusterB);
+    return { ...gap, labelA, labelB, suggestion: `Connect "${labelA}" and "${labelB}" — disconnected topic clusters` };
+  });
 }
 
 function computeDiscourseStructure(

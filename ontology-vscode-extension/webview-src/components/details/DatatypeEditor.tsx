@@ -5,10 +5,10 @@ import apiClient from '../../services/apiClient';
 import { withDraftScope } from '../../utils/draftScope';
 import datatypeDefinitionService, { DatatypeDefinition } from '../../services/datatypeDefinitionService';
 import type { Datatype} from '../../types';
-import ontologyMutationService from '../../services/ontologyMutationService';
 import { notificationService } from '../../services/notificationService';
 import DescriptionTab from './DatatypeDescriptionTab';
 import { IRIEditorDialog } from '../dialogs';
+import { saveIriAndLabel } from '../../utils/saveIriAndLabel';
 import { useCollaboration } from '../../contexts/CollaborationContext';
 interface UsageItem {
   type: string;
@@ -170,7 +170,6 @@ const [isIRIEditorOpen, setIsIRIEditorOpen] = useState(false);
       clearInterval(refreshInterval);
       collaboration.releaseLock(item.id);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isIRIEditorOpen, item.id]);
 
   const openIRIEditor = () => {
@@ -185,23 +184,7 @@ const [isIRIEditorOpen, setIsIRIEditorOpen] = useState(false);
   
 const handleSaveIRI = async (newIRI: string, newLabel: string) => {
   try {
-    const iriChanged = newIRI !== item.id;
-    const labelChanged = newLabel !== item.label;
-    const targetIri = iriChanged ? newIRI : item.id;
-const previousId = item.id;
-    if (iriChanged) {
-      await ontologyMutationService.renameEntity(
-        projectId, item.id, newIRI,
-        userId || "anonymous", username || "Anonymous",
-      );
-    }
-    if (iriChanged || labelChanged) {
-      await ontologyMutationService.updateClassLabel(projectId, targetIri, newLabel, userId, username);
-    }
-    if (iriChanged || labelChanged) {
-      const updatedItem = { ...item, id: newIRI, iri: newIRI, label: newLabel };
-      onUpdate(updatedItem as Datatype, true, iriChanged ? previousId : undefined);
-    }
+    await saveIriAndLabel({ projectId, item, newIRI, newLabel, userId, username, onUpdate });
   } catch (error) {
     console.error("Failed to update datatype:", error);
     notificationService.error("Rename Failed", error instanceof Error ? error.message : "Failed to rename entity.");

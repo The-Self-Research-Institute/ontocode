@@ -911,7 +911,7 @@ branch_desktop_linux_remote_build() {
       ontology-gateway/pom.xml ontology-gateway/src/ \
       ontology-swrl/pom.xml ontology-swrl/src/ \
       ontology-reasoner-worker/pom.xml ontology-reasoner-worker/src/ \
-      licenses/ \
+      licenses/ THIRD_PARTY_NOTICES.md \
       electron-app/ ontology-vscode-extension/package.json ontology-vscode-extension/webview-src/ \
       plugins/ \
       "$build_target:$remote_dir/" || { rm -f "$desktop_webapp_env"; return 1; }
@@ -1021,7 +1021,11 @@ upload_latest() {
 FAIL=0
 if [[ "$UPLOAD_ONLY" -eq 0 ]]; then
   cd "$REMOTE_DIR" || exit 1
-  export JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64
+  export JAVA_HOME=/usr/lib/jvm/temurin-27-jdk-amd64
+  if [[ ! -x "$JAVA_HOME/bin/java" ]]; then
+    echo "ERROR: Java 27 is not installed on this server ($JAVA_HOME)" >&2
+    exit 1
+  fi
   export PATH="$JAVA_HOME/bin:$PATH"
   echo "[progress] building shared backend (commit $GIT_COMMIT)"
   if ! mvn -pl ontology-editor,ontology-auth,ontology-plugin-service -am clean install -DskipTests -q -Dgit.commit="$GIT_COMMIT"; then
@@ -1240,16 +1244,22 @@ EOF
     [[ -f "$vsix_file" ]] || { echo "ERROR: $vsix_file not found" >&2; exit 1; }
     echo "[progress][$m-vscode] npm run bundle:all"
     ENV_FILE="$vsix_file" npm run bundle:all || exit 1
-    echo "[progress][$m-vscode] npm run package"
-    npm run package || exit 1
+    for target in ${VSIX_TARGETS:-win32-x64 linux-x64 darwin-arm64}; do
+      echo "[progress][$m-vscode] npm run package ($target)"
+      rm -f ./*-"$target"-*.vsix
+      JAVA_HOME="${JDK27_HOME:-${JAVA_HOME:-}}" npm run package -- --target "$target" || exit 1
+    done
   } ) || return 1
-  local vsix
-  vsix="$(ls -t "$ROOT"/ontology-vscode-extension/*.vsix 2>/dev/null | head -1)"
-  if [[ -z "$vsix" ]]; then
-    echo "ERROR: no .vsix found after packaging" >&2
-    return 1
-  fi
-  check_release_addresses "$m" "$vsix" || return 1
+  local target vsix
+  for target in ${VSIX_TARGETS:-win32-x64 linux-x64 darwin-arm64}; do
+    vsix="$(ls "$ROOT"/ontology-vscode-extension/*-"$target"-*.vsix 2>/dev/null | head -1)"
+    if [[ -z "$vsix" ]]; then
+      echo "ERROR: no .vsix found for $target after packaging" >&2
+      return 1
+    fi
+    check_release_addresses "$m" "$vsix" || return 1
+    echo "[progress][$m-vscode] built $vsix"
+  done
   echo "[progress][$m-vscode] $(date '+%H:%M:%S') DONE"
 }
 
@@ -1271,9 +1281,9 @@ rebuild_desktop_backend() {
   done
   [[ $needs_desktop -eq 1 ]] || return 0
 
-  local java_home="${JDK25_HOME:-${JAVA_HOME:-}}"
+  local java_home="${JDK27_HOME:-${JAVA_HOME:-}}"
   if [[ -z "$java_home" || ! -x "$java_home/bin/java" ]]; then
-    echo "ERROR: JDK 25 not found (checked \$JDK25_HOME/\$JAVA_HOME) — can't rebuild the desktop backend jar" >&2
+    echo "ERROR: JDK 27 not found (checked \$JDK27_HOME/\$JAVA_HOME) — can't rebuild the desktop backend jar" >&2
     return 1
   fi
   local git_commit

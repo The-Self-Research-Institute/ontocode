@@ -86,6 +86,7 @@ class FreeViewOnlyInterceptorDraftEditorTest {
     @CsvSource({
             "/api/ontology/proj-9/expression/parse",
             "/api/ontology/annotations/batch/proj-9",
+            "/api/ontology/graph/proj-9/outline/places",
             "/api/ontology/export-async/proj-9"
     })
     void readOnlyPostsAreNotTreatedAsEdits(String path) throws Exception {

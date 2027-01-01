@@ -86,6 +86,7 @@ def build(copy, parts, env, offline):
         run(["npm", "run", "build:vscode"], copy / WEBVIEW, env)
     if "extension" in parts:
         run(["npm", "run", "bundle:web"], copy / EXTENSION, env)
+        run(["node", "scripts/build-checker.js"] + (["--offline"] if offline else []), copy / EXTENSION, env)
         run(["node", "node_modules/@vscode/vsce/vsce", "package", "--no-dependencies", "--out", "ontocode.vsix"],
             copy / EXTENSION, env)
 

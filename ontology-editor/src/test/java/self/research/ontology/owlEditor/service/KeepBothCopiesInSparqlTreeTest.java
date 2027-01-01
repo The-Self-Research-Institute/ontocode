@@ -110,6 +110,7 @@ class KeepBothCopiesInSparqlTreeTest {
             return null;
         }).when(mutations).applyRawUpdate(eq("proj"), anyString(), eq(true), eq(USER));
         when(datasetService.execSelect(eq("proj"), anyString())).thenAnswer(inv -> select(inv.getArgument(1)));
+        when(datasetService.execSelectInProjectGraph(eq("proj"), anyString())).thenAnswer(inv -> select(inv.getArgument(1)));
 
         ReflectionTestUtils.setField(service, "liveSource", new MergeLiveSource(storageManager, datasetService));
         ReflectionTestUtils.setField(service, "draftApplier",

@@ -2,6 +2,7 @@ package self.research.ontology.plugins.config;
 
 import jakarta.servlet.Filter;
 import java.util.Base64;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -62,7 +63,8 @@ class PluginCsrfTest {
     @Test
     void cookiesCannotAuthorizePluginWritesAndExplicitCredentialsStillWork() throws Exception {
         var mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(security).build();
-        when(sessions.access("subject", "session")).thenReturn(Map.of("email", "tester@example.org", "userId", "u"));
+        when(sessions.access("subject", "session")).thenReturn(Map.of("email", "tester@example.org", "userId", "u",
+                "roles", List.of("ROLE_ADMIN")));
         String token = SessionJwt.issue(SECRET, Map.of("sid", "session"), "subject", 60000);
         mvc.perform(post("/api/plugins").header("Cookie", "example=test")).andExpect(status().isForbidden());
         mvc.perform(post("/api/plugins").header("Cookie", "example=test").header("Authorization", "Bearer invalid"))

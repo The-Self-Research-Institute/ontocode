@@ -5,9 +5,11 @@ import apiClient from '../services/apiClient';
 import { localStorage as appStorage } from '../utils/appStorage';
 import { AuthContext, AuthProvider } from '../contexts/AuthContexts';
 
+let requestRefused: () => void;
+
 vi.mock('../services/apiClient', () => ({
   default: {
-    setUnauthorizedCallback: () => {},
+    setUnauthorizedCallback: (refused: () => void) => { requestRefused = refused; },
     setMaintenanceCallback: () => {},
     get: () => Promise.resolve({}),
     post: vi.fn(async () => ({})),
@@ -128,5 +130,29 @@ describe('session handoff', () => {
     });
     expect(currentUser).toMatchObject({ username: 'ann' });
     expect(appStorage.getItem('authToken')).toBe((currentUser as { token: string }).token);
+  });
+});
+
+describe('a refused request', () => {
+  const postMessage = vi.fn();
+
+  beforeEach(() => {
+    postMessage.mockClear();
+    (window as any).vscode = { postMessage };
+  });
+
+  it('is no expired session for somebody who never signed in', async () => {
+    await act(async () => root.render(<AuthProvider><Probe /></AuthProvider>));
+    await act(async () => requestRefused());
+    expect(auth?.sessionExpiredMessage).toBeNull();
+    expect(postMessage).not.toHaveBeenCalledWith({ type: 'logout' });
+  });
+
+  it('ends a session that has run out', async () => {
+    await act(async () => root.render(<AuthProvider><Probe /></AuthProvider>));
+    appStorage.setItem('authToken', 'not-a-valid-token');
+    await act(async () => requestRefused());
+    expect(auth?.sessionExpiredMessage).toMatch(/Session expired/);
+    expect(postMessage).toHaveBeenCalledWith({ type: 'logout' });
   });
 });

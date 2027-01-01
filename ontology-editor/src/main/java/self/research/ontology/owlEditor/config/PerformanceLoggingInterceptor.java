@@ -23,7 +23,7 @@ public class PerformanceLoggingInterceptor implements HandlerInterceptor {
     private static final Set<String> SENSITIVE_PARAM_NEEDLES = Set.of(
             "token", "password", "passwd", "secret", "apikey", "api_key",
             "key", "auth", "authorization", "code", "signature", "sig",
-            "otp", "jwt", "session", "email", "card", "cvv", "ssn"
+            "otp", "jwt", "session", "email", "card", "cvv", "ssn", "text"
     );
     private static final String REDACTED = "***REDACTED***";
 

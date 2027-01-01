@@ -195,6 +195,7 @@ class HealthStructureTest {
             conn.add(vf.createIRI("urn:A"), vf.createIRI(RDF.NAMESPACE + "subClassOf"), vf.createIRI("urn:B"), saved);
             conn.add(vf.createIRI("urn:q"), RDF.TYPE, vf.createIRI(OWL.NAMESPACE + "FunctionalObjectProperty"), saved);
             conn.add(vf.createIRI("urn:q"), RDF.TYPE, OWL.FUNCTIONALPROPERTY, saved);
+            conn.add(vf.createIRI("urn:n"), vf.createIRI(RDFS.NAMESPACE + "resource"), vf.createLiteral("http://ex.org/a"), saved);
             conn.add(vf.createIRI("urn:m"), vf.createIRI(RDF.NAMESPACE + "_1"), vf.createLiteral("fine"), saved);
             var born = vf.createIRI("urn:born");
             var note = vf.createIRI("urn:note");
@@ -211,7 +212,8 @@ class HealthStructureTest {
             var stream = HealthStreamScan.inspect(handler -> conn.export(handler, saved), options(20), 1000);
             assertEquals(stream.findings(), graph.findings());
             var terms = graph.findings().stream().filter(f -> "UNKNOWN_TERM".equals(f.entityType())).toList();
-            assertEquals(4, terms.size());
+            assertEquals(5, terms.size());
+            assertTrue(terms.stream().anyMatch(f -> "rdfs:resource".equals(f.entityLabel()) && f.message().contains("Did you mean rdf:resource (a link")));
             assertTrue(terms.stream().anyMatch(f -> "owl:exactCardinality".equals(f.entityLabel()) && f.message().contains("Did you mean owl:cardinality?")));
             assertTrue(terms.stream().anyMatch(f -> "rdfs:subclassOf".equals(f.entityLabel()) && f.message().contains("Did you mean rdfs:subClassOf?")));
             assertTrue(terms.stream().anyMatch(f -> "rdf:subClassOf".equals(f.entityLabel()) && f.message().contains("correct OWL 2 word")));

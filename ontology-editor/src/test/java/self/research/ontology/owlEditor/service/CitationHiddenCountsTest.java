@@ -45,6 +45,7 @@ class CitationHiddenCountsTest {
         }
         data = mock(SparqlDatasetService.class);
         when(data.execSelect(Mockito.eq(P), anyString())).thenAnswer(inv -> select(inv.getArgument(1)));
+        when(data.execSelectInProjectGraph(Mockito.eq(P), anyString())).thenAnswer(inv -> select(inv.getArgument(1)));
     }
 
     @AfterEach

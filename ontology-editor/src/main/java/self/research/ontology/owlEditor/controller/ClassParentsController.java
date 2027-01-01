@@ -13,6 +13,7 @@ import self.research.ontology.owlEditor.service.SparqlQueryContext;
 import self.research.ontology.owlEditor.service.owlapi.OwlApiOntologyContext;
 import self.research.ontology.owlEditor.service.owlapi.OwlApiQuerySupport;
 import self.research.ontology.owlEditor.util.SparqlSafety;
+import self.research.ontology.owlEditor.service.PreferredNames;
 
 import java.util.Comparator;
 import java.util.List;
@@ -65,7 +66,7 @@ public class ClassParentsController {
                 }
                 """.formatted(classIri);
         Map<String, String> labels = new TreeMap<>();
-        try (var rows = datasets.execSelect(projectId, query)) {
+        try (var rows = PreferredNames.select(datasets, projectId, query)) {
             while (rows.hasNext()) {
                 var row = rows.next();
                 if (row.getValue("parent") instanceof IRI parent && displayableParent(parent.stringValue(), classIri)) {

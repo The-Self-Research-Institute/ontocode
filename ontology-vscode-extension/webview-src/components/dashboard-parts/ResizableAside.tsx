@@ -33,7 +33,7 @@ function storeWidth(key: string, width: number) {
   }
 }
 
-function useStacked(stackBelow: number | undefined): boolean {
+export function useStacked(stackBelow: number | undefined): boolean {
   const query = stackBelow ? `(max-width: ${stackBelow - 1}px)` : null;
   const [stacked, setStacked] = useState(() => (query && typeof window.matchMedia === "function" ? window.matchMedia(query).matches : false));
   useEffect(() => {

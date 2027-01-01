@@ -114,7 +114,6 @@ const ClassUsageTab: React.FC<{
     if (active && !loaded && !loading && !errorMessage) {
       void loadUsages();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, classIri, projectId, loaded, loading, errorMessage]);
 
   const strike = useStrikeDeprecated();

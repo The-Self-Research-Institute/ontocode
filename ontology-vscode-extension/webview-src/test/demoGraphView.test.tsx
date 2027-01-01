@@ -22,6 +22,7 @@ it('renders the trusted Graph view and loads demo data with the guest token', as
     local: scopedStorage(window.localStorage, 'ontocode.demo.'),
     session: scopedStorage(window.sessionStorage, 'ontocode.demo.'),
   });
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   vi.stubGlobal('WebGL2RenderingContext', { FLOAT: 5126, UNSIGNED_BYTE: 5121, UNSIGNED_INT: 5125 });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   const fetchMock = vi.fn(async () => ({

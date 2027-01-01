@@ -4,6 +4,7 @@ const MUTATED_EVENT = 'ontology:mutated';
 const COMMITTED_EVENT = 'ontocode:committed-change';
 const CLASS_EVENTS = ['graph-view:class-created', 'graph-view:class-deleted'];
 const CHANGE_EVENTS = [MUTATED_EVENT, COMMITTED_EVENT, ...CLASS_EVENTS];
+const LIVE_EDIT_EVENTS = ['remoteEditReceived', 'ownEditReceived', 'collaborationReconnected'];
 
 export function clearGraphSessionCache(projectId?: string): void {
   try {
@@ -26,20 +27,41 @@ export function installGraphCacheInvalidation(): () => void {
   return () => [MUTATED_EVENT, COMMITTED_EVENT].forEach((name) => window.removeEventListener(name, listener));
 }
 
+function listen(names: string[], listener: () => void): () => void {
+  names.forEach((name) => window.addEventListener(name, listener));
+  return () => names.forEach((name) => window.removeEventListener(name, listener));
+}
+
 export function subscribeGraphRefresh(refresh: () => void, delayMs = 500): () => void {
-  let queued = false;
-  const listener = () => {
-    if (queued) {
-      return;
-    }
-    queued = true;
-    setTimeout(() => {
-      queued = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stop = listen(CHANGE_EVENTS, () => {
+    timer ??= setTimeout(() => {
+      timer = undefined;
       refresh();
     }, delayMs);
+  });
+  return () => {
+    clearTimeout(timer);
+    stop();
   };
-  CHANGE_EVENTS.forEach((name) => window.addEventListener(name, listener));
-  return () => CHANGE_EVENTS.forEach((name) => window.removeEventListener(name, listener));
+}
+
+export function subscribeToLiveEdits(refresh: () => void, quietMs = 3000, longestMs = 15_000): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let since = 0;
+  const stop = listen(LIVE_EDIT_EVENTS, () => {
+    const now = Date.now();
+    if (timer === undefined) since = now;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = undefined;
+      refresh();
+    }, Math.max(0, Math.min(quietMs, since + longestMs - now)));
+  });
+  return () => {
+    clearTimeout(timer);
+    stop();
+  };
 }
 
 export function announceGraphMutation(

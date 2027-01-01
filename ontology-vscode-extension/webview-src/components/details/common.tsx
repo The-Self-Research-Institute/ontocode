@@ -372,7 +372,6 @@ export function useExplainEntailment(projectId: string | undefined, explainPaylo
     } finally {
       if (requestId === explainRequestIdRef.current) setExplainLoading(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, explainPayload?.entailmentType, explainPayload?.subjectIri, explainPayload?.targetIri,
       explainPayload?.propertyIri, explainPayload?.literalValue]);
 
@@ -382,7 +381,6 @@ export function useExplainEntailment(projectId: string | undefined, explainPaylo
       setExplainWarnings(undefined);
       fetchExplainEntailment(explainMode, explainLimitAll ? 99 : explainLimitValue);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showExplain]);
 
   return {

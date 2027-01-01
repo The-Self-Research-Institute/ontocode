@@ -256,8 +256,6 @@ public class OntologyClientService {
                 throw new RuntimeException("Failed to fetch ontology: null response");
             }
 
-            PlainLiteralNormalizer.apply(ontology);
-
             long loadTime = System.currentTimeMillis() - startTime;
             logger.info("Successfully loaded ontology for project {} in {}ms. " +
                        "Classes: {}, Properties: {}, Individuals: {}", 

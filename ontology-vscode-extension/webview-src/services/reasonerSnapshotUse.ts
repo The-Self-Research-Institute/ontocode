@@ -63,6 +63,7 @@ export function snapshotToConsistencyResult(snapshot: ReasonerSnapshot, projectI
     reasonerType: snapshot?.reasonerType,
     durationMs: snapshot?.durationMs,
     projectId,
+    ...(snapshot?.downgradedWarning ? { downgradedWarning: snapshot.downgradedWarning } : {}),
     ...(consistent
       ? {}
       : {

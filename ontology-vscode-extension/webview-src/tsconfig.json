@@ -29,6 +29,9 @@
       ],
       "@/*": [
         "./*"
+      ],
+      "vscode": [
+        "./test/vscodeStub.ts"
       ]
     },
     "allowImportingTsExtensions": true,

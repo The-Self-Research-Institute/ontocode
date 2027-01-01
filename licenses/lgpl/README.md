@@ -9,7 +9,7 @@ or repackaged into OntoCode's own classes.
 |---|---|---|---|
 | HermiT reasoner | `net.sourceforge.owlapi:org.semanticweb.hermit` | 1.4.5.519 | LGPL-3.0 (some parts BSD-3-Clause) |
 | JFact reasoner | `net.sourceforge.owlapi:jfact` | 5.0.3 | LGPL-2.1 |
-| OWL Explanation | `net.sourceforge.owlapi:owlexplanation` | 5.0.0 | LGPL-3.0 |
+| OWL Explanation | `net.sourceforge.owlapi:owlexplanation` | 5.0.1 | LGPL-3.0 |
 
 Three small helper libraries travel with HermiT and are also LGPL: `net.sf.trove4j:trove4j`
 3.0.3 (LGPL-2.1), `net.sourceforge.owlapi:telemetry` 5.0.0 (LGPL-3.0) and
@@ -24,11 +24,12 @@ The licence texts are in this folder: `LGPL-3.0.txt`, `LGPL-2.1.txt`, `LGPL-2.0.
   jar at `BOOT-INF/lib/<file>.jar`, for example `BOOT-INF/lib/jfact-5.0.3.jar`.
 - Desktop app (Electron): the five LGPL jars are NOT inside the backend jar. They are
   plain files in `resources/backend/lib/` (`jfact-5.0.3.jar`,
-  `org.semanticweb.hermit-1.4.5.519.jar`, `owlexplanation-5.0.0.jar`, `telemetry-5.0.0.jar`,
+  `org.semanticweb.hermit-1.4.5.519.jar`, `owlexplanation-5.0.1.jar`, `telemetry-5.0.0.jar`,
   `trove4j-3.0.3.jar`). The backend jar is `resources/backend/jars/desktop.jar`. The licence
   files are installed at `resources/licenses/`. The one exception is java-getopt: it is
   inside the backend jar at `BOOT-INF/lib/java-getopt-1.0.13.jar`, so replace it as described
   under "Spring Boot jars" below.
+- VS Code extension: plain files in `checker/lib/`. The licence files are in `licenses/`.
 - Docker images: the jars are inside `/app/app.jar` as above, and the licence files are in
   `/licenses/`.
 
@@ -44,7 +45,7 @@ Source jars for the exact versions we ship, from Maven Central:
 
 - https://repo1.maven.org/maven2/net/sourceforge/owlapi/org.semanticweb.hermit/1.4.5.519/org.semanticweb.hermit-1.4.5.519-sources.jar
 - https://repo1.maven.org/maven2/net/sourceforge/owlapi/jfact/5.0.3/jfact-5.0.3-sources.jar
-- https://repo1.maven.org/maven2/net/sourceforge/owlapi/owlexplanation/5.0.0/owlexplanation-5.0.0-sources.jar
+- https://repo1.maven.org/maven2/net/sourceforge/owlapi/owlexplanation/5.0.1/owlexplanation-5.0.1-sources.jar
 - https://repo1.maven.org/maven2/gnu/getopt/java-getopt/1.0.13/java-getopt-1.0.13-sources.jar
 
 If you cannot reach these, contact the OntoCode maintainers and we will provide the source.

@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ShopEditorExportTest {
@@ -89,7 +89,7 @@ class ShopEditorExportTest {
         return service;
     }
 
-    private static OWLOntology parsedWithoutNormalizing(String document) {
+    private static OWLOntology parsed(String document) {
         try {
             return OWLManager.createOWLOntologyManager().loadOntologyFromOntologyDocument(new StringDocumentSource(document));
         } catch (Exception e) {
@@ -107,9 +107,9 @@ class ShopEditorExportTest {
         return service;
     }
 
-    private static SwrlEngineService serviceWithoutNormalizing() throws Exception {
-        String document = text("/shop_editor_export.rdf");
-        return serviceServing(() -> parsedWithoutNormalizing(document));
+    private static SwrlEngineService serviceWithARuleThatFailsAtRunTime() throws Exception {
+        String document = text("/shop_editor_export.rdf").replace("<ssn>", "<ssn xml:lang=\"en\">");
+        return serviceServing(() -> parsed(document));
     }
 
     private static List<OWLLiteral> ssnValues(OWLOntology ontology) {
@@ -119,17 +119,15 @@ class ShopEditorExportTest {
     }
 
     @Test
-    void theRuleServiceParserReadsTheEditorsPlainStringsAsPlainLiteralsAndTheEngineThenFailsOnThem() throws Exception {
-        OWLOntology raw = parsedWithoutNormalizing(text("/shop_editor_export.rdf"));
+    void theRuleServiceParserReadsTheEditorsPlainStringsAsTextTheEngineCanCompare() throws Exception {
+        OWLOntology raw = parsed(text("/shop_editor_export.rdf"));
 
         List<OWLLiteral> ssn = ssnValues(raw);
         assertEquals(4, ssn.size());
-        assertTrue(ssn.stream().allMatch(OWLLiteral::isRDFPlainLiteral), ssn.toString());
+        assertTrue(ssn.stream().allMatch(literal -> literal.getDatatype().isString()), ssn.toString());
 
         SWRLRuleEngine engine = SWRLAPIFactory.createSWRLRuleEngine(raw);
-        Exception failure = assertThrows(Exception.class, engine::infer);
-        String message = String.valueOf(failure.getMessage());
-        assertTrue(message.contains("DuplicateSSNRule") && message.contains("PlainLiteral"), message);
+        assertDoesNotThrow(engine::infer);
     }
 
     @Test
@@ -158,14 +156,12 @@ class ShopEditorExportTest {
 
     @Test
     void literalsWithALanguageTagKeepTheirLanguage() throws Exception {
-        OWLOntology ontology = parsedWithoutNormalizing(text("/shop_editor_export.rdf"));
+        OWLOntology ontology = parsed(text("/shop_editor_export.rdf"));
         var df = ontology.getOWLOntologyManager().getOWLDataFactory();
         var property = df.getOWLDataProperty(IRI.create("urn:t#label"));
         var subject = df.getOWLNamedIndividual(IRI.create("urn:t#a"));
         ontology.getOWLOntologyManager().addAxiom(ontology, df.getOWLDataPropertyAssertionAxiom(property, subject, df.getOWLLiteral("shop", "it")));
         ontology.getOWLOntologyManager().addAxiom(ontology, df.getOWLDataPropertyAssertionAxiom(property, subject, df.getOWLLiteral("plain", "")));
-
-        PlainLiteralNormalizer.apply(ontology);
 
         List<OWLLiteral> labels = ontology.getAxioms(AxiomType.DATA_PROPERTY_ASSERTION).stream()
                 .filter(axiom -> axiom.getProperty().equals(property)).map(OWLDataPropertyAssertionAxiom::getObject).toList();
@@ -196,14 +192,14 @@ class ShopEditorExportTest {
 
     @Test
     void listingDoesNotDependOnTheRulesBeingAbleToRun() throws Exception {
-        List<SwrlEngineService.EmbeddedRule> rules = serviceWithoutNormalizing().listEmbeddedRules("p1", null);
+        List<SwrlEngineService.EmbeddedRule> rules = serviceWithARuleThatFailsAtRunTime().listEmbeddedRules("p1", null);
 
         assertEquals(8, rules.size(), rules.toString());
     }
 
     @Test
     void theRuleTextCanAlsoBeWrittenWithoutTheRuleEngine() throws Exception {
-        OWLOntology ontology = parsedWithoutNormalizing(text("/shop_editor_export.rdf"));
+        OWLOntology ontology = parsed(text("/shop_editor_export.rdf"));
         SWRLRule ssn = ontology.getAxioms(AxiomType.SWRL_RULE).stream()
                 .filter(rule -> rule.toString().contains("notEqual")).findFirst().orElseThrow();
 
@@ -216,11 +212,7 @@ class ShopEditorExportTest {
     @Test
     void swrlaIsRuleEnabledFalseListsTheRuleAsDisabledAndExecuteAllSkipsIt() throws Exception {
         String edited = text("/shop_editor_export.rdf").replaceFirst(">true</swrla:isRuleEnabled>", ">false</swrla:isRuleEnabled>");
-        SwrlEngineService service = serviceServing(() -> {
-            OWLOntology ontology = parsedWithoutNormalizing(edited);
-            PlainLiteralNormalizer.apply(ontology);
-            return ontology;
-        });
+        SwrlEngineService service = serviceServing(() -> parsed(edited));
 
         List<SwrlEngineService.EmbeddedRule> rules = service.listEmbeddedRules("p1", null);
         ExecutionResult result = service.executeRules("p1");
@@ -232,7 +224,7 @@ class ShopEditorExportTest {
 
     @Test
     void aNewRuleValidatesEvenThoughAnotherEmbeddedRuleWouldFailAtRunTime() throws Exception {
-        ValidationResult result = serviceWithoutNormalizing().validateRule("p1", NEW_RULE);
+        ValidationResult result = serviceWithARuleThatFailsAtRunTime().validateRule("p1", NEW_RULE);
 
         assertTrue(result.isValid(), String.valueOf(result.getErrorMessage()));
     }
@@ -246,7 +238,7 @@ class ShopEditorExportTest {
 
     @Test
     void aNewRuleCanBeParsedAndTestedEvenThoughAnotherEmbeddedRuleWouldFailAtRunTime() throws Exception {
-        SwrlEngineService service = serviceWithoutNormalizing();
+        SwrlEngineService service = serviceWithARuleThatFailsAtRunTime();
 
         SwrlEngineService.RuleParse parsed = service.parseRule("p1", NEW_RULE, null);
         ExecutionResult tested = service.testSingleRule("p1", NEW_RULE);
@@ -269,7 +261,7 @@ class ShopEditorExportTest {
 
     @Test
     void oneRuleFailingAtRunTimeIsNamedAndTheOtherRulesStillReturnTheirConclusions() throws Exception {
-        ExecutionResult result = serviceWithoutNormalizing().executeRules("p1");
+        ExecutionResult result = serviceWithARuleThatFailsAtRunTime().executeRules("p1");
 
         assertTrue(result.isSuccess(), String.valueOf(result.getErrorMessage()));
         assertEquals("completed_with_warnings", result.getCompletion());
@@ -283,7 +275,7 @@ class ShopEditorExportTest {
 
     @Test
     void theSameHoldsForTheSelectedRulesPath() throws Exception {
-        SwrlEngineService service = serviceWithoutNormalizing();
+        SwrlEngineService service = serviceWithARuleThatFailsAtRunTime();
         List<String> ids = service.listEmbeddedRules("p1", null).stream()
                 .filter(rule -> rule.name().equals("DuplicateSSNRule") || rule.name().equals("PremiumCustomerRule"))
                 .map(SwrlEngineService.EmbeddedRule::id).toList();

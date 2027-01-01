@@ -40,9 +40,9 @@ class HealthShaclTrial {
     private static final String OWL = "http://www.w3.org/2002/07/owl#";
     private static final String RDFS_LABEL = "http://www.w3.org/2000/01/rdf-schema#label";
     private static final String OWL_IMPORTS = OWL + "imports";
-    private static final int DATA_ROWS = 20_000;
+    static final int DATA_ROWS = 20_000;
     private static final int DATA_BYTES = 4 * 1024 * 1024;
-    static final int SHAPE_CHARS = 32_768;
+    static final int SHAPE_CHARS = 131_072;
     private static final int UNMATCHED_SHOWN = 10;
     static final String CODE = "SHACL_SHAPES";
     private static final List<String> EXCLUDED = List.of("sparql", "select", "ask", "js", "jsFunctionName",
@@ -72,7 +72,7 @@ class HealthShaclTrial {
                 check -> new HealthShaclReport.Outcome(check, null));
     }
 
-    private static <T> T read(HealthReportGraphs.ReadScope scope, Path file, HealthScanOptions options, String rulesOverride,
+    static <T> T read(HealthReportGraphs.ReadScope scope, Path file, HealthScanOptions options, String rulesOverride,
                               java.util.function.BiFunction<String, Graph, T> use, java.util.function.Function<CheckResult, T> none) {
         long deadline = options.deadlineNanos();
         Graph data = ModelFactory.createDefaultModel().getGraph();
@@ -101,18 +101,20 @@ class HealthShaclTrial {
 
     static Graph parseShapes(String text) {
         Graph shapes = ModelFactory.createDefaultModel().getGraph();
+        int most = Limit.HEALTH_MAX_RULE_STATEMENTS.value();
         try {
             RDFParser.create().fromString(text).lang(Lang.TURTLE)
                     .errorHandler(ErrorHandlerFactory.errorHandlerNoLogging).parse(new StreamRDFBase() {
                 @Override public void triple(Triple triple) {
                     String predicate = triple.getPredicate().getURI();
                     if (predicate.equals(OWL_IMPORTS)) {
+                        if (isShaclVocabulary(triple.getObject())) return;
                         throw new TrialLimit("SHAPES_UNSUPPORTED", "owl:imports");
                     }
                     if (predicate.startsWith(SH) && EXCLUDED.contains(predicate.substring(SH.length()))) {
                         throw new TrialLimit("SHAPES_UNSUPPORTED", "sh:" + predicate.substring(SH.length()));
                     }
-                    if (shapes.size() >= 512) throw new TrialLimit("SHAPES_LIMIT");
+                    if (shapes.size() >= most) throw new TrialLimit("SHAPES_LIMIT");
                     shapes.add(triple);
                 }
             });
@@ -124,7 +126,15 @@ class HealthShaclTrial {
         }
     }
 
+    private static boolean isShaclVocabulary(Node imported) {
+        return imported.isURI() && (imported.getURI().equals(SH) || (imported.getURI() + "#").equals(SH));
+    }
+
     static TrialResult validate(String text, Graph data, long deadline, int maxIssues) {
+        return validate(text, data, deadline, maxIssues, focus -> true);
+    }
+
+    static TrialResult validate(String text, Graph data, long deadline, int maxIssues, java.util.function.Predicate<Node> wanted) {
         if (text.length() > SHAPE_CHARS) return outcome("FAILED", "SHAPES_LIMIT");
         Graph shapes = null;
         try {
@@ -136,6 +146,7 @@ class HealthShaclTrial {
             for (var shape : parsed.getTargetShapes()) {
                 boolean matched = false;
                 for (Node focus : VLib.focusNodes(data, shape)) {
+                    if (!wanted.test(focus)) continue;
                     matched = true;
                     checkTime(deadline);
                     var focusContext = ValidationContext.create(parsed, data, event -> checkTime(deadline));
@@ -214,7 +225,7 @@ class HealthShaclTrial {
         }
     }
 
-    private static void loadFile(Path file, Graph data, long deadline) throws java.io.IOException {
+    static void loadFile(Path file, Graph data, long deadline) throws java.io.IOException {
         RDFFormat format = Rio.getParserFormatForFileName(file.getFileName().toString()).orElse(RDFFormat.RDFXML);
         if (!List.of(RDFFormat.RDFXML, RDFFormat.TURTLE, RDFFormat.NTRIPLES).contains(format)) {
             throw new TrialLimit("SHACL_DATA_FORMAT");
