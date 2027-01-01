@@ -40,7 +40,7 @@ RUN echo "$FUSEKI_SHA512  fuseki.tar.gz" > fuseki.tar.gz.sha512 && \
     cd $FUSEKI_HOME && rm -rf fuseki.war && chmod 755 fuseki-server
 
 # ── Desktop builder ──
-FROM electronuserland/builder:22-wine@sha256:fffdaeced57f9734b405a7332d9df8d2b9e44ca0ccd102b94e58696031c2795f AS builder
+FROM electronuserland/builder:24-wine@sha256:f3a8d451994c881d0972e7b1846ee4d4fdc15eb41fc6b1f350b38cbf99ca90fe AS builder
 
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends \
