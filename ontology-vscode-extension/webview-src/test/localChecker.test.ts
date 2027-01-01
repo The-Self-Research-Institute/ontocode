@@ -205,6 +205,7 @@ describe('asking which statement is wrong', () => {
   it('asks in the words of the ontology', () => {
     const issue = finishIssue({
       severity: Severity.Serious, code: 'IMPOSSIBLE', iri: FARM + 'Coral', text: '',
+      clash: { about: FARM + 'Coral', both: [FARM + 'Plant', FARM + 'Animal'] },
       reasons: [
         { text: '', statement: kindOf('Coral', 'Plant') },
         { text: '', statement: kindOf('Coral', 'Animal') },

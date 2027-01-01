@@ -67,6 +67,13 @@
           "icon": "images/sidebar-icon.svg"
         }
       ],
+      "panel": [
+        {
+          "id": "ontocodeGraph",
+          "title": "OntoCode Graph",
+          "icon": "images/sidebar-icon.svg"
+        }
+      ],
       "secondarySidebar": [
         {
           "id": "ontocodeDetails",
@@ -97,13 +104,7 @@
           "visibility": "collapsed"
         }
       ],
-      "ontocodeDetails": [
-        {
-          "id": "ontocode.details",
-          "name": "Details",
-          "size": 4,
-          "when": "(!isWeb || remoteName)"
-        },
+      "ontocodeGraph": [
         {
           "id": "ontocode.graph",
           "name": "Graph",
@@ -111,9 +112,29 @@
           "size": 6,
           "when": "(!isWeb || remoteName)"
         }
+      ],
+      "ontocodeDetails": [
+        {
+          "id": "ontocode.problem",
+          "name": "Problem",
+          "type": "webview",
+          "size": 6,
+          "when": "(!isWeb || remoteName) && ontocode.hasProblem"
+        },
+        {
+          "id": "ontocode.details",
+          "name": "Details",
+          "size": 4,
+          "when": "(!isWeb || remoteName) && !ontocode.hasProblem"
+        }
       ]
     },
     "commands": [
+      {
+        "command": "ontocode.check.choose",
+        "title": "Choose a file to check…",
+        "category": "OntoCode"
+      },
       {
         "command": "ontocode.check",
         "title": "Check this file",
@@ -303,7 +324,13 @@
     "viewsWelcome": [
       {
         "view": "ontocode.issues",
-        "contents": "Check the open ontology file. Runs on this computer, no account needed.\n[Check this file](command:ontocode.check)\nNew here? [See how it works](command:ontocode.openHelp)."
+        "contents": "Check the open ontology file. Runs on this computer, no account needed.\n[Check this file](command:ontocode.check)\nNew here? [See how it works](command:ontocode.openHelp).",
+        "when": "resourceExtname =~ /^\\.(owl|ttl|rdf|owx|ofn|omn|obo|rdfs|turtle|shacl|n3|nt|nq|trig|trix|jsonld|rj)$/i"
+      },
+      {
+        "view": "ontocode.issues",
+        "contents": "To check an ontology, open or choose an ontology file, such as .owl, .ttl, .rdf or .jsonld.\n[Choose a file to check](command:ontocode.check.choose)\nNew here? [See how it works](command:ontocode.openHelp).",
+        "when": "!(resourceExtname =~ /^\\.(owl|ttl|rdf|owx|ofn|omn|obo|rdfs|turtle|shacl|n3|nt|nq|trig|trix|jsonld|rj)$/i)"
       },
       {
         "view": "ontocode.details",
@@ -690,9 +717,9 @@
     "compile": "node node_modules/typescript7/bin/tsc -p ./",
     "typecheck": "node node_modules/typescript7/bin/tsc --noEmit -p ./",
     "watch": "node node_modules/typescript7/bin/tsc -watch -p ./",
-    "pretest": "npm run compile && npm run lint",
+    "pretest": "npm run typecheck && npm run lint",
     "lint": "eslint src",
-    "test": "node ./out/test/runTest.js",
+    "test": "npm --prefix webview-src test",
     "build-webview": "cd webview-src && npm run build:vscode",
     "compile-web": "webpack --config webpack.config.js --mode development --watch",
     "test-web": "npm run bundle:web && vscode-test-web --browserType=chromium --extensionDevelopmentPath=./ ./workspace",

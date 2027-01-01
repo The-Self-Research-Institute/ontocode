@@ -75,11 +75,12 @@ final class EditVerifier {
     }
 
     private static String compare(Content before, Content after, Edit edit) {
-        String prefixes = comparePrefixes(before.prefixes(), after.prefixes(), edit.action().equals("add"));
+        String prefixes = comparePrefixes(before.prefixes(), after.prefixes(), edit.action().startsWith("add"));
         if (!prefixes.equals(OK)) return prefixes;
         List<String> now = normal(after.statements());
         return switch (edit.action()) {
             case "add" -> added(before.statements(), now, edit);
+            case "add-labels" -> labelled(before.statements(), now, edit);
             case "remove", "change" -> replaced(before.statements(), now, edit);
             case "split" -> difference(normal(split(before.statements(), edit)), now);
             case "rename" -> difference(normal(renamed(before.statements(), edit)), now);
@@ -103,6 +104,18 @@ final class EditVerifier {
         List<Statement> wanted = new ArrayList<>(before);
         wanted.add(same, edit.statement());
         return difference(normal(wanted), after);
+    }
+
+    private static String labelled(List<Statement> before, List<String> after, Edit edit) {
+        String[] fields = edit.replacement().split("\u0001", -1);
+        if (fields.length % 2 != 0) return "WRONG labels without names";
+        List<Statement> wanted = new ArrayList<>(before);
+        for (int i = 0; i < fields.length; i += 2) {
+            Value label = edit.language().isEmpty() ? VALUES.createLiteral(fields[i + 1])
+                    : VALUES.createLiteral(fields[i + 1], edit.language());
+            wanted.add(VALUES.createStatement(VALUES.createIRI(fields[i]), edit.predicate(), label));
+        }
+        return difference(normal(wanted).stream().sorted().toList(), after.stream().sorted().toList());
     }
 
     private static String replaced(List<Statement> before, List<String> after, Edit edit) {

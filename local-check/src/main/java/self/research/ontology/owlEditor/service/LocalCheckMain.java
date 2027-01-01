@@ -67,7 +67,7 @@ public final class LocalCheckMain {
     private static void checkAll(Path list, PrintStream out) throws Exception {
         for (String file : Files.readAllLines(list)) {
             new LocalFileCheck(report -> print(out, report))
-                    .run(new LocalFileCheck.Request(Path.of(file), Path.of(file), null, 0));
+                    .run(new LocalFileCheck.Request(Path.of(file), Path.of(file), null, null, 0));
         }
     }
 
@@ -86,18 +86,20 @@ public final class LocalCheckMain {
         Path file = null;
         Path original = null;
         Path older = null;
+        Path before = null;
         int thoroughSeconds = 0;
         while (!left.isEmpty()) {
             String next = left.pop();
             switch (next) {
                 case "--original" -> original = Path.of(left.pop());
                 case "--older" -> older = Path.of(left.pop());
+                case "--before" -> before = Path.of(left.pop());
                 case "--thorough-seconds" -> thoroughSeconds = Integer.parseInt(left.pop());
                 default -> file = Path.of(next);
             }
         }
         if (file == null) throw new IllegalArgumentException("No file given");
-        return new LocalFileCheck.Request(file, original == null ? file : original, older, thoroughSeconds);
+        return new LocalFileCheck.Request(file, original == null ? file : original, older, before, thoroughSeconds);
     }
 
     private static void print(PrintStream out, Object report) {

@@ -3,7 +3,7 @@ import * as vscode from 'vscode';
 import { localName, suggestLabel } from '../../../webview-src/utils/healthLabelSuggestion';
 import type { CheckedFile } from '../check/checkedFile';
 import type { Session } from '../check/session';
-import type { StatementObject } from '../text/change';
+import { ChangePlan, StatementObject, applyChanges } from '../text/change';
 import { WrittenLabel, addStatement, changeText, commonLabelLanguage, labelsOf, renameEntity, splitPredicate } from '../text/edits';
 import { RDFS } from '../text/format';
 import { compareNames } from '../views/outline';
@@ -25,6 +25,22 @@ export class EntityEdits {
                 + '. Undo and Save work as usual.'
         }))?.trim();
         return text ? this.add(file.file, iri, LABEL, { text, language }, 'label added', 'MISSING_LABEL') : false;
+    }
+
+    async addLabels(labels: Array<{ iri: string; text: string }>, confirm: (language: string) => Promise<boolean>): Promise<boolean> {
+        const file = this.editable();
+        if (!file || !labels.length) { return false; }
+        const language = commonLabelLanguage(await textOf(file));
+        return this.editor.apply({
+            on: file.file, action: 'add-labels', subject: labels[0].iri, predicate: LABEL, object: { text: '', language },
+            replacement: labels.flatMap(({ iri, text }) => [iri, text]).join('\u0001'),
+            plan: content => addLabelsTo(content, labels, language),
+            confirm: () => confirm(language),
+            done: checked => {
+                labels.forEach(({ iri }) => markFixed(checked, iri, 'MISSING_LABEL', 'label added'));
+                return labels.length === 1 ? '1 label added' : labels.length + ' labels added';
+            }
+        });
     }
 
     async changeLabel(iri: string, given?: string): Promise<boolean> {
@@ -127,6 +143,20 @@ export class EntityEdits {
         const title = this.session.name(iri) + ' is a kind of';
         return (await vscode.window.showQuickPick(classes, { title, placeHolder: 'Pick the parent class', matchOnDetail: true }))?.detail;
     }
+}
+
+function addLabelsTo(content: string, labels: Array<{ iri: string; text: string }>, language: string): ChangePlan {
+    let text = content;
+    for (const label of labels) {
+        const plan = addStatement(text, label.iri, LABEL, { text: label.text, language });
+        if (!plan.changes) { return plan; }
+        text = applyChanges(text, plan.changes);
+    }
+    let start = 0;
+    while (start < content.length && content[start] === text[start]) { start++; }
+    let end = 0;
+    while (end < content.length - start && content[content.length - 1 - end] === text[text.length - 1 - end]) { end++; }
+    return { changes: [{ start, end: content.length - end, text: text.slice(start, text.length - end) }] };
 }
 
 function markFixed(file: CheckedFile, iri: string, code: string, description: string): void {

@@ -34,6 +34,17 @@ class EditVerifierTest {
     }
 
     @Test
+    void acceptsABatchOfLabelsAndNothingElse() {
+        String before = HEAD + ":A a :Kind .\n:B a :Kind .";
+        String labelled = HEAD + ":A a :Kind ; rdfs:label \"a\"@en .\n:B a :Kind ; rdfs:label \"b\"@en .";
+        String[] edit = {"add-labels", NS + "A", LABEL, "lit", "", "en", "", NS + "A\u0001a\u0001" + NS + "B\u0001b"};
+
+        assertEquals("OK", verify(before, labelled, edit));
+        assertTrue(verify(before, labelled + " :A a :Other .", edit).startsWith("WRONG"));
+        assertTrue(verify(before, before, edit).startsWith("WRONG"));
+    }
+
+    @Test
     void acceptsRemovingOneStatementButNotTwo() {
         String before = HEAD + ":A rdfs:subClassOf :B , :C ; rdfs:label \"A\" .";
         String[] edit = {"remove", NS + "A", KIND_OF, "iri", NS + "B", "", "", ""};

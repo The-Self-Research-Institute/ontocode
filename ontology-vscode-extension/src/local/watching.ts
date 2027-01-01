@@ -28,9 +28,10 @@ export class Watcher implements vscode.Disposable {
     private readonly subscriptions: vscode.Disposable[];
 
     constructor(private readonly watched: Watched) {
-        const { session, editor } = watched;
+        const { session, display, editor } = watched;
         this.subscriptions = [
             vscode.window.onDidChangeActiveTextEditor(active => this.opened(active)),
+            vscode.window.onDidChangeVisibleTextEditors(editors => display.colour(editors)),
             vscode.window.onDidChangeTextEditorSelection(event => this.moved(event)),
             vscode.workspace.onDidChangeTextDocument(event => this.changed(event)),
             vscode.workspace.onDidSaveTextDocument(document => {
@@ -71,11 +72,12 @@ export class Watcher implements vscode.Disposable {
         }
         if (!checksOnSave()) { return; }
         const filesWithTheseRules = checker.rules.filesUsing(document.fileName);
+        const isImported = session.file?.nearby.some(other => other.fileName === document.fileName) ?? false;
         filesWithTheseRules.forEach(file => checker.checkedFiles.delete(file));
         const isActive = vscode.window.activeTextEditor?.document === document;
         if (checker.checkedFiles.has(document.fileName) && (isShown || isActive)) {
             void checker.check({ file: document.fileName });
-        } else if (session.file && filesWithTheseRules.has(session.file.file)) {
+        } else if (session.file && (isImported || filesWithTheseRules.has(session.file.file))) {
             void checker.check({ file: session.file.file });
         }
     }

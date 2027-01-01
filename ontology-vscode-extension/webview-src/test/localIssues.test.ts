@@ -61,7 +61,7 @@ describe('turning a check into a list of issues', () => {
     });
     expect(issues.map((issue) => issue.text)).toEqual(['coral can\'t have members']);
     expect(issues[0].severity).toBe(Severity.Serious);
-    expect(lineOf(issues[0])).toContain(':Coral a owl:Class');
+    expect(lineOf(issues[0]).trim()).toBe('rdfs:subClassOf :Plant .');
     expect(issues[0].reasons.map((reason) => reason.short)).toEqual(['no overlap: plant, animal', 'a kind of plant']);
     expect(issues[0].reasons.map((reason) => ONTOLOGY.split('\n')[reason.range.start.line].trim())).toEqual([
       ':Plant a owl:Class ; rdfs:label "plant" ; owl:disjointWith :Animal .',
@@ -201,6 +201,19 @@ describe('recognising names and files', () => {
     const rules = '@prefix sh: <http://www.w3.org/ns/shacl#> .\n:CowShape a sh:NodeShape .\n';
     expect([ONTOLOGY, rules, ':daisy :eats :grass .'].map(holdsOnlyData)).toEqual([false, false, true]);
     expect([ONTOLOGY, rules, rules + ONTOLOGY].map(holdsOnlyShaclRules)).toEqual([false, true, false]);
+  });
+
+  it('knows an ontology term by its namespace, whatever short name the file gives it', () => {
+    const rules = '@prefix sh: <http://www.w3.org/ns/shacl#> .\n:CowShape a sh:NodeShape .\n';
+    const renamed = '@prefix o: <http://www.w3.org/2002/07/owl#> .\n:Cow a o:Class .\n';
+    const empty = '@prefix : <http://www.w3.org/2002/07/owl#> .\n<urn:a> a :Class .\n';
+    expect([rules + renamed, rules + empty].map(holdsOnlyShaclRules)).toEqual([false, false]);
+    expect([renamed, empty].map(holdsOnlyData)).toEqual([false, false]);
+  });
+
+  it('does not read a quoted word as an ontology term', () => {
+    const text = '@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix v: <http://www.w3.org/2002/07/owl#> .\n<urn:S> a sh:NodeShape ; sh:message "v:Class" .\n';
+    expect(holdsOnlyShaclRules(text)).toBe(true);
   });
 
   it('needs more than a SHACL prefix to count as rules', () => {

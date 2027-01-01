@@ -1,13 +1,18 @@
 import * as vscode from 'vscode';
 import { localName } from '../../../webview-src/utils/healthLabelSuggestion';
+import { disjointRule, saysNoOverlap } from '../disjointGroups';
 import type { OntologyText } from '../documents';
 import { holdsOnlyData, holdsOnlyShaclRules } from '../fileKind';
 import { unknownNames } from '../names';
 import { blocksOf, findEntity, findImport, findStatement, findUse, findWord, headerOf } from '../places';
 import type { Entity, Finding, Reason, Reasoning } from '../report';
+import { findTriple } from '../statementPlaces';
 import { fitsEverywhere } from '../text/edits';
 import { dataFileIssue, healthIssue, undeclaredNames, unknownWord } from './healthIssues';
-import { Issue, IssueDraft, IssueReason, Severity, finishIssue } from './issue';
+import { Clash, clashOf, saysKind } from './clash';
+import { inheritedReasons } from './inherited';
+import { explainTogether } from './rootCause';
+import { Issue, IssueDraft, IssueReason, Severity, clashingLines, finishIssue } from './issue';
 
 const MOST_USES_SHOWN = 10;
 const STANDARD_WORD_LIST = /^http:\/\/www\.w3\.org\/(ns\/shacl|1999\/02\/22-rdf-syntax-ns|2000\/01\/rdf-schema|2002\/07\/owl)#?$/;
@@ -26,6 +31,11 @@ export interface IssueSource extends Reasoning {
 
 export function buildIssues(source: IssueSource): { issues: Issue[]; leftOut: number } {
     return new IssueBuilder(source).build();
+}
+
+function firstStep(reasons: IssueReason[]): vscode.Range | undefined {
+    const rank = (reason: IssueReason): number => (saysNoOverlap(reason.text) ? 2 : saysKind(reason.statement) ? 0 : 1);
+    return reasons.filter(reason => reason.range && !reason.uri).sort((a, b) => rank(a) - rank(b))[0]?.range;
 }
 
 class IssueBuilder {
@@ -55,18 +65,39 @@ class IssueBuilder {
         const why = new Map((this.source.why ?? []).map(w => [w.iri, w.because]));
         if (this.source.consistent === false) {
             const because = why.get('') ?? [];
-            const head = because[0]?.iris[0];
-            this.drafts.push({
-                severity: Severity.Serious, code: 'CONTRADICTION', iri: head, text: 'The ontology contradicts itself',
-                reasons: this.reasons(because), range: this.place(head)
+            const clash = clashOf(because);
+            this.addSerious(because, {
+                code: 'CONTRADICTION', iri: clash?.about ?? because[0]?.iris[0], clash,
+                text: clash ? this.name(clash.about) + ' can\'t be both ' + this.both(clash)
+                    : 'The ontology contradicts itself',
+                short: clash && this.name(clash.about) + ' is ' + this.both(clash),
+                explained: clash && { text: 'The file says that nothing can be both, so it contradicts itself', short: 'Nothing can belong to both' },
+                note: { text: 'Only one contradiction is explained at a time, so another may show up after this fix', short: 'Another may show up after this fix' }
             });
         }
-        for (const iri of this.source.impossible ?? []) {
-            this.drafts.push({
-                severity: Severity.Serious, code: 'IMPOSSIBLE', iri, text: this.name(iri) + ' can\'t have members',
-                reasons: this.reasons(why.get(iri) ?? []), range: this.place(iri)
+        const before = this.drafts.length;
+        const impossible = this.source.impossible ?? [];
+        const { why: known, under } = inheritedReasons(why, this.source.follows ?? [], iri => this.name(iri));
+        for (const iri of impossible) {
+            const because = known.get(iri) ?? [];
+            const clash = clashOf(because, iri);
+            this.addSerious(because, {
+                code: 'IMPOSSIBLE', iri, clash, text: this.name(iri) + ' can\'t have members',
+                explained: clash && { text: 'Its members would be both ' + this.both(clash) + ', and the file says that nothing can be both' }
             });
         }
+        for (const draft of explainTogether(this.drafts.splice(before), iri => this.name(iri), under)) { this.drafts.push(draft); }
+    }
+
+    private both(clash: Clash): string {
+        return clash.both.map(iri => this.name(iri)).join(' and ');
+    }
+
+    private addSerious(because: Reason[], draft: Omit<IssueDraft, 'severity'>): void {
+        const subject = draft.iri ? this.name(draft.iri) : '';
+        const reasons = this.reasons(because).map(reason => (subject ? { ...reason, text: reason.text.replace(/^it (?=is |must )/, () => subject + ' ') } : reason));
+        const [first] = clashingLines({ clash: draft.clash, reasons });
+        this.drafts.push({ ...draft, severity: Severity.Serious, reasons, range: first ?? firstStep(reasons) ?? this.place(draft.iri) });
     }
 
     private addMissingImports(): void {
@@ -170,16 +201,23 @@ class IssueBuilder {
 
     private reason({ text, formal, iris, rm }: Reason): IssueReason {
         const short = text.replace(/^(.+) and (.+) cannot overlap$/, 'no overlap: $1, $2').replace(/^it is a kind of /, 'a kind of ');
-        const base = { text, formal, short, statement: rm };
+        const base = { text, formal, short, statement: rm, drawn: rm, axiom: formal + ' ' + iris.join(' '), about: iris[0] };
         const document = this.located();
         if (!document) { return base; }
-        const range = findStatement(document, iris);
-        if (range) { return { ...base, range }; }
-        for (const other of this.source.nearby) {
-            const found = findStatement(other, iris);
-            if (found) { return { ...base, range: found, uri: other.uri }; }
+        const texts = [document, ...this.source.nearby];
+        for (const written of rm ? texts : []) {
+            const range = findTriple(written, rm!);
+            if (range) { return { ...base, range, uri: written === document ? undefined : written.uri }; }
         }
-        return { ...base, statement: undefined, range: iris.map(iri => this.place(iri)).find(Boolean) };
+        for (const written of texts) {
+            const uri = written === document ? undefined : written.uri;
+            const rule = saysNoOverlap(text) ? disjointRule(written, iris) : undefined;
+            if (rule) { return { ...base, statement: rule.direct ? rm : undefined, range: rule.range, uri }; }
+            const range = saysNoOverlap(text) ? null : findStatement(written, iris);
+            if (range) { return { ...base, range, uri }; }
+        }
+        const nearest = saysNoOverlap(text) ? undefined : iris.map(iri => this.place(iri)).find(Boolean);
+        return { ...base, statement: undefined, range: nearest };
     }
 
     private name(iri: string): string {

@@ -2,14 +2,10 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { LocalGraphView } from '../../plugins/graph-view-plugin/src/components/LocalGraphView';
 import type { OntologyEdge, OntologyNode } from '../../plugins/graph-view-plugin/src/types';
+import { SidebarGraph } from './SidebarGraph';
+import type { Content } from './SidebarGraph';
 
-interface Content {
-  nodes: OntologyNode[];
-  edges: OntologyEdge[];
-  focus: string | null;
-}
-
-declare function acquireVsCodeApi(): { postMessage(message: { type: string; id?: string }): void };
+declare function acquireVsCodeApi(): { postMessage(message: { type: string; id?: string; index?: number }): void };
 
 const vscode = acquireVsCodeApi();
 const EMPTY: Content = { nodes: [], edges: [], focus: null };
@@ -20,7 +16,7 @@ function followTheme(): void {
   document.documentElement.classList.toggle('dark', dark);
 }
 
-function SidebarGraph({ large }: { large: boolean }) {
+function LocalGraph({ large }: { large: boolean }) {
   const [content, setContent] = useState(EMPTY);
   useEffect(() => {
     const show = (event: MessageEvent<Content>) => setContent(event.data);
@@ -29,12 +25,13 @@ function SidebarGraph({ large }: { large: boolean }) {
     return () => window.removeEventListener('message', show);
   }, []);
   const select = ({ id }: { id: string }) => vscode.postMessage({ type: 'select', id });
-  return (
-    <LocalGraphView nodes={content.nodes} edges={content.edges} focusNodeId={content.focus} initialDepth={1} maxDepth={4}
-      showToolbar={large} onSelect={select} onActivate={select} />
-  );
+  if (large) {
+    return <LocalGraphView nodes={content.nodes as OntologyNode[]} edges={content.edges as OntologyEdge[]} focusNodeId={content.focus}
+      initialDepth={1} maxDepth={4} showToolbar onSelect={select} onActivate={select} />;
+  }
+  return <SidebarGraph content={content} onSelect={select} onReason={({ id, index }) => vscode.postMessage({ type: 'reason', id, index })} />;
 }
 
 followTheme();
 new MutationObserver(followTheme).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-createRoot(document.getElementById('root')!).render(<SidebarGraph large={document.body.dataset.large === 'true'} />);
+createRoot(document.getElementById('root')!).render(<LocalGraph large={document.body.dataset.large === 'true'} />);

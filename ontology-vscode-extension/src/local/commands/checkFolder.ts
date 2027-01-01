@@ -6,6 +6,7 @@ import { setIssues } from '../check/issuesOfRun';
 import type { FolderFile, Session } from '../check/session';
 import { ONTOLOGY_GLOB, isLarge, openText } from '../documents';
 import type { Helper } from '../helper';
+import { grouped } from '../issues/causes';
 import { Severity } from '../issues/issue';
 import { plural } from '../numbers';
 import type { CheckReport } from '../report';
@@ -59,7 +60,7 @@ async function folderFile(report: CheckReport, display: Display): Promise<Folder
     setIssues(file, document);
     const issues = openIssues(file);
     display.mark(document.uri, issues);
-    const amount = (severity: Severity): number => issues.filter(i => i.severity === severity).length;
+    const amount = (severity: Severity): number => grouped(issues.filter(i => i.severity === severity)).length;
     return {
         name: vscode.workspace.asRelativePath(document.uri) || path.basename(report.file), uri: document.uri,
         serious: amount(Severity.Serious), problems: amount(Severity.Problem)

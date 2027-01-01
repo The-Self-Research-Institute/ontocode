@@ -21,23 +21,39 @@ const DESCRIPTIONS = [
     ['"@id"\\s*:\\s*"[^"]*[#/:]', '"'],
     ['^\\s*"[^"]*[#/:]', '"\\s*:\\s*\\{']
 ];
-const outlines = new WeakMap<OntologyText, { version: number; blocks: Map<string, Block> }>();
+interface Outline {
+    version: number;
+    blocks: Map<string, Block>;
+    every: Map<string, Block[]>;
+}
+
+const outlines = new WeakMap<OntologyText, Outline>();
 
 export function blocksOf(document: OntologyText): Map<string, Block> {
+    return outlineOf(document).blocks;
+}
+
+function outlineOf(document: OntologyText): Outline {
     const known = outlines.get(document);
-    if (known?.version === document.version) { return known.blocks; }
+    if (known?.version === document.version) { return known; }
     const blocks = new Map<string, Block>();
+    const every = new Map<string, Block[]>();
     const add = (iri: string | null, block: Block): void => {
-        const other = iri ? blocks.get(iri) : undefined;
-        if (iri && (!other || (!other.main && block.main))) { blocks.set(iri, block); }
+        if (!iri) { return; }
+        const all = every.get(iri);
+        if (all) { all.push(block); } else { every.set(iri, [block]); }
+        const other = blocks.get(iri);
+        if (!other || (!other.main && block.main)) { blocks.set(iri, block); }
     };
     try {
         readBlocks(document.getText(), add);
     } catch {
         blocks.clear();
+        every.clear();
     }
-    outlines.set(document, { version: document.version, blocks });
-    return blocks;
+    const outline = { version: document.version, blocks, every };
+    outlines.set(document, outline);
+    return outline;
 }
 
 export function findEntity(document: OntologyText, iri: string): vscode.Range | null {
@@ -63,12 +79,46 @@ function findDescription(document: OntologyText, iri: string): vscode.Range | nu
 
 export function findStatement(document: OntologyText, iris: string[]): vscode.Range | null {
     const [first, second] = iris;
+    const functional = !!second && formatOf(document.getText()) === 'functional';
+    const written = !second ? null : functional ? findAxiomLine(document, iris) : findInAnyBlock(document, iris);
+    if (written) { return written; }
+    if (functional) { return findEntity(document, first); }
     for (const [subject, object] of [[first, second], [second, first]]) {
         const range = subject ? findEntity(document, subject) : null;
         if (!range) { continue; }
         if (!object) { return range; }
         const found = findNameBelow(document, range, object);
         if (found) { return found; }
+    }
+    return null;
+}
+
+function findAxiomLine(document: OntologyText, [first, second]: string[]): vscode.Range | null {
+    const named = (iri: string): string => '[#/:]' + escapeForPattern(localName(iri)) + '(?![\\w-])';
+    for (const [subject, object] of [[first, second], [second, first]]) {
+        const line = new RegExp('^(?![ \\t]*(?:Declaration|AnnotationAssertion)\\b).*\\(.*' + named(subject) + '.*?' + named(object), 'm')
+            .exec(document.getText());
+        if (!line) { continue; }
+        const end = line.index + line[0].length;
+        return new vscode.Range(document.positionAt(end - localName(object).length), document.positionAt(end));
+    }
+    return null;
+}
+
+function findInAnyBlock(document: OntologyText, iris: string[]): vscode.Range | null {
+    const [first, second] = iris;
+    const { every } = outlineOf(document);
+    const text = document.getText();
+    const named = (iri: string): RegExp => new RegExp('[#/:]' + escapeForPattern(localName(iri)) + '(?![\\w-])');
+    for (const [subject, object] of [[first, second], [second, first]]) {
+        const others = iris.filter(iri => iri !== subject).map(named);
+        for (const block of every.get(subject) ?? []) {
+            const said = text.slice(block.nameEnd, block.end);
+            if (!others.every(name => name.test(said))) { continue; }
+            const match = named(object).exec(said)!;
+            const start = block.nameEnd + match.index + 1;
+            return new vscode.Range(document.positionAt(start), document.positionAt(start + match[0].length - 1));
+        }
     }
     return null;
 }

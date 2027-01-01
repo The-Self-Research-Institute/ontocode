@@ -18,7 +18,9 @@ import {
   edgePoint,
   fitTransform,
   nameForce,
+  nameOffset,
   nearby,
+  placeNames,
   placeWords,
   showsWord,
   touches,
@@ -33,13 +35,11 @@ interface LocalGraphViewProps {
   edges: OntologyEdge[];
 
   focusNodeId: string | null;
-
   onSelect?: (node: OntologyNode) => void;
 
   onActivate?: (node: OntologyNode) => void;
 
   initialDepth?: number;
-
   maxDepth?: number;
 
   showToolbar?: boolean;
@@ -117,6 +117,7 @@ export const LocalGraphView: React.FC<LocalGraphViewProps> = ({
     zoomRef.current = zoom;
 
     const lineColor = isDark ? '#94a3b8' : '#64748b';
+    const conflictColor = isDark ? '#ff8888' : '#b42318';
     addArrow(svg, lineColor);
     const linkLayer = root.append('g').attr('class', 'lg-links');
     const wordLayer = root.append('g').attr('class', 'lg-words');
@@ -128,9 +129,9 @@ export const LocalGraphView: React.FC<LocalGraphViewProps> = ({
       .data(subgraph.links, d => d.id)
       .enter()
       .append('line')
-      .attr('stroke', lineColor)
+      .attr('stroke', d => (d.conflict ? conflictColor : lineColor))
       .attr('stroke-opacity', LINK_OPACITY)
-      .attr('stroke-width', 1.2)
+      .attr('stroke-width', d => (d.conflict ? 2.6 : 1.2))
       .attr('stroke-dasharray', d => (d.type === 'disjointWith' ? '4 3' : null))
       .attr('marker-end', d => (d.type === 'disjointWith' ? null : 'url(#lg-arrow)'));
 
@@ -138,16 +139,16 @@ export const LocalGraphView: React.FC<LocalGraphViewProps> = ({
     const crowded = linkCount > CROWDED_LINKS;
     const wordSelection = wordLayer
       .selectAll<SVGTextElement, SimLink>('text')
-      .data(linkCount <= MAX_LINKS_WITH_WORDS ? subgraph.links : [], d => d.id)
+      .data(linkCount <= MAX_LINKS_WITH_WORDS ? subgraph.links : subgraph.links.filter(d => d.conflict), d => d.id)
       .enter()
       .append('text')
       .attr('font-size', LABEL_FONT_SIZE - 1)
       .attr('font-style', 'italic')
       .attr('font-family', 'system-ui, sans-serif')
-      .attr('fill', isDark ? '#cbd5e1' : '#334155')
+      .attr('fill', d => (d.conflict ? conflictColor : isDark ? '#cbd5e1' : '#334155'))
       .attr('paint-order', 'stroke')
       .attr('stroke', isDark ? '#1e1e1e' : '#ffffff')
-      .attr('stroke-width', 3)
+      .attr('stroke-width', 6)
       .attr('text-anchor', 'middle')
       .text(d => d.word)
       .attr('opacity', d => (showsWord(d, linkCount, focusNodeId) ? 1 : 0));
@@ -193,7 +194,7 @@ export const LocalGraphView: React.FC<LocalGraphViewProps> = ({
           .attr('stroke', isDark ? '#0f172a' : '#ffffff')
           .attr('stroke-width', 3)
           .attr('text-anchor', 'middle')
-          .attr('dy', d => -focusedRadius(d) - 4)
+          .attr('dy', d => nameOffset(d, focusedRadius(d)))
           .text(d => d.label)
       : null;
 
@@ -246,6 +247,8 @@ export const LocalGraphView: React.FC<LocalGraphViewProps> = ({
     };
     const arrange = (duration: number): void => {
       arranged = true;
+      placeNames(subgraph.nodes, subgraph.links, focusedRadius);
+      labelSelection?.attr('dy', d => nameOffset(d, focusedRadius(d)));
       placeWords(subgraph.nodes, subgraph.links.filter(d => showsWord(d, linkCount, focusNodeId)), focusedRadius);
       moveWords();
       const box = svgRef.current?.getBoundingClientRect();
@@ -329,6 +332,7 @@ export const LocalGraphView: React.FC<LocalGraphViewProps> = ({
       style={{
         position: 'relative',
         width: '100%',
+        boxSizing: 'border-box',
         height,
         backgroundColor: 'var(--bg)',
         border: '1px solid var(--border)',
@@ -377,11 +381,12 @@ export const LocalGraphView: React.FC<LocalGraphViewProps> = ({
             height={size.height}
             style={{ display: 'block', width: '100%', height: '100%' }}
             role="img"
-            aria-label="Local graph view"
+            aria-label={subgraph.links.some(d => d.conflict) ? 'Local graph. Thick dashed line marks the conflict.' : 'Local graph view'}
           />
         )}
       </div>
-      {subgraph.nodes.length > 0 && <LocalGraphLegend nodes={subgraph.nodes} crowded={subgraph.links.length > CROWDED_LINKS} />}
+      {subgraph.nodes.length > 0 && <LocalGraphLegend nodes={subgraph.nodes} crowded={subgraph.links.length > CROWDED_LINKS}
+        conflict={subgraph.links.some(d => d.conflict)} />}
     </div>
   );
 };

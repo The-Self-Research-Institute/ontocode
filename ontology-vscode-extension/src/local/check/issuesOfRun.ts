@@ -12,7 +12,8 @@ export function setIssues(file: CheckedFile, document: OntologyText): void {
 }
 
 export function addThoroughIssues(file: CheckedFile, document: OntologyText, report: ThoroughReport): void {
-    file.issues = [...newContradictions(file.issues, document, file.report, report, file.nearby, true), ...file.issues];
+    const found = newContradictions(file.issues, document, file.report, report, file.nearby, true);
+    file.issues = [...found.map(issue => ({ ...issue, fromThorough: true })), ...file.issues];
 }
 
 export function markNew(file: CheckedFile, older: CheckReport | null, since: string): void {
@@ -27,18 +28,26 @@ export function markNew(file: CheckedFile, older: CheckReport | null, since: str
 export function issuesOfTrial(file: CheckedFile, text: string, quick: CheckReport, thorough: ThoroughReport | null): Issue[] {
     const document = new TextSnapshot(file.file, text);
     const { issues } = issuesOf(document, quick, file.nearby, false, true);
-    return thorough?.deep === 'done'
+    return thorough?.consistent !== undefined
         ? [...issues, ...newContradictions(issues, document, quick, thorough, file.nearby, false)]
         : issues;
 }
 
 function newContradictions(known: Issue[], document: OntologyText, report: CheckReport, reasoning: Reasoning,
     nearby: OntologyText[], withPlaces: boolean): Issue[] {
-    const ids = new Set(known.map(i => i.id));
-    const { consistent, impossible, why } = reasoning;
-    const onlyReasoning = { ...report, findings: [], missing: [], consistent, impossible, why };
-    return issuesOf(document, onlyReasoning, nearby, withPlaces, false).issues
-        .filter(i => i.severity === Severity.Serious && !ids.has(i.id));
+    const ids = new Map(known.map(i => [i.id, i]));
+    const { consistent, impossible, why, follows } = reasoning;
+    const onlyReasoning = { ...report, findings: [], missing: [], consistent, impossible, why, follows };
+    const serious = issuesOf(document, onlyReasoning, nearby, withPlaces, false).issues
+        .filter(i => i.severity === Severity.Serious);
+    for (const found of serious) {
+        const before = ids.get(found.id);
+        if (before && found.reasons.length && found.iri === before.iri) {
+            const { reasons, clash, range, cause, heading, explained } = found;
+            Object.assign(before, { reasons, clash, range, cause, heading, explained });
+        }
+    }
+    return serious.filter(i => !ids.has(i.id));
 }
 
 function issuesOf(text: OntologyText | null, report: CheckReport, nearby: OntologyText[], withPlaces: boolean,
@@ -53,6 +62,7 @@ function issuesOf(text: OntologyText | null, report: CheckReport, nearby: Ontolo
         checkNames: checkNames && !report.error,
         consistent: report.consistent,
         impossible: report.impossible,
-        why: report.why
+        why: report.why,
+        follows: report.follows
     });
 }

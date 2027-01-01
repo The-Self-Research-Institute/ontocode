@@ -81,7 +81,7 @@ export const LocalGraphToolbar: React.FC<LocalGraphToolbarProps> = ({
   </div>
 );
 
-export const LocalGraphLegend: React.FC<{ nodes: SimNode[]; crowded: boolean }> = ({ nodes, crowded }) => (
+export const LocalGraphLegend: React.FC<{ nodes: SimNode[]; crowded: boolean; conflict: boolean }> = ({ nodes, crowded, conflict }) => (
   <div data-testid="graph-legend" style={legendRow}>
     {NODE_KINDS.filter(([kind]) => nodes.some(n => n.type === kind)).map(([kind, title]) => (
       <span key={kind} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
@@ -89,6 +89,12 @@ export const LocalGraphLegend: React.FC<{ nodes: SimNode[]; crowded: boolean }> 
         {title}
       </span>
     ))}
+    {conflict && (
+      <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+        <span style={{ width: 16, borderTop: '3px dashed var(--vscode-errorForeground, #b42318)' }} />
+        Conflict
+      </span>
+    )}
     {crowded && <span>Point at a circle to read its links</span>}
   </div>
 );
@@ -110,7 +116,7 @@ const legendRow: React.CSSProperties = {
   flexWrap: 'wrap',
   gap: '2px 14px',
   padding: '5px 10px',
-  fontSize: 11,
-  color: 'var(--text-secondary)',
+  fontSize: 12,
+  color: 'var(--text-primary)',
   flexShrink: 0
 };

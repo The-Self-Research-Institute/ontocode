@@ -11,8 +11,8 @@ import { Row, command, limited } from './row';
 const OPEN_LIST_BELOW = 30;
 const MOST_LINE_TEXT = 90;
 
-export function detailsView(session: Session): Row[] {
-    const { file, selected } = session;
+export function detailsView(session: Session, selected = session.selected): Row[] {
+    const { file } = session;
     if (!file || !selected) { return []; }
     const outline = Outline.of(file);
     const details = file.details[selected] ?? {};
@@ -20,13 +20,15 @@ export function detailsView(session: Session): Row[] {
     const names = (title: string, iris: string[], icon: string): Row[] => nameRows(session, outline, title, iris, icon);
     const described = [
         ...(details.note ? [new Row('Definition', { description: details.note, tooltip: details.note })] : []),
-        ...names('Kind of', [...linked('subClassOf', 'from'), ...linked('instanceOf', 'from')], 'symbol-class'),
+        ...names('Kind of', linked('subClassOf', 'from'), 'symbol-class'),
+        ...names('Instance of', linked('instanceOf', 'from'), 'symbol-class'),
         ...(details.must?.length ? [new Row('Must have', {
             description: count(details.must.length), open: true,
             children: () => (details.must ?? []).map(text => new Row(text, { icon: 'link' }))
         })] : []),
         ...names('Narrower classes', linked('subClassOf', 'to'), 'symbol-class'),
         ...names('Members', linked('instanceOf', 'to'), 'person'),
+        ...names('Same members as', [...linked('equivalentClass', 'from'), ...linked('equivalentClass', 'to')], 'arrow-both'),
         ...names('Can share no members with', [...linked('disjointWith', 'from'), ...linked('disjointWith', 'to')], 'circle-slash')
     ];
     return [

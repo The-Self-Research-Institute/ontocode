@@ -41,6 +41,10 @@ export class Session implements vscode.Disposable {
         this.selections.fire(iri);
     }
 
+    issue(id: string): Issue | undefined {
+        return this.visibleIssues().find(issue => issue.id === id);
+    }
+
     issuesOf(iri: string): Issue[] {
         return this.issuesByIri.get(iri) ?? [];
     }

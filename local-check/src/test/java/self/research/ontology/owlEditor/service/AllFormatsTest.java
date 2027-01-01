@@ -117,7 +117,7 @@ class AllFormatsTest {
 
     private static Map<String, Object> check(Path file) {
         List<Map<String, Object>> reports = new ArrayList<>();
-        new LocalFileCheck(reports::add).run(new LocalFileCheck.Request(file, file, null, 0));
+        new LocalFileCheck(reports::add).run(new LocalFileCheck.Request(file, file, null, null, 0));
         return reports.getFirst();
     }
 }

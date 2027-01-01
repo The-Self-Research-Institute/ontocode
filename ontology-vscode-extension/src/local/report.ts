@@ -19,6 +19,7 @@ export interface Reason {
     formal?: string;
     iris: string[];
     rm?: Statement;
+    self?: boolean;
 }
 
 export interface Explanation {
@@ -38,13 +39,32 @@ export interface EntityDetails {
     must?: string[];
 }
 
+export interface Follow {
+    iri: string;
+    under: string;
+    because: Reason;
+}
+
 export interface Reasoning {
     consistent?: boolean;
     impossible?: string[];
     why?: Explanation[];
+    follows?: Follow[];
+}
+
+export interface KindList {
+    classes: Array<{ iri: string; kinds: string[]; more: number }>;
+    more: number;
+}
+
+export interface KindChanges {
+    gained: KindList;
+    lost: KindList;
+    compared?: boolean;
 }
 
 export interface CheckReport extends Reasoning {
+    kinds?: KindChanges;
     file: string;
     brief: boolean;
     findings?: Finding[];

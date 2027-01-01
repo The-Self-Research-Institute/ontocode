@@ -17,11 +17,12 @@ export interface Proposal {
     document: vscode.TextDocument;
     text: string;
     changes: TextChange[];
+    abandoned?: () => boolean;
 }
 
 export interface EditRequest {
     on: string;
-    action: 'add' | 'remove' | 'change' | 'rename' | 'split';
+    action: 'add' | 'add-labels' | 'remove' | 'change' | 'rename' | 'split';
     subject: string;
     predicate?: string;
     object?: StatementObject;
@@ -78,9 +79,11 @@ export class FileEditor {
                 ? 'only files written as RDF/XML or Turtle can be changed here, and this one is written in ' + file.style : refusal);
         }
         const text = applyChanges(before, changes);
-        const answer = request.confirm?.({ file, document, text, changes });
+        let abandoned = false;
+        const answer = request.confirm?.({ file, document, text, changes, abandoned: () => abandoned });
         const verdict = await this.services.helper.verify(verifyArguments(before, request), before, text);
         if (verdict !== 'as asked') {
+            abandoned = true;
             return refuse(verdict === 'different' ? 'the new text did not say exactly what you asked for'
                 : 'the safety check could not finish. Close other programs and try again');
         }

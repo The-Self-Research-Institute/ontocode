@@ -1,7 +1,7 @@
 import * as path from 'path';
 import type { OntologyText } from '../documents';
 import type { OlderVersion } from '../git';
-import type { Helper, HelperEnd, Memory } from '../helper';
+import { Helper, HelperEnd, Memory, memoryFor } from '../helper';
 import type { CheckReport, ThoroughReport } from '../report';
 import { TemporaryFolder } from '../temporary';
 
@@ -43,13 +43,15 @@ export function startCheck(helper: Helper, { document, older, thoroughSeconds, m
     return { quick: quick.value, older: brief.value, thorough: thorough.value, end: run.done, stop: run.stop };
 }
 
-export async function checkOnce(helper: Helper, text: string, original: string, thoroughSeconds: number): Promise<{ quick: CheckReport; thorough: ThoroughReport | null } | null> {
+export async function checkOnce(helper: Helper, text: string, original: string, thoroughSeconds: number, before?: string): Promise<{ quick: CheckReport; thorough: ThoroughReport | null } | null> {
     const folder = new TemporaryFolder();
     try {
         const file = folder.write('trial' + path.extname(original), text);
         const reports: AnyReport[] = [];
-        const args = ['check', '--original', original, '--thorough-seconds', String(thoroughSeconds), file];
-        await helper.run<AnyReport>(args, report => reports.push(report)).done;
+        const args = ['check', '--original', original, '--thorough-seconds', String(thoroughSeconds)];
+        if (before !== undefined) { args.push('--before', folder.write('before' + path.extname(original), before)); }
+        args.push(file);
+        await helper.run<AnyReport>(args, report => reports.push(report), memoryFor(text.length)).done;
         const quick = reports.find((r): r is CheckReport => !('deep' in r));
         const thorough = reports.find((r): r is ThoroughReport => 'deep' in r);
         return quick ? { quick, thorough: thorough ?? null } : null;

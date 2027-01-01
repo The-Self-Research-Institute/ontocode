@@ -68,12 +68,18 @@ final class ReasonSentences {
             return Optional.of(statement(a.getIndividual().asOWLNamedIndividual(), OWLRDFVocabulary.RDF_TYPE, a.getClassExpression().asOWLClass()));
         }
         if (axiom instanceof OWLDisjointClassesAxiom a) {
-            List<OWLClassExpression> classes = a.classExpressions().toList();
-            if (classes.size() == 2 && classes.stream().allMatch(OWLClassExpression::isNamed)) {
-                return Optional.of(statement(classes.get(0).asOWLClass(), OWLRDFVocabulary.OWL_DISJOINT_WITH, classes.get(1).asOWLClass()));
-            }
+            return pair(a.classExpressions(), OWLRDFVocabulary.OWL_DISJOINT_WITH);
+        }
+        if (axiom instanceof OWLEquivalentClassesAxiom a) {
+            return pair(a.classExpressions(), OWLRDFVocabulary.OWL_EQUIVALENT_CLASS);
         }
         return Optional.empty();
+    }
+
+    private static Optional<List<String>> pair(Stream<OWLClassExpression> expressions, OWLRDFVocabulary predicate) {
+        List<OWLClassExpression> classes = expressions.toList();
+        if (classes.size() != 2 || !classes.stream().allMatch(OWLClassExpression::isNamed)) return Optional.empty();
+        return Optional.of(statement(classes.get(0).asOWLClass(), predicate, classes.get(1).asOWLClass()));
     }
 
     private static List<String> statement(OWLEntity subject, OWLRDFVocabulary predicate, OWLEntity object) {
@@ -82,14 +88,21 @@ final class ReasonSentences {
 
     private String entityName(OWLEntity entity) {
         String label = label(entity);
-        return label == null ? OntologyComparison.fragment(entity.getIRI()) : label;
+        if (label != null) return label;
+        String name = OntologyComparison.fragment(entity.getIRI());
+        return name.startsWith("urn:") ? name.substring(name.lastIndexOf(':') + 1) : name;
     }
 
     private String kindOf(OWLSubClassOfAxiom axiom, String about) {
-        boolean same = axiom.getSubClass() instanceof OWLClass named && named.getIRI().toString().equals(about);
+        boolean same = speaksOf(axiom, about);
         String subject = same ? "it" : name(axiom.getSubClass());
         if (axiom.getSuperClass().isNamed()) return subject + " is a kind of " + name(axiom.getSuperClass());
         return (same ? "it" : "every " + subject) + " must have: " + name(axiom.getSuperClass());
+    }
+
+    static boolean speaksOf(OWLAxiom axiom, String about) {
+        return axiom instanceof OWLSubClassOfAxiom kind && kind.getSubClass() instanceof OWLClass named
+                && named.getIRI().toString().equals(about);
     }
 
     private String joined(Stream<? extends OWLObject> objects, String separator) {

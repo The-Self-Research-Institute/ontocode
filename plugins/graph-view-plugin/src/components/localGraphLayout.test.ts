@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OntologyEdge, OntologyNode } from '../types';
-import { edgePoint, fitTransform, nearby, placeWords, showsWord, toLinks, wordPoint } from './localGraphLayout';
+import { edgePoint, fitTransform, nearby, placeNames, placeWords, showsWord, toLinks, wordPoint } from './localGraphLayout';
 import type { SimNode } from './localGraphLayout';
 
 const edge = (id: string, from: string, to: string, type = 'subClassOf', name?: string): OntologyEdge =>
@@ -13,6 +13,17 @@ describe('local graph layout', () => {
     const links = toLinks([edge('1', 'a', 'b'), edge('2', 'b', 'c', 'disjointWith'), edge('3', 'a', 'c', 'relation', 'has owner')]);
 
     expect(links.map(l => l.word)).toEqual(['kind of', 'cannot overlap', 'has owner']);
+  });
+
+  it('keeps a confirmed conflict visible without treating every disjoint pair as a problem', () => {
+    const [clash, valid, unrelated] = toLinks([
+      { ...edge('1', 'a', 'b', 'disjointWith'), conflict: true },
+      edge('2', 'b', 'c', 'disjointWith'),
+      { ...edge('3', 'a', 'c'), conflict: true },
+    ]);
+    expect([clash.conflict, valid.conflict, unrelated.conflict]).toEqual([true, false, false]);
+    expect(showsWord(clash, 30, 'd')).toBe(true);
+    expect(showsWord(valid, 30, 'd')).toBe(false);
   });
 
   it('draws the same link once', () => {
@@ -54,6 +65,17 @@ describe('local graph layout', () => {
     placeWords(nodes, [link], () => 6);
 
     expect(Math.abs(wordPoint(link)[1] - 100)).toBeGreaterThan(10);
+  });
+
+  it('writes a name below its circle when the links come from above', () => {
+    const [down, side] = toLinks([edge('1', 'top', 'low'), edge('2', 'top', 'right')]);
+    const nodes = [at('top', 0, 0), at('low', 0, 120), at('right', 200, 0)];
+    down.source = side.source = nodes[0];
+    down.target = nodes[1];
+    side.target = nodes[2];
+    placeNames(nodes, [down, side], () => 8);
+
+    expect(nodes.map(n => n.nameBelow)).toEqual([false, true, false]);
   });
 
   it('fits every circle into the window', () => {

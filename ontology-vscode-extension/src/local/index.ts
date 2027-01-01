@@ -16,6 +16,7 @@ import { Helper } from './helper';
 import { FolderSearch } from './navigation/folderSearch';
 import { NavigationProvider } from './navigation/providers';
 import { GraphView } from './views/graphView';
+import { ProblemView } from './views/problemView';
 import { Sidebar } from './views/sidebar';
 import { Watcher } from './watching';
 
@@ -46,14 +47,17 @@ function start(context: vscode.ExtensionContext, log: (text: string) => void, sh
     const services = { helper, session, checker, display, places };
     const editor = new FileEditor(services);
     const edits = new EntityEdits(session, editor);
-    const removal = new StatementRemoval(services, editor);
-    const fixer = new IssueFixer(session, edits, removal);
+    const problem = new ProblemView(session);
+    const removal = new StatementRemoval(services, editor, problem);
+    problem.removal = removal;
+    const fixer = new IssueFixer(session, edits, removal, problem);
     const search = new FolderSearch(log);
     const navigation = new NavigationProvider(search);
     const graph = new GraphView(context.extensionUri, session);
     context.subscriptions.push(
-        session, display, graph, new Sidebar(session),
-        ...registerCommands({ ...services, comparison, search, edits, removal, fixer, graph, showLog, openHelp, openReportPage }),
+        session, display, graph, problem, new Sidebar(session, problem),
+        ...registerCommands({ ...services, comparison, search, edits, removal, fixer, graph, problem, showLog, openHelp, openReportPage }),
+        vscode.window.registerWebviewViewProvider('ontocode.problem', problem),
         vscode.window.registerWebviewViewProvider('ontocode.graph', graph, { webviewOptions: { retainContextWhenHidden: true } }),
         vscode.languages.registerDefinitionProvider(FILES, navigation),
         vscode.languages.registerReferenceProvider(FILES, navigation),

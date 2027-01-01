@@ -40,6 +40,7 @@ export interface CheckedFile {
     ruleRows: RuleRow[];
     seen: string | undefined;
     stale: boolean;
+    milliseconds?: number;
 }
 
 export type RunFacts = Pick<CheckedFile, 'nearby' | 'older' | 'memory' | 'thoroughSeconds' | 'failure' | 'large' | 'seen'>;

@@ -17,6 +17,7 @@ import java.util.function.Consumer;
 
 final class LocalFileCheck {
 
+    private static final int STREAMED_HEALTH_ABOVE_BYTES = 5 * 1024 * 1024;
     private static final long MISTAKE_SEARCH_BYTES = 5_000_000L;
     private static final long THOROUGH_STACK_BYTES = 256L << 20;
 
@@ -26,7 +27,7 @@ final class LocalFileCheck {
         this.reports = reports;
     }
 
-    record Request(Path file, Path original, Path older, int thoroughSeconds) {
+    record Request(Path file, Path original, Path older, Path before, int thoroughSeconds) {
     }
 
     void run(Request request) {
@@ -34,12 +35,23 @@ final class LocalFileCheck {
         Map<String, Object> quick = quick(request.file(), request.original(), false, loaded);
         boolean thorough = request.thoroughSeconds() > 0 && loaded.get() != null && !quick.containsKey("error");
         quick.put("deepComing", thorough);
+        if (request.before() != null && loaded.get() != null) addKinds(request, loaded.get(), quick);
         reports.accept(quick);
         if (!thorough) loaded.set(null);
         if (request.older() != null) {
             reports.accept(quick(request.older(), request.original(), true, new AtomicReference<>()));
         }
         if (thorough) reports.accept(thorough(loaded.get(), request.thoroughSeconds()));
+    }
+
+    private static void addKinds(Request request, OWLOntology after, Map<String, Object> report) {
+        try (ReadableOntology readable = ReadableOntology.of(request.before())) {
+            OWLOntology before = readable.load(NearbyOntologies.around(request.original()));
+            before.removeAxioms(before.axioms(AxiomType.SWRL_RULE));
+            KindChanges.between(before, after, new ElkReasonerFactory()).ifPresent(changes -> report.put("kinds", changes));
+        } catch (Throwable e) {
+            System.err.println("Could not compare the kinds: " + describe(e));
+        }
     }
 
     private Map<String, Object> quick(Path file, Path original, boolean brief, AtomicReference<OWLOntology> loaded) {
@@ -71,8 +83,11 @@ final class LocalFileCheck {
 
     private static void health(Path file, Map<String, Object> report) {
         long start = System.nanoTime();
+        HealthFileLimits limits = HealthFileLimits.current();
         var result = DesktopSavedHealthGraph.inspectFile(new OntologyValidationService(null),
-                new DesktopSavedHealthGraph.SavedFile(file, "local"), HealthScanOptions.all());
+                new DesktopSavedHealthGraph.SavedFile(file, "local"), HealthScanOptions.all(),
+                new HealthFileLimits(Math.min(limits.maxBytes(), STREAMED_HEALTH_ABOVE_BYTES), limits.maxStatements()),
+                HealthFileLimits.maxNotes());
         report.put("findings", result.findings().stream().map(finding -> row(
                 "code", finding.code(), "iri", finding.entityIri(),
                 "label", finding.entityLabel(), "message", finding.message())).toList());
@@ -93,14 +108,14 @@ final class LocalFileCheck {
         long start = System.nanoTime();
         ontology.removeAxioms(ontology.axioms(AxiomType.SWRL_RULE));
         var search = new ContradictionSearch(ontology, new ReasonSentences(ontology), new ElkReasonerFactory());
-        add(report, search.run(!brief));
+        search.run(!brief, result -> add(report, result));
         report.put("reasonMs", millisSince(start));
     }
 
     private static Map<String, Object> thorough(OWLOntology ontology, int seconds) {
         long start = System.nanoTime();
         AtomicReference<Map<String, Object>> outcome = new AtomicReference<>();
-        Thread worker = new Thread(null, () -> outcome.set(thoroughOutcome(ontology)), "thorough-check", THOROUGH_STACK_BYTES);
+        Thread worker = new Thread(null, () -> thoroughOutcome(ontology, outcome), "thorough-check", THOROUGH_STACK_BYTES);
         worker.setDaemon(true);
         worker.start();
         try {
@@ -113,13 +128,15 @@ final class LocalFileCheck {
         return report;
     }
 
-    private static Map<String, Object> thoroughOutcome(OWLOntology ontology) {
+    private static void thoroughOutcome(OWLOntology ontology, AtomicReference<Map<String, Object>> outcome) {
         try {
-            Map<String, Object> report = row("deep", "done");
-            add(report, new ContradictionSearch(ontology, new ReasonSentences(ontology), new LenientHermitReasonerFactory()).run(true));
-            return report;
+            new ContradictionSearch(ontology, new ReasonSentences(ontology), new LenientHermitReasonerFactory()).run(true, result -> {
+                Map<String, Object> report = row("deep", result.complete() ? "done" : "stopped");
+                add(report, result);
+                outcome.set(report);
+            });
         } catch (Throwable e) {
-            return row("deep", "failed", "message", describe(e));
+            outcome.compareAndSet(null, row("deep", "failed", "message", describe(e)));
         }
     }
 
@@ -127,6 +144,7 @@ final class LocalFileCheck {
         report.put("consistent", result.consistent());
         report.put("impossible", result.impossible());
         report.put("why", result.why());
+        report.put("follows", result.follows());
     }
 
     private static void addMistake(Path file, Map<String, Object> report) {

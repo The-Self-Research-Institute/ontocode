@@ -5,7 +5,7 @@ import * as vscode from 'vscode';
 import { startLocalCheck } from '../../src/local';
 
 const { contributes } = JSON.parse(readFileSync(path.resolve(__dirname, '../../package.json'), 'utf8'));
-const VIEWS = ['ontocode.issues', 'ontocode.entities', 'ontocode.details', 'ontocode.graph'];
+const VIEWS = ['ontocode.issues', 'ontocode.entities', 'ontocode.details', 'ontocode.graph', 'ontocode.problem'];
 
 describe('starting the checks without sign-in', () => {
   const registered = new Set<string>();

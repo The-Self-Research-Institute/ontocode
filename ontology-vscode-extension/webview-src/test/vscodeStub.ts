@@ -156,6 +156,7 @@ export interface Command {
 }
 
 export type CancellationToken = any;
+export type TextEditorDecorationType = any;
 export type CodeActionProvider = any;
 export type DefinitionProvider = any;
 export type DocumentFilter = any;
@@ -193,6 +194,8 @@ export const extensions: any = { getExtension: () => undefined };
 export const languages: any = { createDiagnosticCollection: () => ({ set() {}, dispose() {} }) };
 export const window: any = {
   createStatusBarItem: () => ({ show() {}, dispose() {} }),
+  createTextEditorDecorationType: () => ({ dispose() {} }),
+  onDidChangeVisibleTextEditors: () => ({ dispose() {} }),
   showErrorMessage: nothing,
   showInformationMessage: nothing,
   tabGroups: { activeTabGroup: {} },

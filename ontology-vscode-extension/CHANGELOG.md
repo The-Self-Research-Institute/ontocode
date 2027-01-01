@@ -11,6 +11,7 @@ All notable changes to OntoCode Studio are listed here, newest first. The same n
 - VS Code — Find by name, Find all uses, details and a small graph work on the open file. You can also check every file in a folder, see only what is new since an earlier version, compare two files to see what one of them lost, and save the list for Excel (CSV).
 - VS Code — The check reads 17 file types: .owl, .rdf, .rdfs, .ttl, .turtle, .shacl, .owx, .ofn, .omn, .obo, .nt, .nq, .n3, .trig, .trix, .jsonld and .rj. It also runs on older VS Code versions, from 1.106.
 - VS Code — SHACL rules also see the files your ontology imports, when they are in the same folder. A value that is described in an imported file is no longer reported as wrong.
+- VS Code — A contradiction is named in plain words, for example "Creature 1 can't be both Animal and Plant", and the lines that clash are coloured. When a fix makes a hidden mistake visible, the preview says it was already there. The Problem panel on the right explains the mistake in full, with the lines that cause it and one Preview fix button. Classes that can never have members are listed together with the contradiction. A rule written for a group of classes is now found at its own line.
 - VS Code — New here? The ? button above the Issues list opens the guide inside VS Code.
 - VS Code — Report a problem, at the end of the Issues list, opens our report page. No account is needed and nothing from your file is sent.
 - VS Code — The full editor, projects and AI assistance are still there after you sign in.

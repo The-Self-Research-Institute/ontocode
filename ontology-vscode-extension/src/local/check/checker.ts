@@ -55,7 +55,8 @@ export class Checker {
     async check(options: CheckOptions = {}): Promise<CheckSummary | null> {
         const document = options.file ? await openText(options.file) : await currentOntology();
         if (!document) {
-            void vscode.window.showInformationMessage('Open an ontology file first, for example .owl, .ttl, .rdf or .jsonld.');
+            void vscode.window.showInformationMessage('Open an ontology file first, for example .owl, .ttl, .rdf or .jsonld.', 'Choose a file')
+                ?.then(choice => { if (choice) { void vscode.commands.executeCommand('ontocode.check.choose'); } });
             return null;
         }
         if (!this.available) {
@@ -115,6 +116,7 @@ export class Checker {
         const since = this.session.baseline?.name ?? 'your last commit';
         file.comparing = compared === 'late';
         if (compared !== 'late') { markNew(file, compared, since); }
+        file.milliseconds = Date.now() - started;
         this.show(file, document);
         this.log('Quick check of ' + path.basename(file.file) + ': ' + (Date.now() - started) + ' ms, memory ' + memory);
         const current = (): boolean => this.session.file === file;
@@ -162,7 +164,7 @@ export class Checker {
     private finishThorough(file: CheckedFile, document: OntologyText, report: ThoroughReport | null, end: HelperEnd): void {
         if (file.thorough !== 'running') { return; }
         file.thorough = report?.deep ?? 'failed';
-        if (report?.deep === 'done') {
+        if (report?.consistent !== undefined) {
             addThoroughIssues(file, document, report);
         } else if (file.thorough === 'failed') {
             const message = report?.message ?? '';

@@ -3,6 +3,9 @@ package self.research.ontology.owlEditor.service;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.semanticweb.elk.owlapi.ElkReasonerFactory;
+import org.semanticweb.owlapi.apibinding.OWLManager;
+import org.semanticweb.owlapi.io.StringDocumentSource;
 import self.research.ontology.owlEditor.util.RdfXmlDefaults;
 
 import java.io.IOException;
@@ -51,11 +54,173 @@ class LocalFileCheckTest {
     }
 
     @Test
+    void explainsTheClassAtTheTopOfAChainBeforeTheOnesUnderIt() throws IOException {
+        StringBuilder file = new StringBuilder(CLASSES)
+                .append(":Zone a owl:Class ; rdfs:subClassOf :Meat , :Veg .\n");
+        for (int i = 10; i < 40; i++) {
+            file.append(":Kind").append(i).append(" a owl:Class ; rdfs:subClassOf :Zone .\n");
+        }
+
+        var report = check(file.toString(), 0).getFirst();
+
+        assertEquals(31, ((List<?>) report.get("impossible")).size());
+        @SuppressWarnings("unchecked")
+        var why = (List<Map<String, Object>>) report.get("why");
+        assertEquals(List.of("http://example.org/pizza#Zone"), why.stream().map(w -> w.get("iri")).toList());
+        assertEquals(30, ((List<?>) report.get("follows")).size());
+    }
+
+    @Test
+    void followsAMustHaveRuleAndAnAllOfRuleFromTheEmptyClass() throws IOException {
+        String file = CLASSES + """
+                :p a owl:ObjectProperty .
+                :Zone a owl:Class ; rdfs:subClassOf :Meat , :Veg .
+                :Needs a owl:Class ; rdfs:subClassOf [ a owl:Restriction ; owl:onProperty :p ; owl:someValuesFrom :Zone ] .
+                :Both a owl:Class ; owl:equivalentClass [ a owl:Class ; owl:intersectionOf ( :Needs :Other ) ] .
+                :Other a owl:Class .
+                :Only a owl:Class ; rdfs:subClassOf [ a owl:Restriction ; owl:onProperty :p ; owl:allValuesFrom :Zone ] .
+                """;
+
+        var report = check(file, 0).getFirst();
+
+        assertEquals(3, ((List<?>) report.get("impossible")).size());
+        @SuppressWarnings("unchecked")
+        var follows = (List<Map<String, Object>>) report.get("follows");
+        assertEquals(List.of("http://example.org/pizza#Needs", "http://example.org/pizza#Both"),
+                follows.stream().map(f -> f.get("iri")).toList());
+    }
+
+    @Test
+    void explainsAClashThatRunsRoundALoopOnceForAllClassesUnderIt() throws IOException {
+        StringBuilder file = new StringBuilder(PREFIXES).append("""
+                :A a owl:Class ; rdfs:subClassOf :B .
+                :B a owl:Class ; rdfs:subClassOf :A , :C ; owl:disjointWith :C .
+                :C a owl:Class .
+                """);
+        for (int i = 0; i < 60; i++) {
+            file.append(":Kind").append(i).append(" a owl:Class ; rdfs:subClassOf ")
+                    .append(i < 30 ? ":A" : ":Kind" + (i - 30)).append(" .\n");
+        }
+
+        var report = check(file.toString(), 0).getFirst();
+
+        assertEquals(62, ((List<?>) report.get("impossible")).size());
+        assertEquals(2, ((List<?>) report.get("why")).size());
+        assertEquals(61, ((List<?>) report.get("follows")).size());
+    }
+
+    private static final String KENNEL = PREFIXES + """
+            <http://example.org/pizza> a owl:Ontology .
+            :Horse rdfs:subClassOf :MiniPony .
+            :Vehicle rdfs:subClassOf :MiniPony .
+            :MiniPony a owl:Class .
+            :GuideDog rdfs:subClassOf :Dog .
+            """;
+    private static final String SAME = ":GuideDog owl:equivalentClass :MiniPony .\n";
+    private static final String APART = ":GuideDog owl:disjointWith :MiniPony .\n";
+
+    @Test
+    void sameMembersCanBeRemovedWhenItJoinsTwoClasses() throws IOException {
+        var report = check(KENNEL + SAME + APART, 0).getFirst();
+
+        var same = reasons(report).stream().filter(r -> r.get("text").toString().contains("is the same as")).findFirst().orElseThrow();
+        assertEquals(List.of("http://example.org/pizza#GuideDog", "http://www.w3.org/2002/07/owl#equivalentClass",
+                "http://example.org/pizza#MiniPony"), same.get("rm"));
+    }
+
+    @Test
+    void sameMembersOfThreeClassesIsNotOneStatement() throws IOException {
+        var report = check(KENNEL + "[] a owl:AllDisjointClasses ; owl:members ( :GuideDog :MiniPony :Dog ) .\n"
+                + SAME, 0).getFirst();
+
+        assertTrue(reasons(report).stream().filter(r -> r.get("text").toString().endsWith("cannot overlap"))
+                .noneMatch(r -> r.containsKey("rm")));
+    }
+
+    @Test
+    void saysWhatStartsToFollowWhenAClashIsRemoved() throws IOException {
+        var kinds = kinds(KENNEL + SAME + APART, KENNEL + SAME);
+
+        assertEquals(List.of("Vehicle: Dog, GuideDog"), lines(kinds, "gained").stream().filter(l -> l.startsWith("Vehicle")).toList());
+        assertEquals(List.of("MiniPony: Dog"), lines(kinds, "gained").stream().filter(l -> l.startsWith("MiniPony")).toList());
+        assertEquals(List.of(), lines(kinds, "lost"));
+    }
+
+    @Test
+    void saysNothingNewWhenTheHarmlessStatementIsRemoved() throws IOException {
+        var kinds = kinds(KENNEL + SAME + APART, KENNEL + APART);
+
+        assertEquals(List.of(), lines(kinds, "gained"));
+        assertEquals(List.of(), lines(kinds, "lost"));
+    }
+
+    @Test
+    void saysWhatStopsFollowing() throws IOException {
+        var kinds = kinds(KENNEL, KENNEL.replace(":GuideDog rdfs:subClassOf :Dog .", ""));
+
+        assertEquals(List.of("GuideDog: Dog"), lines(kinds, "lost"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> kinds(String before, String after) throws IOException {
+        Path earlier = Files.writeString(folder.resolve("before.ttl"), before);
+        Path file = Files.writeString(folder.resolve("after.ttl"), after);
+        List<Map<String, Object>> reports = new ArrayList<>();
+        new LocalFileCheck(reports::add).run(new LocalFileCheck.Request(file, file, null, earlier, 0));
+        return (Map<String, Object>) reports.getFirst().get("kinds");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> lines(Map<String, Object> kinds, String side) {
+        return ((List<Map<String, Object>>) ((Map<String, Object>) kinds.get(side)).get("classes")).stream()
+                .map(row -> shortName(row.get("iri")) + ": " + String.join(", ",
+                        ((List<String>) row.get("kinds")).stream().map(LocalFileCheckTest::shortName).toList()))
+                .toList();
+    }
+
+    private static String shortName(Object iri) {
+        return iri.toString().substring(iri.toString().indexOf('#') + 1);
+    }
+
+    @Test
     void explainsAContradiction() throws IOException {
         var report = check(CLASSES + ":one a owl:NamedIndividual , :Meat , :Veg .", 0).getFirst();
 
         assertEquals(false, report.get("consistent"));
         assertTrue(reasons(report).stream().anyMatch(r -> r.get("text").equals("one is a Meat pizza")));
+    }
+
+    @Test
+    void alsoNamesTheImpossibleClassesOfAFileThatContradictsItself() throws IOException {
+        var reports = check(CLASSES + """
+                :Both a owl:Class ; rdfs:label "Both"@en ; rdfs:subClassOf :Meat , :Veg .
+                :one a owl:NamedIndividual , :Meat , :Veg .
+                """, 30);
+
+        for (var report : List.of(reports.getFirst(), reports.getLast())) {
+            assertEquals(false, report.get("consistent"));
+            assertEquals(List.of("http://example.org/pizza#Both"), report.get("impossible"));
+            assertEquals(List.of("", "http://example.org/pizza#Both"),
+                    ((List<?>) report.get("why")).stream().map(why -> ((Map<?, ?>) why).get("iri")).toList());
+        }
+    }
+
+    @Test
+    void saysSoWhenAContradictionWasFoundBeforeTheClassesWereLookedAt() throws Exception {
+        var ontology = OWLManager.createOWLOntologyManager().loadOntologyFromOntologyDocument(
+                new StringDocumentSource(CLASSES + ":one a owl:NamedIndividual , :Meat , :Veg ."));
+        List<ContradictionSearch.Result> found = new ArrayList<>();
+        new ContradictionSearch(ontology, new ReasonSentences(ontology), new ElkReasonerFactory()).run(true, found::add);
+
+        assertEquals(List.of(false, true), found.stream().map(ContradictionSearch.Result::complete).toList());
+        assertEquals(found.getLast().why(), found.getFirst().why());
+    }
+
+    @Test
+    void doesNotBlameTheClassesWhenOnlyAnIndividualIsWrong() throws IOException {
+        var report = check(CLASSES + ":one a owl:NamedIndividual , :Meat , :Veg .", 0).getFirst();
+
+        assertEquals(List.of(), report.get("impossible"));
     }
 
     @Test
@@ -86,7 +251,7 @@ class LocalFileCheckTest {
 
     private static Map<String, Object> reportOf(Path file) {
         List<Map<String, Object>> reports = new ArrayList<>();
-        new LocalFileCheck(reports::add).run(new LocalFileCheck.Request(file, file, null, 0));
+        new LocalFileCheck(reports::add).run(new LocalFileCheck.Request(file, file, null, null, 0));
         return reports.getFirst();
     }
 
@@ -183,7 +348,7 @@ class LocalFileCheckTest {
         Path older = Files.writeString(folder.resolve("older.txt.ttl"), CLASSES);
         Path file = Files.writeString(folder.resolve("menu.ttl"), CLASSES);
         List<Map<String, Object>> reports = new ArrayList<>();
-        new LocalFileCheck(reports::add).run(new LocalFileCheck.Request(file, file, older, 0));
+        new LocalFileCheck(reports::add).run(new LocalFileCheck.Request(file, file, older, null, 0));
 
         assertEquals(List.of(false, true), reports.stream().map(r -> r.get("brief")).toList());
     }
@@ -201,7 +366,7 @@ class LocalFileCheckTest {
     private List<Map<String, Object>> check(String text, int thoroughSeconds) throws IOException {
         Path file = Files.writeString(folder.resolve("menu.ttl"), text);
         List<Map<String, Object>> reports = new ArrayList<>();
-        new LocalFileCheck(reports::add).run(new LocalFileCheck.Request(file, file, null, thoroughSeconds));
+        new LocalFileCheck(reports::add).run(new LocalFileCheck.Request(file, file, null, null, thoroughSeconds));
         return reports;
     }
 

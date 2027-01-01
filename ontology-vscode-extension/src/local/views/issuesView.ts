@@ -2,6 +2,7 @@ import type { CheckedFile } from '../check/checkedFile';
 import type { FolderFile, Session } from '../check/session';
 import { Severity, kindName } from '../issues/issue';
 import type { Issue } from '../issues/issue';
+import { conflictKey, conflictWords } from '../issues/causes';
 import { count, plural } from '../numbers';
 import type { RuleRow } from '../rules/ruleIssues';
 import { comparisonRows } from './comparisonRows';
@@ -12,7 +13,7 @@ import { verdictRows } from './verdict';
 
 const LINK = 'textLink.foreground';
 
-export function issuesView(session: Session): Row[] {
+export function issuesView(session: Session, explainedBeside = false): Row[] {
     const file = session.file;
     if (!file) { return []; }
     const visible = session.visibleIssues();
@@ -22,10 +23,10 @@ export function issuesView(session: Session): Row[] {
         ...(session.folder ? [folderRow(session.folder)] : []),
         ...[...session.fixes.unsaved].reverse().map(text =>
             new Row(text, { icon: 'pass', description: 'not saved yet', tooltip: 'Save to keep it, or undo it.' })),
-        ...(file.failure || file.report.error ? new IssueRows(file).flat(visible) : [
-            ...verdictRows(visible),
+        ...(file.failure || file.report.error ? new IssueRows(file, explainedBeside).flat(visible) : [
+            ...(file.stale ? [] : verdictRows(visible)),
             ...stateRows(file, session.baseline?.name ?? 'your last commit'),
-            ...issueSections(file, visible),
+            ...issueSections(new IssueRows(file, explainedBeside), file, visible),
             ...hiddenRows(session, visible.length),
             ...ruleRows(file)
         ]),
@@ -47,22 +48,24 @@ function checkRow(file: CheckedFile): Row {
     });
 }
 
-function issueSections(file: CheckedFile, visible: Issue[]): Row[] {
-    const rows = new IssueRows(file);
+function issueSections(rows: IssueRows, file: CheckedFile, visible: Issue[]): Row[] {
     const of = (severity: Severity): Issue[] => visible.filter(i => i.severity === severity);
     const [serious, problems, hints] = [of(Severity.Serious), of(Severity.Problem), of(Severity.Hint)];
     const section = (title: string, issues: Issue[], options: RowOptions): Row[] => (issues.length ? [new Row(title, {
         description: count(issues.length), children: () => rows.grouped(issues), ...options
     })] : []);
     const fresh = serious.filter(i => i.isNew).length;
+    const total = conflictWords(serious) ?? count(serious.length);
     const news = !file.since || !fresh ? '' : fresh === serious.length ? ', new' : ', ' + fresh + ' new';
     return [
         ...section('Serious problems', serious, {
-            icon: 'error', color: 'list.errorForeground', open: true, description: count(serious.length) + news,
-            children: () => rows.flat(serious)
+            icon: 'error', color: 'list.errorForeground', open: true, description: total + news,
+            children: () => rows.grouped(serious)
         }),
-        ...(file.since ? sinceSections(file.since, problems, visible, section) : section('Problems', problems, { icon: 'warning', open: true })),
-        ...(!file.since && !visible.length && file.rules !== 'running' ? [new Row(cleanText(file), { icon: 'pass' })] : []),
+        ...(file.since && !file.stale ? sinceSections(file.since, problems, visible, section) : section(serious.some(conflictKey) ? 'Warnings' : 'Problems', problems, { icon: 'warning', open: !serious.some(conflictKey) })),
+        ...(!file.stale && !file.since && !visible.length && file.rules !== 'running' ? [new Row(cleanText(file), {
+            icon: file.report.rules || file.unchecked || file.ruleRows.some(rule => rule.unusable) ? 'info' : 'pass'
+        })] : []),
         ...section('Worth a look', hints, {
             icon: 'info', open: !serious.length && !problems.length, tooltip: 'These may be fine. They are not counted as problems.'
         })
@@ -72,12 +75,15 @@ function issueSections(file: CheckedFile, visible: Issue[]): Row[] {
 function sinceSections(since: string, problems: Issue[], visible: Issue[],
     section: (title: string, issues: Issue[], options: RowOptions) => Row[]): Row[] {
     const fresh = problems.filter(i => i.isNew);
-    const unknown = problems.filter(i => i.fromRules && i.isNew === undefined);
-    const nothing = visible.some(i => i.isNew) || unknown.length ? [] : [new Row('Nothing new since ' + since, { icon: 'pass' })];
+    const unknown = problems.filter(i => (i.fromRules || i.fromThorough) && i.isNew === undefined);
+    const uncompared = unknown.length || visible.some(i => i.fromThorough && i.isNew === undefined);
+    const nothing = visible.some(i => i.isNew) || uncompared ? [] : [new Row('Nothing new since ' + since, {
+        icon: 'git-compare', tooltip: 'Compares reported findings only. Existing problems may still need attention.'
+    })];
     return [
         ...(fresh.length ? section('New since ' + since, fresh, { icon: 'git-commit', open: true }) : nothing),
         ...section('Already in ' + since, problems.filter(i => !i.isNew && !unknown.includes(i)), { icon: 'history' }),
-        ...section('Rule problems not compared with ' + since, unknown, { icon: 'question' })
+        ...section((unknown.every(i => i.fromRules) ? 'Rule problems' : 'Problems') + ' not compared with ' + since, unknown, { icon: 'question' })
     ];
 }
 
@@ -122,7 +128,15 @@ function stateRows(file: CheckedFile, since: string): Row[] {
         })] : []),
         ...(file.report.rules ? [new Row('SWRL rules were not run', {
             icon: 'warning', color: 'list.warningForeground', description: plural(file.report.rules, 'rule'),
-            tooltip: 'This check leaves out the if-then rules (SWRL) in this file, so problems that only show up with them are missing here.'
+            tooltip: 'This local check skips if-then rules (SWRL). Expand for details.',
+            children: () => [
+                new Row('Rule effects are unknown', {
+                    icon: 'info', tooltip: 'The local check cannot detect contradictions that depend on these rules.'
+                }),
+                new Row('Run the rules in the full editor', {
+                    icon: 'book', tooltip: 'Review the rules in the SWRL Rules tab before running them.'
+                })
+            ]
         })] : []),
         ...thoroughRows(file),
         ...(file.comparing ? [new Row('Comparing with ' + since, { icon: 'sync~spin' })] : [])

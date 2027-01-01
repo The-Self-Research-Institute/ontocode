@@ -2,10 +2,16 @@ import { randomBytes } from 'crypto';
 import * as vscode from 'vscode';
 import type { CheckedFile } from '../check/checkedFile';
 import type { Session } from '../check/session';
-import type { Edge, Entity } from '../report';
+import { issuesToExplain } from './problemView';
+import type { Edge, Entity, Statement } from '../report';
+import { conflictKey } from '../issues/causes';
+import { saysKind } from '../issues/clash';
+import { EQUIVALENT } from '../text/format';
+import type { Issue } from '../issues/issue';
 
 const DRAWN_WHOLE_BELOW = 2000;
 const MOST_NEARBY = 120;
+const MOST_EXPLAINED = 12;
 const STEPS = 2;
 
 interface Drawing {
@@ -13,22 +19,38 @@ interface Drawing {
     edges: Edge[];
 }
 
+interface Explanation {
+    nodes: { id: string; label: string; type: string }[];
+    edges: { id: string; from: string; to: string; type: string; statement: Statement; reason: { id: string; index: number } }[];
+    leftOut: number;
+}
+
 export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable {
     private readonly webviews = new Set<vscode.Webview>();
     private readonly tabs = new Set<vscode.WebviewPanel>();
     private readonly subscriptions: vscode.Disposable[];
     private readonly folder: vscode.Uri;
+    private pointed: Statement | null = null;
     private neighbours: { file: CheckedFile; edges: Map<string, Edge[]> } | null = null;
 
     constructor(extension: vscode.Uri, private readonly session: Session) {
         this.folder = vscode.Uri.joinPath(extension, 'webview-src', 'dist', 'local-graph');
-        this.subscriptions = [session.onDidChange(() => this.send()), session.onDidSelect(() => this.send())];
+        const forget = (): void => {
+            this.pointed = null;
+            this.send();
+        };
+        this.subscriptions = [session.onDidChange(forget), session.onDidSelect(forget)];
     }
 
     resolveWebviewView(view: vscode.WebviewView): void {
         view.onDidDispose(() => this.webviews.delete(view.webview));
         view.webview.options = this.options();
         this.fill(view.webview, false);
+    }
+
+    point(statement: Statement | undefined): void {
+        this.pointed = statement ?? null;
+        this.send();
     }
 
     openLarge(): void {
@@ -57,8 +79,11 @@ export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable 
     }
 
     private fill(webview: vscode.Webview, large: boolean): void {
-        webview.onDidReceiveMessage((message: { type: string; id?: string }) => {
+        webview.onDidReceiveMessage((message: { type: string; id?: string; index?: number }) => {
             if (message.type === 'ready') { void webview.postMessage(this.content()); }
+            if (message.type === 'reason' && message.id && Number.isInteger(message.index)) {
+                void vscode.commands.executeCommand('ontocode.goToReason', message.id, message.index);
+            }
             if (message.type === 'select' && message.id) { void vscode.commands.executeCommand('ontocode.select', message.id); }
         });
         this.webviews.add(webview);
@@ -74,11 +99,20 @@ export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable 
 
     private content(): object {
         const { file, selected } = this.session;
-        const drawing = file ? this.drawingOf(file, selected) : { iris: [], edges: [] };
+        const pair = selected && file && !file.stale
+            ? this.session.issuesOf(selected).find(issue => issue.clash && !this.session.hidden.has(issue.code))?.clash?.both : undefined;
+        const focus = selected ?? (file && !file.stale ? issuesToExplain(this.session)[0]?.iri ?? null : null);
+        const drawing = file ? this.drawingOf(file, focus) : { iris: [], edges: [] };
+        const why = file && !file.stale ? explanation(file, this.session) : null;
         return {
             nodes: drawing.iris.map(iri => ({ id: iri, label: this.session.name(iri), type: nodeType(file?.byIri.get(iri)) })),
-            edges: drawing.edges.map((e, i) => ({ id: 'e' + i, from: e.from, to: e.to, type: e.type, label: e.type, name: e.name })),
-            focus: selected
+            edges: drawing.edges.map((e, i) => ({
+                id: 'e' + i, from: e.from, to: e.to, type: e.type, label: e.type, name: e.name,
+                conflict: e.type === 'disjointWith' && e.from !== e.to && pair?.includes(e.from) && pair.includes(e.to)
+            })),
+            focus,
+            why,
+            looked: why?.edges.find(edge => this.pointed && edge.statement.every((part, i) => part === this.pointed![i]))?.id ?? null
         };
     }
 
@@ -123,6 +157,47 @@ export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable 
     }
 }
 
+function explanation(file: CheckedFile, session: Session): Explanation | null {
+    const [issue] = issuesToExplain(session);
+    if (!issue || issue.reasonsAreExamples) { return null; }
+    const own = issue.reasons.flatMap((reason, index) => (reason.drawn ? [{ statement: reason.drawn, id: issue.id, index }] : []));
+    if (!own.length) { return null; }
+    const drawn = [...own, ...draggedIn(session, issue, own.map(({ statement }) => statement))];
+    const iris = [...new Set(drawn.flatMap(({ statement: [subject, , object] }) => [subject, object]))];
+    return {
+        nodes: iris.map(iri => ({ id: iri, label: session.name(iri), type: nodeType(file.byIri.get(iri)) ?? 'class' })),
+        edges: drawn.map(({ statement, id, index }, i) => {
+            const [from, predicate, to] = statement;
+            const word = predicate.slice(predicate.lastIndexOf('#') + 1);
+            return { id: 'w' + i, from, to, type: word === 'type' ? 'instanceOf' : word, statement, reason: { id, index } };
+        }),
+        leftOut: issue.reasons.length - own.length
+    };
+}
+
+function draggedIn(session: Session, shown: Issue, known: Statement[]): Array<{ statement: Statement; id: string; index: number }> {
+    const key = conflictKey(shown);
+    if (!key) { return []; }
+    const said = new Set(known.map(statement => statement.join(' ')));
+    const iris = new Set(known.flatMap(([subject, , object]) => [subject, object]));
+    const kinds = session.visibleIssues().filter(issue => issue !== shown && conflictKey(issue) === key)
+        .flatMap(({ id, reasons }) => reasons.flatMap((reason, index) => (reason.drawn && (saysKind(reason.drawn) || reason.drawn[1] === EQUIVALENT) ? [{ statement: reason.drawn, id, index }] : [])));
+    const found: typeof kinds = [];
+    for (let added = true; added;) {
+        added = false;
+        for (const kind of kinds) {
+            const [from, predicate, to] = kind.statement;
+            const [subject, object] = predicate === EQUIVALENT && iris.has(from) ? [to, from] : [from, to];
+            if (said.has(kind.statement.join(' ')) || !iris.has(object) || (!iris.has(subject) && iris.size >= MOST_EXPLAINED)) { continue; }
+            said.add(kind.statement.join(' '));
+            iris.add(subject);
+            found.push(kind);
+            added = true;
+        }
+    }
+    return found;
+}
+
 function page(script: vscode.Uri, large: boolean): string {
     const nonce = randomBytes(16).toString('hex');
     return `<!DOCTYPE html>
@@ -133,7 +208,7 @@ function page(script: vscode.Uri, large: boolean): string {
 <title>Graph</title>
 <style>
 :root {
-    --bg: var(--vscode-sideBar-background);
+    --bg: var(--vscode-panel-background, var(--vscode-editor-background));
     --border: var(--vscode-panel-border, #8884);
     --surface-1: var(--vscode-sideBarSectionHeader-background);
     --text-primary: var(--vscode-foreground);

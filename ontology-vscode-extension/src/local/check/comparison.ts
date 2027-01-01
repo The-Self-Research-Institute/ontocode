@@ -2,6 +2,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { OntologyText, openText } from '../documents';
 import { Helper, memoryFor } from '../helper';
+import { findDisjointGroup, saysNoOverlap } from '../disjointGroups';
 import { findEntity, findStatement } from '../places';
 import type { ComparedItem, ComparedSide, ComparisonReport } from '../report';
 import { TemporaryFolder } from '../temporary';
@@ -95,7 +96,8 @@ export class FileComparison {
 function shownSide(document: OntologyText, side: ComparedSide | undefined): ShownSide {
     const place = (item: ComparedItem): ShownItem => ({
         text: item.text, uri: document.uri,
-        range: findStatement(document, item.iris) ?? (item.iris[0] ? findEntity(document, item.iris[0]) : null) ?? undefined
+        range: saysNoOverlap(item.text) ? findDisjointGroup(document, item) ?? undefined
+            : findStatement(document, item.iris) ?? (item.iris[0] ? findEntity(document, item.iris[0]) : null) ?? undefined
     });
     const languages = new Map<string, ShownItem[]>();
     for (const item of side?.names ?? []) {

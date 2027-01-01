@@ -8,8 +8,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 final class OntologyOutline {
+
+    private static final int ALL_PAIRS_BELOW = 50;
 
     private final OWLOntology ontology;
     private final ReasonSentences wording;
@@ -75,7 +78,8 @@ final class OntologyOutline {
                 .filter(a -> a.getSubject().isNamed() && a.getObject().isNamed())
                 .forEach(a -> edges.add(edge(a.getSubject().asOWLNamedIndividual(), a.getObject().asOWLNamedIndividual(),
                         "propertyRelation", wording.name(a.getProperty()))));
-        ontology.axioms(AxiomType.DISJOINT_CLASSES).forEach(a -> addDisjoint(edges, a));
+        ontology.axioms(AxiomType.DISJOINT_CLASSES).forEach(a -> addPairs(edges, a.classExpressions().filter(OWLClassExpression::isNamed).map(OWLClassExpression::asOWLClass), "disjointWith"));
+        ontology.axioms(AxiomType.EQUIVALENT_CLASSES).forEach(a -> addPairs(edges, a.namedClasses(), "equivalentClass"));
         return edges;
     }
 
@@ -94,11 +98,11 @@ final class OntologyOutline {
         }
     }
 
-    private static void addDisjoint(List<Map<String, Object>> edges, OWLDisjointClassesAxiom axiom) {
-        List<OWLClass> classes = axiom.classesInSignature().filter(c -> !c.isBuiltIn()).sorted().toList();
+    private static void addPairs(List<Map<String, Object>> edges, Stream<OWLClass> named, String type) {
+        List<OWLClass> classes = named.filter(c -> !c.isBuiltIn()).sorted().toList();
         for (int i = 0; i < classes.size(); i++) {
-            for (int j = i + 1; j < classes.size(); j++) {
-                edges.add(edge(classes.get(i), classes.get(j), "disjointWith", null));
+            for (int j = 0; j < (i < ALL_PAIRS_BELOW ? i : 1); j++) {
+                edges.add(edge(classes.get(j), classes.get(i), type, null));
             }
         }
     }

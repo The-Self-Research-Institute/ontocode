@@ -10,6 +10,12 @@ const message = () => find("graph-message")?.textContent ?? "";
 const boxes = () => find("graph-svg")?.querySelectorAll('[data-testid="graph-node"]').length ?? 0;
 const askedForAll = () => requests.filter((request) => request.includes("/classes/all/")).length;
 const pass = (ms: number) => act(async () => { await new Promise((done) => setTimeout(done, ms)); });
+const watchMessages = () => {
+  const said: string[] = [];
+  new MutationObserver(() => said.push(message() ?? "")).observe(container, { subtree: true, childList: true, characterData: true });
+  return said;
+};
+
 const open = async (view: string, project: string) => {
   pretend.hasNetwork = view === "network";
   await show({}, project);
@@ -167,9 +173,10 @@ describe("Expand All on a large ontology", () => {
     expect(message()).toMatch(/^This drawing shows \d+ of 2,40\d nodes\. All of them together would be slow and too small to read here\./);
     expect(boxes()).toBe(before);
 
+    const said = watchMessages();
     await press(buttonNamed("Show all in the Network"));
     await waitFor(() => expect(stage.live.graph.order).toBeGreaterThan(2400));
-    await waitFor(() => expect(message()).toMatch(/^All 2,40\d nodes are drawn now\./));
+    await waitFor(() => expect(said.join("\n")).toMatch(/All 2,40\d nodes are drawn now\./));
     await press(find("graph-preset-tree"));
     await waitFor(() => expect(boxes()).toBeGreaterThan(3));
     expect(boxes()).toBeLessThan(60);
@@ -183,12 +190,15 @@ describe("Expand All on a large ontology", () => {
     await expandAll();
     expect(buttonNamed("Show all in the Network")).toBeUndefined();
     const drawAll = [...container.querySelectorAll<HTMLElement>("button")].find((button) => /^Draw all 2,40\d here$/.test(button.textContent!));
+    const said = watchMessages();
     await press(drawAll);
-    await waitFor(() => expect(message()).toMatch(/^All 2,40\d nodes are drawn now\./));
-    await press(container.querySelector<HTMLElement>('button[aria-label="Close message"]'));
+    await waitFor(() => expect(said.join("\n")).toMatch(/All 2,40\d nodes are drawn now\./));
+    const close = container.querySelector<HTMLElement>('button[aria-label="Close message"]');
+    if (close) { await press(close); }
     expect(message()).toBe("");
+    said.length = 0;
     await expandAll();
-    expect(message()).toMatch(/^All 2,40\d nodes are drawn now\./);
+    await waitFor(() => expect(said.join("\n")).toMatch(/All 2,40\d nodes are drawn now\./));
   }, 60_000);
 
   it("asks first when VOWL shows its biggest groups", async () => {

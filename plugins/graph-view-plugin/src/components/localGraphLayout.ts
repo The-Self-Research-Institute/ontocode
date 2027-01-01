@@ -7,19 +7,21 @@ export interface SimNode extends d3.SimulationNodeDatum {
   type: NodeType;
   depthFromFocus: number;
   degree: number;
+  nameBelow?: boolean;
 }
 
 export interface SimLink extends d3.SimulationLinkDatum<SimNode> {
   id: string;
   type: string;
   word: string;
+  conflict?: boolean;
   along?: number;
   lift?: number;
   source: string | SimNode;
   target: string | SimNode;
 }
 
-export type NamedEdge = OntologyEdge & { name?: string };
+export type NamedEdge = OntologyEdge & { name?: string; conflict?: boolean };
 
 interface Box {
   left: number;
@@ -48,6 +50,8 @@ const MAX_NODES_FOR_NAME_FORCE = 400;
 const NAME_ROW_HEIGHT = 34;
 const WORD_POSITIONS = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74];
 const WORD_LIFTS = [0, -10, 10];
+const LARGEST_SCALE = 1.6;
+const STEPS_ALONG_LINK = 20;
 
 export function nearby(nodes: OntologyNode[], edges: OntologyEdge[], focusNodeId: string | null, depth: number): { nodes: SimNode[]; links: SimLink[] } {
   if (!focusNodeId) return { nodes: [], links: [] };
@@ -124,6 +128,7 @@ export function toLinks(edges: NamedEdge[]): SimLink[] {
       id: edge.id,
       type: edge.type,
       word: edge.name || EDGE_WORDS[edge.type] || '',
+      conflict: edge.type === 'disjointWith' && edge.conflict === true,
       source: edge.from,
       target: edge.to
     });
@@ -140,7 +145,7 @@ export function touches(link: SimLink, id: string | null): boolean {
 }
 
 export function showsWord(link: SimLink, linkCount: number, focusId: string | null): boolean {
-  return linkCount <= CROWDED_LINKS || touches(link, focusId);
+  return !!link.conflict || linkCount <= CROWDED_LINKS || touches(link, focusId);
 }
 
 export function nameForce(): d3.Force<SimNode, SimLink> {
@@ -182,6 +187,33 @@ export function wordPoint(link: SimLink): [number, number] {
   return [x(from) + (x(to) - x(from)) * along, y(from) + (y(to) - y(from)) * along + 3 + (link.lift ?? 0)];
 }
 
+export function placeNames(nodes: SimNode[], links: SimLink[], radius: (node: SimNode) => number): void {
+  for (const node of nodes) {
+    const own = links.filter(link => touches(link, node.id));
+    const crossed = (nameBelow: boolean): number => {
+      const box = nameBox({ ...node, nameBelow }, radius(node));
+      return own.reduce((sum, link) => sum + stepsInside(link, box), 0);
+    };
+    node.nameBelow = crossed(true) < crossed(false);
+  }
+}
+
+function stepsInside(link: SimLink, box: Box): number {
+  const from = link.source as SimNode;
+  const to = link.target as SimNode;
+  let inside = 0;
+  for (let step = 0; step <= STEPS_ALONG_LINK; step++) {
+    const px = x(from) + ((x(to) - x(from)) * step) / STEPS_ALONG_LINK;
+    const py = y(from) + ((y(to) - y(from)) * step) / STEPS_ALONG_LINK;
+    if (px > box.left && px < box.right && py > box.top && py < box.bottom) inside++;
+  }
+  return inside;
+}
+
+export function nameOffset(node: SimNode, radius: number): number {
+  return node.nameBelow ? radius + 13 : -radius - 4;
+}
+
 export function placeWords(nodes: SimNode[], links: SimLink[], radius: (node: SimNode) => number): void {
   const taken = nodes.flatMap(node => [nameBox(node, radius(node)), circleBox(node, radius(node))]);
   for (const link of links) {
@@ -209,13 +241,13 @@ function placeWord(link: SimLink, taken: Box[]): Box {
 export function fitTransform(nodes: SimNode[], width: number, height: number, radius: (node: SimNode) => number): d3.ZoomTransform {
   const boxes = nodes.map(node => {
     const half = Math.max(16, node.label.length * 3.1);
-    return { left: x(node) - half, right: x(node) + half, top: y(node) - radius(node) - 18, bottom: y(node) + radius(node) + 6 };
+    return { left: x(node) - half, right: x(node) + half, top: y(node) - radius(node) - (node.nameBelow ? 6 : 18), bottom: y(node) + radius(node) + (node.nameBelow ? 18 : 6) };
   });
   const left = Math.min(...boxes.map(b => b.left));
   const right = Math.max(...boxes.map(b => b.right));
   const top = Math.min(...boxes.map(b => b.top));
   const bottom = Math.max(...boxes.map(b => b.bottom));
-  const scale = Math.min(1.25, width / (right - left), height / (bottom - top));
+  const scale = Math.min(LARGEST_SCALE, width / (right - left), height / (bottom - top));
   return d3.zoomIdentity
     .translate(width / 2 - (scale * (left + right)) / 2, height / 2 - (scale * (top + bottom)) / 2)
     .scale(scale);
@@ -223,7 +255,7 @@ export function fitTransform(nodes: SimNode[], width: number, height: number, ra
 
 function nameBox(node: SimNode, radius: number): Box {
   const half = node.label.length * 3.2 + 3;
-  const middle = y(node) - radius - 8;
+  const middle = y(node) + nameOffset(node, radius) - 4;
   return { left: x(node) - half, top: middle - 8, right: x(node) + half, bottom: middle + 7 };
 }
 

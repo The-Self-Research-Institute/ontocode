@@ -7,6 +7,7 @@ import { Watcher, type Watched } from '../../src/local/watching';
 
 const COWS = 'C:/farm/cows.ttl';
 const RULES = 'C:/farm/rules.ttl';
+const IMPORTED = 'C:/farm/animals.ttl';
 const TEXT = '@prefix : <http://example.org/farm#> .\n:daisy a :Cow .\n';
 
 describe('checking by itself', () => {
@@ -117,6 +118,14 @@ describe('checking by itself', () => {
     show(cows);
     vi.runAllTimers();
     expect(checkedNames()).toEqual([RULES, COWS]);
+  });
+
+  it('checks the data again when a file it imports is saved', () => {
+    const cows = documentOf(COWS);
+    list(cows);
+    session.file!.nearby = [documentOf(IMPORTED)];
+    events.saved.fire(documentOf(IMPORTED));
+    expect(checkedNames()).toEqual([COWS]);
   });
 
   it('says that the list is old while the text is different', () => {
